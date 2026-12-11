@@ -38,6 +38,7 @@ import dev.paperreader.app.ui.components.PaperSecondaryButton
 import dev.paperreader.app.ui.components.PaperSurface
 import dev.paperreader.app.ui.components.PaperTextButton
 import dev.paperreader.app.ui.components.StatusBadge
+import dev.paperreader.app.ui.components.openUriSafely
 import dev.paperreader.app.ui.model.ManifestationUi
 import dev.paperreader.app.ui.model.displayProviderName
 import dev.paperreader.app.ui.model.safeWebUrlOrNull
@@ -411,7 +412,7 @@ internal fun ManifestationCard(
                     }
                     pdfUrl?.let { url ->
                         PaperSecondaryButton(
-                            onClick = { uriHandler.openUri(url) },
+                            onClick = { uriHandler.openUriSafely(url) },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) {
                             PaperIcon(PaperIconKey.OPEN_EXTERNAL, contentDescription = null)
@@ -421,7 +422,7 @@ internal fun ManifestationCard(
                     }
                     landingPageUrl?.let { url ->
                         PaperSecondaryButton(
-                            onClick = { uriHandler.openUri(url) },
+                            onClick = { uriHandler.openUriSafely(url) },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) {
                             PaperIcon(PaperIconKey.OPEN_EXTERNAL, contentDescription = null)

@@ -114,10 +114,10 @@ The manual matrix covered:
   no canvas gap or document reflow, and a document tap restores both controls. The WebView bounds
   remain unchanged while the overlay is hidden during a slow swipe.
 
-Fresh emulator captures are in `docs/screenshots/release-2026-09-07-*.png`, including the refreshed
-More and Stats surfaces. They are runtime evidence, not mocks. The readable pipeline still has separate HTML/document and same-document asset
-lanes and no arbitrary image-count limit; per-asset bytes, SVG complexity, manifest size, retries,
-and cache quotas remain the safety bounds.
+The 2026-09-07 emulator captures for More and Stats verified the refreshed surfaces before the
+current README captures were recorded. The readable pipeline still has separate HTML/document and
+same-document asset lanes and no arbitrary image-count limit; per-asset bytes, SVG complexity,
+manifest size, retries, and cache quotas remain the safety bounds.
 
 The 2026-09-07 app XML result reports `85` tests, `0` failures, `0` errors, and `0` skipped. The
 share/import/status lifecycle flow and `MainNavigationAndroidTest.everyMoreBranchHidesPrimaryNavigationAndReturnsToTheHub`

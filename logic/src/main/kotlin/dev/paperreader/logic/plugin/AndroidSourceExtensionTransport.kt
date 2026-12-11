@@ -181,36 +181,49 @@ internal class AndroidSourceExtensionTransport(
         decode: (Bundle) -> T,
         invoke: (IPaperSourceService, IPaperSourceCallback) -> Unit,
     ): T = suspendCancellableCoroutine { continuation ->
+        val settled = AtomicBoolean(false)
+        fun resumeSuccess(value: T) {
+            if (settled.compareAndSet(false, true) && continuation.isActive) {
+                continuation.resume(value)
+            }
+        }
+        fun resumeFailure(error: Throwable) {
+            if (settled.compareAndSet(false, true) && continuation.isActive) {
+                continuation.resumeWithException(error)
+            }
+        }
         val callback = object : IPaperSourceCallback.Stub() {
             override fun onSuccess(response: Bundle) {
-                if (!continuation.isActive) return
+                if (settled.get() || !continuation.isActive) return
                 runCatching { decode(response) }
-                    .onSuccess(continuation::resume)
-                    .onFailure { continuation.resumeWithException(SourceExtensionProtocolException("Invalid source response", it)) }
+                    .onSuccess(::resumeSuccess)
+                    .onFailure { resumeFailure(SourceExtensionProtocolException("Invalid source response", it)) }
             }
 
             override fun onFailure(failure: Bundle) {
-                if (!continuation.isActive) return
+                if (settled.get() || !continuation.isActive) return
                 runCatching { ExtensionFailure.fromBundle(failure) }
                     .onSuccess { decoded ->
                         if (decoded.requestId == requestId) {
-                            continuation.resumeWithException(SourceExtensionRequestException(decoded))
+                            resumeFailure(SourceExtensionRequestException(decoded))
                         } else {
-                            continuation.resumeWithException(SourceExtensionProtocolException("Mismatched failure request ID"))
+                            resumeFailure(SourceExtensionProtocolException("Mismatched failure request ID"))
                         }
                     }
-                    .onFailure { continuation.resumeWithException(SourceExtensionProtocolException("Invalid source failure", it)) }
+                    .onFailure { resumeFailure(SourceExtensionProtocolException("Invalid source failure", it)) }
             }
         }
         continuation.invokeOnCancellation {
+            settled.set(true)
             runCatching { service.cancel(requestId) }
         }
         try {
             invoke(service, callback)
         } catch (cancelled: CancellationException) {
+            settled.set(true)
             throw cancelled
         } catch (error: Exception) {
-            if (continuation.isActive) continuation.resumeWithException(error)
+            resumeFailure(error)
         }
     }
 
@@ -219,31 +232,48 @@ internal class AndroidSourceExtensionTransport(
         service: IPaperSourceService,
     ): RemoteReadableDocument = suspendCancellableCoroutine { continuation ->
         val lock = Any()
+        val settled = AtomicBoolean(false)
         val chunks = sortedMapOf<Int, ByteArray>()
         var totalBytes = 0L
+        fun finishSuccess(document: RemoteReadableDocument) {
+            synchronized(lock) {
+                if (settled.compareAndSet(false, true) && continuation.isActive) {
+                    continuation.resume(document)
+                }
+            }
+        }
+        fun finishFailure(error: Throwable) {
+            synchronized(lock) {
+                if (settled.compareAndSet(false, true) && continuation.isActive) {
+                    continuation.resumeWithException(error)
+                }
+            }
+        }
         val callback = object : IPaperReadableDocumentCallback.Stub() {
             override fun onChunk(chunk: Bundle) {
-                if (!continuation.isActive) return
+                if (settled.get() || !continuation.isActive) return
                 val decoded = runCatching { SourceReadableDocumentChunk.fromBundle(chunk) }
                     .getOrElse {
-                        continuation.resumeWithException(
-                            SourceExtensionProtocolException("Invalid readable document chunk", it),
-                        )
+                        finishFailure(SourceExtensionProtocolException("Invalid readable document chunk", it))
                         return
                     }
                 synchronized(lock) {
-                    if (!continuation.isActive) return
+                    if (settled.get() || !continuation.isActive) return
                     if (decoded.requestId != request.requestId || chunks.containsKey(decoded.sequence)) {
-                        continuation.resumeWithException(
-                            SourceExtensionProtocolException("Invalid readable document chunk sequence"),
-                        )
+                        if (settled.compareAndSet(false, true) && continuation.isActive) {
+                            continuation.resumeWithException(
+                                SourceExtensionProtocolException("Invalid readable document chunk sequence"),
+                            )
+                        }
                         return
                     }
                     totalBytes += decoded.bytes.size
                     if (totalBytes > PaperExtensionContract.MAX_READABLE_DOCUMENT_BYTES) {
-                        continuation.resumeWithException(
-                            SourceExtensionProtocolException("Readable document is too large"),
-                        )
+                        if (settled.compareAndSet(false, true) && continuation.isActive) {
+                            continuation.resumeWithException(
+                                SourceExtensionProtocolException("Readable document is too large"),
+                            )
+                        }
                         return
                     }
                     chunks[decoded.sequence] = decoded.bytes
@@ -251,7 +281,7 @@ internal class AndroidSourceExtensionTransport(
             }
 
             override fun onComplete(metadata: Bundle) {
-                if (!continuation.isActive) return
+                if (settled.get() || !continuation.isActive) return
                 runCatching {
                     val decoded = SourceReadableDocumentMetadata.fromBundle(metadata)
                     require(decoded.requestId == request.requestId) {
@@ -267,60 +297,60 @@ internal class AndroidSourceExtensionTransport(
                     require(output.size() > 0) { "Readable document is empty" }
                     RemoteReadableDocument(decoded, output.toByteArray())
                 }
-                    .onSuccess(continuation::resume)
-                    .onFailure {
-                        continuation.resumeWithException(
-                            SourceExtensionProtocolException("Invalid readable document", it),
-                        )
-                    }
+                    .onSuccess(::finishSuccess)
+                    .onFailure { finishFailure(SourceExtensionProtocolException("Invalid readable document", it)) }
             }
 
             override fun onFailure(failure: Bundle) {
-                if (!continuation.isActive) return
+                if (settled.get() || !continuation.isActive) return
                 runCatching { ExtensionFailure.fromBundle(failure) }
                     .onSuccess { decoded ->
                         if (decoded.requestId == request.requestId) {
-                            continuation.resumeWithException(SourceExtensionRequestException(decoded))
+                            finishFailure(SourceExtensionRequestException(decoded))
                         } else {
-                            continuation.resumeWithException(SourceExtensionProtocolException("Mismatched failure request ID"))
+                            finishFailure(SourceExtensionProtocolException("Mismatched failure request ID"))
                         }
                     }
-                    .onFailure {
-                        continuation.resumeWithException(SourceExtensionProtocolException("Invalid source failure", it))
-                    }
+                    .onFailure { finishFailure(SourceExtensionProtocolException("Invalid source failure", it)) }
             }
         }
         continuation.invokeOnCancellation {
+            settled.set(true)
             runCatching { service.cancel(request.requestId) }
         }
         try {
             service.getReadableDocument(request.toBundle(), callback)
         } catch (cancelled: CancellationException) {
+            settled.set(true)
             throw cancelled
         } catch (error: Exception) {
-            if (continuation.isActive) continuation.resumeWithException(error)
+            finishFailure(error)
         }
     }
 
     private suspend fun bind(): BoundSourceService = suspendCancellableCoroutine { continuation ->
         val closed = AtomicBoolean(false)
+        val settled = AtomicBoolean(false)
         lateinit var connection: ServiceConnection
         fun closeConnection() {
             if (closed.compareAndSet(false, true)) {
                 runCatching { applicationContext.unbindService(connection) }
             }
         }
+        fun resumeFailure(error: Throwable) {
+            closeConnection()
+            if (settled.compareAndSet(false, true) && continuation.isActive) {
+                continuation.resumeWithException(error)
+            }
+        }
         connection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName, binder: IBinder) {
                 val service = IPaperSourceService.Stub.asInterface(binder)
                 if (service == null) {
-                    closeConnection()
-                    if (continuation.isActive) {
-                        continuation.resumeWithException(SourceExtensionProtocolException("Invalid source binder"))
-                    }
+                    resumeFailure(SourceExtensionProtocolException("Invalid source binder"))
                     return
                 }
-                if (continuation.isActive) {
+                if (settled.compareAndSet(false, true) && continuation.isActive) {
                     continuation.resume(BoundSourceService(service, ::closeConnection))
                 } else {
                     closeConnection()
@@ -330,20 +360,17 @@ internal class AndroidSourceExtensionTransport(
             override fun onServiceDisconnected(name: ComponentName) = Unit
 
             override fun onBindingDied(name: ComponentName) {
-                closeConnection()
-                if (continuation.isActive) {
-                    continuation.resumeWithException(SourceExtensionProtocolException("Source binding died"))
-                }
+                resumeFailure(SourceExtensionProtocolException("Source binding died"))
             }
 
             override fun onNullBinding(name: ComponentName) {
-                closeConnection()
-                if (continuation.isActive) {
-                    continuation.resumeWithException(SourceExtensionProtocolException("Source returned a null binding"))
-                }
+                resumeFailure(SourceExtensionProtocolException("Source returned a null binding"))
             }
         }
-        continuation.invokeOnCancellation { closeConnection() }
+        continuation.invokeOnCancellation {
+            settled.set(true)
+            closeConnection()
+        }
         val intent = Intent(PaperExtensionContract.SOURCE_SERVICE_ACTION).setComponent(component)
         val bindFlags = Context.BIND_AUTO_CREATE or if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             Context.BIND_INCLUDE_CAPABILITIES
@@ -354,10 +381,7 @@ internal class AndroidSourceExtensionTransport(
             applicationContext.bindService(intent, connection, bindFlags)
         }.getOrDefault(false)
         if (!didBind) {
-            closeConnection()
-            if (continuation.isActive) {
-                continuation.resumeWithException(SourceExtensionProtocolException("Unable to bind source extension"))
-            }
+            resumeFailure(SourceExtensionProtocolException("Unable to bind source extension"))
         }
     }
 

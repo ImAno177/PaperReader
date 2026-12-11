@@ -27,6 +27,8 @@ import dev.paperreader.logic.provider.RemotePaper
 import dev.paperreader.logic.provider.SearchSort
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeParseException
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 
@@ -116,7 +118,7 @@ internal class CommunitySourceProvider(
                 identifiers = identifiers,
                 subjects = record.subjects,
                 publishedDate = record.publishedDate?.let(LocalDate::parse),
-                updatedAt = record.updatedAt?.let(Instant::parse),
+                updatedAt = record.updatedAt?.let(::parseUpdatedAt),
                 manifestations = record.manifestations.map { manifestation ->
                     RemoteManifestation(
                         type = when (manifestation.type) {
@@ -138,7 +140,15 @@ internal class CommunitySourceProvider(
             )
         } catch (error: IllegalArgumentException) {
             throw ProviderException.InvalidResponse(error)
+        } catch (error: DateTimeParseException) {
+            throw ProviderException.InvalidResponse(error)
         }
+    }
+
+    private fun parseUpdatedAt(raw: String): Instant = try {
+        Instant.parse(raw)
+    } catch (_: DateTimeParseException) {
+        LocalDate.parse(raw).atStartOfDay(ZoneOffset.UTC).toInstant()
     }
 
     private suspend fun <T> translateFailures(block: suspend () -> T): T = try {

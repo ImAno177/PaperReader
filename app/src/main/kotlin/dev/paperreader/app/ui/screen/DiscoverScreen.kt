@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import dev.paperreader.app.R
+import dev.paperreader.app.ui.components.openUriSafely
 import dev.paperreader.app.ui.components.paperTextFieldColors
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.ProviderFailureKind
@@ -136,7 +137,7 @@ fun DiscoverScreen(
                 onOpenPaper(workId)
             },
             onOpenUrl = { url ->
-                previewLinkFailed = runCatching { uriHandler.openUri(url) }.isFailure
+                previewLinkFailed = !uriHandler.openUriSafely(url)
             },
         )
     }

@@ -168,6 +168,49 @@ class LibraryPresentationTest {
         )
     }
 
+    @Test
+    fun `newest publication sort orders dated year-only and undated papers consistently`() {
+        val exactNewest = paper(
+            id = "exact-2026",
+            title = "Exact 2026",
+            publishedDate = LocalDate.of(2026, 3, 15),
+        )
+        val yearOnly2026 = paper(
+            id = "year-2026",
+            title = "Year-only 2026",
+            publishedDate = null,
+            publicationYear = 2026,
+        )
+        val exact2025 = paper(
+            id = "exact-2025",
+            title = "Exact 2025",
+            publishedDate = LocalDate.of(2025, 11, 20),
+        )
+        val yearOnly2024 = paper(
+            id = "year-2024",
+            title = "Year-only 2024",
+            publishedDate = null,
+            publicationYear = 2024,
+        )
+        val undated = paper(
+            id = "undated",
+            title = "Undated",
+            publishedDate = null,
+            publicationYear = null,
+        )
+
+        val sorted = listOf(undated, yearOnly2024, yearOnly2026, exact2025, exactNewest).filterAndSortLibrary(
+            query = "",
+            statusFilter = LibraryStatusFilter.ALL,
+            sortOrder = LibrarySortOrder.NEWEST_PUBLICATION,
+        )
+
+        assertEquals(
+            listOf("exact-2026", "year-2026", "exact-2025", "year-2024", "undated"),
+            sorted.map(PaperUi::id),
+        )
+    }
+
     private fun paper(
         id: String,
         title: String,
@@ -177,6 +220,7 @@ class LibraryPresentationTest {
         status: ReadingStatus = ReadingStatus.UNREAD,
         savedAt: Instant = Instant.parse("2026-01-01T00:00:00Z"),
         publishedDate: LocalDate? = LocalDate.of(2026, 1, 1),
+        publicationYear: Int? = null,
     ) = PaperUi(
         id = id,
         title = title,
@@ -184,6 +228,7 @@ class LibraryPresentationTest {
         savedAt = savedAt,
         updatedAt = savedAt,
         publishedDate = publishedDate,
+        publicationYear = publicationYear,
         sources = emptyList(),
         primaryIdentifier = identifier,
         identifiers = listOfNotNull(identifier),

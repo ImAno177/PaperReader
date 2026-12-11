@@ -23,7 +23,7 @@ import dev.paperreader.logic.domain.PaperIdentifier
 import dev.paperreader.logic.domain.WorkId
 import dev.paperreader.logic.domain.identity.IdentifierNormalizer
 import dev.paperreader.logic.domain.identity.IdentityResolver
-import java.security.MessageDigest
+import dev.paperreader.logic.storage.sha256Hex
 import java.util.Locale
 
 internal data class AliasKey(val type: String, val value: String, val authority: String)
@@ -246,7 +246,7 @@ internal fun stableRestoredManifestationId(workId: WorkId, key: ManifestationKey
         stableManifestationId(workId, key)
     }
 
-internal fun stableManifestationId(workId: WorkId, key: ManifestationKey): String = "m-" + sha256(
+internal fun stableManifestationId(workId: WorkId, key: ManifestationKey): String = "m-" + sha256Hex(
     listOf(workId.value, key.provider, key.record, key.type, key.version.orEmpty()).joinToString(HASH_SEPARATOR),
 )
 
@@ -294,10 +294,6 @@ internal fun mergeSavedSearchHit(
         )
     }
 }
-
-private fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
-    .digest(value.toByteArray(Charsets.UTF_8))
-    .joinToString("") { "%02x".format(it) }
 
 private const val SUBJECT_SEPARATOR = "\u001f"
 private const val HASH_SEPARATOR = "\u001e"

@@ -18,7 +18,7 @@ import dev.paperreader.logic.domain.WorkId
 import dev.paperreader.logic.domain.identity.IdentifierNormalizer
 import dev.paperreader.logic.domain.identity.IdentityResolver
 import dev.paperreader.logic.provider.RemotePaper
-import java.security.MessageDigest
+import dev.paperreader.logic.storage.sha256Hex
 import java.time.Instant
 import java.time.LocalDate
 
@@ -124,7 +124,7 @@ internal fun RemotePaper.toEntities(workId: WorkId, now: Instant): RemotePaperEn
         identifiers = identifiers.map { IdentifierEntity(workId.value, it.type.name, it.value, it.authority.orEmpty()) },
         manifestations = manifestations.mapIndexed { index, manifestation ->
             ManifestationEntity(
-                id = "m-" + sha256("${workId.value}|$providerId|$providerRecordId|$index"),
+                id = "m-" + sha256Hex("${workId.value}|$providerId|$providerRecordId|$index"),
                 workId = workId.value, type = manifestation.type.name, sourceProvider = providerId,
                 sourceRecordId = providerRecordId, version = manifestation.version,
                 landingPageUrl = manifestation.landingPageUrl, pdfUrl = manifestation.pdfUrl,
@@ -173,10 +173,7 @@ internal fun mergeWork(existing: WorkEntity?, incoming: WorkEntity): WorkEntity 
 internal fun stableWorkId(identifiers: Iterable<PaperIdentifier>): WorkId {
     val key = IdentityResolver.exactKeys(identifiers).sorted().firstOrNull()
         ?: error("A paper must have at least one exact identifier")
-    return WorkId("w-" + sha256(key))
+    return WorkId("w-" + sha256Hex(key))
 }
-
-private fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
-    .digest(value.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
 
 private const val SUBJECT_SEPARATOR = "\u001f"

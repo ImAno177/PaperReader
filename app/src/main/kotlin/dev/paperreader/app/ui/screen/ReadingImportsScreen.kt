@@ -34,6 +34,7 @@ import dev.paperreader.app.ui.components.PaperSecondaryButton
 import dev.paperreader.app.ui.components.PaperSurface
 import dev.paperreader.app.ui.components.StatusBadge
 import dev.paperreader.app.ui.model.LocalPdfImportUiState
+import dev.paperreader.app.ui.model.formatFileSize
 import dev.paperreader.app.ui.theme.PaperTheme
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
@@ -100,7 +101,7 @@ private fun LocalPdfImportDialog(
                 ) {
                     Text(candidate.displayName, style = MaterialTheme.typography.titleSmall)
                     Text(
-                        stringResource(R.string.local_pdf_selected_size, formatImportFileSize(candidate.byteLength)),
+                        stringResource(R.string.local_pdf_selected_size, formatFileSize(candidate.byteLength)),
                         color = PaperTheme.tokens.inkMuted,
                     )
                     OutlinedTextField(
@@ -253,10 +254,4 @@ private fun localPdfImportFailureMessage(reason: LocalPdfImportFailure): Int = w
     LocalPdfImportFailure.INVALID_TITLE -> R.string.local_pdf_invalid_title
     LocalPdfImportFailure.IO_FAILURE -> R.string.local_pdf_io_failure
     LocalPdfImportFailure.COMMIT_FAILED -> R.string.local_pdf_commit_failed
-}
-
-private fun formatImportFileSize(byteLength: Long): String = when {
-    byteLength >= 1024L * 1024L -> String.format(java.util.Locale.ENGLISH, "%.1f MB", byteLength / (1024.0 * 1024.0))
-    byteLength >= 1024L -> String.format(java.util.Locale.ENGLISH, "%.1f KB", byteLength / 1024.0)
-    else -> "$byteLength B"
 }

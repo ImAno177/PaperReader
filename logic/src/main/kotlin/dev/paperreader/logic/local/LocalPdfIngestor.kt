@@ -1,5 +1,6 @@
 package dev.paperreader.logic.local
 
+import dev.paperreader.logic.storage.toLowerHex
 import java.io.IOException
 import java.io.InputStream
 import java.nio.file.Files
@@ -53,7 +54,7 @@ internal class LocalPdfIngestor(private val maximumBytes: Long) {
                 if (total <= 0 || !temporary.hasPdfMagic()) throw LocalPdfIngestException.InvalidPdf()
                 StagedLocalPdf(
                     path = temporary,
-                    sha256 = digest.digest().toHexString(),
+                    sha256 = digest.digest().toLowerHex(),
                     byteLength = total,
                 )
             } catch (error: Throwable) {
@@ -92,9 +93,7 @@ internal fun Path.sha256(): String {
             digest.update(buffer, 0, read)
         }
     }
-    return digest.digest().toHexString()
+    return digest.digest().toLowerHex()
 }
-
-private fun ByteArray.toHexString(): String = joinToString("") { "%02x".format(it) }
 
 private val PDF_MAGIC = "%PDF-".toByteArray(Charsets.US_ASCII)

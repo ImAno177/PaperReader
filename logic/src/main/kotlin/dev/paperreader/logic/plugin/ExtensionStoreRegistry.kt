@@ -1,12 +1,11 @@
 package dev.paperreader.logic.plugin
 
 import dev.paperreader.logic.network.awaitResponse
+import dev.paperreader.logic.storage.moveAtomically
 import java.io.IOException
 import java.net.URI
-import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -428,14 +427,7 @@ class ExtensionStoreRegistry(
         val temporary = registryFile.resolveSibling("${registryFile.fileName}.tmp")
         Files.write(temporary, bytes)
         try {
-            Files.move(
-                temporary,
-                registryFile,
-                StandardCopyOption.ATOMIC_MOVE,
-                StandardCopyOption.REPLACE_EXISTING,
-            )
-        } catch (_: AtomicMoveNotSupportedException) {
-            Files.move(temporary, registryFile, StandardCopyOption.REPLACE_EXISTING)
+            moveAtomically(temporary, registryFile)
         } finally {
             Files.deleteIfExists(temporary)
         }

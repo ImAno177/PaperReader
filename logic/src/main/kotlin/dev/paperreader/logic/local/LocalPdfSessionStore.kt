@@ -2,14 +2,13 @@ package dev.paperreader.logic.local
 
 import dev.paperreader.logic.domain.LocalPdfCandidate
 import dev.paperreader.logic.domain.MAX_LOCAL_PDF_TITLE_LENGTH
+import dev.paperreader.logic.storage.moveAtomically
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
-import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -59,14 +58,14 @@ internal class LocalPdfSessionStore(
             byteLength = staged.byteLength,
         )
         try {
-            moveReplacing(staged.path, document)
+            moveAtomically(staged.path, document)
             val encoded = json.encodeToString(stored).toByteArray(Charsets.UTF_8)
             check(encoded.size <= MAX_SESSION_METADATA_BYTES)
             FileOutputStream(metadataTemporary.toFile()).use { output ->
                 output.write(encoded)
                 output.fd.sync()
             }
-            moveReplacing(metadataTemporary, metadata)
+            moveAtomically(metadataTemporary, metadata)
             cleanupExcept(token)
             stored.toPending(document)
         } catch (error: Throwable) {
@@ -211,20 +210,5 @@ internal class LocalPdfSessionStore(
         const val DOCUMENT_SUFFIX = ".pdf"
         const val METADATA_SUFFIX = ".json"
         val SHA_256 = Regex("[0-9a-f]{64}")
-    }
-}
-
-private fun moveReplacing(source: Path, destination: Path) {
-    try {
-        Files.move(
-            source,
-            destination,
-            StandardCopyOption.ATOMIC_MOVE,
-            StandardCopyOption.REPLACE_EXISTING,
-        )
-    } catch (_: AtomicMoveNotSupportedException) {
-        Files.move(source, destination, StandardCopyOption.REPLACE_EXISTING)
-    } catch (error: IOException) {
-        throw error
     }
 }

@@ -34,7 +34,6 @@ import dev.paperreader.app.backup.FileMetadataRestoreSessionStore
 import dev.paperreader.app.download.DownloadWorkScheduler
 import dev.paperreader.app.extensions.CommunityThemeCatalog
 import dev.paperreader.app.extensions.CommunityThemeExtensionManager
-import dev.paperreader.app.extensions.ExtensionInstallState
 import dev.paperreader.app.importer.IncomingPdfRequest
 import dev.paperreader.app.importer.IncomingPaperReferenceRequest
 import dev.paperreader.app.settings.PaperReaderPreferences
@@ -92,18 +91,21 @@ fun PaperReaderApp(
                 themeCatalog = themeCatalog,
                 downloadWorkScheduler = downloadWorkScheduler,
                 savedSearchRefreshScheduler = savedSearchRefreshScheduler,
-                incomingPdfRequest = incomingPdfRequest,
-                onIncomingPdfConsumed = onIncomingPdfConsumed,
-                incomingPaperReferenceRequest = incomingPaperReferenceRequest,
-                onIncomingPaperReferenceConsumed = onIncomingPaperReferenceConsumed,
-                openUpdatesRequestId = openUpdatesRequestId,
-                onOpenUpdatesConsumed = onOpenUpdatesConsumed,
-                openExtensionsRequestId = openExtensionsRequestId,
-                onOpenExtensionsConsumed = onOpenExtensionsConsumed,
+                incomingRequests = IncomingNavigationRequests(
+                    incomingPdfRequest = incomingPdfRequest,
+                    onIncomingPdfConsumed = onIncomingPdfConsumed,
+                    incomingPaperReferenceRequest = incomingPaperReferenceRequest,
+                    onIncomingPaperReferenceConsumed = onIncomingPaperReferenceConsumed,
+                    openUpdatesRequestId = openUpdatesRequestId,
+                    onOpenUpdatesConsumed = onOpenUpdatesConsumed,
+                    openExtensionsRequestId = openExtensionsRequestId,
+                    onOpenExtensionsConsumed = onOpenExtensionsConsumed,
+                ),
             )
         }
     }
 }
+
 @Composable
 private fun PaperReaderContent(
     preferences: PaperReaderPreferences,
@@ -115,14 +117,7 @@ private fun PaperReaderContent(
     themeCatalog: CommunityThemeCatalog,
     downloadWorkScheduler: DownloadWorkScheduler,
     savedSearchRefreshScheduler: SavedSearchRefreshScheduler,
-    incomingPdfRequest: IncomingPdfRequest?,
-    onIncomingPdfConsumed: (Long) -> Unit,
-    incomingPaperReferenceRequest: IncomingPaperReferenceRequest?,
-    onIncomingPaperReferenceConsumed: (Long) -> Unit,
-    openUpdatesRequestId: Long?,
-    onOpenUpdatesConsumed: (Long) -> Unit,
-    openExtensionsRequestId: Long?,
-    onOpenExtensionsConsumed: (Long) -> Unit,
+    incomingRequests: IncomingNavigationRequests,
 ) {
     val context = LocalContext.current
     val extensionInstaller = remember(context) {
@@ -173,115 +168,73 @@ private fun PaperReaderContent(
 
     PaperReaderNavigation(
         screenViewModelFactory = screenViewModelFactory,
-        preset = preset,
-        themeKey = themeKey,
-        themeMode = themeMode,
-        dateFormat = dateFormat,
-        relativeTimeEnabled = relativeTimeEnabled,
-        tabletUiMode = tabletUiMode,
-        showImagesInDescription = showImagesInDescription,
-        themeCatalog = themeCatalog,
-        automaticRefreshEnabled = automaticRefreshEnabled,
-        notificationsAvailable = notificationsAvailable,
-        onAutomaticRefreshChange = { enabled ->
-            val changed = savedSearchRefreshScheduler.setEnabled(enabled)
-            if (
-                changed && enabled && !notificationPublisher.canPost() &&
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-            ) {
-                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-            notificationsAvailable = notificationPublisher.canPost()
-            changed
-        },
-        onOpenNotificationSettings = {
-            context.startActivity(
-                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
-            )
-        },
+        settings = AppShellSettings(
+            preset = preset,
+            themeKey = themeKey,
+            themeMode = themeMode,
+            dateFormat = dateFormat,
+            relativeTimeEnabled = relativeTimeEnabled,
+            tabletUiMode = tabletUiMode,
+            showImagesInDescription = showImagesInDescription,
+            themeCatalog = themeCatalog,
+        ),
+        notifications = NotificationSettingsBindings(
+            automaticRefreshEnabled = automaticRefreshEnabled,
+            notificationsAvailable = notificationsAvailable,
+            onAutomaticRefreshChange = { enabled ->
+                val changed = savedSearchRefreshScheduler.setEnabled(enabled)
+                if (
+                    changed && enabled && !notificationPublisher.canPost() &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                ) {
+                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                notificationsAvailable = notificationPublisher.canPost()
+                changed
+            },
+            onOpenNotificationSettings = {
+                context.startActivity(
+                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                )
+            },
+        ),
         extensionInstalls = ExtensionInstallBindings(
             installStates = extensionInstallStates,
             onInstallExtension = extensionInstaller::enqueue,
             onDismissInstallState = extensionInstaller::cancelOrDismiss,
         ),
-        incomingPdfRequest = incomingPdfRequest,
-        onIncomingPdfConsumed = onIncomingPdfConsumed,
-        incomingPaperReferenceRequest = incomingPaperReferenceRequest,
-        onIncomingPaperReferenceConsumed = onIncomingPaperReferenceConsumed,
-        openUpdatesRequestId = openUpdatesRequestId,
-        onOpenUpdatesConsumed = onOpenUpdatesConsumed,
-        openExtensionsRequestId = openExtensionsRequestId,
-        onOpenExtensionsConsumed = onOpenExtensionsConsumed,
+        incomingRequests = incomingRequests,
     )
 }
 
 @Composable
 private fun PaperReaderNavigation(
     screenViewModelFactory: ScreenViewModelFactory,
-    preset: PaperThemePreset,
-    themeKey: String,
-    themeMode: PaperThemeMode,
-    dateFormat: PaperDateFormat,
-    relativeTimeEnabled: Boolean,
-    tabletUiMode: TabletUiMode,
-    showImagesInDescription: Boolean,
-    themeCatalog: CommunityThemeCatalog,
-    automaticRefreshEnabled: Boolean,
-    notificationsAvailable: Boolean,
-    onAutomaticRefreshChange: suspend (Boolean) -> Boolean,
-    onOpenNotificationSettings: () -> Unit,
+    settings: AppShellSettings,
+    notifications: NotificationSettingsBindings,
     extensionInstalls: ExtensionInstallBindings,
-    incomingPdfRequest: IncomingPdfRequest?,
-    onIncomingPdfConsumed: (Long) -> Unit,
-    incomingPaperReferenceRequest: IncomingPaperReferenceRequest?,
-    onIncomingPaperReferenceConsumed: (Long) -> Unit,
-    openUpdatesRequestId: Long?,
-    onOpenUpdatesConsumed: (Long) -> Unit,
-    openExtensionsRequestId: Long?,
-    onOpenExtensionsConsumed: (Long) -> Unit,
+    incomingRequests: IncomingNavigationRequests,
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    val chromeHidden = !shouldShowPrimaryNavigation(currentRoute)
-    val destinations = AppDestination.entries
-    val content: @Composable (Modifier) -> Unit = { modifier ->
+    val showPrimaryNavigation = shouldShowPrimaryNavigation(currentRoute)
+    AdaptiveAppShell(
+        destinations = AppDestination.entries,
+        currentRoute = currentRoute,
+        tabletUiMode = settings.tabletUiMode,
+        showPrimaryNavigation = showPrimaryNavigation,
+        onNavigate = { destination -> navController.navigateToPrimaryDestination(destination.route) },
+    ) { modifier ->
         AppNavHost(
             navController = navController,
             screenViewModelFactory = screenViewModelFactory,
-            preset = preset,
-            themeKey = themeKey,
-            themeMode = themeMode,
-            dateFormat = dateFormat,
-            relativeTimeEnabled = relativeTimeEnabled,
-            showImagesInDescription = showImagesInDescription,
-            themeCatalog = themeCatalog,
-            automaticRefreshEnabled = automaticRefreshEnabled,
-            notificationsAvailable = notificationsAvailable,
-            onAutomaticRefreshChange = onAutomaticRefreshChange,
-            onOpenNotificationSettings = onOpenNotificationSettings,
+            settings = settings,
+            notifications = notifications,
             extensionInstalls = extensionInstalls,
-            incomingPdfRequest = incomingPdfRequest,
-            onIncomingPdfConsumed = onIncomingPdfConsumed,
-            incomingPaperReferenceRequest = incomingPaperReferenceRequest,
-            onIncomingPaperReferenceConsumed = onIncomingPaperReferenceConsumed,
-            openUpdatesRequestId = openUpdatesRequestId,
-            onOpenUpdatesConsumed = onOpenUpdatesConsumed,
-            openExtensionsRequestId = openExtensionsRequestId,
-            onOpenExtensionsConsumed = onOpenExtensionsConsumed,
+            incomingRequests = incomingRequests,
             modifier = modifier,
-        )
-    }
-    if (chromeHidden) {
-        content(Modifier.fillMaxSize())
-    } else {
-        AdaptiveAppShell(
-            destinations = destinations,
-            currentRoute = currentRoute,
-            tabletUiMode = tabletUiMode,
-            onNavigate = { destination -> navController.navigateToPrimaryDestination(destination.route) },
-            content = content,
         )
     }
 }

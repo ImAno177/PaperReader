@@ -20,6 +20,8 @@ current branch. Released sections correspond to Git tags.
   beside the title.
 - Publication sorting (`Newest publication`) uses `publicationYear` alongside full `publishedDate`
   values so year-only entries sort ahead of older publications.
+- Cross-platform extension verification is supported through `tools/verify-extensions.sh` alongside
+  `tools/verify-extensions.ps1`.
 
 ### Fixed
 
@@ -34,6 +36,8 @@ current branch. Released sections correspond to Git tags.
   and restore when `ATOMIC_MOVE` is unsupported, `ExtensionPackageReceiver` during
   `EXTRA_REPLACING` upgrades, `PdfReaderActivity` post-state fragment commits, and external link
   actions via `UriHandler` fail or settle safely without crashing.
+- Navigation shell transitions between root tabs and full-screen routes keep `AppNavHost` mounted
+  instead of recreating the navigation graph when bottom or rail chrome hides.
 
 ### Removed
 

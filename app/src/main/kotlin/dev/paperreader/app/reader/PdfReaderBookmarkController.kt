@@ -1,0 +1,141 @@
+package dev.paperreader.app.reader
+
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.Toolbar
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import dev.paperreader.app.PaperReaderApplication
+import dev.paperreader.app.R
+import dev.paperreader.app.ui.theme.PaperIconKey
+import dev.paperreader.app.ui.theme.PaperIconSet
+import dev.paperreader.logic.domain.ReadingBookmark
+import dev.paperreader.logic.domain.repository.ToggleReadingBookmarkResult
+import java.util.concurrent.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+internal class PdfReaderBookmarkController(
+    private val activity: AppCompatActivity,
+    private val args: PdfReaderArgs,
+    private val icons: PaperIconSet,
+    private val toolbarProvider: () -> Toolbar?,
+    private val documentLoaded: () -> Boolean,
+    private val pageCount: () -> Int,
+    private val latestPosition: () -> ReaderPosition?,
+    private val onJumpToPage: (Int) -> Unit,
+) {
+    private var bookmarkDialog: AlertDialog? = null
+    private var bookmarks: List<ReadingBookmark> = emptyList()
+    private var actionRunning = false
+
+    fun observe() {
+        activity.lifecycleScope.launch {
+            activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                (activity.application as PaperReaderApplication).logic.useCases.observeReadingBookmarks
+                    .subscribe(
+                        workId = args.workId,
+                        manifestationId = args.manifestationId,
+                        documentSha256 = args.documentSha256,
+                    )
+                    .collect { observed ->
+                        bookmarks = observed
+                        updateActions()
+                    }
+            }
+        }
+    }
+
+    fun updateActions() {
+        val toolbar = toolbarProvider() ?: return
+        val currentPage = latestPosition()?.pageIndex
+        val loaded = documentLoaded()
+        val isBookmarked = currentPage != null && isReaderPageBookmarked(bookmarks, currentPage)
+        toolbar.menu.findItem(R.id.action_toggle_bookmark)?.apply {
+            isEnabled = loaded && currentPage != null && !actionRunning
+            title = activity.getString(
+                if (isBookmarked) R.string.reader_remove_bookmark else R.string.reader_add_bookmark,
+            )
+            icon = icons.drawable(
+                activity,
+                if (isBookmarked) PaperIconKey.BOOKMARK_REMOVE else PaperIconKey.BOOKMARK_ADD,
+            )
+        }
+        toolbar.menu.findItem(R.id.action_view_bookmarks)?.isEnabled = loaded
+    }
+
+    fun toggleCurrentPage() {
+        val totalPages = pageCount()
+        val position = latestPosition()?.takeIf { documentLoaded() && it.pageIndex in 0 until totalPages } ?: return
+        if (actionRunning) return
+        actionRunning = true
+        updateActions()
+        val app = activity.application as PaperReaderApplication
+        app.applicationIoScope.launch {
+            val result = try {
+                app.readerWriteMutex.withLock {
+                    app.logic.useCases.toggleReadingBookmark.await(
+                        workId = args.workId,
+                        manifestationId = args.manifestationId,
+                        documentSha256 = args.documentSha256,
+                        pageIndex = position.pageIndex,
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            withContext(Dispatchers.Main.immediate) {
+                if (activity.isDestroyed) return@withContext
+                actionRunning = false
+                updateActions()
+                val message = when (result) {
+                    is ToggleReadingBookmarkResult.Added -> activity.getString(
+                        R.string.reader_bookmark_added,
+                        position.pageIndex + 1,
+                    )
+
+                    ToggleReadingBookmarkResult.Removed -> activity.getString(
+                        R.string.reader_bookmark_removed,
+                        position.pageIndex + 1,
+                    )
+
+                    else -> activity.getString(R.string.reader_bookmark_failed)
+                }
+                Toast.makeText(activity, message, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    fun showList() {
+        if (!documentLoaded() || activity.isFinishing) return
+        bookmarkDialog?.dismiss()
+        val visibleBookmarks = boundedReaderBookmarks(bookmarks, pageCount())
+        val builder = AlertDialog.Builder(activity)
+            .setTitle(R.string.reader_bookmarks_title)
+            .setNegativeButton(R.string.reader_close, null)
+        if (visibleBookmarks.isEmpty()) {
+            builder.setMessage(R.string.reader_bookmarks_empty)
+        } else {
+            builder.setItems(
+                visibleBookmarks.map { activity.getString(R.string.reader_bookmark_page, it.pageIndex + 1) }
+                    .toTypedArray(),
+            ) { dialog, index ->
+                onJumpToPage(visibleBookmarks[index].pageIndex)
+                dialog.dismiss()
+            }
+        }
+        bookmarkDialog = builder.show()
+    }
+
+    fun dismissDialog() {
+        bookmarkDialog?.dismiss()
+        bookmarkDialog = null
+    }
+}

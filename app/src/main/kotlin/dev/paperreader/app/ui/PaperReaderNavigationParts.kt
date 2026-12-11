@@ -1,7 +1,6 @@
 package dev.paperreader.app.ui
 
 import android.net.Uri
-import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -14,6 +13,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -26,9 +26,11 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -36,23 +38,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import dev.paperreader.app.R
 import dev.paperreader.app.extensions.CommunityThemeCatalog
-import dev.paperreader.app.extensions.CommunityThemeExtensionManager
 import dev.paperreader.app.extensions.ExtensionInstallState
 import dev.paperreader.app.importer.IncomingPaperReferencePayload
 import dev.paperreader.app.importer.IncomingPaperReferenceRequest
+import dev.paperreader.app.importer.IncomingPdfRequest
 import dev.paperreader.app.ui.components.paperTopRule
 import dev.paperreader.app.ui.model.LocalPdfImportUiState
+import dev.paperreader.app.ui.model.PaperDateFormat
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
 import dev.paperreader.app.ui.theme.PaperTheme
@@ -107,6 +110,36 @@ internal data class ExtensionInstallBindings(
     val installStates: Map<String, ExtensionInstallState>,
     val onInstallExtension: (VerifiedExtensionRelease) -> Unit,
     val onDismissInstallState: (String) -> Unit,
+)
+
+@Immutable
+internal data class AppShellSettings(
+    val preset: PaperThemePreset,
+    val themeKey: String,
+    val themeMode: PaperThemeMode,
+    val dateFormat: PaperDateFormat,
+    val relativeTimeEnabled: Boolean,
+    val tabletUiMode: TabletUiMode,
+    val showImagesInDescription: Boolean,
+    val themeCatalog: CommunityThemeCatalog,
+)
+
+internal data class NotificationSettingsBindings(
+    val automaticRefreshEnabled: Boolean,
+    val notificationsAvailable: Boolean,
+    val onAutomaticRefreshChange: suspend (Boolean) -> Boolean,
+    val onOpenNotificationSettings: () -> Unit,
+)
+
+internal data class IncomingNavigationRequests(
+    val incomingPdfRequest: IncomingPdfRequest?,
+    val onIncomingPdfConsumed: (Long) -> Unit,
+    val incomingPaperReferenceRequest: IncomingPaperReferenceRequest?,
+    val onIncomingPaperReferenceConsumed: (Long) -> Unit,
+    val openUpdatesRequestId: Long?,
+    val onOpenUpdatesConsumed: (Long) -> Unit,
+    val openExtensionsRequestId: Long?,
+    val onOpenExtensionsConsumed: (Long) -> Unit,
 )
 
 internal fun isMoreRoute(route: String?): Boolean =
@@ -199,6 +232,7 @@ internal fun AdaptiveAppShell(
     destinations: List<AppDestination>,
     currentRoute: String?,
     tabletUiMode: TabletUiMode = TabletUiMode.AUTOMATIC,
+    showPrimaryNavigation: Boolean = true,
     onNavigate: (AppDestination) -> Unit,
     content: @Composable (Modifier) -> Unit,
 ) {
@@ -207,24 +241,31 @@ internal fun AdaptiveAppShell(
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
                 containerColor = PaperTheme.tokens.canvas,
+                contentWindowInsets = if (showPrimaryNavigation) {
+                    ScaffoldDefaults.contentWindowInsets
+                } else {
+                    WindowInsets(0, 0, 0, 0)
+                },
                 bottomBar = {
-                    NavigationBar(
-                        modifier = Modifier
-                            .testTag(PRIMARY_NAVIGATION_TEST_TAG)
-                            .paperTopRule(),
-                        containerColor = PaperTheme.tokens.surface,
-                        contentColor = PaperTheme.tokens.ink,
-                        tonalElevation = 0.dp,
-                    ) {
-                        destinations.forEach { destination ->
-                            PaperDestinationItem(
-                                modifier = Modifier.weight(1f),
-                                selected = isDestinationSelected(destination, currentRoute),
-                                onClick = { onNavigate(destination) },
-                                icon = destination.icon,
-                                label = stringResource(destination.labelRes),
-                                testKey = destination.route,
-                            )
+                    if (showPrimaryNavigation) {
+                        NavigationBar(
+                            modifier = Modifier
+                                .testTag(PRIMARY_NAVIGATION_TEST_TAG)
+                                .paperTopRule(),
+                            containerColor = PaperTheme.tokens.surface,
+                            contentColor = PaperTheme.tokens.ink,
+                            tonalElevation = 0.dp,
+                        ) {
+                            destinations.forEach { destination ->
+                                PaperDestinationItem(
+                                    modifier = Modifier.weight(1f),
+                                    selected = isDestinationSelected(destination, currentRoute),
+                                    onClick = { onNavigate(destination) },
+                                    icon = destination.icon,
+                                    label = stringResource(destination.labelRes),
+                                    testKey = destination.route,
+                                )
+                            }
                         }
                     }
                 },
@@ -232,23 +273,25 @@ internal fun AdaptiveAppShell(
         } else {
             val compactRail = maxHeight < 480.dp
             Row(modifier = Modifier.fillMaxSize()) {
-                NavigationRail(
-                    modifier = Modifier.testTag(PRIMARY_NAVIGATION_TEST_TAG),
-                    containerColor = PaperTheme.tokens.surface,
-                    contentColor = PaperTheme.tokens.ink,
-                    windowInsets = NavigationRailDefaults.windowInsets,
-                ) {
-                    destinations.forEach { destination ->
-                        PaperDestinationItem(
-                            modifier = Modifier.padding(vertical = if (compactRail) 2.dp else 4.dp).width(80.dp),
-                            selected = isDestinationSelected(destination, currentRoute),
-                            onClick = { onNavigate(destination) },
-                            icon = destination.icon,
-                            label = stringResource(destination.labelRes),
-                            testKey = destination.route,
-                            itemHeight = if (compactRail) 56.dp else 72.dp,
-                            visualPadding = PaddingValues(if (compactRail) 2.dp else 4.dp),
-                        )
+                if (showPrimaryNavigation) {
+                    NavigationRail(
+                        modifier = Modifier.testTag(PRIMARY_NAVIGATION_TEST_TAG),
+                        containerColor = PaperTheme.tokens.surface,
+                        contentColor = PaperTheme.tokens.ink,
+                        windowInsets = NavigationRailDefaults.windowInsets,
+                    ) {
+                        destinations.forEach { destination ->
+                            PaperDestinationItem(
+                                modifier = Modifier.padding(vertical = if (compactRail) 2.dp else 4.dp).width(80.dp),
+                                selected = isDestinationSelected(destination, currentRoute),
+                                onClick = { onNavigate(destination) },
+                                icon = destination.icon,
+                                label = stringResource(destination.labelRes),
+                                testKey = destination.route,
+                                itemHeight = if (compactRail) 56.dp else 72.dp,
+                                visualPadding = PaddingValues(if (compactRail) 2.dp else 4.dp),
+                            )
+                        }
                     }
                 }
                 content(Modifier.weight(1f).fillMaxSize())

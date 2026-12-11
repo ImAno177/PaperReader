@@ -23,14 +23,14 @@ import dev.paperreader.logic.local.LocalPdfSessionStore
 import dev.paperreader.logic.local.LocalPdfSourceException
 import dev.paperreader.logic.local.LocalPdfSourceResolver
 import dev.paperreader.logic.local.sha256
+import dev.paperreader.logic.storage.moveAtomically
+import dev.paperreader.logic.storage.toLowerHex
 import java.io.FileOutputStream
 import java.io.IOException
-import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.Paths
-import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.time.Clock
 import java.util.concurrent.CancellationException
@@ -354,7 +354,7 @@ internal class RoomLocalPdfImportRepository(
                     fileOutput.fd.sync()
                 }
             }
-            if (total != expectedByteLength || digest.digest().toHexString() != expectedSha256) {
+            if (total != expectedByteLength || digest.digest().toLowerHex() != expectedSha256) {
                 throw IOException("Staged PDF identity changed")
             }
             temporary
@@ -417,20 +417,5 @@ internal fun normalizeLocalPdfTitle(value: String): String? {
     val normalized = value.replace(Regex("\\s+"), " ").trim()
     return normalized.takeIf { it.isNotEmpty() && it.length <= MAX_LOCAL_PDF_TITLE_LENGTH }
 }
-
-private fun moveAtomically(source: Path, destination: Path) {
-    try {
-        Files.move(
-            source,
-            destination,
-            StandardCopyOption.ATOMIC_MOVE,
-            StandardCopyOption.REPLACE_EXISTING,
-        )
-    } catch (_: AtomicMoveNotSupportedException) {
-        Files.move(source, destination, StandardCopyOption.REPLACE_EXISTING)
-    }
-}
-
-private fun ByteArray.toHexString(): String = joinToString("") { "%02x".format(it) }
 
 private const val MAX_DISPLAY_NAME_LENGTH = 240

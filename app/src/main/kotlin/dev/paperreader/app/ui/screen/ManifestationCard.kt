@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,10 +26,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.paperreader.app.reader.PdfReaderActivity
-import dev.paperreader.app.reader.ReadablePaperActivity
-import dev.paperreader.app.ui.theme.PaperThemeMode
-import dev.paperreader.app.ui.theme.PaperThemePreset
 import dev.paperreader.app.R
 import dev.paperreader.app.ui.components.PaperPrimaryButton
 import dev.paperreader.app.ui.components.PaperSecondaryButton
@@ -41,23 +35,22 @@ import dev.paperreader.app.ui.components.StatusBadge
 import dev.paperreader.app.ui.components.openUriSafely
 import dev.paperreader.app.ui.model.ManifestationUi
 import dev.paperreader.app.ui.model.displayProviderName
+import dev.paperreader.app.ui.model.formatFileSize
 import dev.paperreader.app.ui.model.safeWebUrlOrNull
 import dev.paperreader.app.ui.model.toEnglishDisplayDate
-import dev.paperreader.app.ui.theme.PaperTheme
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
-import dev.paperreader.logic.domain.ManifestationType
-import dev.paperreader.logic.domain.ManifestationId
+import dev.paperreader.app.ui.theme.PaperTheme
+import dev.paperreader.app.ui.theme.PaperThemeMode
+import dev.paperreader.app.ui.theme.PaperThemePreset
 import dev.paperreader.logic.domain.LOCAL_PDF_SOURCE_ID
-import dev.paperreader.logic.domain.WorkId
-import dev.paperreader.logic.reader.ReadablePaperResult
-import dev.paperreader.logic.reader.ReadablePaperDocument
 import dev.paperreader.logic.reader.ReadablePaperCacheReadiness
+import dev.paperreader.logic.reader.ReadablePaperDocument
+import dev.paperreader.logic.reader.ReadablePaperResult
 import dev.paperreader.logic.task.DeleteDownloadResult
 import dev.paperreader.logic.task.DownloadedPaper
 import dev.paperreader.logic.task.PaperTask
 import dev.paperreader.logic.task.TaskState
-import java.util.Locale
 import java.util.concurrent.CancellationException
 import kotlinx.coroutines.launch
 
@@ -435,140 +428,35 @@ internal fun ManifestationCard(
         }
     }
     if (showDeleteDialog) {
-        AlertDialog(
-            onDismissRequest = { if (!deleting) showDeleteDialog = false },
-            title = { Text(stringResource(R.string.delete_local_copy_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        if (isImportedLocalPdf) R.string.delete_imported_local_copy_body
-                        else R.string.delete_local_copy_body,
-                    ),
-                )
-            },
-            dismissButton = {
-                PaperTextButton(onClick = { showDeleteDialog = false }, enabled = !deleting) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-            confirmButton = {
-                PaperTextButton(
-                    enabled = !deleting,
-                    onClick = {
-                        scope.launch {
-                            deleting = true
-                            actionErrorRes = null
-                            try {
-                                when (onDeleteDownload()) {
-                                    DeleteDownloadResult.Deleted,
-                                    DeleteDownloadResult.NotFound,
-                                    -> showDeleteDialog = false
+        ManifestationDeleteDialog(
+            isImportedLocalPdf = isImportedLocalPdf,
+            deleting = deleting,
+            onDismiss = { showDeleteDialog = false },
+            onConfirmDelete = {
+                scope.launch {
+                    deleting = true
+                    actionErrorRes = null
+                    try {
+                        when (onDeleteDownload()) {
+                            DeleteDownloadResult.Deleted,
+                            DeleteDownloadResult.NotFound,
+                            -> showDeleteDialog = false
 
-                                    DeleteDownloadResult.ActiveTask -> {
-                                        actionErrorRes = R.string.delete_download_active
-                                        showDeleteDialog = false
-                                    }
-                                }
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (_: Exception) {
-                                actionErrorRes = R.string.delete_local_copy_failed
+                            DeleteDownloadResult.ActiveTask -> {
+                                actionErrorRes = R.string.delete_download_active
                                 showDeleteDialog = false
-                            } finally {
-                                deleting = false
                             }
                         }
-                    },
-                ) {
-                    if (deleting) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            color = PaperTheme.tokens.ink,
-                            strokeWidth = 2.dp,
-                        )
-                        Spacer(Modifier.size(8.dp))
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        actionErrorRes = R.string.delete_local_copy_failed
+                        showDeleteDialog = false
+                    } finally {
+                        deleting = false
                     }
-                    Text(stringResource(R.string.delete))
                 }
             },
         )
     }
 }
-
-private fun openDownloadedPdf(
-    context: android.content.Context,
-    downloadedPaper: DownloadedPaper,
-    workId: String,
-    paperTitle: String,
-    themePreset: PaperThemePreset,
-    themeKey: String,
-    themeMode: PaperThemeMode,
-) {
-    context.startActivity(
-        PdfReaderActivity.createIntent(
-            context = context,
-            downloadedPaper = downloadedPaper,
-            workId = WorkId(workId),
-            title = paperTitle,
-            themePreset = themePreset,
-            themeKey = themeKey,
-            themeMode = themeMode,
-        ),
-    )
-}
-
-private fun openReadablePaper(
-    context: android.content.Context,
-    workId: String,
-    manifestationId: String,
-    paperTitle: String,
-    themePreset: PaperThemePreset,
-    themeKey: String,
-    themeMode: PaperThemeMode,
-    showImagesInDescription: Boolean,
-) {
-    context.startActivity(
-        ReadablePaperActivity.createIntent(
-            context = context,
-            workId = WorkId(workId),
-            manifestationId = ManifestationId(manifestationId),
-            title = paperTitle,
-            themePreset = themePreset,
-            themeKey = themeKey,
-            themeMode = themeMode,
-            showImagesInDescription = showImagesInDescription,
-        ),
-    )
-}
-
-private fun formatFileSize(byteLength: Long): String = when {
-    byteLength >= 1024L * 1024L -> String.format(Locale.ENGLISH, "%.1f MB", byteLength / (1024.0 * 1024.0))
-    byteLength >= 1024L -> String.format(Locale.ENGLISH, "%.1f KB", byteLength / 1024.0)
-    else -> "$byteLength B"
-}
-
-@Composable
-internal fun downloadFailureMessage(failureCode: String?): String = when {
-    failureCode == "PDF_TOO_LARGE" -> stringResource(R.string.download_failed_too_large)
-    failureCode == "INVALID_PDF" -> stringResource(R.string.download_failed_invalid_pdf)
-    failureCode == "PDF_UNAVAILABLE" -> stringResource(R.string.download_failed_unavailable)
-    failureCode == "HTTP_401" -> stringResource(R.string.download_failed_auth_required)
-    failureCode == "HTTP_403" -> stringResource(R.string.download_failed_forbidden)
-    failureCode in setOf("HTTP_404", "HTTP_410") -> stringResource(R.string.download_failed_missing)
-    failureCode?.endsWith("_RETRY_EXHAUSTED") == true -> stringResource(R.string.download_failed_retry_exhausted)
-    failureCode?.startsWith("HTTP_") == true -> stringResource(
-        R.string.download_failed_http,
-        failureCode.removePrefix("HTTP_"),
-    )
-    else -> stringResource(R.string.download_failed_generic)
-}
-
-@Composable
-private fun manifestationTypeLabel(type: ManifestationType): String = stringResource(
-    when (type) {
-        ManifestationType.PREPRINT -> R.string.manifestation_preprint
-        ManifestationType.ACCEPTED_MANUSCRIPT -> R.string.manifestation_accepted
-        ManifestationType.VERSION_OF_RECORD -> R.string.manifestation_record
-        ManifestationType.OTHER -> R.string.manifestation_other
-    },
-)

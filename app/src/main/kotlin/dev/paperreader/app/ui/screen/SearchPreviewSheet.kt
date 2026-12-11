@@ -36,7 +36,6 @@ import dev.paperreader.app.ui.model.safeWebUrlOrNull
 import dev.paperreader.app.ui.model.toEnglishDisplayDateTime
 import dev.paperreader.app.ui.theme.PaperTheme
 import dev.paperreader.logic.domain.IdentifierType
-import dev.paperreader.logic.domain.ManifestationType
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -225,12 +224,3 @@ private fun SearchManifestationPreview(
     }
 }
 
-@Composable
-private fun manifestationTypeLabel(type: ManifestationType): String = stringResource(
-    when (type) {
-        ManifestationType.PREPRINT -> R.string.manifestation_preprint
-        ManifestationType.ACCEPTED_MANUSCRIPT -> R.string.manifestation_accepted
-        ManifestationType.VERSION_OF_RECORD -> R.string.manifestation_record
-        ManifestationType.OTHER -> R.string.manifestation_other
-    },
-)

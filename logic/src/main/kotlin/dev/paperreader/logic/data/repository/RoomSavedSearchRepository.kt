@@ -28,6 +28,7 @@ import java.security.MessageDigest
 import java.time.Clock
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 internal class RoomSavedSearchRepository(
@@ -37,9 +38,9 @@ internal class RoomSavedSearchRepository(
     private val dao = database.savedSearchDao()
     private val libraryDao = database.libraryDao()
 
-    override val feeds: Flow<List<SavedSearchFeed>> = dao.observeFeeds().map { rows ->
-        rows.map(SavedSearchAggregate::toDomain)
-    }
+    override val feeds: Flow<List<SavedSearchFeed>> = dao.observeFeeds()
+        .map { rows -> rows.map(SavedSearchAggregate::toDomain) }
+        .distinctUntilChanged()
 
     override suspend fun get(id: SavedSearchId): SavedSearchFeed? = dao.getFeed(id.value)?.toDomain()
 

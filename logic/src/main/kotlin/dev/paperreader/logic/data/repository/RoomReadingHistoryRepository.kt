@@ -8,14 +8,15 @@ import dev.paperreader.logic.domain.history.ReadingHistoryRepository
 import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 internal class RoomReadingHistoryRepository(database: LibraryDatabase) : ReadingHistoryRepository {
     private val dao = database.readingHistoryDao()
 
-    override val history: Flow<List<ReadingHistoryEntry>> = dao.observeHistory().map { rows ->
-        rows.map(ReadingHistoryRow::toDomain)
-    }
+    override val history: Flow<List<ReadingHistoryEntry>> = dao.observeHistory()
+        .map { rows -> rows.map(ReadingHistoryRow::toDomain) }
+        .distinctUntilChanged()
 
     override suspend fun record(workId: WorkId, readAt: Instant, duration: Duration) {
         require(!duration.isNegative) { "Reading duration cannot be negative" }

@@ -1,9 +1,11 @@
 package dev.paperreader.app.ui
 
+import androidx.compose.runtime.Immutable
 import dev.paperreader.app.settings.PaperReaderPreferences
 import dev.paperreader.app.ui.model.PaperUi
 import dev.paperreader.app.ui.model.SearchPaperUi
-import dev.paperreader.app.ui.model.persistedSavedWorkIds
+import dev.paperreader.app.ui.model.buildLibraryExactKeyIndex
+import dev.paperreader.app.ui.model.persistedSavedWorkIdsFromIndex
 import dev.paperreader.app.ui.model.toSearchPaperUi
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.logic.PaperReaderLogic
@@ -30,6 +32,7 @@ enum class ProviderFailureKind {
     INVALID_RESPONSE,
 }
 
+@Immutable
 data class ProviderSearchFailure(
     val providerId: String,
     val providerName: String,
@@ -43,6 +46,7 @@ enum class ProviderSearchStatus {
     FAILED,
 }
 
+@Immutable
 data class ProviderSearchUiState(
     val providerId: String,
     val providerName: String,
@@ -51,6 +55,7 @@ data class ProviderSearchUiState(
     val failure: ProviderSearchFailure? = null,
 )
 
+@Immutable
 data class SearchUiState(
     val submittedQuery: String? = null,
     val running: Boolean = false,
@@ -76,18 +81,22 @@ internal class PaperReaderSearchController(
     val search: StateFlow<SearchUiState> = mutableSearch
     private var searchJob: Job? = null
     private var searchGeneration = 0L
-    private var savedLibrary = emptyList<PaperUi>()
+    private var libraryExactKeyIndex: Map<String, String> = emptyMap()
     private val newlySavedWorkIds = linkedMapOf<String, String>()
 
     init {
         scope.launch {
             library.collect { state ->
                 if (state !is LoadState.Ready) return@collect
-                savedLibrary = state.value
-                val liveWorkIds = savedLibrary.mapTo(hashSetOf(), PaperUi::id)
+                val papers = state.value
+                val liveWorkIds = papers.mapTo(hashSetOf(), PaperUi::id)
                 newlySavedWorkIds.entries.removeAll { (_, workId) -> workId !in liveWorkIds }
+                val index = withContext(Dispatchers.Default) { buildLibraryExactKeyIndex(papers) }
+                libraryExactKeyIndex = index
                 val current = mutableSearch.value
-                mutableSearch.value = current.copy(savedWorkIds = savedWorkIdsFor(current.results))
+                if (current.results.isNotEmpty()) {
+                    mutableSearch.value = current.copy(savedWorkIds = savedWorkIdsFor(current.results))
+                }
             }
         }
         scope.launch {
@@ -228,9 +237,11 @@ internal class PaperReaderSearchController(
     }
 
     private fun savedWorkIdsFor(results: List<SearchPaperUi>): Map<String, String> {
+        if (results.isEmpty()) return emptyMap()
+        val persisted = persistedSavedWorkIdsFromIndex(results, libraryExactKeyIndex)
+        if (newlySavedWorkIds.isEmpty()) return persisted
         val resultKeys = results.mapTo(hashSetOf(), SearchPaperUi::key)
-        return persistedSavedWorkIds(results, savedLibrary) +
-            newlySavedWorkIds.filterKeys(resultKeys::contains)
+        return persisted + newlySavedWorkIds.filterKeys(resultKeys::contains)
     }
 }
 

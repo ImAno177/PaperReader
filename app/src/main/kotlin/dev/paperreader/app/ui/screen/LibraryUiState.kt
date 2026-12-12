@@ -1,5 +1,6 @@
 package dev.paperreader.app.ui.screen
 
+import androidx.compose.runtime.Immutable
 import dev.paperreader.app.ui.model.LibraryLayout
 import dev.paperreader.app.ui.model.LibrarySortOrder
 import dev.paperreader.app.ui.model.LibraryStatusFilter
@@ -7,6 +8,7 @@ import dev.paperreader.app.ui.model.PaperCollectionUi
 import dev.paperreader.app.ui.model.PaperUi
 import dev.paperreader.app.ui.state.LoadState
 
+@Immutable
 data class LibraryUiState(
     val papers: LoadState<List<PaperUi>> = LoadState.Loading,
     val collections: LoadState<List<PaperCollectionUi>> = LoadState.Loading,

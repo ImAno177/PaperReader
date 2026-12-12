@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.compose.runtime.Immutable
 import dev.paperreader.app.R
 import dev.paperreader.app.ui.theme.CommunityPaperTheme
 import dev.paperreader.extensions.api.PaperExtensionContract
@@ -53,11 +54,13 @@ data class TrustedThemeExtension(
     )
 }
 
+@Immutable
 data class ThemeExtensionIssue(
     val packageName: String,
     val message: String,
 )
 
+@Immutable
 data class CommunityThemeCatalog(
     val loading: Boolean = true,
     val themes: List<CommunityPaperTheme> = emptyList(),

@@ -22,6 +22,12 @@ current branch. Released sections correspond to Git tags.
   values so year-only entries sort ahead of older publications.
 - Cross-platform extension verification is supported through `tools/verify-extensions.sh` alongside
   `tools/verify-extensions.ps1`.
+- App startup moves channel creation, scheduler registration, and readable artifact reconciliation
+  off the main thread, shares one hardened HTTP client with extension stores, deduplicates Room and
+  preference flows with per-work task queries and lifecycle-aware `WhileSubscribed` ViewModels,
+  applies Compose stability rules with draw-phase `graphicsLayer` press feedback, caches PDF
+  toolbar/page indicator state during scroll, and updates readable spacing and margin via CSS
+  custom properties without reloading HTML.
 
 ### Fixed
 

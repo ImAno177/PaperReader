@@ -1,5 +1,6 @@
 package dev.paperreader.app.ui.model
 
+import androidx.compose.runtime.Immutable
 import dev.paperreader.logic.domain.IdentifierType
 import dev.paperreader.logic.domain.PaperCollection
 import dev.paperreader.logic.domain.LibraryPaper
@@ -15,6 +16,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.net.URI
 
+@Immutable
 data class ManifestationUi(
     val id: String,
     val type: ManifestationType,
@@ -27,12 +29,14 @@ data class ManifestationUi(
     val localCopy: LocalCopyUi?,
 )
 
+@Immutable
 data class LocalCopyUi(
     val sha256: String,
     val byteLength: Long,
     val updatedAt: Instant,
 )
 
+@Immutable
 data class PaperUi(
     val id: String,
     val title: String,
@@ -53,11 +57,13 @@ data class PaperUi(
     val publicationYear: Int? = null,
 )
 
+@Immutable
 data class PaperCollectionUi(
     val id: Long,
     val name: String,
 )
 
+@Immutable
 data class SearchPaperUi(
     val key: String,
     val title: String,
@@ -75,6 +81,7 @@ data class SearchPaperUi(
     val publicationYear: Int? = null,
 )
 
+@Immutable
 data class SearchManifestationUi(
     val source: String,
     val sourceDisplayName: String,
@@ -86,12 +93,14 @@ data class SearchManifestationUi(
     val license: String?,
 )
 
+@Immutable
 data class SearchCitationMetricsUi(
     val count: Int,
     val sourceDisplayName: String,
     val observedAt: Instant,
 )
 
+@Immutable
 data class ReadingHistoryUi(
     val workId: String,
     val title: String,
@@ -222,15 +231,20 @@ fun SearchResultCluster.toSearchPaperUi(providerNames: Map<String, String> = emp
     )
 }
 
-internal fun persistedSavedWorkIds(
-    results: List<SearchPaperUi>,
-    library: List<PaperUi>,
-): Map<String, String> {
-    val workIdByExactKey = buildMap {
+internal fun buildLibraryExactKeyIndex(library: List<PaperUi>): Map<String, String> {
+    if (library.isEmpty()) return emptyMap()
+    return buildMap {
         library.sortedBy(PaperUi::id).forEach { paper ->
             paper.identifiers.nonProviderExactKeys().forEach { key -> putIfAbsent(key, paper.id) }
         }
     }
+}
+
+internal fun persistedSavedWorkIdsFromIndex(
+    results: List<SearchPaperUi>,
+    workIdByExactKey: Map<String, String>,
+): Map<String, String> {
+    if (results.isEmpty() || workIdByExactKey.isEmpty()) return emptyMap()
     return buildMap {
         results.forEach { result ->
             result.identifiers.nonProviderExactKeys()
@@ -238,6 +252,14 @@ internal fun persistedSavedWorkIds(
                 ?.let { workId -> put(result.key, workId) }
         }
     }
+}
+
+internal fun persistedSavedWorkIds(
+    results: List<SearchPaperUi>,
+    library: List<PaperUi>,
+): Map<String, String> {
+    if (results.isEmpty() || library.isEmpty()) return emptyMap()
+    return persistedSavedWorkIdsFromIndex(results, buildLibraryExactKeyIndex(library))
 }
 
 private fun Iterable<PaperIdentifier>.nonProviderExactKeys(): List<String> = IdentityResolver

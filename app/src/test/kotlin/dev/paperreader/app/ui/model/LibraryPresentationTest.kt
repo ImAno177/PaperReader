@@ -3,11 +3,14 @@ package dev.paperreader.app.ui.model
 import dev.paperreader.logic.domain.IdentifierType
 import dev.paperreader.logic.domain.PaperIdentifier
 import dev.paperreader.logic.domain.ReadingStatus
+import dev.paperreader.logic.provider.RemotePaper
+import dev.paperreader.logic.usecase.SearchResultCluster
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LibraryPresentationTest {
@@ -209,6 +212,61 @@ class LibraryPresentationTest {
             listOf("exact-2026", "year-2026", "exact-2025", "year-2024", "undated"),
             sorted.map(PaperUi::id),
         )
+    }
+
+    @Test
+    fun `query matching handles title, fields, cross-author whitespace queries, and misses`() {
+        val attention = paper(
+            id = "attention",
+            title = "Attention Is All You Need",
+            authors = listOf("Ashish Vaswani", "Noam Shazeer"),
+            subjects = listOf("Machine Learning", "Natural Language Processing"),
+            identifier = PaperIdentifier(IdentifierType.ARXIV, "1706.03762"),
+        )
+        val other = paper(
+            id = "other",
+            title = "Deep Residual Learning",
+            authors = listOf("Kaiming He"),
+            subjects = listOf("Computer Vision"),
+            identifier = PaperIdentifier(IdentifierType.DOI, "10.1109/cvpr.2016.90"),
+        )
+        val library = listOf(attention, other)
+
+        fun queryIds(q: String): List<String> = library.filterAndSortLibrary(
+            query = q,
+            statusFilter = LibraryStatusFilter.ALL,
+            sortOrder = LibrarySortOrder.TITLE,
+        ).map(PaperUi::id)
+
+        assertEquals(listOf("attention"), queryIds("attention"))
+        assertEquals(listOf("attention"), queryIds("shazeer"))
+        assertEquals(listOf("attention"), queryIds("Vaswani Noam"))
+        assertEquals(listOf("attention"), queryIds("Language"))
+        assertEquals(listOf("other"), queryIds("cvpr.2016"))
+        assertEquals(emptyList<String>(), queryIds("unmatched-query"))
+    }
+
+    @Test
+    fun `exact key index handles empty fast paths and matches persistedSavedWorkIds`() {
+        val arxivId = PaperIdentifier(IdentifierType.ARXIV, "2401.12345")
+        val savedPaper = paper(id = "work-1", title = "Indexed Paper", identifier = arxivId)
+        val matchingResult = SearchResultCluster(
+            listOf(RemotePaper("arxiv", "2401.12345v2", "Indexed Paper", identifiers = setOf(arxivId))),
+        ).toSearchPaperUi()
+        val unsavedResult = SearchResultCluster(
+            listOf(RemotePaper("arxiv", "9999.00001", "Other Paper")),
+        ).toSearchPaperUi()
+        val library = listOf(savedPaper)
+        val results = listOf(matchingResult, unsavedResult)
+
+        assertEquals(emptyMap<String, String>(), persistedSavedWorkIds(emptyList(), library))
+        assertEquals(emptyMap<String, String>(), persistedSavedWorkIds(results, emptyList()))
+        assertEquals(emptyMap<String, String>(), persistedSavedWorkIdsFromIndex(emptyList(), emptyMap()))
+
+        val index = buildLibraryExactKeyIndex(library)
+        val fromIndex = persistedSavedWorkIdsFromIndex(results, index)
+        assertEquals(persistedSavedWorkIds(results, library), fromIndex)
+        assertTrue(fromIndex[matchingResult.key] == "work-1")
     }
 
     private fun paper(

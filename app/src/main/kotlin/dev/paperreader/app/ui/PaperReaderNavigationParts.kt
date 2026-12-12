@@ -106,6 +106,7 @@ enum class TabletUiMode(
     }
 }
 
+@Immutable
 internal data class ExtensionInstallBindings(
     val installStates: Map<String, ExtensionInstallState>,
     val onInstallExtension: (VerifiedExtensionRelease) -> Unit,
@@ -124,6 +125,7 @@ internal data class AppShellSettings(
     val themeCatalog: CommunityThemeCatalog,
 )
 
+@Immutable
 internal data class NotificationSettingsBindings(
     val automaticRefreshEnabled: Boolean,
     val notificationsAvailable: Boolean,
@@ -131,6 +133,7 @@ internal data class NotificationSettingsBindings(
     val onOpenNotificationSettings: () -> Unit,
 )
 
+@Immutable
 internal data class IncomingNavigationRequests(
     val incomingPdfRequest: IncomingPdfRequest?,
     val onIncomingPdfConsumed: (Long) -> Unit,

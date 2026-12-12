@@ -31,6 +31,7 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
     private var touchDownY = 0f
     private var lastTouchY = 0f
     private var userScrollGestureStarted = false
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
 
     override fun onScrollChanged(left: Int, top: Int, oldLeft: Int, oldTop: Int) {
         super.onScrollChanged(left, top, oldLeft, oldTop)
@@ -48,7 +49,6 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
             MotionEvent.ACTION_MOVE -> {
                 val deltaFromDownY = event.y - touchDownY
                 val deltaFromDownX = event.x - touchDownX
-                val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
                 if (
                     !userScrollGestureStarted &&
                     abs(deltaFromDownY) > touchSlop &&
@@ -65,7 +65,6 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
                 }
             }
             MotionEvent.ACTION_UP -> {
-                val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
                 if (
                     !userScrollGestureStarted &&
                     abs(event.x - touchDownX) <= touchSlop &&
@@ -104,6 +103,12 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
 
     fun scrollToDocumentAnchor(anchor: String, onResult: (Boolean) -> Unit) {
         runAppOwnedCommand(readableSectionNavigationScript(anchor)) { result ->
+            onResult(result == "true")
+        }
+    }
+
+    internal fun applyLayout(layout: ReadablePaperLayout, onResult: (Boolean) -> Unit) {
+        runAppOwnedCommand(readableLayoutUpdateScript(layout)) { result ->
             onResult(result == "true")
         }
     }

@@ -22,7 +22,8 @@ class SavedSearchRefreshScheduler(
     context: Context,
     private val preferences: PaperReaderPreferences,
 ) {
-    private val workManager = WorkManager.getInstance(context.applicationContext)
+    private val applicationContext = context.applicationContext
+    private val workManager by lazy { WorkManager.getInstance(applicationContext) }
     private val mutationMutex = Mutex()
 
     suspend fun setEnabled(enabled: Boolean): Boolean = mutationMutex.withLock {

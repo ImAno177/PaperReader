@@ -1,5 +1,6 @@
 package dev.paperreader.app.ui.screen
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.paperreader.app.settings.PaperReaderPreferences
@@ -7,12 +8,13 @@ import dev.paperreader.app.ui.TabletUiMode
 import dev.paperreader.app.ui.model.LibraryLayout
 import dev.paperreader.app.ui.model.PaperDateFormat
 import dev.paperreader.app.ui.theme.PaperThemeMode
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+@Immutable
 data class AppearanceUiState(
     val themeKey: String = "neobrutalism",
     val themeMode: PaperThemeMode = PaperThemeMode.SYSTEM,
@@ -33,21 +35,47 @@ sealed interface AppearanceAction {
     data class SetShowImagesInDescription(val value: Boolean) : AppearanceAction
 }
 
+private data class AppearanceDisplaySnapshot(
+    val themeKey: String,
+    val themeMode: PaperThemeMode,
+    val libraryLayout: LibraryLayout,
+    val dateFormat: PaperDateFormat,
+)
+
 class AppearanceViewModel(
     private val preferences: PaperReaderPreferences,
 ) : ViewModel() {
-    private val mutableUiState = MutableStateFlow(AppearanceUiState())
-    val uiState: StateFlow<AppearanceUiState> = mutableUiState.asStateFlow()
-
-    init {
-        collect(preferences.themeKey) { copy(themeKey = it) }
-        collect(preferences.themeMode) { copy(themeMode = it) }
-        collect(preferences.libraryLayout) { copy(libraryLayout = it) }
-        collect(preferences.dateFormat) { copy(dateFormat = it) }
-        collect(preferences.relativeTime) { copy(relativeTimeEnabled = it) }
-        collect(preferences.tabletUiMode) { copy(tabletUiMode = it) }
-        collect(preferences.showImagesInDescription) { copy(showImagesInDescription = it) }
-    }
+    val uiState: StateFlow<AppearanceUiState> = combine(
+        combine(
+            preferences.themeKey,
+            preferences.themeMode,
+            preferences.libraryLayout,
+            preferences.dateFormat,
+        ) { themeKey, themeMode, libraryLayout, dateFormat ->
+            AppearanceDisplaySnapshot(themeKey, themeMode, libraryLayout, dateFormat)
+        },
+        combine(
+            preferences.relativeTime,
+            preferences.tabletUiMode,
+            preferences.showImagesInDescription,
+        ) { relativeTimeEnabled, tabletUiMode, showImagesInDescription ->
+            Triple(relativeTimeEnabled, tabletUiMode, showImagesInDescription)
+        },
+    ) { display, (relativeTimeEnabled, tabletUiMode, showImagesInDescription) ->
+        AppearanceUiState(
+            themeKey = display.themeKey,
+            themeMode = display.themeMode,
+            libraryLayout = display.libraryLayout,
+            dateFormat = display.dateFormat,
+            relativeTimeEnabled = relativeTimeEnabled,
+            tabletUiMode = tabletUiMode,
+            showImagesInDescription = showImagesInDescription,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000),
+        initialValue = AppearanceUiState(),
+    )
 
     fun onAction(action: AppearanceAction) {
         when (action) {
@@ -58,17 +86,6 @@ class AppearanceViewModel(
             is AppearanceAction.SetRelativeTime -> set { preferences.setRelativeTime(action.value) }
             is AppearanceAction.SetTabletUiMode -> set { preferences.setTabletUiMode(action.value) }
             is AppearanceAction.SetShowImagesInDescription -> set { preferences.setShowImagesInDescription(action.value) }
-        }
-    }
-
-    private fun <T> collect(
-        flow: kotlinx.coroutines.flow.Flow<T>,
-        update: AppearanceUiState.(T) -> AppearanceUiState,
-    ) {
-        viewModelScope.launch {
-            flow.collectLatest { value ->
-                mutableUiState.value = mutableUiState.value.update(value)
-            }
         }
     }
 

@@ -156,3 +156,14 @@ internal fun List<Annotation>.hasSameRenderedAnchors(other: List<Annotation>): B
             first.endOffset == second.endOffset &&
             first.note.isNullOrBlank() == second.note.isNullOrBlank()
     }
+
+internal fun readableLayoutUpdateScript(layout: ReadablePaperLayout): String = """
+    (() => {
+      const root = document.documentElement;
+      if (!root) return false;
+      root.style.setProperty('--reader-line-height', '${layout.spacing.lineHeightCss}');
+      root.style.setProperty('--reader-paragraph-margin', '${layout.spacing.paragraphMarginCss}');
+      root.style.setProperty('--reader-side-margin', '${layout.sideMargin.cssPixels}px');
+      return true;
+    })()
+""".trimIndent()

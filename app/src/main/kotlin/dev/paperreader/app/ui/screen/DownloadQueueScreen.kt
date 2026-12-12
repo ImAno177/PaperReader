@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -17,22 +19,26 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.paperreader.app.R
-import dev.paperreader.app.ui.state.DownloadActionUiState
-import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.components.PaperAppBarTitle
 import dev.paperreader.app.ui.components.PaperLabel
 import dev.paperreader.app.ui.components.PaperSectionHeader
 import dev.paperreader.app.ui.components.PaperStatePanel
 import dev.paperreader.app.ui.components.PaperSurface
 import dev.paperreader.app.ui.model.PaperUi
+import dev.paperreader.app.ui.state.DownloadActionUiState
+import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
 import dev.paperreader.app.ui.theme.PaperTheme
@@ -52,13 +58,28 @@ fun DownloadQueueScreen(
     onRemove: (String) -> Unit = {},
     onBack: () -> Unit,
 ) {
-    val paperTitles = (library as? LoadState.Ready)
-        ?.value
-        ?.associate { it.id to it.title }
-        .orEmpty()
+    val paperTitles = remember(library) {
+        (library as? LoadState.Ready)
+            ?.value
+            ?.associate { it.id to it.title }
+            .orEmpty()
+    }
+    val partitionedQueue = remember(tasks) {
+        val ready = (tasks as? LoadState.Ready)?.value ?: return@remember null
+        val queue = ready.sortedWith(downloadQueueComparator)
+        QueuePartitions(
+            all = queue,
+            active = queue.filter { it.state == TaskState.QUEUED || it.state == TaskState.RUNNING },
+            attention = queue.filter { it.state == TaskState.FAILED || it.state == TaskState.CANCELLED },
+            completed = queue.filter { it.state == TaskState.SUCCEEDED },
+        )
+    }
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
+                modifier = Modifier.paperScrolledHeaderRule(scrollBehavior),
                 title = { PaperAppBarTitle(stringResource(R.string.download_queue_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
@@ -68,6 +89,7 @@ fun DownloadQueueScreen(
                         )
                     }
                 },
+                scrollBehavior = scrollBehavior,
                 colors = topBarColors(),
             )
         },
@@ -79,7 +101,7 @@ fun DownloadQueueScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             when (tasks) {
-                LoadState.Loading -> item {
+                LoadState.Loading -> item(contentType = "state-panel") {
                     PaperStatePanel(
                         title = stringResource(R.string.download_queue_loading),
                         loading = true,
@@ -87,7 +109,7 @@ fun DownloadQueueScreen(
                     )
                 }
 
-                LoadState.Failed -> item {
+                LoadState.Failed -> item(contentType = "state-panel") {
                     PaperStatePanel(
                         title = stringResource(R.string.data_error_title),
                         body = stringResource(R.string.data_error_body),
@@ -97,9 +119,9 @@ fun DownloadQueueScreen(
                 }
 
                 is LoadState.Ready -> {
-                    val queue = tasks.value.sortedWith(downloadQueueComparator)
-                    if (queue.isEmpty()) {
-                        item {
+                    val partitions = partitionedQueue
+                    if (partitions == null || partitions.all.isEmpty()) {
+                        item(contentType = "state-panel") {
                             PaperStatePanel(
                                 title = stringResource(R.string.download_queue_empty_title),
                                 body = stringResource(R.string.download_queue_empty_body),
@@ -108,25 +130,40 @@ fun DownloadQueueScreen(
                             )
                         }
                     } else {
-                        item { DownloadQueueSummary(queue) }
-                        val active = queue.filter { it.state == TaskState.QUEUED || it.state == TaskState.RUNNING }
-                        val attention = queue.filter { it.state == TaskState.FAILED || it.state == TaskState.CANCELLED }
-                        val completed = queue.filter { it.state == TaskState.SUCCEEDED }
-                        if (active.isNotEmpty()) {
-                            item { PaperSectionHeader(title = stringResource(R.string.download_queue_active_section)) }
-                            items(active, key = { "active-${it.id.value}" }) { task ->
+                        item(contentType = "summary") { DownloadQueueSummary(partitions.all) }
+                        if (partitions.active.isNotEmpty()) {
+                            item(contentType = "section-header") {
+                                PaperSectionHeader(title = stringResource(R.string.download_queue_active_section))
+                            }
+                            items(
+                                items = partitions.active,
+                                key = { "active-${it.id.value}" },
+                                contentType = { "task-row" },
+                            ) { task ->
                                 QueueTaskRow(task, paperTitles, actions, onOpenPaper, onCancel, onRetry, onRemove)
                             }
                         }
-                        if (attention.isNotEmpty()) {
-                            item { PaperSectionHeader(title = stringResource(R.string.download_queue_attention_section)) }
-                            items(attention, key = { "attention-${it.id.value}" }) { task ->
+                        if (partitions.attention.isNotEmpty()) {
+                            item(contentType = "section-header") {
+                                PaperSectionHeader(title = stringResource(R.string.download_queue_attention_section))
+                            }
+                            items(
+                                items = partitions.attention,
+                                key = { "attention-${it.id.value}" },
+                                contentType = { "task-row" },
+                            ) { task ->
                                 QueueTaskRow(task, paperTitles, actions, onOpenPaper, onCancel, onRetry, onRemove)
                             }
                         }
-                        if (completed.isNotEmpty()) {
-                            item { PaperSectionHeader(title = stringResource(R.string.download_queue_completed_section)) }
-                            items(completed, key = { "completed-${it.id.value}" }) { task ->
+                        if (partitions.completed.isNotEmpty()) {
+                            item(contentType = "section-header") {
+                                PaperSectionHeader(title = stringResource(R.string.download_queue_completed_section))
+                            }
+                            items(
+                                items = partitions.completed,
+                                key = { "completed-${it.id.value}" },
+                                contentType = { "task-row" },
+                            ) { task ->
                                 QueueTaskRow(task, paperTitles, actions, onOpenPaper, onCancel, onRetry, onRemove)
                             }
                         }
@@ -136,6 +173,13 @@ fun DownloadQueueScreen(
         }
     }
 }
+
+private data class QueuePartitions(
+    val all: List<PaperTask>,
+    val active: List<PaperTask>,
+    val attention: List<PaperTask>,
+    val completed: List<PaperTask>,
+)
 
 @Composable
 private fun DownloadQueueSummary(tasks: List<PaperTask>) {
@@ -184,6 +228,8 @@ private fun DownloadQueueSummary(tasks: List<PaperTask>) {
                     progress = { progress.coerceIn(0f, 1f) },
                     modifier = Modifier
                         .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(PaperTheme.tokens.cornerRadius / 2))
                         .semantics {
                             contentDescription = progressDescription
                         },

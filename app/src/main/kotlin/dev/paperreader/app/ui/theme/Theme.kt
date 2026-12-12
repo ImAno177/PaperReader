@@ -209,6 +209,8 @@ private fun PaperThemeTokens.materialTypography(editorialScale: Boolean): Typogr
             fontWeight = FontWeight.Bold,
             fontSize = if (editorialScale) 30.sp else 32.sp,
             lineHeight = if (editorialScale) 36.sp else 40.sp,
+            letterSpacing = (-0.5).sp,
+            fontFeatureSettings = "tnum",
         ),
         headlineLarge = base.headlineLarge.copy(
             fontFamily = headingFont,
@@ -223,18 +225,21 @@ private fun PaperThemeTokens.materialTypography(editorialScale: Boolean): Typogr
             fontWeight = FontWeight.Bold,
             fontSize = if (editorialScale) 22.sp else 24.sp,
             lineHeight = if (editorialScale) 28.sp else 30.sp,
+            letterSpacing = (-0.4).sp,
         ),
         titleLarge = base.titleLarge.copy(
             fontFamily = headingFont,
             fontWeight = FontWeight.Bold,
             fontSize = if (editorialScale) 19.sp else 20.sp,
             lineHeight = if (editorialScale) 25.sp else 26.sp,
+            letterSpacing = (-0.25).sp,
         ),
         titleMedium = base.titleMedium.copy(
             fontFamily = bodyFont,
             fontWeight = FontWeight.SemiBold,
             fontSize = 16.sp,
             lineHeight = 22.sp,
+            letterSpacing = (-0.1).sp,
         ),
         titleSmall = base.titleSmall.copy(
             fontFamily = bodyFont,
@@ -263,21 +268,23 @@ private fun PaperThemeTokens.materialTypography(editorialScale: Boolean): Typogr
             fontWeight = FontWeight.Bold,
             fontSize = 14.sp,
             lineHeight = 20.sp,
-            letterSpacing = 0.2.sp,
+            letterSpacing = 0.1.sp,
+            fontFeatureSettings = "tnum",
         ),
         labelMedium = base.labelMedium.copy(
             fontFamily = labelFont,
             fontWeight = FontWeight.SemiBold,
             fontSize = 12.sp,
             lineHeight = 16.sp,
-            letterSpacing = 0.5.sp,
+            letterSpacing = 0.2.sp,
+            fontFeatureSettings = "tnum",
         ),
         labelSmall = base.labelSmall.copy(
             fontFamily = bodyFont,
             fontWeight = FontWeight.SemiBold,
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             lineHeight = 16.sp,
-            letterSpacing = 0.1.sp,
+            letterSpacing = 0.sp,
         ),
     )
 }

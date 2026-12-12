@@ -39,12 +39,14 @@
     <string name="library_filter_with_count">%1$s (%2$d)</string>
     <string name="library_no_matches_title">No saved papers match</string>
     <string name="library_no_matches_body">Try another search or filter.</string>
+    <string name="library_reset_filters">Reset filters</string>
 
     <string name="discover_title">Search</string>
     <string name="share_reference_invalid">Share one DOI or arXiv link at a time.</string>
     <string name="search_label">Title or identifier</string>
     <string name="search_submit">Search</string>
     <string name="search_clear">Clear search</string>
+    <string name="search_start_title">Search scholarly papers</string>
     <string name="search_start_body">DOI &#8226; arXiv &#8226; PMID &#8226; PMCID</string>
     <string name="searching_title">Searching</string>
     <plurals name="searching_provider_count">
@@ -400,6 +402,7 @@
 
     <string name="paper_detail_title">Paper details</string>
     <string name="reading_status_title">Reading status</string>
+    <string name="reading_progress_label">Reading progress</string>
     <string name="paper_not_found_title">Paper not found</string>
     <string name="paper_not_found_body">This paper is no longer in your library.</string>
     <string name="back">Back</string>

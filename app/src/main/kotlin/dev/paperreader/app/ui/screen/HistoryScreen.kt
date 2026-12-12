@@ -9,17 +9,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,27 +30,27 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import dev.paperreader.app.R
-import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.components.PaperAppBarTitle
 import dev.paperreader.app.ui.components.PaperLabel
 import dev.paperreader.app.ui.components.PaperProgress
 import dev.paperreader.app.ui.components.PaperStatePanel
 import dev.paperreader.app.ui.components.PaperSurface
 import dev.paperreader.app.ui.components.PaperTextButton
-import dev.paperreader.app.ui.model.ReadingHistoryUi
 import dev.paperreader.app.ui.model.PaperDateFormat
+import dev.paperreader.app.ui.model.ReadingHistoryUi
 import dev.paperreader.app.ui.model.toEnglishDisplayDateTime
 import dev.paperreader.app.ui.model.toEnglishRelativeTime
-import dev.paperreader.app.ui.theme.PaperTheme
+import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
+import dev.paperreader.app.ui.theme.PaperTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,10 +67,14 @@ fun HistoryScreen(
             ?.value
             ?.firstOrNull { it.workId == pendingRemovalId }
     }
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
+                modifier = Modifier.paperScrolledHeaderRule(scrollBehavior),
                 title = { PaperAppBarTitle(stringResource(R.string.history_title)) },
+                scrollBehavior = scrollBehavior,
                 colors = topBarColors(),
             )
         },
@@ -129,7 +135,7 @@ fun HistoryScreen(
                         pendingRemovalId = null
                         onRemove(entry.workId)
                     },
-                ) { Text(stringResource(R.string.remove_history_confirm)) }
+                ) { Text(stringResource(R.string.remove_history_confirm), color = PaperTheme.tokens.danger) }
             },
             dismissButton = {
                 PaperTextButton(onClick = { pendingRemovalId = null }) {
@@ -148,7 +154,7 @@ private fun HistoryRow(
     dateFormat: PaperDateFormat,
     relativeTimeEnabled: Boolean,
 ) {
-    PaperSurface(contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 4.dp, bottom = 16.dp)) {
+    PaperSurface(contentPadding = PaddingValues(start = 16.dp, top = 14.dp, end = 4.dp, bottom = 14.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top,
@@ -156,7 +162,7 @@ private fun HistoryRow(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(top = 12.dp)
+                    .heightIn(min = 48.dp)
                     .clickable(role = Role.Button, onClick = { onOpenPaper(entry.workId) }),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
@@ -167,21 +173,19 @@ private fun HistoryRow(
                     } else {
                         entry.lastReadAt.toEnglishDisplayDateTime(dateFormat)
                     },
+                    style = MaterialTheme.typography.bodyMedium,
                     color = PaperTheme.tokens.inkMuted,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PaperLabel(
-                        pluralStringResource(
-                            R.plurals.reading_session_count,
-                            entry.sessionCount,
-                            entry.sessionCount,
-                        ),
-                    )
-                    PaperLabel(stringResource(R.string.reading_minutes, entry.totalReadDuration.toMinutes()))
-                }
+                val sessionCountText = pluralStringResource(
+                    R.plurals.reading_session_count,
+                    entry.sessionCount,
+                    entry.sessionCount,
+                )
+                val minutesText = stringResource(R.string.reading_minutes, entry.totalReadDuration.toMinutes())
+                PaperLabel("$sessionCountText · $minutesText")
                 if (entry.progression > 0f) {
-                    Spacer(Modifier.height(10.dp))
-                    PaperProgress(entry.progression)
+                    Spacer(Modifier.height(6.dp))
+                    PaperProgress(entry.progression, showPercentage = true)
                 }
             }
             IconButton(onClick = { onRemove(entry.workId) }, modifier = Modifier.size(48.dp)) {

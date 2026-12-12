@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -21,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,14 +31,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import dev.paperreader.app.R
-import dev.paperreader.app.ui.state.LoadState
-import dev.paperreader.app.ui.state.DownloadActionUiState
 import dev.paperreader.app.ui.SavedSearchActionUiState
 import dev.paperreader.app.ui.components.PaperAppBarTitle
 import dev.paperreader.app.ui.components.PaperLabel
@@ -47,15 +48,18 @@ import dev.paperreader.app.ui.components.PaperStatePanel
 import dev.paperreader.app.ui.components.PaperSurface
 import dev.paperreader.app.ui.components.PaperTextButton
 import dev.paperreader.app.ui.components.StatusBadge
-import dev.paperreader.app.ui.model.PaperUi
 import dev.paperreader.app.ui.model.PaperDateFormat
+import dev.paperreader.app.ui.model.PaperUi
 import dev.paperreader.app.ui.model.displayProviderName
 import dev.paperreader.app.ui.model.toEnglishDisplayDateTime
 import dev.paperreader.app.ui.model.toEnglishRelativeTime
-import dev.paperreader.app.ui.theme.PaperTheme
-import dev.paperreader.app.ui.theme.secondaryForeground
+import dev.paperreader.app.ui.state.DownloadActionUiState
+import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
+import dev.paperreader.app.ui.theme.PaperTheme
+import dev.paperreader.app.ui.theme.primaryForeground
+import dev.paperreader.app.ui.theme.secondaryForeground
 import dev.paperreader.logic.domain.SavedSearchFailureKind
 import dev.paperreader.logic.domain.SavedSearchFeed
 import dev.paperreader.logic.domain.SavedSearchHit
@@ -92,15 +96,21 @@ fun UpdatesScreen(
             ?.associate { it.id to it.title }
             .orEmpty()
     }
+    val providerDisplayNames = remember(providers.installed) {
+        providers.installed.associate { it.descriptor.id to it.descriptor.displayName }
+    }
     var pendingDeleteSearch by rememberSaveable { mutableStateOf<String?>(null) }
     val pendingDeleteFeed = remember(savedSearches, pendingDeleteSearch) {
         (savedSearches as? LoadState.Ready)
             ?.value
             ?.firstOrNull { it.search.id.value == pendingDeleteSearch }
     }
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
+                modifier = Modifier.paperScrolledHeaderRule(scrollBehavior),
                 title = { PaperAppBarTitle(stringResource(screenTitleRes)) },
                 navigationIcon = {
                     onBack?.let { back ->
@@ -112,6 +122,7 @@ fun UpdatesScreen(
                         }
                     }
                 },
+                scrollBehavior = scrollBehavior,
                 colors = topBarColors(),
             )
         },
@@ -163,7 +174,7 @@ fun UpdatesScreen(
                         ) {
                             SavedSearchHeader(
                                 feed = feed,
-                                providers = providers,
+                                providerDisplayNames = providerDisplayNames,
                                 refreshing = feed.search.id.value in savedSearchActions.refreshingSearchIds,
                                 deleting = feed.search.id.value in savedSearchActions.deletingSearchIds,
                                 actionFailed = feed.search.id.value in savedSearchActions.failedSearchActionIds,
@@ -282,7 +293,7 @@ fun UpdatesScreen(
                         pendingDeleteSearch = null
                         onDeleteSearch(feed.search.id.value)
                     },
-                ) { Text(stringResource(R.string.delete)) }
+                ) { Text(stringResource(R.string.delete), color = PaperTheme.tokens.danger) }
             },
             dismissButton = {
                 PaperTextButton(onClick = { pendingDeleteSearch = null }) {
@@ -296,7 +307,7 @@ fun UpdatesScreen(
 @Composable
 private fun SavedSearchHeader(
     feed: SavedSearchFeed,
-    providers: ProviderManagerState,
+    providerDisplayNames: Map<String, String>,
     refreshing: Boolean,
     deleting: Boolean,
     actionFailed: Boolean,
@@ -306,10 +317,7 @@ private fun SavedSearchHeader(
     relativeTimeEnabled: Boolean,
 ) {
     val providerNames = feed.search.sources.joinToString { source ->
-        providers.installed.firstOrNull { it.descriptor.id == source.providerId }
-            ?.descriptor
-            ?.displayName
-            ?: source.providerId.displayProviderName()
+        providerDisplayNames[source.providerId] ?: source.providerId.displayProviderName()
     }
     PaperSurface {
         Row(
@@ -352,10 +360,7 @@ private fun SavedSearchHeader(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     savedSearchFailureText(
-                        providerName = providers.installed
-                            .firstOrNull { it.descriptor.id == source.providerId }
-                            ?.descriptor
-                            ?.displayName
+                        providerName = providerDisplayNames[source.providerId]
                             ?: source.providerId.displayProviderName(),
                         kind = failure.kind,
                         retryAfter = failure.retryAfter,
@@ -370,8 +375,11 @@ private fun SavedSearchHeader(
         if (refreshing) {
             Spacer(Modifier.height(10.dp))
             LinearProgressIndicator(
-                modifier = Modifier.fillMaxWidth(),
-                color = PaperTheme.tokens.ink,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(PaperTheme.tokens.cornerRadius / 2)),
+                color = PaperTheme.tokens.primaryForeground,
                 trackColor = PaperTheme.tokens.surfaceMuted,
             )
         }
@@ -414,19 +422,25 @@ private fun SavedSearchHitRow(
 ) {
     val paper = hit.paper
     val workId = hit.linkedWorkId?.value ?: savedWorkId
+    val timestamp = (paper.updatedAt ?: hit.firstSeenAt).toPaperTimestamp(dateFormat, relativeTimeEnabled)
     PaperSurface {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PaperLabel(paper.providerId.displayProviderName(), color = PaperTheme.tokens.secondaryForeground)
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PaperLabel(paper.providerId.displayProviderName(), color = PaperTheme.tokens.secondaryForeground)
+                PaperLabel("· $timestamp")
+            }
             if (hit.unread) {
                 StatusBadge(stringResource(R.string.saved_search_new), color = PaperTheme.tokens.primary)
             }
         }
-        Spacer(Modifier.height(5.dp))
-        PaperLabel((paper.updatedAt ?: hit.firstSeenAt).toPaperTimestamp(dateFormat, relativeTimeEnabled))
         Spacer(Modifier.height(8.dp))
         Text(
             text = paper.title,
@@ -437,6 +451,7 @@ private fun SavedSearchHitRow(
         Spacer(Modifier.height(4.dp))
         Text(
             paper.authors.joinToString { it.displayName }.ifBlank { stringResource(R.string.unknown_authors) },
+            style = MaterialTheme.typography.bodyMedium,
             color = PaperTheme.tokens.inkMuted,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

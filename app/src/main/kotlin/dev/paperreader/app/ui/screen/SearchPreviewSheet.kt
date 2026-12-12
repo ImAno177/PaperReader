@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -16,8 +17,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -29,6 +31,7 @@ import dev.paperreader.app.ui.components.PaperPrimaryButton
 import dev.paperreader.app.ui.components.PaperSecondaryButton
 import dev.paperreader.app.ui.components.PaperSectionHeader
 import dev.paperreader.app.ui.components.PaperSurface
+import dev.paperreader.app.ui.components.paperTopRule
 import dev.paperreader.app.ui.model.SearchManifestationUi
 import dev.paperreader.app.ui.model.SearchPaperUi
 import dev.paperreader.app.ui.model.displayValue
@@ -65,7 +68,7 @@ internal fun SearchPreviewSheet(
                     .fillMaxWidth()
                     .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 PaperIdentityBlock(
@@ -124,43 +127,49 @@ internal fun SearchPreviewSheet(
                     }
                 }
             }
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            Surface(
+                modifier = Modifier.paperTopRule(),
+                color = PaperTheme.tokens.surface,
+                tonalElevation = 0.dp,
             ) {
-                if (savedWorkId == null) {
-                    PaperPrimaryButton(
-                        onClick = onSave,
-                        enabled = !saving,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        if (saving) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                color = LocalContentColor.current,
-                                strokeWidth = 2.dp,
-                            )
-                            Spacer(Modifier.size(8.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (savedWorkId == null) {
+                        PaperPrimaryButton(
+                            onClick = onSave,
+                            enabled = !saving,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            if (saving) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    color = LocalContentColor.current,
+                                    strokeWidth = 2.dp,
+                                )
+                                Spacer(Modifier.size(8.dp))
+                            }
+                            Text(stringResource(if (saving) R.string.saving_paper else R.string.save_paper))
                         }
-                        Text(stringResource(if (saving) R.string.saving_paper else R.string.save_paper))
+                    } else {
+                        PaperPrimaryButton(
+                            onClick = { onOpenSaved(savedWorkId) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.open_saved_paper))
+                        }
                     }
-                } else {
-                    PaperPrimaryButton(
-                        onClick = { onOpenSaved(savedWorkId) },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(stringResource(R.string.open_saved_paper))
+                    if (saveFailed) {
+                        Text(stringResource(R.string.save_failed), color = PaperTheme.tokens.danger)
+                    }
+                    if (linkOpenFailed) {
+                        Text(stringResource(R.string.search_preview_link_failed), color = PaperTheme.tokens.danger)
                     }
                 }
-                if (saveFailed) {
-                    Text(stringResource(R.string.save_failed), color = PaperTheme.tokens.danger)
-                }
-                if (linkOpenFailed) {
-                    Text(stringResource(R.string.search_preview_link_failed), color = PaperTheme.tokens.danger)
-                }
-                Spacer(Modifier.height(24.dp))
             }
         }
     }
@@ -190,7 +199,7 @@ private fun SearchManifestationPreview(
                 manifestation.sourceDisplayName,
                 manifestationTypeLabel(manifestation.type),
                 manifestation.version,
-            ).joinToString(" | "),
+            ).joinToString(" · "),
             style = MaterialTheme.typography.titleSmall,
         )
         manifestation.license?.let { license ->

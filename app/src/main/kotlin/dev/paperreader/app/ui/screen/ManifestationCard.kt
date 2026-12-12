@@ -1,5 +1,12 @@
 package dev.paperreader.app.ui.screen
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -9,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
@@ -43,6 +52,7 @@ import dev.paperreader.app.ui.theme.PaperIconKey
 import dev.paperreader.app.ui.theme.PaperTheme
 import dev.paperreader.app.ui.theme.PaperThemeMode
 import dev.paperreader.app.ui.theme.PaperThemePreset
+import dev.paperreader.app.ui.theme.primaryForeground
 import dev.paperreader.logic.domain.LOCAL_PDF_SOURCE_ID
 import dev.paperreader.logic.reader.ReadablePaperCacheReadiness
 import dev.paperreader.logic.reader.ReadablePaperDocument
@@ -161,62 +171,45 @@ internal fun ManifestationCard(
         Text(localCopyButtonLabel)
     }
     PaperSurface {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top,
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Text(
-                        text = if (isImportedLocalPdf) {
-                            stringResource(R.string.manifestation_imported_pdf)
-                        } else {
-                            manifestationTypeLabel(manifestation.type)
-                        },
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = manifestation.source.displayProviderName(),
-                        modifier = Modifier.weight(1f),
-                        color = PaperTheme.tokens.inkMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    if (manifestation.version != null) {
-                        Text(
-                            text = stringResource(R.string.version_label, manifestation.version),
-                            modifier = Modifier.weight(1f),
-                            color = PaperTheme.tokens.inkMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (isImportedLocalPdf) {
+                        stringResource(R.string.manifestation_imported_pdf)
                     } else {
-                        Spacer(Modifier.weight(1f))
-                    }
-                    if (manifestation.publishedDate != null) {
-                        Text(
-                            text = manifestation.publishedDate.toEnglishDisplayDate(),
-                            modifier = Modifier.weight(1f),
-                            color = PaperTheme.tokens.inkMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    } else {
-                        Spacer(Modifier.weight(1f))
-                    }
-                }
+                        manifestationTypeLabel(manifestation.type)
+                    },
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = manifestation.source.displayProviderName(),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = PaperTheme.tokens.inkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            val versionAndDate = listOfNotNull(
+                manifestation.version?.let { stringResource(R.string.version_label, it) },
+                manifestation.publishedDate?.toEnglishDisplayDate(),
+            ).joinToString(" · ")
+            if (versionAndDate.isNotEmpty()) {
+                Text(
+                    text = versionAndDate,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = PaperTheme.tokens.inkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (manifestation.localCopy != null || (supportsMobileReading && readableCacheReadiness != null)) {
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -248,22 +241,22 @@ internal fun ManifestationCard(
                         )
                     }
                 }
-                when (val license = manifestation.license?.takeIf(String::isNotBlank)) {
-                    null -> if (supportsMobileReading) {
-                        Text(
-                            text = stringResource(R.string.license_available_in_mobile_source),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = PaperTheme.tokens.inkMuted,
-                        )
-                    }
-                    else -> Text(
-                        text = stringResource(R.string.license_label, license),
+            }
+            when (val license = manifestation.license?.takeIf(String::isNotBlank)) {
+                null -> if (supportsMobileReading) {
+                    Text(
+                        text = stringResource(R.string.license_available_in_mobile_source),
                         style = MaterialTheme.typography.labelMedium,
                         color = PaperTheme.tokens.inkMuted,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
+                else -> Text(
+                    text = stringResource(R.string.license_label, license),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = PaperTheme.tokens.inkMuted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
         if (active) {
@@ -278,17 +271,21 @@ internal fun ManifestationCard(
                     style = MaterialTheme.typography.labelLarge,
                     color = PaperTheme.tokens.inkMuted,
                 )
+                val progressModifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(PaperTheme.tokens.cornerRadius / 2))
                 if (task?.state == TaskState.RUNNING) {
                     LinearProgressIndicator(
                         progress = { task.progress.toFloat() },
-                        modifier = Modifier.fillMaxWidth(),
-                        color = PaperTheme.tokens.ink,
+                        modifier = progressModifier,
+                        color = PaperTheme.tokens.primaryForeground,
                         trackColor = PaperTheme.tokens.surfaceMuted,
                     )
                 } else {
                     LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = PaperTheme.tokens.ink,
+                        modifier = progressModifier,
+                        color = PaperTheme.tokens.primaryForeground,
                         trackColor = PaperTheme.tokens.surfaceMuted,
                     )
                 }
@@ -391,36 +388,42 @@ internal fun ManifestationCard(
                         )
                     }
                 }
-                if (showMoreOptions) {
-                    if (manifestation.localCopy != null) {
-                        PaperSecondaryButton(
-                            enabled = !opening && !deleting,
-                            onClick = { showDeleteDialog = true },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        ) {
-                            PaperIcon(PaperIconKey.DELETE, contentDescription = null)
-                            Spacer(Modifier.size(8.dp))
-                            Text(stringResource(R.string.delete_local_copy))
+                AnimatedVisibility(
+                    visible = showMoreOptions,
+                    enter = expandVertically(tween(180, easing = FastOutSlowInEasing)) + fadeIn(tween(160)),
+                    exit = shrinkVertically(tween(160, easing = FastOutSlowInEasing)) + fadeOut(tween(120)),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (manifestation.localCopy != null) {
+                            PaperSecondaryButton(
+                                enabled = !opening && !deleting,
+                                onClick = { showDeleteDialog = true },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            ) {
+                                PaperIcon(PaperIconKey.DELETE, contentDescription = null)
+                                Spacer(Modifier.size(8.dp))
+                                Text(stringResource(R.string.delete_local_copy))
+                            }
                         }
-                    }
-                    pdfUrl?.let { url ->
-                        PaperSecondaryButton(
-                            onClick = { uriHandler.openUriSafely(url) },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        ) {
-                            PaperIcon(PaperIconKey.OPEN_EXTERNAL, contentDescription = null)
-                            Spacer(Modifier.size(8.dp))
-                            Text(stringResource(R.string.open_pdf_source))
+                        pdfUrl?.let { url ->
+                            PaperSecondaryButton(
+                                onClick = { uriHandler.openUriSafely(url) },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            ) {
+                                PaperIcon(PaperIconKey.OPEN_EXTERNAL, contentDescription = null)
+                                Spacer(Modifier.size(8.dp))
+                                Text(stringResource(R.string.open_pdf_source))
+                            }
                         }
-                    }
-                    landingPageUrl?.let { url ->
-                        PaperSecondaryButton(
-                            onClick = { uriHandler.openUriSafely(url) },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        ) {
-                            PaperIcon(PaperIconKey.OPEN_EXTERNAL, contentDescription = null)
-                            Spacer(Modifier.size(8.dp))
-                            Text(stringResource(R.string.open_landing_page))
+                        landingPageUrl?.let { url ->
+                            PaperSecondaryButton(
+                                onClick = { uriHandler.openUriSafely(url) },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            ) {
+                                PaperIcon(PaperIconKey.OPEN_EXTERNAL, contentDescription = null)
+                                Spacer(Modifier.size(8.dp))
+                                Text(stringResource(R.string.open_landing_page))
+                            }
                         }
                     }
                 }

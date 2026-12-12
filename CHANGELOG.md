@@ -28,6 +28,10 @@ current branch. Released sections correspond to Git tags.
   applies Compose stability rules with draw-phase `graphicsLayer` press feedback, caches PDF
   toolbar/page indicator state during scroll, and updates readable spacing and margin via CSS
   custom properties without reloading HTML.
+- Refined UI typography tracking and tabular numerals, added scroll-aware header rules and unified
+  connected segmented/filter controls across Detail, Appearance, Library, and Discover, tightened
+  card footer dividers and semantic empty-state icons, and improved mobile reader horizontal
+  rules, table alignment, and abstract framing.
 
 ### Fixed
 

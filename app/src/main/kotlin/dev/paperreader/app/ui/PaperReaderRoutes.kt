@@ -1,6 +1,12 @@
 package dev.paperreader.app.ui
 
 import android.widget.Toast
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -118,7 +124,15 @@ internal fun AppNavHost(
         }
     }
 
-    NavHost(navController = navController, startDestination = AppRoutes.LIBRARY, modifier = modifier) {
+    NavHost(
+        navController = navController,
+        startDestination = AppRoutes.LIBRARY,
+        modifier = modifier,
+        enterTransition = { fadeIn(tween(180, easing = FastOutSlowInEasing)) },
+        exitTransition = { fadeOut(tween(140, easing = FastOutSlowInEasing)) },
+        popEnterTransition = { fadeIn(tween(180, easing = FastOutSlowInEasing)) },
+        popExitTransition = { fadeOut(tween(140, easing = FastOutSlowInEasing)) },
+    ) {
         composable(AppRoutes.LIBRARY) {
             val libraryViewModel: LibraryViewModel = viewModel(
                 factory = remember(screenViewModelFactory) { screenViewModelFactory.library() },
@@ -256,7 +270,18 @@ internal fun AppNavHost(
             onClearActiveIncomingPdfRequest = { activeIncomingPdfRequestId = null },
             onIncomingPdfConsumed = incomingRequests.onIncomingPdfConsumed,
         )
-        composable(AppRoutes.DETAIL, arguments = listOf(navArgument("workId") { type = NavType.StringType })) { entry ->
+        composable(
+            AppRoutes.DETAIL,
+            arguments = listOf(navArgument("workId") { type = NavType.StringType }),
+            enterTransition = {
+                slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { it / 10 } +
+                    fadeIn(tween(180, easing = FastOutSlowInEasing))
+            },
+            popExitTransition = {
+                slideOutHorizontally(tween(180, easing = FastOutSlowInEasing)) { it / 10 } +
+                    fadeOut(tween(140, easing = FastOutSlowInEasing))
+            },
+        ) { entry ->
             val workId = entry.arguments?.getString("workId").orEmpty()
             val detailViewModel: PaperDetailViewModel = viewModel(
                 factory = remember(screenViewModelFactory, workId) { screenViewModelFactory.detail(workId) },

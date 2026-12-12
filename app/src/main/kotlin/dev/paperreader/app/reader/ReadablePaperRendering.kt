@@ -175,17 +175,19 @@ internal fun renderReadablePaperHtml(
               font-family: ui-serif, Georgia, serif;
               line-height: 1.22;
               letter-spacing: -0.012em;
+              text-wrap: balance;
               margin: 1.65em 0 0.62em;
             }
             .paperreader-document [id] { scroll-margin-top: 72px; }
-            h1 { margin-top: 0; font-size: 1.72rem; letter-spacing: -0.025em; }
+            h1 { margin-top: 0; font-size: 1.72rem; line-height: 1.18; letter-spacing: -0.025em; }
             h2 { font-size: 1.55rem; }
             h3 { font-size: 1.28rem; }
             h4, h5, h6 { font-size: 1.08rem; }
             p, li, dd { max-width: 72ch; }
-            p { margin: var(--reader-paragraph-margin) 0; }
-            a { color: var(--link); text-decoration-thickness: 0.08em; text-underline-offset: 0.15em; }
+            p { margin: var(--reader-paragraph-margin) 0; text-wrap: pretty; }
+            a { color: var(--link); text-decoration-thickness: 1.5px; text-underline-offset: 0.18em; text-decoration-skip-ink: auto; }
             a:focus { outline: 3px solid var(--link); outline-offset: 3px; }
+            hr { border: 0; border-top: 1px solid var(--border); opacity: 0.35; margin: 28px 0; }
             .ltx_itemize {
               list-style: none;
               margin: 0.92em 0;
@@ -226,8 +228,6 @@ internal fun renderReadablePaperHtml(
               font-size: 0.84em;
               overflow-wrap: anywhere;
             }
-            .paperreader-author-notes { margin: 4px 0 0; color: var(--muted); font-size: 0.84em; }
-            .paperreader-author-notes > summary { color: var(--link); cursor: pointer; }
             .ltx_contact { display: block; margin: 2px 0; }
             .ltx_contact_name { font-weight: 600; }
             .ltx_role_footnotemark .ltx_note_outer,
@@ -235,7 +235,7 @@ internal fun renderReadablePaperHtml(
             .ltx_role_footnotemark .ltx_note_mark { font-size: 0.7em; vertical-align: super; }
             .ltx_date, .ltx_role_affiliationtext { color: var(--muted); }
             .paperreader-author-notes {
-              margin: 0 0 24px;
+              margin: 6px 0 24px;
               border-left: 3px solid var(--border);
               color: var(--muted);
               font-size: 0.88em;
@@ -243,6 +243,7 @@ internal fun renderReadablePaperHtml(
             .paperreader-author-notes > summary {
               min-height: 48px;
               padding: 10px 14px;
+              color: var(--link);
               cursor: pointer;
               font-weight: 650;
             }
@@ -250,8 +251,9 @@ internal fun renderReadablePaperHtml(
             .paperreader-author-notes-content { padding: 0 14px 14px; }
             .ltx_abstract {
               margin: 24px 0 30px;
-              padding: 18px;
-              border-left: 5px solid var(--border);
+              padding: 18px 20px;
+              border-left: 4px solid var(--link);
+              border-radius: 0 10px 10px 0;
               background: var(--surface);
             }
             .ltx_title_abstract { margin-top: 0; }
@@ -273,6 +275,7 @@ internal fun renderReadablePaperHtml(
               display: block;
               padding: 18px;
               border: 1px dashed var(--border);
+              border-radius: 10px;
               color: var(--muted);
               background: var(--surface);
             }
@@ -302,6 +305,7 @@ internal fun renderReadablePaperHtml(
               max-width: none;
               margin: 0;
               border-collapse: collapse;
+              font-variant-numeric: tabular-nums;
             }
             th, td {
               padding: 9px 11px;
@@ -310,7 +314,11 @@ internal fun renderReadablePaperHtml(
               vertical-align: top;
             }
             td:has(> .ltx_rule:only-child) { border: 0; }
-            th { background: var(--surface); }
+            th {
+              background: var(--surface);
+              font-weight: 650;
+              border-bottom: 2px solid var(--border);
+            }
             math {
               max-width: 100%;
               overflow-x: auto;
@@ -333,6 +341,7 @@ internal fun renderReadablePaperHtml(
               padding: 14px;
               overflow-x: auto;
               border: 1px solid var(--border);
+              border-radius: 10px;
               background: var(--surface);
               white-space: pre;
               -webkit-overflow-scrolling: touch;

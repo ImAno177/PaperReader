@@ -2,12 +2,15 @@ package dev.paperreader.app.ui.screen
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,11 +43,12 @@ internal fun LibraryListPaperCard(
     onOpen: () -> Unit,
     onRead: () -> Unit,
 ) {
-    PaperSurface {
+    PaperSurface(contentPadding = PaddingValues(0.dp)) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(role = Role.Button, onClick = onOpen),
+                .clickable(role = Role.Button, onClick = onOpen)
+                .padding(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 12.dp),
         ) {
             PaperMetaRow(
                 source = paper.sources.joinToString { it.displayProviderName() }.ifBlank { null },
@@ -69,18 +73,24 @@ internal fun LibraryListPaperCard(
                 } else {
                     authorText
                 },
+                style = MaterialTheme.typography.bodyMedium,
                 color = PaperTheme.tokens.inkMuted,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (paper.progress > 0f) {
+                Spacer(Modifier.height(12.dp))
+                PaperProgress(paper.progress, showPercentage = true)
+            }
         }
-        if (paper.progress > 0f) {
-            Spacer(Modifier.height(12.dp))
-            PaperProgress(paper.progress)
-        }
-        Spacer(Modifier.height(10.dp))
+        HorizontalDivider(
+            thickness = 1.dp,
+            color = PaperTheme.tokens.border.copy(alpha = 0.14f),
+        )
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -107,11 +117,12 @@ internal fun LibraryGridPaperCard(
     onOpen: () -> Unit,
     onRead: () -> Unit,
 ) {
-    PaperSurface(contentPadding = PaddingValues(14.dp)) {
+    PaperSurface(contentPadding = PaddingValues(0.dp)) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(role = Role.Button, onClick = onOpen),
+                .clickable(role = Role.Button, onClick = onOpen)
+                .padding(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 10.dp),
         ) {
             PaperMetaRow(
                 source = paper.sources.firstOrNull()?.displayProviderName(),
@@ -125,15 +136,20 @@ internal fun LibraryGridPaperCard(
                 style = MaterialTheme.typography.titleMedium,
                 color = PaperTheme.tokens.ink,
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             LibraryGridStateBadge(paper)
             if (paper.progress > 0f) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 PaperProgress(paper.progress)
             }
         }
-        Spacer(Modifier.height(8.dp))
-        LibraryReadButton(onRead, modifier = Modifier.fillMaxWidth())
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+        ) {
+            LibraryReadButton(onRead, modifier = Modifier.fillMaxWidth())
+        }
     }
 }
 

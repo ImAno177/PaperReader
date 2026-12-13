@@ -130,6 +130,10 @@ android {
     }
 }
 
+composeCompiler {
+    stabilityConfigurationFiles.add(layout.projectDirectory.file("compose-stability.conf"))
+}
+
 androidComponents {
     onVariants { variant ->
         variant.buildConfigFields?.apply {

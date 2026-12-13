@@ -150,13 +150,21 @@ private fun PaperReaderContent(
     }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, notificationPublisher, themeExtensionManager, logic) {
+        var reconcileOnNextResume = false
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                notificationsAvailable = notificationPublisher.canPost()
-                scope.launch {
-                    runCatching { logic.reconcileSourceExtensions() }
+            when (event) {
+                Lifecycle.Event.ON_STOP -> reconcileOnNextResume = true
+                Lifecycle.Event.ON_RESUME -> {
+                    notificationsAvailable = notificationPublisher.canPost()
+                    if (reconcileOnNextResume) {
+                        reconcileOnNextResume = false
+                        scope.launch {
+                            runCatching { logic.reconcileSourceExtensions() }
+                        }
+                        scope.launch { themeExtensionManager.refresh() }
+                    }
                 }
-                scope.launch { themeExtensionManager.refresh() }
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -164,6 +172,32 @@ private fun PaperReaderContent(
     }
     LaunchedEffect(disabledProviderIds) {
         logic.setDisabledProviderIds(disabledProviderIds)
+    }
+
+    val onAutomaticRefreshChange = remember<suspend (Boolean) -> Boolean>(
+        savedSearchRefreshScheduler,
+        notificationPublisher,
+        notificationPermission,
+    ) {
+        { enabled ->
+            val changed = savedSearchRefreshScheduler.setEnabled(enabled)
+            if (
+                changed && enabled && !notificationPublisher.canPost() &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+            ) {
+                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            notificationsAvailable = notificationPublisher.canPost()
+            changed
+        }
+    }
+    val onOpenNotificationSettings = remember(context) {
+        {
+            context.startActivity(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+            )
+        }
     }
 
     PaperReaderNavigation(
@@ -181,23 +215,8 @@ private fun PaperReaderContent(
         notifications = NotificationSettingsBindings(
             automaticRefreshEnabled = automaticRefreshEnabled,
             notificationsAvailable = notificationsAvailable,
-            onAutomaticRefreshChange = { enabled ->
-                val changed = savedSearchRefreshScheduler.setEnabled(enabled)
-                if (
-                    changed && enabled && !notificationPublisher.canPost() &&
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                ) {
-                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
-                notificationsAvailable = notificationPublisher.canPost()
-                changed
-            },
-            onOpenNotificationSettings = {
-                context.startActivity(
-                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
-                )
-            },
+            onAutomaticRefreshChange = onAutomaticRefreshChange,
+            onOpenNotificationSettings = onOpenNotificationSettings,
         ),
         extensionInstalls = ExtensionInstallBindings(
             installStates = extensionInstallStates,

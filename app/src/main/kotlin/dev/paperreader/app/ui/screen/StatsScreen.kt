@@ -18,6 +18,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -61,16 +62,18 @@ fun StatsScreen(
         collections is LoadState.Loading ||
         tasks is LoadState.Loading ||
         savedSearches is LoadState.Loading
-    val snapshot = if (!failed && !loading) {
-        buildStatsSnapshot(
-            library = (library as LoadState.Ready).value,
-            history = (history as LoadState.Ready).value,
-            collectionCount = (collections as LoadState.Ready).value.size,
-            tasks = (tasks as LoadState.Ready).value,
-            savedSearchCount = (savedSearches as LoadState.Ready).value.size,
-        )
-    } else {
-        null
+    val snapshot = remember(library, history, collections, tasks, savedSearches) {
+        if (!failed && !loading) {
+            buildStatsSnapshot(
+                library = (library as LoadState.Ready).value,
+                history = (history as LoadState.Ready).value,
+                collectionCount = (collections as LoadState.Ready).value.size,
+                tasks = (tasks as LoadState.Ready).value,
+                savedSearchCount = (savedSearches as LoadState.Ready).value.size,
+            )
+        } else {
+            null
+        }
     }
 
     Scaffold(

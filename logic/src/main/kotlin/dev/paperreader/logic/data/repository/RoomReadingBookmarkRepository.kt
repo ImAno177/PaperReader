@@ -15,6 +15,7 @@ import dev.paperreader.logic.domain.repository.ToggleReadingBookmarkResult
 import java.time.Clock
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 internal class RoomReadingBookmarkRepository(
@@ -32,7 +33,7 @@ internal class RoomReadingBookmarkRepository(
         workId.value,
         manifestationId.value,
         canonicalDocumentSha256(documentSha256),
-    ).map { rows -> rows.map(ReadingBookmarkEntity::toDomain) }
+    ).map { rows -> rows.map(ReadingBookmarkEntity::toDomain) }.distinctUntilChanged()
 
     override suspend fun toggle(
         workId: WorkId,

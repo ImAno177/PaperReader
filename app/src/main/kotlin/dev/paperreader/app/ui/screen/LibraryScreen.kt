@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -77,6 +78,7 @@ import dev.paperreader.app.ui.model.filterAndSortLibrary
 import dev.paperreader.app.ui.theme.PaperTheme
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
+import dev.paperreader.logic.domain.ReadingStatus
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -259,6 +261,30 @@ private fun LibraryControls(
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val collectionRowState = rememberLazyListState()
+    val statusCounts = remember(papers) {
+        var unread = 0
+        var reading = 0
+        var finished = 0
+        var annotated = 0
+        papers.forEach { paper ->
+            when (paper.status) {
+                ReadingStatus.UNREAD -> unread += 1
+                ReadingStatus.READING -> reading += 1
+                ReadingStatus.FINISHED -> finished += 1
+            }
+            if (paper.annotationCount > 0) annotated += 1
+        }
+        mapOf(
+            LibraryStatusFilter.ALL to papers.size,
+            LibraryStatusFilter.UNREAD to unread,
+            LibraryStatusFilter.READING to reading,
+            LibraryStatusFilter.FINISHED to finished,
+            LibraryStatusFilter.ANNOTATED to annotated,
+        )
+    }
+    val showCollectionsFade by remember(collectionRowState) {
+        derivedStateOf { collectionRowState.canScrollForward }
+    }
     LaunchedEffect(searchVisible) {
         if (searchVisible) focusRequester.requestFocus()
     }
@@ -296,7 +322,7 @@ private fun LibraryControls(
                     text = stringResource(
                         R.string.library_filter_with_count,
                         libraryStatusFilterLabel(option),
-                        papers.count { it.matchesStatusFilter(option) },
+                        statusCounts.getValue(option),
                     ),
                     selected = option == statusFilter,
                     onClick = { onStatusFilterChange(option) },
@@ -322,14 +348,18 @@ private fun LibraryControls(
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        item(key = "all-collections") {
+                        item(key = "all-collections", contentType = "collection-chip") {
                             LibraryStatusButton(
                                 text = stringResource(R.string.all_collections),
                                 selected = selectedCollectionId == null,
                                 onClick = { onCollectionChange(null) },
                             )
                         }
-                        items(collections.value, key = PaperCollectionUi::id) { collection ->
+                        items(
+                            items = collections.value,
+                            key = PaperCollectionUi::id,
+                            contentType = { "collection-chip" },
+                        ) { collection ->
                             LibraryStatusButton(
                                 text = collection.name,
                                 selected = selectedCollectionId == collection.id,
@@ -337,7 +367,7 @@ private fun LibraryControls(
                             )
                         }
                     }
-                    if (collectionRowState.canScrollForward) {
+                    if (showCollectionsFade) {
                         Box(
                             modifier = Modifier
                                 .align(Alignment.CenterEnd)
@@ -354,14 +384,6 @@ private fun LibraryControls(
             }
         }
     }
-}
-
-private fun PaperUi.matchesStatusFilter(filter: LibraryStatusFilter): Boolean = when (filter) {
-    LibraryStatusFilter.ALL -> true
-    LibraryStatusFilter.UNREAD -> status == dev.paperreader.logic.domain.ReadingStatus.UNREAD
-    LibraryStatusFilter.READING -> status == dev.paperreader.logic.domain.ReadingStatus.READING
-    LibraryStatusFilter.FINISHED -> status == dev.paperreader.logic.domain.ReadingStatus.FINISHED
-    LibraryStatusFilter.ANNOTATED -> annotationCount > 0
 }
 
 @Composable
@@ -434,13 +456,17 @@ private fun LibraryList(
         contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
+        item(contentType = "section-header") {
             PaperSectionHeader(
                 title = stringResource(R.string.library_section_papers),
                 action = { LibraryCountLabel(visibleCount = papers.size, totalCount = totalCount) },
             )
         }
-        items(papers, key = PaperUi::id) { paper ->
+        items(
+            items = papers,
+            key = PaperUi::id,
+            contentType = { "paper-list-card" },
+        ) { paper ->
             LibraryListPaperCard(
                 paper = paper,
                 onOpen = { onOpenPaper(paper.id) },
@@ -465,13 +491,17 @@ private fun LibraryGrid(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
+        item(span = { GridItemSpan(maxLineSpan) }, contentType = "section-header") {
             PaperSectionHeader(
                 title = stringResource(R.string.library_section_papers),
                 action = { LibraryCountLabel(visibleCount = papers.size, totalCount = totalCount) },
             )
         }
-        items(papers, key = PaperUi::id) { paper ->
+        items(
+            items = papers,
+            key = PaperUi::id,
+            contentType = { "paper-grid-card" },
+        ) { paper ->
             LibraryGridPaperCard(
                 paper = paper,
                 onOpen = { onOpenPaper(paper.id) },

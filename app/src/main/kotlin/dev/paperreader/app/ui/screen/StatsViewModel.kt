@@ -1,5 +1,6 @@
 package dev.paperreader.app.ui.screen
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.paperreader.app.ui.model.PaperCollectionUi
@@ -9,16 +10,16 @@ import dev.paperreader.app.ui.model.toPaperCollectionUi
 import dev.paperreader.app.ui.model.toPaperUi
 import dev.paperreader.app.ui.model.toReadingHistoryUi
 import dev.paperreader.app.ui.state.LoadState
-import dev.paperreader.app.ui.state.asLoadState
+import dev.paperreader.app.ui.state.toLoadStateFlow
 import dev.paperreader.logic.PaperReaderLogic
 import dev.paperreader.logic.domain.SavedSearchFeed
 import dev.paperreader.logic.task.PaperTask
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 
+@Immutable
 data class StatsUiState(
     val library: LoadState<List<PaperUi>> = LoadState.Loading,
     val history: LoadState<List<ReadingHistoryUi>> = LoadState.Loading,
@@ -28,33 +29,29 @@ data class StatsUiState(
 )
 
 class StatsViewModel(
-    private val logic: PaperReaderLogic,
+    logic: PaperReaderLogic,
 ) : ViewModel() {
-    private val mutableUiState = MutableStateFlow(StatsUiState())
-    val uiState: StateFlow<StatsUiState> = mutableUiState.asStateFlow()
-
-    init {
-        collect(logic.useCases.observeLibrary.subscribe().asLoadState(viewModelScope) { papers -> papers.map { it.toPaperUi() } }) {
-            copy(library = it)
-        }
-        collect(logic.useCases.observeReadingHistory.subscribe().asLoadState(viewModelScope) { entries -> entries.map { it.toReadingHistoryUi() } }) {
-            copy(history = it)
-        }
-        collect(logic.useCases.observeCollections.subscribe().asLoadState(viewModelScope) { entries -> entries.map { it.toPaperCollectionUi() } }) {
-            copy(collections = it)
-        }
-        collect(logic.tasks.tasks.asLoadState(viewModelScope) { it }) { copy(tasks = it) }
-        collect(logic.useCases.observeSavedSearches.subscribe().asLoadState(viewModelScope) { it }) {
-            copy(savedSearches = it)
-        }
-    }
-
-    private fun <T> collect(
-        state: StateFlow<LoadState<T>>,
-        update: StatsUiState.(LoadState<T>) -> StatsUiState,
-    ) {
-        viewModelScope.launch {
-            state.collectLatest { value -> mutableUiState.value = mutableUiState.value.update(value) }
-        }
-    }
+    val uiState: StateFlow<StatsUiState> = combine(
+        logic.useCases.observeLibrary.subscribe().toLoadStateFlow { papers -> papers.map { it.toPaperUi() } },
+        logic.useCases.observeReadingHistory.subscribe().toLoadStateFlow { entries ->
+            entries.map { it.toReadingHistoryUi() }
+        },
+        logic.useCases.observeCollections.subscribe().toLoadStateFlow { entries ->
+            entries.map { it.toPaperCollectionUi() }
+        },
+        logic.tasks.tasks.toLoadStateFlow { it },
+        logic.useCases.observeSavedSearches.subscribe().toLoadStateFlow { it },
+    ) { library, history, collections, tasks, savedSearches ->
+        StatsUiState(
+            library = library,
+            history = history,
+            collections = collections,
+            tasks = tasks,
+            savedSearches = savedSearches,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000),
+        initialValue = StatsUiState(),
+    )
 }

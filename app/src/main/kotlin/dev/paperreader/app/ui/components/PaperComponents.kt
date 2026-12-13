@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,6 +33,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.animation.core.animateDpAsState
@@ -47,6 +47,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -227,12 +228,22 @@ private fun PaperButtonFrame(
 ) {
     val tokens = PaperTheme.tokens
     val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val pressedOffset by animateDpAsState(
-        targetValue = if (enabled && pressed) tokens.shadowOffset else 0.dp,
-        animationSpec = tween(durationMillis = if (pressed) 60 else 140),
-        label = "paper button press offset",
-    )
+    val baseModifier = Modifier.heightIn(min = 48.dp)
+    val buttonModifier = if (!enabled || tokens.shadowOffset == 0.dp) {
+        baseModifier
+    } else {
+        val pressed by interactionSource.collectIsPressedAsState()
+        val pressedOffset: State<Dp> = animateDpAsState(
+            targetValue = if (pressed) tokens.shadowOffset else 0.dp,
+            animationSpec = tween(durationMillis = if (pressed) 60 else 140),
+            label = "paper button press offset",
+        )
+        baseModifier.graphicsLayer {
+            val px = pressedOffset.value.toPx()
+            translationX = px
+            translationY = px
+        }
+    }
     Box(
         modifier = modifier.paperHardShadow(
             color = if (enabled) tokens.hardShadow else tokens.hardShadow.copy(alpha = 0.25f),
@@ -241,12 +252,7 @@ private fun PaperButtonFrame(
         ),
         propagateMinConstraints = true,
     ) {
-        content(
-            Modifier
-                .heightIn(min = 48.dp)
-                .offset(x = pressedOffset, y = pressedOffset),
-            interactionSource,
-        )
+        content(buttonModifier, interactionSource)
     }
 }
 
@@ -258,14 +264,32 @@ fun PaperSurface(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tokens = PaperTheme.tokens
-    val shape = RoundedCornerShape(tokens.cornerRadius)
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val pressedOffset by animateDpAsState(
-        targetValue = if (onClick != null && pressed) tokens.shadowOffset else 0.dp,
-        animationSpec = tween(durationMillis = if (pressed) 60 else 140),
-        label = "paper surface press offset",
-    )
+    val shape = remember(tokens.cornerRadius) { RoundedCornerShape(tokens.cornerRadius) }
+    val surfaceModifier = if (onClick == null) {
+        Modifier.fillMaxWidth()
+    } else {
+        val interactionSource = remember { MutableInteractionSource() }
+        val pressed by interactionSource.collectIsPressedAsState()
+        val pressedOffset: State<Dp> = animateDpAsState(
+            targetValue = if (pressed) tokens.shadowOffset else 0.dp,
+            animationSpec = tween(durationMillis = if (pressed) 60 else 140),
+            label = "paper surface press offset",
+        )
+        Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                val px = pressedOffset.value.toPx()
+                translationX = px
+                translationY = px
+            }
+            .heightIn(min = 48.dp)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                role = Role.Button,
+                onClick = onClick,
+            )
+    }
     Box(
         modifier = modifier.paperHardShadow(
             color = tokens.hardShadow,
@@ -273,23 +297,8 @@ fun PaperSurface(
             cornerRadius = tokens.cornerRadius,
         ),
     ) {
-        val clickModifier = if (onClick == null) {
-            Modifier
-        } else {
-            Modifier
-                .heightIn(min = 48.dp)
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = LocalIndication.current,
-                    role = Role.Button,
-                    onClick = onClick,
-                )
-        }
         Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .offset(x = pressedOffset, y = pressedOffset)
-                .then(clickModifier),
+            modifier = surfaceModifier,
             shape = shape,
             color = tokens.surface,
             contentColor = tokens.ink,

@@ -1,5 +1,6 @@
 package dev.paperreader.app.ui.screen
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.paperreader.app.download.DownloadWorkScheduler
@@ -9,7 +10,7 @@ import dev.paperreader.app.ui.model.toPaperCollectionUi
 import dev.paperreader.app.ui.model.toPaperUi
 import dev.paperreader.app.ui.state.DownloadActionUiState
 import dev.paperreader.app.ui.state.LoadState
-import dev.paperreader.app.ui.state.asLoadState
+import dev.paperreader.app.ui.state.toLoadStateFlow
 import dev.paperreader.logic.PaperReaderLogic
 import dev.paperreader.logic.domain.CollectionId
 import dev.paperreader.logic.domain.ManifestationId
@@ -24,17 +25,23 @@ import dev.paperreader.logic.task.DeleteDownloadResult
 import dev.paperreader.logic.task.DownloadRequestResult
 import dev.paperreader.logic.task.DownloadedPaper
 import dev.paperreader.logic.task.PaperTask
-import dev.paperreader.logic.task.TaskState
 import java.util.concurrent.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+@Immutable
 data class PaperDetailUiState(
     val paper: LoadState<PaperUi?> = LoadState.Loading,
     val collections: LoadState<List<PaperCollectionUi>> = LoadState.Loading,
@@ -54,45 +61,55 @@ class PaperDetailViewModel(
     private val downloadWorkScheduler: DownloadWorkScheduler,
     private val workId: String,
 ) : ViewModel() {
-    private val mutableUiState = MutableStateFlow(PaperDetailUiState())
-    val uiState: StateFlow<PaperDetailUiState> = mutableUiState.asStateFlow()
+    private val mutableDownloadActions = MutableStateFlow(DownloadActionUiState())
+    private val mutableReadiness = MutableStateFlow<Map<String, ReadablePaperCacheReadiness>>(emptyMap())
     private val repairing = mutableSetOf<String>()
+    private var latestLoadedPaper: PaperUi? = null
     private var readinessIdentity: List<Triple<String, String, String?>>? = null
     private var readinessJob: Job? = null
 
-    init {
-        viewModelScope.launch {
-            logic.useCases.observeLibrary
-                .subscribe(WorkId(workId))
-                .asLoadState(viewModelScope) { it?.toPaperUi() }
-                .collectLatest { paper ->
-                    update { copy(paper = paper) }
-                    val loadedPaper = (paper as? LoadState.Ready)?.value
-                    if (loadedPaper == null) {
-                        readinessIdentity = null
-                        readinessJob?.cancel()
-                        update { copy(readableCacheReadiness = emptyMap()) }
-                    } else {
-                        refreshReadablePaperCacheReadiness(loadedPaper)
-                    }
-                }
-        }
-        viewModelScope.launch {
-            logic.useCases.observeCollections
-                .subscribe()
-                .asLoadState(viewModelScope) { collections -> collections.map { it.toPaperCollectionUi() } }
-                .collectLatest { collections -> update { copy(collections = collections) } }
-        }
-        viewModelScope.launch {
-            logic.tasks.tasks.asLoadState(viewModelScope) { it }.collectLatest { tasks -> update { copy(tasks = tasks) } }
-        }
-    }
+    val uiState: StateFlow<PaperDetailUiState> = combine(
+        logic.useCases.observeLibrary
+            .subscribe(WorkId(workId))
+            .toLoadStateFlow { it?.toPaperUi() }
+            .onEach(::handlePaperUpdate),
+        logic.useCases.observeCollections
+            .subscribe()
+            .toLoadStateFlow { collections -> collections.map { it.toPaperCollectionUi() } },
+        logic.tasks.tasksForWork(WorkId(workId)).toLoadStateFlow { it },
+        mutableDownloadActions,
+        mutableReadiness,
+    ) { paper, collections, tasks, downloadActions, readiness ->
+        PaperDetailUiState(
+            paper = paper,
+            collections = collections,
+            tasks = tasks,
+            downloadActions = downloadActions,
+            readableCacheReadiness = readiness,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000),
+        initialValue = PaperDetailUiState(),
+    )
 
     fun onAction(action: PaperDetailAction) {
         when (action) {
             is PaperDetailAction.SetStatus -> setReadingStatus(action.status)
             PaperDetailAction.RepairSavedPaper -> repairSavedPaper()
             is PaperDetailAction.RequestDownload -> requestDownload(action.manifestationId)
+        }
+    }
+
+    private fun handlePaperUpdate(paper: LoadState<PaperUi?>) {
+        val loadedPaper = (paper as? LoadState.Ready)?.value
+        latestLoadedPaper = loadedPaper
+        if (loadedPaper == null) {
+            readinessIdentity = null
+            readinessJob?.cancel()
+            mutableReadiness.value = emptyMap()
+        } else {
+            refreshReadablePaperCacheReadiness(loadedPaper)
         }
     }
 
@@ -115,16 +132,20 @@ class PaperDetailViewModel(
     }
 
     private fun requestDownload(manifestationId: String) {
-        val current = mutableUiState.value.downloadActions
-        if (manifestationId in current.requestingManifestations) return
-        update {
-            copy(
-                downloadActions = current.copy(
-                    requestingManifestations = current.requestingManifestations + manifestationId,
-                    failedManifestations = current.failedManifestations - manifestationId,
-                ),
-            )
+        val started = mutableDownloadActions.value.let { current ->
+            if (manifestationId in current.requestingManifestations) {
+                false
+            } else {
+                mutableDownloadActions.update { latest ->
+                    latest.copy(
+                        requestingManifestations = latest.requestingManifestations + manifestationId,
+                        failedManifestations = latest.failedManifestations - manifestationId,
+                    )
+                }
+                true
+            }
         }
+        if (!started) return
         viewModelScope.launch {
             try {
                 when (val result = logic.downloads.requestDownload(WorkId(workId), ManifestationId(manifestationId))) {
@@ -134,9 +155,13 @@ class PaperDetailViewModel(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                update { copy(downloadActions = downloadActions.copy(failedManifestations = downloadActions.failedManifestations + manifestationId)) }
+                mutableDownloadActions.update {
+                    it.copy(failedManifestations = it.failedManifestations + manifestationId)
+                }
             } finally {
-                update { copy(downloadActions = downloadActions.copy(requestingManifestations = downloadActions.requestingManifestations - manifestationId)) }
+                mutableDownloadActions.update {
+                    it.copy(requestingManifestations = it.requestingManifestations - manifestationId)
+                }
             }
         }
     }
@@ -164,7 +189,7 @@ class PaperDetailViewModel(
     }
 
     fun refreshReadablePaperCacheReadiness() {
-        val paper = (mutableUiState.value.paper as? LoadState.Ready)?.value ?: return
+        val paper = latestLoadedPaper ?: (uiState.value.paper as? LoadState.Ready)?.value ?: return
         readinessIdentity = null
         refreshReadablePaperCacheReadiness(paper)
     }
@@ -177,30 +202,30 @@ class PaperDetailViewModel(
     suspend fun deleteDownload(manifestationId: String): DeleteDownloadResult =
         logic.downloads.deleteDownload(WorkId(workId), ManifestationId(manifestationId))
 
-    private fun update(block: PaperDetailUiState.() -> PaperDetailUiState) {
-        mutableUiState.value = mutableUiState.value.block()
-    }
-
     private fun refreshReadablePaperCacheReadiness(paper: PaperUi) {
         val identity = paper.manifestations.map { Triple(it.id, it.source, it.version) }
         if (identity == readinessIdentity) return
         readinessIdentity = identity
         readinessJob?.cancel()
         readinessJob = viewModelScope.launch {
-            val readiness = paper.manifestations.associate { manifestation ->
-                val result = try {
-                    logic.useCases.readablePaperCacheReadiness.await(
-                        WorkId(workId),
-                        ManifestationId(manifestation.id),
-                    )
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    ReadablePaperCacheReadiness.NOT_CACHED
-                }
-                manifestation.id to result
+            val readiness = coroutineScope {
+                paper.manifestations.map { manifestation ->
+                    async {
+                        val result = try {
+                            logic.useCases.readablePaperCacheReadiness.await(
+                                WorkId(workId),
+                                ManifestationId(manifestation.id),
+                            )
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            ReadablePaperCacheReadiness.NOT_CACHED
+                        }
+                        manifestation.id to result
+                    }
+                }.awaitAll().toMap()
             }
-            update { copy(readableCacheReadiness = readiness) }
+            mutableReadiness.value = readiness
         }
     }
 }

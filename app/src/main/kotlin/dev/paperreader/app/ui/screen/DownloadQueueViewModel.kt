@@ -1,5 +1,6 @@
 package dev.paperreader.app.ui.screen
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.paperreader.app.download.DownloadWorkScheduler
@@ -8,16 +9,15 @@ import dev.paperreader.app.ui.model.toPaperUi
 import dev.paperreader.app.ui.state.DownloadActionUiState
 import dev.paperreader.app.ui.state.DownloadTaskActionController
 import dev.paperreader.app.ui.state.LoadState
-import dev.paperreader.app.ui.state.asLoadState
+import dev.paperreader.app.ui.state.toLoadStateFlow
 import dev.paperreader.logic.PaperReaderLogic
 import dev.paperreader.logic.task.PaperTask
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 
+@Immutable
 data class DownloadQueueUiState(
     val tasks: LoadState<List<PaperTask>> = LoadState.Loading,
     val library: LoadState<List<PaperUi>> = LoadState.Loading,
@@ -39,27 +39,21 @@ class DownloadQueueViewModel(
         downloadWorkScheduler = downloadWorkScheduler,
         scope = viewModelScope,
     )
-    private val mutableUiState = MutableStateFlow(DownloadQueueUiState())
-    val uiState: StateFlow<DownloadQueueUiState> = mutableUiState.asStateFlow()
-
-    init {
-        viewModelScope.launch {
-            logic.tasks.tasks.asLoadState(viewModelScope) { it }.collectLatest { tasks ->
-                mutableUiState.update { it.copy(tasks = tasks) }
-            }
-        }
-        viewModelScope.launch {
-            logic.useCases.observeLibrary
-                .subscribe()
-                .asLoadState(viewModelScope) { papers -> papers.map { it.toPaperUi() } }
-                .collectLatest { library -> mutableUiState.update { it.copy(library = library) } }
-        }
-        viewModelScope.launch {
-            taskActionController.state.collectLatest { actions ->
-                mutableUiState.update { it.copy(actions = actions) }
-            }
-        }
-    }
+    val uiState: StateFlow<DownloadQueueUiState> = combine(
+        logic.tasks.tasks.toLoadStateFlow { it },
+        logic.useCases.observeLibrary.subscribe().toLoadStateFlow { papers -> papers.map { it.toPaperUi() } },
+        taskActionController.state,
+    ) { tasks, library, actions ->
+        DownloadQueueUiState(
+            tasks = tasks,
+            library = library,
+            actions = actions,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000),
+        initialValue = DownloadQueueUiState(),
+    )
 
     fun onAction(action: DownloadQueueAction) {
         when (action) {

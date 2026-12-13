@@ -10,12 +10,19 @@ import dev.paperreader.logic.task.TaskKind
 import dev.paperreader.logic.task.TaskState
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 internal class RoomTaskRepository(database: LibraryDatabase) : PaperTaskRepository {
     private val dao = database.taskDao()
 
-    override val tasks: Flow<List<PaperTask>> = dao.observeTasks().map { rows -> rows.map(TaskEntity::toDomain) }
+    override val tasks: Flow<List<PaperTask>> =
+        dao.observeTasks().map { rows -> rows.map(TaskEntity::toDomain) }.distinctUntilChanged()
+
+    override fun observeTasksForWork(workId: WorkId): Flow<List<PaperTask>> =
+        dao.observeTasksForWork(workId.value)
+            .map { rows -> rows.map(TaskEntity::toDomain) }
+            .distinctUntilChanged()
 
     override suspend fun get(id: TaskId): PaperTask? = dao.getTask(id.value)?.toDomain()
 

@@ -115,8 +115,10 @@ fun DetailScreen(
     Scaffold(
         bottomBar = {
             val paper = (state as? LoadState.Ready)?.value
-            val manifestation = paper?.manifestations?.firstOrNull {
-                it.source.equals("arxiv", ignoreCase = true)
+            val manifestation = remember(paper?.manifestations) {
+                paper?.manifestations?.firstOrNull {
+                    it.source.equals("arxiv", ignoreCase = true)
+                }
             }
             if (paper != null && manifestation != null) {
                 Surface(
@@ -324,6 +326,15 @@ private fun PaperDetailContent(
     onDeleteDownload: suspend (String) -> DeleteDownloadResult,
 ) {
     var abstractExpanded by rememberSaveable(paper.id) { mutableStateOf(false) }
+    val tasksByManifestation = remember(downloadTasks) {
+        downloadTasks.associateBy(PaperTask::targetKey)
+    }
+    val primaryReadableManifestation = remember(paper.manifestations) {
+        paper.manifestations.firstOrNull { it.source.equals("arxiv", ignoreCase = true) }
+    }
+    val secondaryIdentifiers = remember(paper.identifiers) {
+        paper.identifiers.filterNot { it.type == IdentifierType.DOI }
+    }
     LaunchedEffect(paper.id, paper.manifestations.isEmpty()) {
         if (paper.manifestations.isEmpty()) onRepairSavedPaper(paper.id)
     }
@@ -332,7 +343,7 @@ private fun PaperDetailContent(
         contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 32.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item {
+        item(contentType = "identity") {
             PaperIdentityBlock(
                 source = paper.sources.joinToString { it.displayProviderName() }.ifBlank { null },
                 year = (paper.publishedDate?.year ?: paper.publicationYear)?.toString(),
@@ -354,7 +365,11 @@ private fun PaperDetailContent(
             if (assignedCollections.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(assignedCollections, key = PaperCollectionUi::id) { collection ->
+                    items(
+                        items = assignedCollections,
+                        key = PaperCollectionUi::id,
+                        contentType = { "collection-label" },
+                    ) { collection ->
                         PaperLabel(collection.name)
                     }
                 }
@@ -362,14 +377,15 @@ private fun PaperDetailContent(
             if (paper.subjects.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(paper.subjects) { subject -> PaperLabel(subject) }
+                    items(
+                        items = paper.subjects,
+                        key = { it },
+                        contentType = { "subject-label" },
+                    ) { subject -> PaperLabel(subject) }
                 }
             }
         }
-        val primaryReadableManifestation = paper.manifestations.firstOrNull {
-            it.source.equals("arxiv", ignoreCase = true)
-        }
-        item {
+        item(contentType = "abstract") {
             PaperSurface {
                 PaperSectionHeader(
                     title = stringResource(R.string.abstract_title),
@@ -398,14 +414,18 @@ private fun PaperDetailContent(
                 )
             }
         }
-        item { ReadingStatusCard(paper.status, onStatusChange) }
-        item { PaperSectionHeader(stringResource(R.string.manifestations_title)) }
+        item(contentType = "reading-status") { ReadingStatusCard(paper.status, onStatusChange) }
+        item(contentType = "section-header") { PaperSectionHeader(stringResource(R.string.manifestations_title)) }
         if (paper.manifestations.isEmpty()) {
-            item {
+            item(contentType = "state-message") {
                 Text(stringResource(R.string.manifestations_missing), color = PaperTheme.tokens.inkMuted)
             }
         } else {
-            items(paper.manifestations, key = ManifestationUi::id) { manifestation ->
+            items(
+                items = paper.manifestations,
+                key = ManifestationUi::id,
+                contentType = { "manifestation-card" },
+            ) { manifestation ->
                 ManifestationCard(
                     workId = paper.id,
                     paperTitle = paper.title,
@@ -415,7 +435,7 @@ private fun PaperDetailContent(
                     showImagesInDescription = showImagesInDescription,
                     manifestation = manifestation,
                     readableCacheReadiness = readableCacheReadiness[manifestation.id],
-                    task = downloadTasks.firstOrNull { it.targetKey == manifestation.id },
+                    task = tasksByManifestation[manifestation.id],
                     requesting = manifestation.id in requestingManifestations,
                     requestFailed = manifestation.id in failedManifestations,
                     showMobileReadAction = manifestation.id != primaryReadableManifestation?.id,
@@ -429,10 +449,9 @@ private fun PaperDetailContent(
                 )
             }
         }
-        val secondaryIdentifiers = paper.identifiers.filterNot { it.type == IdentifierType.DOI }
         if (secondaryIdentifiers.isNotEmpty()) {
-            item { PaperSectionHeader(stringResource(R.string.identifiers_title)) }
-            item {
+            item(contentType = "section-header") { PaperSectionHeader(stringResource(R.string.identifiers_title)) }
+            item(contentType = "identifiers") {
                 PaperSurface(contentPadding = PaddingValues(12.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         secondaryIdentifiers.forEach { identifier ->

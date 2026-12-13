@@ -9,6 +9,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -307,14 +308,23 @@ fun PaperReaderTheme(
     content: @Composable () -> Unit,
 ) {
     val darkTheme = themeMode.resolveDarkTheme(isSystemInDarkTheme())
-    val tokens = communityTheme?.tokens(darkTheme) ?: paperThemeTokens(preset, darkTheme)
-    val icons = communityTheme?.let { PaperIconSet.community(it.iconPaths) } ?: paperIconSet(preset)
-    MaterialTheme(
-        colorScheme = tokens.materialScheme(darkTheme),
-        typography = tokens.materialTypography(
+    val tokens = remember(preset, communityTheme, darkTheme) {
+        communityTheme?.tokens(darkTheme) ?: paperThemeTokens(preset, darkTheme)
+    }
+    val icons = remember(preset, communityTheme) {
+        communityTheme?.let { PaperIconSet.community(it.iconPaths) } ?: paperIconSet(preset)
+    }
+    val colorScheme = remember(tokens, darkTheme) { tokens.materialScheme(darkTheme) }
+    val typography = remember(tokens, communityTheme, preset) {
+        tokens.materialTypography(
             editorialScale = communityTheme == null && preset == PaperThemePreset.NEOBRUTALISM,
-        ),
-        shapes = tokens.materialShapes(),
+        )
+    }
+    val shapes = remember(tokens) { tokens.materialShapes() }
+    MaterialTheme(
+        colorScheme = colorScheme,
+        typography = typography,
+        shapes = shapes,
     ) {
         androidx.compose.runtime.CompositionLocalProvider(
             LocalPaperTheme provides tokens,

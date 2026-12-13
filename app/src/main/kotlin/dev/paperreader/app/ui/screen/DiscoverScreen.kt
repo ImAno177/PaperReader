@@ -89,15 +89,21 @@ fun DiscoverScreen(
     val uriHandler = LocalUriHandler.current
     var searchFieldHeightPx by remember { mutableIntStateOf(0) }
     val searchFieldHeight = if (searchFieldHeightPx == 0) 56.dp else with(density) { searchFieldHeightPx.toDp() }
-    val previewResult = state.results.firstOrNull { it.key == previewKey }
-    val eligibleProviderIds = state.providerStates
-        .filter { !onlySourcesWithResults || it.resultCount > 0 }
-        .map(ProviderSearchUiState::providerId)
-        .toSet()
-    val visibleResults = state.results.filter { result ->
-        val matchesProvider = selectedProviderId == null || selectedProviderId in result.sources
-        val matchesAvailability = !onlySourcesWithResults || result.sources.any(eligibleProviderIds::contains)
-        matchesProvider && matchesAvailability
+    val previewResult = remember(state.results, previewKey) {
+        state.results.firstOrNull { it.key == previewKey }
+    }
+    val eligibleProviderIds = remember(state.providerStates, onlySourcesWithResults) {
+        state.providerStates
+            .filter { !onlySourcesWithResults || it.resultCount > 0 }
+            .map(ProviderSearchUiState::providerId)
+            .toSet()
+    }
+    val visibleResults = remember(state.results, selectedProviderId, onlySourcesWithResults, eligibleProviderIds) {
+        state.results.filter { result ->
+            val matchesProvider = selectedProviderId == null || selectedProviderId in result.sources
+            val matchesAvailability = !onlySourcesWithResults || result.sources.any(eligibleProviderIds::contains)
+            matchesProvider && matchesAvailability
+        }
     }
     val submitSearch = {
         if (query.isNotBlank() && !state.running) {
@@ -197,7 +203,7 @@ fun DiscoverScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
             if (state.running && state.results.isNotEmpty()) {
-                item {
+                item(contentType = "progress") {
                     LinearProgressIndicator(
                         modifier = Modifier.fillMaxWidth(),
                         color = PaperTheme.tokens.ink,
@@ -206,7 +212,7 @@ fun DiscoverScreen(
                 }
             }
             if (state.providerStates.size > 1) {
-                item {
+                item(contentType = "provider-filters") {
                     SearchProviderFilters(
                         providers = state.providerStates,
                         selectedProviderId = selectedProviderId,
@@ -233,11 +239,15 @@ fun DiscoverScreen(
                 )
             }
             if (state.submittedQuery == null && state.recentQueries.isNotEmpty()) {
-                item {
+                item(contentType = "recent-searches") {
+                    val filteredRecentQueries = remember(state.recentQueries, query) {
+                        val trimmed = query.trim()
+                        state.recentQueries.filter { recentQuery ->
+                            trimmed.isEmpty() || recentQuery.contains(trimmed, ignoreCase = true)
+                        }.take(MAX_VISIBLE_RECENT_SEARCHES)
+                    }
                     RecentSearches(
-                        queries = state.recentQueries.filter { recentQuery ->
-                            query.isBlank() || recentQuery.contains(query.trim(), ignoreCase = true)
-                        }.take(MAX_VISIBLE_RECENT_SEARCHES),
+                        queries = filteredRecentQueries,
                         onSelect = { recentQuery ->
                             query = recentQuery
                             submitSearch()
@@ -246,7 +256,7 @@ fun DiscoverScreen(
                 }
             }
             state.submittedQuery?.takeIf { state.providerIds.isNotEmpty() }?.let { submittedQuery ->
-                item {
+                item(contentType = "saved-search-action") {
                     SavedSearchDiscoverAction(
                         query = submittedQuery,
                         searches = savedSearches,
@@ -259,7 +269,7 @@ fun DiscoverScreen(
             }
             when {
                 state.submittedQuery == null -> if (state.recentQueries.isEmpty()) {
-                    item {
+                    item(contentType = "state-panel") {
                         Text(
                             text = stringResource(R.string.search_start_body),
                             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -269,7 +279,7 @@ fun DiscoverScreen(
                     }
                 }
 
-                state.running && state.results.isEmpty() -> item {
+                state.running && state.results.isEmpty() -> item(contentType = "state-panel") {
                     PaperStatePanel(
                         title = stringResource(R.string.searching_title),
                         body = pluralStringResource(
@@ -283,7 +293,9 @@ fun DiscoverScreen(
                     )
                 }
 
-                !state.running && state.results.isEmpty() && state.failures.isNotEmpty() -> item {
+                !state.running && state.results.isEmpty() && state.failures.isNotEmpty() -> item(
+                    contentType = "state-panel",
+                ) {
                     PaperStatePanel(
                         title = stringResource(R.string.search_failed_title),
                         body = stringResource(R.string.search_failed_body),
@@ -303,7 +315,9 @@ fun DiscoverScreen(
                     }
                 }
 
-                !state.running && state.results.isEmpty() && state.providerCount == 0 -> item {
+                !state.running && state.results.isEmpty() && state.providerCount == 0 -> item(
+                    contentType = "state-panel",
+                ) {
                     PaperStatePanel(
                         title = stringResource(R.string.search_no_sources_title),
                         body = stringResource(R.string.search_no_sources_body),
@@ -315,7 +329,7 @@ fun DiscoverScreen(
                     )
                 }
 
-                !state.running && state.results.isEmpty() -> item {
+                !state.running && state.results.isEmpty() -> item(contentType = "state-panel") {
                     PaperStatePanel(
                         title = stringResource(R.string.search_no_results_title),
                         body = stringResource(R.string.search_no_results_body),
@@ -335,7 +349,7 @@ fun DiscoverScreen(
                     }
                 }
 
-                visibleResults.isEmpty() && state.results.isNotEmpty() -> item {
+                visibleResults.isEmpty() && state.results.isNotEmpty() -> item(contentType = "state-panel") {
                     PaperStatePanel(
                         title = stringResource(R.string.search_filter_no_results_title),
                         body = stringResource(R.string.search_filter_no_results_body),
@@ -346,7 +360,7 @@ fun DiscoverScreen(
                 }
 
                 else -> {
-                    item {
+                    item(contentType = "section-header") {
                         PaperSectionHeader(
                             title = stringResource(R.string.search_results_title),
                             action = {

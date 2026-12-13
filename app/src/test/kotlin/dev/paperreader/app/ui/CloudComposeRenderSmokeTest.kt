@@ -18,6 +18,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import dev.paperreader.app.ui.components.PaperPrimaryButton
+import dev.paperreader.app.ui.components.PaperSurface
 import dev.paperreader.app.ui.model.ManifestationUi
 import dev.paperreader.app.ui.model.PaperCollectionUi
 import dev.paperreader.app.ui.model.PaperUi
@@ -214,5 +216,45 @@ class CloudComposeRenderSmokeTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(PRIMARY_NAVIGATION_TEST_TAG).assertDoesNotExist()
         composeRule.onNodeWithText("counter=1").assertIsDisplayed()
+    }
+
+    @Test
+    fun staticAndClickableSurfacesWithDrawPhaseAnimationsRenderAndRespond() {
+        composeRule.setContent {
+            PaperReaderTheme(
+                preset = PaperThemePreset.NEOBRUTALISM,
+                themeMode = PaperThemeMode.LIGHT,
+            ) {
+                var surfaceClicks by remember { mutableIntStateOf(0) }
+                var buttonClicks by remember { mutableIntStateOf(0) }
+                Column {
+                    PaperSurface {
+                        Text("Static card")
+                    }
+                    PaperSurface(onClick = { surfaceClicks += 1 }) {
+                        Text("Clickable card")
+                        Text("Surface clicks: $surfaceClicks")
+                    }
+                    PaperPrimaryButton(onClick = { buttonClicks += 1 }) {
+                        Text("Action button")
+                    }
+                    Text("Button clicks: $buttonClicks")
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Static card").assertIsDisplayed()
+        composeRule.onNodeWithText("Clickable card").performClick()
+        composeRule.onNodeWithText("Action button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Surface clicks: 1").assertIsDisplayed()
+        composeRule.onNodeWithText("Button clicks: 1").assertIsDisplayed()
+
+        val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
+        val outputFile = temporaryFolder.newFile("draw-phase-surfaces.png")
+        FileOutputStream(outputFile).use { stream ->
+            assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream))
+        }
+        assertTrue(outputFile.length() > 0L)
     }
 }

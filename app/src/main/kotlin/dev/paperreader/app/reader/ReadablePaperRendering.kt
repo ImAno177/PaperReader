@@ -58,6 +58,7 @@ private val READABLE_ASSET_SOURCE = Regex(
     RegexOption.IGNORE_CASE,
 )
 private val SAFE_READER_ASSET_ID = Regex("[0-9a-f]{64}")
+private val HEX_COLOR_PATTERN = Regex("#[0-9A-Fa-f]{6}")
 
 internal fun readableLocalAssetUrl(assetId: String): String {
     require(assetId.matches(SAFE_READER_ASSET_ID))
@@ -89,7 +90,7 @@ internal fun renderReadablePaperHtml(
         palette.border,
         palette.link,
         palette.selection,
-    ).forEach { require(it.matches(Regex("#[0-9A-Fa-f]{6}"))) }
+    ).forEach { require(it.matches(HEX_COLOR_PATTERN)) }
     val presentationBodyHtml = authorDetailsSummary
         ?.takeIf(String::isNotBlank)
         ?.let { collapseLongAuthorDetails(sanitizedBodyHtml, it) }

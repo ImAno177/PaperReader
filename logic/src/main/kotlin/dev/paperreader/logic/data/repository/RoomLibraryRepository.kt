@@ -28,6 +28,7 @@ import dev.paperreader.logic.domain.repository.RemovePaperResult
 import dev.paperreader.logic.domain.repository.RenameCollectionResult
 import dev.paperreader.logic.domain.repository.SetPaperCollectionsResult
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import java.time.Clock
 
@@ -38,17 +39,17 @@ internal class RoomLibraryRepository(
     private val dao = database.libraryDao()
 
     override val library: Flow<List<dev.paperreader.logic.domain.LibraryPaper>> =
-        dao.observeLibrary().map { rows -> rows.map { it.toDomain() } }
+        dao.observeLibrary().map { rows -> rows.map { it.toDomain() } }.distinctUntilChanged()
 
     override val collections: Flow<List<PaperCollection>> =
-        dao.observeCollections().map { rows -> rows.map { it.toDomain() } }
+        dao.observeCollections().map { rows -> rows.map { it.toDomain() } }.distinctUntilChanged()
 
     override fun observePaper(workId: WorkId): Flow<dev.paperreader.logic.domain.LibraryPaper?> =
-        dao.observeLibraryPaper(workId.value).map { it?.toDomain() }
+        dao.observeLibraryPaper(workId.value).map { it?.toDomain() }.distinctUntilChanged()
 
-    override fun observePaperCount(): Flow<Int> = dao.observeWorkCount()
+    override fun observePaperCount(): Flow<Int> = dao.observeWorkCount().distinctUntilChanged()
 
-    override fun observeCollectionCount(): Flow<Int> = dao.observeCollectionCount()
+    override fun observeCollectionCount(): Flow<Int> = dao.observeCollectionCount().distinctUntilChanged()
 
     override suspend fun save(remote: RemotePaper): WorkId {
         val now = clock.instant()

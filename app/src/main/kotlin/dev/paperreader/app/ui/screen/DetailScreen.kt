@@ -366,7 +366,11 @@ private fun PaperDetailContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .clickable(role = Role.Button, onClick = onManageCollections)
+                        .clickable(
+                            role = Role.Button,
+                            onClickLabel = stringResource(R.string.manage_collections),
+                            onClick = onManageCollections,
+                        )
                         .padding(vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,

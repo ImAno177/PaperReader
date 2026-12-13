@@ -253,7 +253,7 @@ internal fun renderReadablePaperHtml(
               margin: 24px 0 30px;
               padding: 18px 20px;
               border-left: 4px solid var(--link);
-              border-radius: 0 10px 10px 0;
+              border-radius: 0 12px 12px 0;
               background: var(--surface);
             }
             .ltx_title_abstract { margin-top: 0; }
@@ -275,7 +275,7 @@ internal fun renderReadablePaperHtml(
               display: block;
               padding: 18px;
               border: 1px dashed var(--border);
-              border-radius: 10px;
+              border-radius: 12px;
               color: var(--muted);
               background: var(--surface);
             }
@@ -341,7 +341,7 @@ internal fun renderReadablePaperHtml(
               padding: 14px;
               overflow-x: auto;
               border: 1px solid var(--border);
-              border-radius: 10px;
+              border-radius: 12px;
               background: var(--surface);
               white-space: pre;
               -webkit-overflow-scrolling: touch;

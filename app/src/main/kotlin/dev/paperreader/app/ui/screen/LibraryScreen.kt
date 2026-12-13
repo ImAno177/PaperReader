@@ -133,7 +133,7 @@ fun LibraryScreen(
                             Box(
                                 modifier = Modifier
                                     .size(36.dp)
-                                    .clip(RoundedCornerShape(PaperTheme.tokens.cornerRadius / 1.5f))
+                                    .clip(RoundedCornerShape(PaperTheme.tokens.cornerRadius))
                                     .background(
                                         if (searchActive) PaperTheme.tokens.primaryContainer else Color.Transparent,
                                     ),

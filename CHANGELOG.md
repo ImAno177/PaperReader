@@ -21,7 +21,8 @@ current branch. Released sections correspond to Git tags.
 - The reader's overflow menu, Reading layout dialog, and annotation sheet use the reader's warm
   surface colors instead of the default lavender surfaces, in light and dark mode.
 - Reader dialog buttons and the text size controls in the Neobrutalism theme have a 2dp ink outline
-  and a 48dp minimum height.
+  and a 48dp minimum height. Dialogs use the same 12dp corners as the app; Apply and Save use the
+  orange action color, while Cancel, Reset, and Close remain secondary actions.
 
 ### Fixed
 

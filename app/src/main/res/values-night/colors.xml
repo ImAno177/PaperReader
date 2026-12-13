@@ -15,4 +15,6 @@
     <color name="reader_neo_primary">#F69F72</color>
     <color name="reader_neo_on_primary">#22110C</color>
     <color name="reader_neo_selection">#6B4E14</color>
+    <color name="reader_neo_action">#F65B25</color>
+    <color name="reader_neo_on_action">#22110C</color>
 </resources>

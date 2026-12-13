@@ -269,7 +269,7 @@ internal fun ManifestationDeleteDialog(
                     )
                     Spacer(Modifier.size(8.dp))
                 }
-                Text(stringResource(R.string.delete))
+                Text(stringResource(R.string.delete), color = PaperTheme.tokens.danger)
             }
         },
     )

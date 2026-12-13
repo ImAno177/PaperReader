@@ -272,7 +272,7 @@ internal fun resolveReadablePaperPrimaryActionStyle(
             ?: activity.resolveThemeColor(com.google.android.material.R.attr.colorOnSecondary),
         border = communityPalette?.border
             ?: activity.resolveThemeColor(com.google.android.material.R.attr.colorOutline),
-        cornerRadiusDp = communityTheme?.definition?.cornerRadiusDp ?: 4f,
+        cornerRadiusDp = communityTheme?.definition?.cornerRadiusDp ?: 12f,
         borderWidthDp = communityTheme?.definition?.borderWidthDp ?: 2f,
     )
 }

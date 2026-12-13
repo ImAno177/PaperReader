@@ -36,7 +36,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,10 +89,10 @@ fun PaperPreferenceRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 64.dp)
+            .heightIn(min = 60.dp)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(
@@ -229,9 +231,9 @@ private fun PaperButtonFrame(
     val tokens = PaperTheme.tokens
     val interactionSource = remember { MutableInteractionSource() }
     val baseModifier = Modifier.heightIn(min = 48.dp)
-    val buttonModifier = if (!enabled || tokens.shadowOffset == 0.dp) {
+    val buttonModifier = if (!enabled) {
         baseModifier
-    } else {
+    } else if (tokens.shadowOffset > 0.dp) {
         val pressed by interactionSource.collectIsPressedAsState()
         val pressedOffset: State<Dp> = animateDpAsState(
             targetValue = if (pressed) tokens.shadowOffset else 0.dp,
@@ -242,6 +244,20 @@ private fun PaperButtonFrame(
             val px = pressedOffset.value.toPx()
             translationX = px
             translationY = px
+        }
+    } else {
+        val pressed by interactionSource.collectIsPressedAsState()
+        val pressedScale by animateFloatAsState(
+            targetValue = if (pressed) 0.98f else 1f,
+            animationSpec = tween(
+                durationMillis = if (pressed) 70 else 150,
+                easing = FastOutSlowInEasing,
+            ),
+            label = "paper button press scale",
+        )
+        baseModifier.graphicsLayer {
+            scaleX = pressedScale
+            scaleY = pressedScale
         }
     }
     Box(
@@ -260,6 +276,7 @@ private fun PaperButtonFrame(
 fun PaperSurface(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(16.dp),
+    containerColor: Color = PaperTheme.tokens.surface,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -270,18 +287,34 @@ fun PaperSurface(
     } else {
         val interactionSource = remember { MutableInteractionSource() }
         val pressed by interactionSource.collectIsPressedAsState()
-        val pressedOffset: State<Dp> = animateDpAsState(
-            targetValue = if (pressed) tokens.shadowOffset else 0.dp,
-            animationSpec = tween(durationMillis = if (pressed) 60 else 140),
-            label = "paper surface press offset",
-        )
-        Modifier
-            .fillMaxWidth()
-            .graphicsLayer {
+        val motionModifier = if (tokens.shadowOffset > 0.dp) {
+            val pressedOffset: State<Dp> = animateDpAsState(
+                targetValue = if (pressed) tokens.shadowOffset else 0.dp,
+                animationSpec = tween(durationMillis = if (pressed) 60 else 140),
+                label = "paper surface press offset",
+            )
+            Modifier.graphicsLayer {
                 val px = pressedOffset.value.toPx()
                 translationX = px
                 translationY = px
             }
+        } else {
+            val pressedScale by animateFloatAsState(
+                targetValue = if (pressed) 0.988f else 1f,
+                animationSpec = tween(
+                    durationMillis = if (pressed) 70 else 150,
+                    easing = FastOutSlowInEasing,
+                ),
+                label = "paper surface press scale",
+            )
+            Modifier.graphicsLayer {
+                scaleX = pressedScale
+                scaleY = pressedScale
+            }
+        }
+        Modifier
+            .fillMaxWidth()
+            .then(motionModifier)
             .heightIn(min = 48.dp)
             .clickable(
                 interactionSource = interactionSource,
@@ -300,7 +333,7 @@ fun PaperSurface(
         Surface(
             modifier = surfaceModifier,
             shape = shape,
-            color = tokens.surface,
+            color = containerColor,
             contentColor = tokens.ink,
             border = BorderStroke(tokens.borderWidth, tokens.border),
             tonalElevation = 0.dp,
@@ -375,6 +408,7 @@ fun PaperStatePanel(
                 )
             }
             if (actionLabel != null && onAction != null) {
+                Spacer(Modifier.height(if (compact) 4.dp else 8.dp))
                 PaperPrimaryButton(onClick = onAction) { Text(actionLabel) }
             }
         }
@@ -386,6 +420,14 @@ private fun PaperStateIcon(icon: PaperIconKey, compact: Boolean) {
     val tokens = PaperTheme.tokens
     val shape = RoundedCornerShape(tokens.cornerRadius)
     val tileSize = if (compact) 36.dp else 48.dp
+    val isError = icon == PaperIconKey.ERROR
+    val containerColor = if (isError) {
+        tokens.danger.copy(alpha = 0.14f).compositeOver(tokens.surface)
+    } else {
+        tokens.primaryContainer
+    }
+    val contentColor = if (isError) tokens.danger else tokens.onPrimaryContainer
+    val strokeColor = if (isError && tokens.borderWidth < 2.dp) tokens.danger else tokens.border
     Box(
         modifier = Modifier
             .padding(start = tokens.shadowOffset)
@@ -398,9 +440,9 @@ private fun PaperStateIcon(icon: PaperIconKey, compact: Boolean) {
         Surface(
             modifier = Modifier.size(tileSize),
             shape = shape,
-            color = tokens.primary,
-            contentColor = tokens.onPrimary,
-            border = BorderStroke(tokens.borderWidth.coerceAtLeast(1.dp), tokens.border),
+            color = containerColor,
+            contentColor = contentColor,
+            border = BorderStroke(tokens.borderWidth.coerceAtLeast(1.dp), strokeColor),
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
         ) {
@@ -409,7 +451,7 @@ private fun PaperStateIcon(icon: PaperIconKey, compact: Boolean) {
                     key = icon,
                     contentDescription = null,
                     modifier = Modifier.size(if (compact) 20.dp else 26.dp),
-                    tint = tokens.onPrimary,
+                    tint = contentColor,
                 )
             }
         }
@@ -443,23 +485,24 @@ fun StatusBadge(
     icon: PaperIconKey? = null,
     color: Color = PaperTheme.tokens.primary,
 ) {
+    val tokens = PaperTheme.tokens
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(PaperTheme.tokens.cornerRadius / 2),
-        color = color.copy(alpha = 0.18f).compositeOver(PaperTheme.tokens.surface),
-        contentColor = PaperTheme.tokens.ink,
+        shape = RoundedCornerShape(tokens.cornerRadius / 2),
+        color = color.copy(alpha = 0.18f).compositeOver(tokens.surface),
+        contentColor = tokens.ink,
         border = BorderStroke(
-            PaperTheme.tokens.borderWidth.coerceAtLeast(1.dp),
-            PaperTheme.tokens.statusBadgeOutline(color),
+            (tokens.borderWidth - 0.5.dp).coerceAtLeast(1.dp),
+            tokens.statusBadgeOutline(color),
         ),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
-                PaperIcon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+                PaperIcon(icon, contentDescription = null, modifier = Modifier.size(14.dp))
             }
             Text(
                 text = text,
@@ -476,26 +519,64 @@ fun PaperProgress(
     progress: Float,
     modifier: Modifier = Modifier,
     label: String? = null,
+    showPercentage: Boolean = false,
 ) {
+    val tokens = PaperTheme.tokens
     val boundedProgress = progress.coerceIn(0f, 1f)
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (label != null) {
+    val barShape = RoundedCornerShape(tokens.cornerRadius / 2)
+    val barBorderColor = tokens.border.copy(alpha = 0.35f)
+    if (label != null) {
+        Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 PaperLabel(label)
-                PaperLabel("${(boundedProgress * 100).toInt()}%", color = PaperTheme.tokens.ink)
+                PaperLabel("${(boundedProgress * 100).toInt()}%", color = tokens.ink)
             }
+            LinearProgressIndicator(
+                progress = { boundedProgress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(barShape)
+                    .border(1.dp, barBorderColor, barShape),
+                color = tokens.primaryForeground,
+                trackColor = tokens.surfaceMuted,
+                gapSize = 0.dp,
+                drawStopIndicator = {},
+            )
         }
+    } else if (showPercentage) {
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LinearProgressIndicator(
+                progress = { boundedProgress },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(8.dp)
+                    .clip(barShape)
+                    .border(1.dp, barBorderColor, barShape),
+                color = tokens.primaryForeground,
+                trackColor = tokens.surfaceMuted,
+                gapSize = 0.dp,
+                drawStopIndicator = {},
+            )
+            PaperLabel("${(boundedProgress * 100).toInt()}%", color = tokens.ink)
+        }
+    } else {
         LinearProgressIndicator(
             progress = { boundedProgress },
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxWidth()
-                .height(6.dp)
-                .clip(RoundedCornerShape(PaperTheme.tokens.cornerRadius / 2)),
-            color = PaperTheme.tokens.primaryForeground,
-            trackColor = PaperTheme.tokens.surfaceMuted,
+                .height(8.dp)
+                .clip(barShape)
+                .border(1.dp, barBorderColor, barShape),
+            color = tokens.primaryForeground,
+            trackColor = tokens.surfaceMuted,
             gapSize = 0.dp,
             drawStopIndicator = {},
         )

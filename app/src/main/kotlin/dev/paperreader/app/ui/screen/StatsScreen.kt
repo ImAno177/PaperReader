@@ -4,8 +4,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -17,17 +19,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.pluralStringResource
 import dev.paperreader.app.R
-import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.components.PaperAppBarTitle
+import dev.paperreader.app.ui.components.PaperProgress
 import dev.paperreader.app.ui.components.PaperStatePanel
 import dev.paperreader.app.ui.components.PaperSurface
 import dev.paperreader.app.ui.model.PaperCollectionUi
@@ -35,10 +39,11 @@ import dev.paperreader.app.ui.model.PaperStatsSnapshot
 import dev.paperreader.app.ui.model.PaperUi
 import dev.paperreader.app.ui.model.ReadingHistoryUi
 import dev.paperreader.app.ui.model.buildStatsSnapshot
+import dev.paperreader.app.ui.state.LoadState
+import dev.paperreader.app.ui.theme.PaperIcon
+import dev.paperreader.app.ui.theme.PaperIconKey
 import dev.paperreader.app.ui.theme.PaperTheme
 import dev.paperreader.app.ui.theme.primaryForeground
-import dev.paperreader.app.ui.theme.PaperIconKey
-import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.logic.domain.SavedSearchFeed
 import dev.paperreader.logic.task.PaperTask
 
@@ -75,16 +80,20 @@ fun StatsScreen(
             null
         }
     }
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
+                modifier = Modifier.paperScrolledHeaderRule(scrollBehavior),
                 title = { PaperAppBarTitle(stringResource(R.string.stats_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                         PaperIcon(PaperIconKey.BACK, contentDescription = stringResource(R.string.back))
                     }
                 },
+                scrollBehavior = scrollBehavior,
                 colors = topBarColors(),
             )
         },
@@ -199,6 +208,13 @@ private fun StatsLead(snapshot: PaperStatsSnapshot) {
                 contentDescription = null,
                 modifier = Modifier.size(32.dp),
                 tint = PaperTheme.tokens.primaryForeground,
+            )
+        }
+        if (snapshot.libraryCount > 0 && snapshot.finishedCount > 0) {
+            Spacer(Modifier.height(12.dp))
+            PaperProgress(
+                progress = snapshot.finishedCount.toFloat() / snapshot.libraryCount.toFloat(),
+                showPercentage = true,
             )
         }
     }

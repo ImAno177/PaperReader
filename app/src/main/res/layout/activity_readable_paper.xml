@@ -200,5 +200,12 @@
                 android:padding="12dp" />
         </LinearLayout>
 
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:alpha="0.35"
+            android:background="?attr/colorOutline"
+            android:importantForAccessibility="no" />
+
     </LinearLayout>
 </FrameLayout>

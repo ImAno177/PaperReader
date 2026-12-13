@@ -1,6 +1,7 @@
 package dev.paperreader.app.ui.screen
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,17 +9,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
@@ -28,25 +30,28 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.stringResource
 import dev.paperreader.app.R
 import dev.paperreader.app.extensions.ThemeExtensionIssue
 import dev.paperreader.app.ui.TabletUiMode
 import dev.paperreader.app.ui.components.PaperSectionHeader
+import dev.paperreader.app.ui.components.PaperSegmentOption
+import dev.paperreader.app.ui.components.PaperSegmentedControl
 import dev.paperreader.app.ui.components.PaperStatePanel
 import dev.paperreader.app.ui.components.PaperSurface
-import dev.paperreader.app.ui.theme.PaperTheme
+import dev.paperreader.app.ui.model.LibraryLayout
+import dev.paperreader.app.ui.model.PaperDateFormat
 import dev.paperreader.app.ui.theme.CommunityPaperTheme
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
+import dev.paperreader.app.ui.theme.PaperTheme
 import dev.paperreader.app.ui.theme.PaperThemeMode
 import dev.paperreader.app.ui.theme.PaperThemePreset
 import dev.paperreader.app.ui.theme.paperThemeTokens
-import dev.paperreader.app.ui.model.LibraryLayout
-import dev.paperreader.app.ui.model.PaperDateFormat
 
 @Composable
 fun AppearanceScreen(
@@ -171,6 +176,7 @@ private fun DisplaySettings(
     showImagesInDescription: Boolean,
     onShowImagesInDescriptionChange: (Boolean) -> Unit,
 ) {
+    val dividerColor = PaperTheme.tokens.border.copy(alpha = 0.16f)
     PaperSurface(contentPadding = PaddingValues(12.dp)) {
         DisplayChoiceGroup(
             title = stringResource(R.string.library_layout_title),
@@ -185,7 +191,7 @@ private fun DisplaySettings(
             selected = selectedLibraryLayout,
             onSelected = onLibraryLayoutChange,
         )
-        Spacer(Modifier.height(12.dp))
+        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = dividerColor)
         DisplayChoiceGroup(
             title = stringResource(R.string.tablet_ui_mode_title),
             options = TabletUiMode.entries.map { mode ->
@@ -194,7 +200,7 @@ private fun DisplaySettings(
             selected = tabletUiMode,
             onSelected = onTabletUiModeChange,
         )
-        Spacer(Modifier.height(12.dp))
+        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = dividerColor)
         DisplayChoiceGroup(
             title = stringResource(R.string.date_format_title),
             options = PaperDateFormat.entries.map { format ->
@@ -203,13 +209,14 @@ private fun DisplaySettings(
             selected = selectedDateFormat,
             onSelected = onDateFormatChange,
         )
-        Spacer(Modifier.height(8.dp))
+        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = dividerColor)
         DisplayToggleRow(
             title = stringResource(R.string.relative_time_title),
             supportingText = stringResource(R.string.relative_time_summary),
             checked = relativeTimeEnabled,
             onCheckedChange = onRelativeTimeChange,
         )
+        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = dividerColor)
         DisplayToggleRow(
             title = stringResource(R.string.show_images_description_title),
             supportingText = stringResource(R.string.show_images_description_summary),
@@ -308,42 +315,14 @@ private fun ThemeModeSelector(
     selectedMode: PaperThemeMode,
     onModeChange: (PaperThemeMode) -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        PaperThemeMode.entries.forEach { mode ->
-            val selected = mode == selectedMode
-            Surface(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp)
-                    .selectable(
-                        selected = selected,
-                        role = Role.RadioButton,
-                        onClick = { onModeChange(mode) },
-                    ),
-                shape = RoundedCornerShape(PaperTheme.tokens.cornerRadius),
-                color = if (selected) PaperTheme.tokens.primaryContainer else PaperTheme.tokens.surface,
-                contentColor = if (selected) PaperTheme.tokens.onPrimaryContainer else PaperTheme.tokens.ink,
-                border = BorderStroke(
-                    PaperTheme.tokens.borderWidth.coerceAtLeast(1.dp),
-                    PaperTheme.tokens.border,
-                ),
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        themeModeName(mode),
-                        style = MaterialTheme.typography.labelLarge,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
+    val options = PaperThemeMode.entries.map { mode ->
+        PaperSegmentOption(value = mode, label = themeModeName(mode))
     }
+    PaperSegmentedControl(
+        options = options,
+        selected = selectedMode,
+        onSelect = onModeChange,
+    )
 }
 
 @Composable
@@ -362,9 +341,16 @@ private fun ThemeChoiceCard(
     dark: Boolean,
     onClick: () -> Unit,
 ) {
+    val tokens = PaperTheme.tokens
+    val cardFill = if (selected) {
+        tokens.primaryContainer.copy(alpha = 0.24f).compositeOver(tokens.surface)
+    } else {
+        tokens.surface
+    }
     PaperSurface(
         modifier = Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        containerColor = cardFill,
     ) {
         Row(
             modifier = Modifier.heightIn(min = 52.dp),
@@ -375,8 +361,8 @@ private fun ThemeChoiceCard(
                 selected = selected,
                 onClick = null,
                 colors = RadioButtonDefaults.colors(
-                    selectedColor = PaperTheme.tokens.ink,
-                    unselectedColor = PaperTheme.tokens.inkMuted,
+                    selectedColor = tokens.ink,
+                    unselectedColor = tokens.inkMuted,
                 ),
             )
             Text(
@@ -396,10 +382,17 @@ private fun CommunityThemeChoiceCard(
     dark: Boolean,
     onClick: () -> Unit,
 ) {
+    val tokens = PaperTheme.tokens
     val preview = theme.tokens(dark)
+    val cardFill = if (selected) {
+        tokens.primaryContainer.copy(alpha = 0.24f).compositeOver(tokens.surface)
+    } else {
+        tokens.surface
+    }
     PaperSurface(
         modifier = Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        containerColor = cardFill,
     ) {
         Row(
             modifier = Modifier.heightIn(min = 52.dp),
@@ -410,8 +403,8 @@ private fun CommunityThemeChoiceCard(
                 selected = selected,
                 onClick = null,
                 colors = RadioButtonDefaults.colors(
-                    selectedColor = PaperTheme.tokens.ink,
-                    unselectedColor = PaperTheme.tokens.inkMuted,
+                    selectedColor = tokens.ink,
+                    unselectedColor = tokens.inkMuted,
                 ),
             )
             Text(
@@ -421,7 +414,7 @@ private fun CommunityThemeChoiceCard(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            ThemeSwatch(listOf(preview.primary, preview.secondary, preview.surface))
+            ThemeSwatch(listOf(preview.canvas, preview.primary, preview.primaryContainer))
         }
     }
 }
@@ -441,22 +434,25 @@ internal fun themeName(preset: PaperThemePreset): String = stringResource(
 @Composable
 private fun ThemeSwatch(preset: PaperThemePreset, dark: Boolean) {
     val preview = paperThemeTokens(preset, dark)
-    ThemeSwatch(listOf(preview.primary, preview.secondary, preview.surface))
+    ThemeSwatch(listOf(preview.canvas, preview.primary, preview.primaryContainer))
 }
 
 @Composable
 private fun ThemeSwatch(colors: List<androidx.compose.ui.graphics.Color>) {
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        colors.forEach { color ->
-            Surface(
-                modifier = Modifier.size(20.dp),
-                shape = RoundedCornerShape(PaperTheme.tokens.cornerRadius / 2),
-                color = color,
-                border = BorderStroke(
-                    PaperTheme.tokens.borderWidth.coerceAtLeast(1.dp),
-                    PaperTheme.tokens.border,
-                ),
-            ) {}
+    Surface(
+        modifier = Modifier.size(width = 60.dp, height = 24.dp),
+        shape = RoundedCornerShape(PaperTheme.tokens.cornerRadius / 2),
+        border = BorderStroke(
+            PaperTheme.tokens.borderWidth.coerceAtLeast(1.dp),
+            PaperTheme.tokens.border,
+        ),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+    ) {
+        Row(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
+            colors.forEach { color ->
+                Box(modifier = Modifier.weight(1f).fillMaxHeight().background(color))
+            }
         }
     }
 }

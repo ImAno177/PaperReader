@@ -1,7 +1,6 @@
 package dev.paperreader.app.ui.screen
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,11 +8,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,10 +37,12 @@ import dev.paperreader.app.ui.ProviderSearchUiState
 import dev.paperreader.app.ui.SavedSearchActionKey
 import dev.paperreader.app.ui.SavedSearchActionUiState
 import dev.paperreader.app.ui.SavedSearchCreateFailure
+import dev.paperreader.app.ui.components.PaperFilterChip
 import dev.paperreader.app.ui.components.PaperMetaRow
 import dev.paperreader.app.ui.components.PaperSecondaryButton
 import dev.paperreader.app.ui.components.PaperSurface
 import dev.paperreader.app.ui.components.PaperTextButton
+import dev.paperreader.app.ui.components.paperTrailingScrollFade
 import dev.paperreader.app.ui.model.SearchPaperUi
 import dev.paperreader.app.ui.model.displayValue
 import dev.paperreader.app.ui.state.LoadState
@@ -56,7 +61,7 @@ internal fun ProviderFailureRow(
 ) {
     PaperSurface(contentPadding = PaddingValues(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            PaperIcon(PaperIconKey.ERROR, contentDescription = null, tint = PaperTheme.tokens.ink)
+            PaperIcon(PaperIconKey.ERROR, contentDescription = null, tint = PaperTheme.tokens.danger)
             Text(
                 text = when (failure.kind) {
                     ProviderFailureKind.RATE_LIMITED -> failure.retryAfterMillis?.let { retryAfterMillis ->
@@ -73,6 +78,7 @@ internal fun ProviderFailureRow(
                     ProviderFailureKind.INVALID_RESPONSE -> stringResource(R.string.provider_invalid_response, failure.providerName)
                 },
                 modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
                 color = PaperTheme.tokens.ink,
             )
             onRetry?.let { retry ->
@@ -93,11 +99,13 @@ internal fun SearchResultCard(
     onOpen: (String) -> Unit,
 ) {
     val previewDescription = stringResource(R.string.search_preview_open, result.title)
-    PaperSurface {
+    PaperSurface(contentPadding = PaddingValues(0.dp)) {
         Column(
-            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onPreview).semantics {
-                contentDescription = previewDescription
-            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = onPreview)
+                .semantics { contentDescription = previewDescription }
+                .padding(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 12.dp),
         ) {
             PaperMetaRow(
                 source = result.sourceDisplayNames.joinToString(),
@@ -109,6 +117,7 @@ internal fun SearchResultCard(
             Spacer(Modifier.height(4.dp))
             Text(
                 result.authors.joinToString().ifBlank { stringResource(R.string.unknown_authors) },
+                style = MaterialTheme.typography.bodyMedium,
                 color = PaperTheme.tokens.inkMuted,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -124,29 +133,44 @@ internal fun SearchResultCard(
                 )
             }
         }
-        Spacer(Modifier.height(12.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            if (savedWorkId == null) {
-                PaperSecondaryButton(onClick = onSave, enabled = !saving) {
-                    if (saving) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            color = PaperTheme.tokens.ink,
-                            strokeWidth = 2.dp,
-                        )
-                        Spacer(Modifier.size(8.dp))
+        HorizontalDivider(
+            thickness = 1.dp,
+            color = PaperTheme.tokens.border.copy(alpha = 0.14f),
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                if (savedWorkId == null) {
+                    PaperSecondaryButton(onClick = onSave, enabled = !saving) {
+                        if (saving) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                color = PaperTheme.tokens.ink,
+                                strokeWidth = 2.dp,
+                            )
+                            Spacer(Modifier.size(8.dp))
+                        }
+                        Text(stringResource(if (saving) R.string.saving_paper else R.string.save_paper))
                     }
-                    Text(stringResource(if (saving) R.string.saving_paper else R.string.save_paper))
-                }
-            } else {
-                PaperSecondaryButton(onClick = { onOpen(savedWorkId) }) {
-                    Text(stringResource(R.string.open_saved_paper))
+                } else {
+                    PaperSecondaryButton(onClick = { onOpen(savedWorkId) }) {
+                        PaperIcon(
+                            PaperIconKey.DONE,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.size(6.dp))
+                        Text(stringResource(R.string.open_saved_paper))
+                    }
                 }
             }
-        }
-        if (saveFailed) {
-            Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.save_failed), color = PaperTheme.tokens.danger)
+            if (saveFailed) {
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.save_failed), color = PaperTheme.tokens.danger)
+            }
         }
     }
 }
@@ -159,44 +183,49 @@ internal fun SearchProviderFilters(
     onProviderSelected: (String?) -> Unit,
     onAvailabilityFilterSelected: (Boolean) -> Unit,
 ) {
-    Row(
+    val rowState = rememberLazyListState()
+    LazyRow(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+            .selectableGroup()
+            .paperTrailingScrollFade(rowState, PaperTheme.tokens.canvas, width = 28.dp),
+        state = rowState,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        FilterChip(
-            selected = selectedProviderId == null && !onlySourcesWithResults,
-            onClick = { onProviderSelected(null) },
-            label = { Text(stringResource(R.string.search_filter_all)) },
-        )
-        FilterChip(
-            selected = onlySourcesWithResults,
-            onClick = { onAvailabilityFilterSelected(!onlySourcesWithResults) },
-            label = { Text(stringResource(R.string.search_filter_has_results)) },
-        )
-        providers.forEach { provider ->
-            FilterChip(
+        item(key = "all-sources", contentType = "filter-chip") {
+            PaperFilterChip(
+                text = stringResource(R.string.search_filter_all),
+                selected = selectedProviderId == null && !onlySourcesWithResults,
+                onClick = { onProviderSelected(null) },
+            )
+        }
+        item(key = "has-results", contentType = "filter-chip") {
+            PaperFilterChip(
+                text = stringResource(R.string.search_filter_has_results),
+                selected = onlySourcesWithResults,
+                onClick = { onAvailabilityFilterSelected(!onlySourcesWithResults) },
+            )
+        }
+        items(
+            items = providers,
+            key = ProviderSearchUiState::providerId,
+            contentType = { "provider-filter-chip" },
+        ) { provider ->
+            PaperFilterChip(
+                text = when (provider.status) {
+                    ProviderSearchStatus.SEARCHING ->
+                        stringResource(R.string.search_provider_searching, provider.providerName)
+                    ProviderSearchStatus.READY ->
+                        stringResource(
+                            R.string.search_provider_ready,
+                            provider.providerName,
+                            provider.resultCount,
+                        )
+                    ProviderSearchStatus.FAILED ->
+                        stringResource(R.string.search_provider_failed, provider.providerName)
+                },
                 selected = selectedProviderId == provider.providerId,
                 onClick = { onProviderSelected(provider.providerId) },
-                label = {
-                    Text(
-                        text = when (provider.status) {
-                            ProviderSearchStatus.SEARCHING ->
-                                stringResource(R.string.search_provider_searching, provider.providerName)
-                            ProviderSearchStatus.READY ->
-                                stringResource(
-                                    R.string.search_provider_ready,
-                                    provider.providerName,
-                                    provider.resultCount,
-                                )
-                            ProviderSearchStatus.FAILED ->
-                                stringResource(R.string.search_provider_failed, provider.providerName)
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
             )
         }
     }
@@ -208,19 +237,29 @@ internal fun RecentSearches(
     onSelect: (String) -> Unit,
 ) {
     if (queries.isEmpty()) return
-    PaperSurface {
-        Text(stringResource(R.string.search_recent_title), style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(4.dp))
-        queries.forEach { recentQuery ->
+    PaperSurface(contentPadding = PaddingValues(0.dp)) {
+        Text(
+            stringResource(R.string.search_recent_title),
+            modifier = Modifier.padding(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 6.dp),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        queries.forEachIndexed { index, recentQuery ->
+            if (index > 0) {
+                HorizontalDivider(
+                    thickness = 1.dp,
+                    color = PaperTheme.tokens.border.copy(alpha = 0.16f),
+                )
+            }
             val recentQueryDescription = stringResource(R.string.search_recent_query, recentQuery)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 48.dp)
                     .clickable(role = Role.Button) { onSelect(recentQuery) }
                     .semantics {
                         contentDescription = recentQueryDescription
                     }
-                    .padding(vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -228,6 +267,7 @@ internal fun RecentSearches(
                 Text(
                     text = recentQuery,
                     modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyLarge,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )

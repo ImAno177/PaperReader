@@ -119,6 +119,9 @@ class ReadablePaperRenderingTest {
         assertTrue(html.contains("font-size: 18px"))
         assertTrue(html.contains("--reader-line-height: 1.68"))
         assertTrue(html.contains("--reader-side-margin: 20px"))
+        assertTrue(html.contains("hr { border: 0; border-top: 1px solid var(--border);"))
+        assertTrue(html.contains("font-variant-numeric: tabular-nums;"))
+        assertEquals(1, html.split(".paperreader-author-notes {").size - 1)
         assertTrue(html.contains("<math><mi>x</mi></math>"))
         assertFalse(html.contains("<script", ignoreCase = true))
     }

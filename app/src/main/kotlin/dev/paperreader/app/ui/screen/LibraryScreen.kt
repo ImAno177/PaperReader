@@ -1,29 +1,31 @@
 package dev.paperreader.app.ui.screen
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -35,16 +37,14 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,32 +52,34 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
 import dev.paperreader.app.R
-import dev.paperreader.app.ui.components.paperTextFieldColors
-import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.components.PaperAppBarTitle
+import dev.paperreader.app.ui.components.PaperFilterChip
 import dev.paperreader.app.ui.components.PaperLabel
 import dev.paperreader.app.ui.components.PaperSectionHeader
 import dev.paperreader.app.ui.components.PaperStatePanel
-import dev.paperreader.app.ui.model.PaperUi
-import dev.paperreader.app.ui.model.PaperCollectionUi
+import dev.paperreader.app.ui.components.paperTextFieldColors
+import dev.paperreader.app.ui.components.paperTrailingScrollFade
 import dev.paperreader.app.ui.model.LibraryLayout
 import dev.paperreader.app.ui.model.LibrarySortOrder
 import dev.paperreader.app.ui.model.LibraryStatusFilter
+import dev.paperreader.app.ui.model.PaperCollectionUi
+import dev.paperreader.app.ui.model.PaperUi
 import dev.paperreader.app.ui.model.filterAndSortLibrary
-import dev.paperreader.app.ui.theme.PaperTheme
+import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
+import dev.paperreader.app.ui.theme.PaperTheme
 import dev.paperreader.logic.domain.ReadingStatus
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -91,6 +93,7 @@ fun LibraryScreen(
 ) {
     val grid = state.layout == LibraryLayout.GRID
     val focusManager = LocalFocusManager.current
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     var searchVisible by rememberSaveable { mutableStateOf(false) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
     val papers = (state.papers as? LoadState.Ready)?.value.orEmpty()
@@ -109,11 +112,14 @@ fun LibraryScreen(
         )
     }
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
+                modifier = Modifier.paperScrolledHeaderRule(scrollBehavior),
                 title = { PaperAppBarTitle(stringResource(R.string.library_title)) },
                 actions = {
                     if (papers.isNotEmpty()) {
+                        val searchActive = searchVisible || state.query.isNotBlank()
                         IconButton(
                             onClick = {
                                 searchVisible = !searchVisible
@@ -124,12 +130,23 @@ fun LibraryScreen(
                             },
                             modifier = Modifier.size(48.dp),
                         ) {
-                            PaperIcon(
-                                PaperIconKey.SEARCH,
-                                contentDescription = stringResource(
-                                    if (searchVisible) R.string.library_search_close else R.string.library_search_open,
-                                ),
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(PaperTheme.tokens.cornerRadius))
+                                    .background(
+                                        if (searchActive) PaperTheme.tokens.primaryContainer else Color.Transparent,
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                PaperIcon(
+                                    PaperIconKey.SEARCH,
+                                    contentDescription = stringResource(
+                                        if (searchVisible) R.string.library_search_close else R.string.library_search_open,
+                                    ),
+                                    tint = if (searchActive) PaperTheme.tokens.onPrimaryContainer else PaperTheme.tokens.ink,
+                                )
+                            }
                         }
                         Box {
                             IconButton(onClick = { sortMenuExpanded = true }, modifier = Modifier.size(48.dp)) {
@@ -175,6 +192,7 @@ fun LibraryScreen(
                         }
                     }
                 },
+                scrollBehavior = scrollBehavior,
                 colors = topBarColors(),
             )
         },
@@ -221,6 +239,14 @@ fun LibraryScreen(
                             title = stringResource(R.string.library_no_matches_title),
                             body = stringResource(R.string.library_no_matches_body),
                             icon = PaperIconKey.SEARCH,
+                            actionLabel = stringResource(R.string.library_reset_filters),
+                            onAction = {
+                                searchVisible = false
+                                focusManager.clearFocus()
+                                onAction(LibraryAction.SetQuery(""))
+                                onAction(LibraryAction.SetStatusFilter(LibraryStatusFilter.ALL))
+                                onAction(LibraryAction.SetCollection(null))
+                            },
                             modifier = Modifier.weight(1f),
                         )
                     } else if (grid) {
@@ -260,6 +286,7 @@ private fun LibraryControls(
 ) {
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
+    val statusRowState = rememberLazyListState()
     val collectionRowState = rememberLazyListState()
     val statusCounts = remember(papers) {
         var unread = 0
@@ -282,17 +309,18 @@ private fun LibraryControls(
             LibraryStatusFilter.ANNOTATED to annotated,
         )
     }
-    val showCollectionsFade by remember(collectionRowState) {
-        derivedStateOf { collectionRowState.canScrollForward }
-    }
-    LaunchedEffect(searchVisible) {
-        if (searchVisible) focusRequester.requestFocus()
-    }
     Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (searchVisible) {
+        AnimatedVisibility(
+            visible = searchVisible,
+            enter = expandVertically(tween(180, easing = FastOutSlowInEasing)) + fadeIn(tween(160)),
+            exit = shrinkVertically(tween(160, easing = FastOutSlowInEasing)) + fadeOut(tween(120)),
+        ) {
+            LaunchedEffect(Unit) {
+                focusRequester.requestFocus()
+            }
             OutlinedTextField(
                 colors = paperTextFieldColors(),
                 value = query,
@@ -312,13 +340,21 @@ private fun LibraryControls(
                 },
             )
         }
-        FlowRow(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).selectableGroup(),
+        LazyRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .selectableGroup()
+                .paperTrailingScrollFade(statusRowState, PaperTheme.tokens.canvas),
+            state = statusRowState,
+            contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            LibraryStatusFilter.entries.forEach { option ->
-                LibraryStatusButton(
+            items(
+                items = LibraryStatusFilter.entries,
+                key = { it.name },
+                contentType = { "status-chip" },
+            ) { option ->
+                PaperFilterChip(
                     text = stringResource(
                         R.string.library_filter_with_count,
                         libraryStatusFilterLabel(option),
@@ -341,43 +377,31 @@ private fun LibraryControls(
             )
 
             is LoadState.Ready -> if (collections.value.isNotEmpty()) {
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    LazyRow(
-                        modifier = Modifier.selectableGroup(),
-                        state = collectionRowState,
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        item(key = "all-collections", contentType = "collection-chip") {
-                            LibraryStatusButton(
-                                text = stringResource(R.string.all_collections),
-                                selected = selectedCollectionId == null,
-                                onClick = { onCollectionChange(null) },
-                            )
-                        }
-                        items(
-                            items = collections.value,
-                            key = PaperCollectionUi::id,
-                            contentType = { "collection-chip" },
-                        ) { collection ->
-                            LibraryStatusButton(
-                                text = collection.name,
-                                selected = selectedCollectionId == collection.id,
-                                onClick = { onCollectionChange(collection.id) },
-                            )
-                        }
+                LazyRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectableGroup()
+                        .paperTrailingScrollFade(collectionRowState, PaperTheme.tokens.canvas),
+                    state = collectionRowState,
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    item(key = "all-collections", contentType = "collection-chip") {
+                        PaperFilterChip(
+                            text = stringResource(R.string.all_collections),
+                            selected = selectedCollectionId == null,
+                            onClick = { onCollectionChange(null) },
+                        )
                     }
-                    if (showCollectionsFade) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.CenterEnd)
-                                .fillMaxHeight()
-                                .width(32.dp)
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(Color.Transparent, PaperTheme.tokens.canvas),
-                                    ),
-                                ),
+                    items(
+                        items = collections.value,
+                        key = PaperCollectionUi::id,
+                        contentType = { "collection-chip" },
+                    ) { collection ->
+                        PaperFilterChip(
+                            text = collection.name,
+                            selected = selectedCollectionId == collection.id,
+                            onClick = { onCollectionChange(collection.id) },
                         )
                     }
                 }
@@ -411,35 +435,6 @@ private fun LibraryCollectionsStateRow(
             style = MaterialTheme.typography.bodyMedium,
             color = if (error) PaperTheme.tokens.danger else PaperTheme.tokens.inkMuted,
         )
-    }
-}
-
-@Composable
-private fun LibraryStatusButton(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val tokens = PaperTheme.tokens
-    Box(
-        modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Surface(
-            shape = RoundedCornerShape(tokens.cornerRadius),
-            color = if (selected) tokens.primaryContainer else tokens.surface,
-            contentColor = if (selected) tokens.onPrimaryContainer else tokens.ink,
-            border = BorderStroke(tokens.borderWidth.coerceAtLeast(1.dp), tokens.border),
-            tonalElevation = 0.dp,
-        ) {
-            Text(
-                text = text,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.labelLarge,
-            )
-        }
     }
 }
 

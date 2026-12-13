@@ -2,12 +2,14 @@ package dev.paperreader.app.ui
 
 import android.net.Uri
 import androidx.annotation.StringRes
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -37,11 +39,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -53,6 +57,7 @@ import dev.paperreader.app.extensions.ExtensionInstallState
 import dev.paperreader.app.importer.IncomingPaperReferencePayload
 import dev.paperreader.app.importer.IncomingPaperReferenceRequest
 import dev.paperreader.app.importer.IncomingPdfRequest
+import dev.paperreader.app.ui.components.paperEndRule
 import dev.paperreader.app.ui.components.paperTopRule
 import dev.paperreader.app.ui.model.LocalPdfImportUiState
 import dev.paperreader.app.ui.model.PaperDateFormat
@@ -278,7 +283,7 @@ internal fun AdaptiveAppShell(
             Row(modifier = Modifier.fillMaxSize()) {
                 if (showPrimaryNavigation) {
                     NavigationRail(
-                        modifier = Modifier.testTag(PRIMARY_NAVIGATION_TEST_TAG),
+                        modifier = Modifier.testTag(PRIMARY_NAVIGATION_TEST_TAG).paperEndRule(),
                         containerColor = PaperTheme.tokens.surface,
                         contentColor = PaperTheme.tokens.ink,
                         windowInsets = NavigationRailDefaults.windowInsets,
@@ -315,15 +320,26 @@ private fun PaperDestinationItem(
     visualPadding: PaddingValues = PaddingValues(4.dp),
 ) {
     val tokens = PaperTheme.tokens
+    val hideVisibleLabel = LocalDensity.current.fontScale >= 1.35f
     val borderWidth by animateDpAsState(
         targetValue = if (selected) tokens.borderWidth.coerceAtLeast(1.dp) else 0.dp,
-        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
         label = "primary navigation border width",
     )
     val borderColor = if (selected) tokens.border else Color.Transparent
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) tokens.primaryContainer else Color.Transparent,
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        label = "primary navigation container color",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) tokens.onPrimaryContainer else tokens.inkMuted,
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        label = "primary navigation content color",
+    )
     val iconScale by animateFloatAsState(
         targetValue = if (selected) 1.04f else 1f,
-        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
         label = "primary navigation icon scale",
     )
     Box(
@@ -337,16 +353,16 @@ private fun PaperDestinationItem(
             modifier = Modifier.fillMaxSize().padding(visualPadding)
                 .testTag("$PRIMARY_NAVIGATION_ITEM_VISUAL_TEST_TAG_PREFIX$testKey"),
             shape = RoundedCornerShape(tokens.cornerRadius),
-            color = if (selected) tokens.primaryContainer else Color.Transparent,
-            contentColor = if (selected) tokens.onPrimaryContainer else tokens.inkMuted,
+            color = containerColor,
+            contentColor = contentColor,
             border = BorderStroke(borderWidth, borderColor).takeIf { borderWidth > 0.dp },
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
         ) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 1.dp, vertical = 2.dp),
+                modifier = Modifier.fillMaxSize().padding(horizontal = 2.dp, vertical = 2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
             ) {
                 PaperIcon(
                     icon,
@@ -356,14 +372,18 @@ private fun PaperDestinationItem(
                         scaleY = iconScale
                     },
                 )
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
+                if (!hideVisibleLabel) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        ),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         }
     }

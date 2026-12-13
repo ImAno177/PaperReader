@@ -1,8 +1,8 @@
 package dev.paperreader.app.ui.screen
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,11 +15,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -28,8 +24,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,18 +36,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.paperreader.app.ui.theme.PaperThemeMode
-import dev.paperreader.app.ui.theme.PaperThemePreset
 import dev.paperreader.app.R
-import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.components.PaperAppBarTitle
 import dev.paperreader.app.ui.components.PaperIdentityBlock
-import dev.paperreader.app.ui.components.PaperLabel
+import dev.paperreader.app.ui.components.PaperProgress
 import dev.paperreader.app.ui.components.PaperSectionHeader
+import dev.paperreader.app.ui.components.PaperSegmentOption
+import dev.paperreader.app.ui.components.PaperSegmentedControl
 import dev.paperreader.app.ui.components.PaperStatePanel
 import dev.paperreader.app.ui.components.PaperSurface
 import dev.paperreader.app.ui.components.PaperTextButton
@@ -59,24 +55,26 @@ import dev.paperreader.app.ui.components.paperTopRule
 import dev.paperreader.app.ui.model.ManifestationUi
 import dev.paperreader.app.ui.model.PaperCollectionUi
 import dev.paperreader.app.ui.model.PaperUi
-import dev.paperreader.app.ui.model.displayValue
 import dev.paperreader.app.ui.model.displayProviderName
-import dev.paperreader.app.ui.theme.PaperTheme
+import dev.paperreader.app.ui.model.displayValue
+import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
-import dev.paperreader.logic.domain.ReadingStatus
+import dev.paperreader.app.ui.theme.PaperTheme
+import dev.paperreader.app.ui.theme.PaperThemeMode
+import dev.paperreader.app.ui.theme.PaperThemePreset
 import dev.paperreader.logic.domain.IdentifierType
+import dev.paperreader.logic.domain.ReadingStatus
 import dev.paperreader.logic.domain.repository.RemovePaperResult
 import dev.paperreader.logic.domain.repository.SetPaperCollectionsResult
-import dev.paperreader.logic.reader.ReadablePaperFailure
 import dev.paperreader.logic.reader.ReadablePaperDocument
+import dev.paperreader.logic.reader.ReadablePaperFailure
 import dev.paperreader.logic.reader.ReadablePaperResult
 import dev.paperreader.logic.task.DeleteDownloadResult
 import dev.paperreader.logic.task.DownloadedPaper
 import dev.paperreader.logic.task.PaperTask
 import java.util.concurrent.CancellationException
 import kotlinx.coroutines.launch
-
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -112,7 +110,9 @@ fun DetailScreen(
     var removalErrorRes by rememberSaveable { mutableStateOf<Int?>(null) }
     var showCollectionDialog by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         bottomBar = {
             val paper = (state as? LoadState.Ready)?.value
             val manifestation = remember(paper?.manifestations) {
@@ -123,14 +123,14 @@ fun DetailScreen(
             if (paper != null && manifestation != null) {
                 Surface(
                     modifier = Modifier.paperTopRule(),
-                    color = PaperTheme.tokens.canvas,
-                    tonalElevation = 2.dp,
+                    color = PaperTheme.tokens.surface,
+                    tonalElevation = 0.dp,
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .navigationBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
                     ) {
                         MobileReadAction(
                             workId = paper.id,
@@ -147,6 +147,7 @@ fun DetailScreen(
         },
         topBar = {
             TopAppBar(
+                modifier = Modifier.paperScrolledHeaderRule(scrollBehavior),
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                         PaperIcon(PaperIconKey.BACK, contentDescription = stringResource(R.string.back))
@@ -166,12 +167,8 @@ fun DetailScreen(
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = PaperTheme.tokens.canvas,
-                    titleContentColor = PaperTheme.tokens.ink,
-                    navigationIconContentColor = PaperTheme.tokens.ink,
-                    actionIconContentColor = PaperTheme.tokens.ink,
-                ),
+                scrollBehavior = scrollBehavior,
+                colors = topBarColors(),
             )
         },
         containerColor = PaperTheme.tokens.canvas,
@@ -215,6 +212,7 @@ fun DetailScreen(
                     failedManifestations = failedManifestations,
                     readableCacheReadiness = readableCacheReadiness,
                     onStatusChange = onStatusChange,
+                    onManageCollections = { showCollectionDialog = true },
                     onRepairSavedPaper = onRepairSavedPaper,
                     onRequestDownload = onRequestDownload,
                     onGetDownloadedPaper = onGetDownloadedPaper,
@@ -287,7 +285,7 @@ fun DetailScreen(
                         )
                         Spacer(Modifier.size(8.dp))
                     }
-                    Text(stringResource(R.string.remove_paper_confirm))
+                    Text(stringResource(R.string.remove_paper_confirm), color = PaperTheme.tokens.danger)
                 }
             },
         )
@@ -303,7 +301,6 @@ fun DetailScreen(
     }
 }
 
-
 @Composable
 private fun PaperDetailContent(
     paper: PaperUi,
@@ -318,6 +315,7 @@ private fun PaperDetailContent(
     failedManifestations: Set<String>,
     readableCacheReadiness: Map<String, dev.paperreader.logic.reader.ReadablePaperCacheReadiness>,
     onStatusChange: (ReadingStatus) -> Unit,
+    onManageCollections: () -> Unit,
     onRepairSavedPaper: (String) -> Unit,
     onRequestDownload: (String) -> Unit,
     onGetDownloadedPaper: suspend (String) -> DownloadedPaper?,
@@ -363,26 +361,42 @@ private fun PaperDetailContent(
                 doi = paper.identifiers.firstOrNull { it.type == IdentifierType.DOI }?.value,
             )
             if (assignedCollections.isNotEmpty()) {
-                Spacer(Modifier.height(10.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(
-                        items = assignedCollections,
-                        key = PaperCollectionUi::id,
-                        contentType = { "collection-label" },
-                    ) { collection ->
-                        PaperLabel(collection.name)
-                    }
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clickable(
+                            role = Role.Button,
+                            onClickLabel = stringResource(R.string.manage_collections),
+                            onClick = onManageCollections,
+                        )
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PaperIcon(
+                        PaperIconKey.FOLDER,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = PaperTheme.tokens.inkMuted,
+                    )
+                    Text(
+                        text = assignedCollections.joinToString(" · ") { it.name },
+                        style = MaterialTheme.typography.labelLarge,
+                        color = PaperTheme.tokens.inkMuted,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
             if (paper.subjects.isNotEmpty()) {
-                Spacer(Modifier.height(10.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(
-                        items = paper.subjects,
-                        key = { it },
-                        contentType = { "subject-label" },
-                    ) { subject -> PaperLabel(subject) }
-                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = paper.subjects.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = PaperTheme.tokens.inkMuted,
+                )
             }
         }
         item(contentType = "abstract") {
@@ -414,7 +428,13 @@ private fun PaperDetailContent(
                 )
             }
         }
-        item(contentType = "reading-status") { ReadingStatusCard(paper.status, onStatusChange) }
+        item(contentType = "reading-status") {
+            ReadingStatusSection(
+                status = paper.status,
+                progress = paper.progress,
+                onStatusChange = onStatusChange,
+            )
+        }
         item(contentType = "section-header") { PaperSectionHeader(stringResource(R.string.manifestations_title)) }
         if (paper.manifestations.isEmpty()) {
             item(contentType = "state-message") {
@@ -476,53 +496,31 @@ private fun PaperDetailContent(
 }
 
 @Composable
-private fun ReadingStatusCard(
+private fun ReadingStatusSection(
     status: ReadingStatus,
+    progress: Float,
     onStatusChange: (ReadingStatus) -> Unit,
 ) {
-    PaperSurface(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
+    val options = ReadingStatus.entries.map { option ->
+        PaperSegmentOption(value = option, label = readingStatusLabel(option))
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = stringResource(R.string.reading_status_title),
             style = MaterialTheme.typography.labelLarge,
             color = PaperTheme.tokens.inkMuted,
         )
-        Spacer(Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth().selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            ReadingStatus.entries.forEach { option ->
-                val selected = option == status
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .selectable(
-                            selected = selected,
-                            onClick = { if (!selected) onStatusChange(option) },
-                            role = Role.RadioButton,
-                        ),
-                    shape = RoundedCornerShape(PaperTheme.tokens.cornerRadius),
-                    color = if (selected) PaperTheme.tokens.primaryContainer else PaperTheme.tokens.surface,
-                    contentColor = if (selected) PaperTheme.tokens.onPrimaryContainer else PaperTheme.tokens.ink,
-                    border = BorderStroke(
-                        PaperTheme.tokens.borderWidth.coerceAtLeast(1.dp),
-                        PaperTheme.tokens.border,
-                    ),
-                ) {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = readingStatusLabel(option),
-                            style = MaterialTheme.typography.labelLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
+        PaperSegmentedControl(
+            options = options,
+            selected = status,
+            onSelect = onStatusChange,
+        )
+        if (progress > 0f) {
+            Spacer(Modifier.height(2.dp))
+            PaperProgress(
+                progress = progress,
+                label = stringResource(R.string.reading_progress_label),
+            )
         }
     }
 }

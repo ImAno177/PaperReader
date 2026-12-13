@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
@@ -22,6 +24,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -31,6 +34,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -60,6 +65,7 @@ import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
 import dev.paperreader.app.ui.theme.PaperTheme
+import dev.paperreader.app.ui.theme.primaryForeground
 import dev.paperreader.logic.domain.SavedSearchFeed
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -87,6 +93,7 @@ fun DiscoverScreen(
     val focusManager = LocalFocusManager.current
     val density = LocalDensity.current
     val uriHandler = LocalUriHandler.current
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     var searchFieldHeightPx by remember { mutableIntStateOf(0) }
     val searchFieldHeight = if (searchFieldHeightPx == 0) 56.dp else with(density) { searchFieldHeightPx.toDp() }
     val previewResult = remember(state.results, previewKey) {
@@ -133,9 +140,12 @@ fun DiscoverScreen(
         if (state.running) R.string.searching_title else R.string.search_submit,
     )
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
+                modifier = Modifier.paperScrolledHeaderRule(scrollBehavior),
                 title = { PaperAppBarTitle(stringResource(R.string.discover_title)) },
+                scrollBehavior = scrollBehavior,
                 colors = topBarColors(),
             )
         },
@@ -205,8 +215,11 @@ fun DiscoverScreen(
             if (state.running && state.results.isNotEmpty()) {
                 item(contentType = "progress") {
                     LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = PaperTheme.tokens.ink,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(PaperTheme.tokens.cornerRadius / 2)),
+                        color = PaperTheme.tokens.primaryForeground,
                         trackColor = PaperTheme.tokens.surfaceMuted,
                     )
                 }
@@ -270,11 +283,11 @@ fun DiscoverScreen(
             when {
                 state.submittedQuery == null -> if (state.recentQueries.isEmpty()) {
                     item(contentType = "state-panel") {
-                        Text(
-                            text = stringResource(R.string.search_start_body),
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = PaperTheme.tokens.inkMuted,
+                        PaperStatePanel(
+                            title = stringResource(R.string.search_start_title),
+                            body = stringResource(R.string.search_start_body),
+                            icon = PaperIconKey.SEARCH,
+                            compact = true,
                         )
                     }
                 }
@@ -355,6 +368,11 @@ fun DiscoverScreen(
                         body = stringResource(R.string.search_filter_no_results_body),
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         icon = PaperIconKey.SEARCH,
+                        actionLabel = stringResource(R.string.search_filter_all),
+                        onAction = {
+                            selectedProviderId = null
+                            onlySourcesWithResults = false
+                        },
                         compact = true,
                     )
                 }

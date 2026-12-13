@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,8 +20,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -46,6 +50,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -73,15 +78,18 @@ import dev.paperreader.app.ui.components.paperTrailingScrollFade
 import dev.paperreader.app.ui.model.LibraryLayout
 import dev.paperreader.app.ui.model.LibrarySortOrder
 import dev.paperreader.app.ui.model.LibraryStatusFilter
+import dev.paperreader.app.ui.model.LibraryResults
 import dev.paperreader.app.ui.model.PaperCollectionUi
 import dev.paperreader.app.ui.model.PaperUi
 import dev.paperreader.app.ui.model.filterLibrary
+import dev.paperreader.app.ui.model.statusCounts
 import dev.paperreader.app.ui.model.sortedLibrary
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
 import dev.paperreader.app.ui.theme.PaperTheme
-import dev.paperreader.logic.domain.ReadingStatus
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,22 +103,28 @@ fun LibraryScreen(
     val grid = state.layout == LibraryLayout.GRID
     val focusManager = LocalFocusManager.current
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    var searchVisible by rememberSaveable { mutableStateOf(false) }
+    var searchVisible by rememberSaveable { mutableStateOf(state.query.isNotEmpty()) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
     val papers = (state.papers as? LoadState.Ready)?.value.orEmpty()
-    val sortedPapers = remember(papers, state.sortOrder) { papers.sortedLibrary(state.sortOrder) }
-    val visiblePapers = remember(
-        sortedPapers,
-        state.query,
-        state.statusFilter,
-        state.selectedCollectionId,
-    ) {
-        sortedPapers.filterLibrary(
-            state.query,
-            state.statusFilter,
-            state.selectedCollectionId,
-        )
+    val visiblePapers = visibleLibraryPapers(papers, state)
+    val browsingList = rememberLazyListState()
+    val browsingGrid = rememberLazyGridState()
+    val filtered = state.query.isNotBlank() || state.statusFilter != LibraryStatusFilter.ALL ||
+        state.selectedCollectionId != null
+    val (listState, gridState) = if (filtered) {
+        key(state.query.trim(), state.statusFilter, state.selectedCollectionId, state.sortOrder) {
+            rememberLazyListState() to rememberLazyGridState()
+        }
+    } else {
+        browsingList to browsingGrid
     }
+
+    fun closeSearch() {
+        focusManager.clearFocus()
+        searchVisible = false
+        onAction(LibraryAction.SetQuery(""))
+    }
+    BackHandler(enabled = searchVisible && papers.isNotEmpty()) { closeSearch() }
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
@@ -122,11 +136,7 @@ fun LibraryScreen(
                         val searchActive = searchVisible || state.query.isNotBlank()
                         IconButton(
                             onClick = {
-                                searchVisible = !searchVisible
-                                if (!searchVisible) {
-                                    focusManager.clearFocus()
-                                    onAction(LibraryAction.SetQuery(""))
-                                }
+                                if (searchVisible) closeSearch() else searchVisible = true
                             },
                             modifier = Modifier.size(48.dp),
                         ) {
@@ -181,7 +191,13 @@ fun LibraryScreen(
                     if (papers.isNotEmpty()) {
                         IconButton(
                             onClick = {
-                                onAction(LibraryAction.SetLayout(if (grid) LibraryLayout.LIST else LibraryLayout.GRID))
+                                if (grid) {
+                                    listState.requestScrollToItem(gridState.firstVisibleItemIndex)
+                                    onAction(LibraryAction.SetLayout(LibraryLayout.LIST))
+                                } else {
+                                    gridState.requestScrollToItem(listState.firstVisibleItemIndex)
+                                    onAction(LibraryAction.SetLayout(LibraryLayout.GRID))
+                                }
                             },
                             modifier = Modifier.size(48.dp),
                         ) {
@@ -234,7 +250,13 @@ fun LibraryScreen(
                         selectedCollectionId = state.selectedCollectionId,
                         onCollectionChange = { onAction(LibraryAction.SetCollection(it)) },
                     )
-                    if (visiblePapers.isEmpty()) {
+                    if (visiblePapers == null) {
+                        PaperStatePanel(
+                            title = stringResource(R.string.library_loading_title),
+                            loading = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    } else if (visiblePapers.isEmpty()) {
                         PaperStatePanel(
                             title = stringResource(R.string.library_no_matches_title),
                             body = stringResource(R.string.library_no_matches_body),
@@ -243,14 +265,13 @@ fun LibraryScreen(
                             onAction = {
                                 searchVisible = false
                                 focusManager.clearFocus()
-                                onAction(LibraryAction.SetQuery(""))
-                                onAction(LibraryAction.SetStatusFilter(LibraryStatusFilter.ALL))
-                                onAction(LibraryAction.SetCollection(null))
+                                onAction(LibraryAction.ClearFilters)
                             },
                             modifier = Modifier.weight(1f),
                         )
                     } else if (grid) {
                         LibraryGrid(
+                            scroll = gridState,
                             papers = visiblePapers,
                             padding = PaddingValues(0.dp),
                             onOpenPaper = onOpenPaper,
@@ -259,6 +280,7 @@ fun LibraryScreen(
                         )
                     } else {
                         LibraryList(
+                            scroll = listState,
                             papers = visiblePapers,
                             padding = PaddingValues(0.dp),
                             onOpenPaper = onOpenPaper,
@@ -284,31 +306,11 @@ private fun LibraryControls(
     selectedCollectionId: Long?,
     onCollectionChange: (Long?) -> Unit,
 ) {
+    val counts = remember(papers) { papers.statusCounts() }
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val statusRowState = rememberLazyListState()
     val collectionRowState = rememberLazyListState()
-    val statusCounts = remember(papers) {
-        var unread = 0
-        var reading = 0
-        var finished = 0
-        var annotated = 0
-        papers.forEach { paper ->
-            when (paper.status) {
-                ReadingStatus.UNREAD -> unread += 1
-                ReadingStatus.READING -> reading += 1
-                ReadingStatus.FINISHED -> finished += 1
-            }
-            if (paper.annotationCount > 0) annotated += 1
-        }
-        mapOf(
-            LibraryStatusFilter.ALL to papers.size,
-            LibraryStatusFilter.UNREAD to unread,
-            LibraryStatusFilter.READING to reading,
-            LibraryStatusFilter.FINISHED to finished,
-            LibraryStatusFilter.ANNOTATED to annotated,
-        )
-    }
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -358,7 +360,7 @@ private fun LibraryControls(
                     text = stringResource(
                         R.string.library_filter_with_count,
                         libraryStatusFilterLabel(option),
-                        statusCounts.getValue(option),
+                        counts.getValue(option),
                     ),
                     selected = option == statusFilter,
                     onClick = { onStatusFilterChange(option) },
@@ -411,6 +413,32 @@ private fun LibraryControls(
 }
 
 @Composable
+private fun visibleLibraryPapers(papers: List<PaperUi>, state: LibraryUiState): List<PaperUi>? {
+    val query = state.query
+    val status = state.statusFilter
+    val collection = state.selectedCollectionId
+    if (papers.size < 128) {
+        val sorted = remember(papers, state.sortOrder) { papers.sortedLibrary(state.sortOrder) }
+        return remember(sorted, query, status, collection) { sorted.filterLibrary(query, status, collection) }
+    }
+
+    var base by remember(papers, state.sortOrder) { mutableStateOf<LibraryResults?>(null) }
+    LaunchedEffect(papers, state.sortOrder) {
+        base = withContext(Dispatchers.Default) { LibraryResults(papers.sortedLibrary(state.sortOrder)) }
+    }
+    val source = base ?: return null
+    if (source.matches(query, status, collection)) return source.visible
+    var results by remember(source, status, collection) { mutableStateOf<LibraryResults?>(null) }
+    LaunchedEffect(source, query, status, collection) {
+        val previous = results ?: source
+        results = if (previous.matches(query, status, collection)) previous
+        else withContext(Dispatchers.Default) { previous.filter(query, status, collection, coroutineContext) }
+    }
+    val page = results ?: return null
+    return page.visible.takeIf { page.matches(query, status, collection) }
+}
+
+@Composable
 private fun LibraryCollectionsStateRow(
     text: String,
     loading: Boolean = false,
@@ -440,6 +468,7 @@ private fun LibraryCollectionsStateRow(
 
 @Composable
 private fun LibraryList(
+    scroll: LazyListState,
     papers: List<PaperUi>,
     padding: PaddingValues,
     onOpenPaper: (String) -> Unit,
@@ -447,6 +476,7 @@ private fun LibraryList(
     totalCount: Int,
 ) {
     LazyColumn(
+        state = scroll,
         modifier = Modifier.fillMaxSize().padding(padding),
         contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -473,6 +503,7 @@ private fun LibraryList(
 
 @Composable
 private fun LibraryGrid(
+    scroll: LazyGridState,
     papers: List<PaperUi>,
     padding: PaddingValues,
     onOpenPaper: (String) -> Unit,
@@ -480,6 +511,7 @@ private fun LibraryGrid(
     totalCount: Int,
 ) {
     LazyVerticalGrid(
+        state = scroll,
         columns = GridCells.Adaptive(minSize = 152.dp),
         modifier = Modifier.fillMaxSize().padding(padding),
         contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 32.dp),

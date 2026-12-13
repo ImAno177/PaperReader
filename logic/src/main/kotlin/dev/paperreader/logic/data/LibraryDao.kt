@@ -32,6 +32,22 @@ interface LibraryDao {
     )
     fun observeLibraryPaper(workId: String): Flow<LibraryPaperAggregate?>
 
+    @Transaction
+    @Query("SELECT id FROM works")
+    fun observeWorkIdentifiers(): Flow<List<WorkIdentifiers>>
+
+    @Query("SELECT id, title FROM works WHERE id IN (SELECT workId FROM paper_tasks WHERE workId IS NOT NULL)")
+    fun observeTaskTitles(): Flow<List<WorkTitleRow>>
+
+    @Query("SELECT id, title FROM works WHERE id IN (SELECT workId FROM annotations) ORDER BY id")
+    suspend fun getAnnotatedTitles(): List<WorkTitleRow>
+
+    @Query(
+        "SELECT * FROM identifiers WHERE workId IN (SELECT workId FROM annotations) " +
+            "ORDER BY workId, type, value, authority",
+    )
+    suspend fun getAnnotatedIdentifiers(): List<IdentifierEntity>
+
     @Query("SELECT COUNT(*) FROM works")
     fun observeWorkCount(): Flow<Int>
 
@@ -216,8 +232,8 @@ interface LibraryDao {
         sourceProvider: String,
     ): List<LocalPdfOwnerRow>
 
-    @Query("SELECT workId FROM identifiers WHERE type = :type AND value = :value AND authority = :authority LIMIT 1")
-    suspend fun findWorkId(type: String, value: String, authority: String): String?
+    @Query("SELECT * FROM identifiers WHERE type = :type AND authority = :authority AND value IN (:valuesToMatch)")
+    suspend fun findIdentifiers(type: String, authority: String, valuesToMatch: List<String>): List<IdentifierEntity>
 
     @Query("SELECT workId FROM identifiers WHERE type = :type AND value = :value AND authority = :authority")
     suspend fun findWorkIds(type: String, value: String, authority: String): List<String>
@@ -263,6 +279,9 @@ interface LibraryDao {
 
     @Query("SELECT * FROM files WHERE manifestationId = :manifestationId LIMIT 1")
     suspend fun getFile(manifestationId: String): FileEntity?
+
+    @Query("SELECT localPath FROM files WHERE localPath IS NOT NULL")
+    suspend fun getStoredPaths(): List<String>
 
     @Query("SELECT * FROM files WHERE localPath = :localPath LIMIT 1")
     suspend fun getFileByLocalPath(localPath: String): FileEntity?

@@ -19,6 +19,8 @@ data class PaperStatsSnapshot(
     val savedSearchCount: Int,
 )
 
+internal fun List<PaperTask>.pendingCount(): Int = count { it.state == TaskState.QUEUED || it.state == TaskState.RUNNING }
+
 fun buildStatsSnapshot(
     library: List<PaperUi>,
     history: List<ReadingHistoryUi>,
@@ -35,6 +37,6 @@ fun buildStatsSnapshot(
     collectionCount = collectionCount,
     historyEntryCount = history.size,
     totalReadDuration = history.fold(Duration.ZERO) { total, entry -> total.plus(entry.totalReadDuration) },
-    pendingTaskCount = tasks.count { it.state == TaskState.QUEUED || it.state == TaskState.RUNNING },
+    pendingTaskCount = tasks.pendingCount(),
     savedSearchCount = savedSearchCount,
 )

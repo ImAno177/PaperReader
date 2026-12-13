@@ -29,8 +29,9 @@ internal class RoomAnnotationRepository(
     suspend fun snapshotForMarkdown(): List<dev.paperreader.logic.interop.AnnotatedPaperSnapshot> =
         database.withTransaction {
             val annotations = dao.getAllAnnotations().groupBy(AnnotationEntity::workId)
-            val identifiers = dao.getAllIdentifiers().groupBy { it.workId }
-            dao.getAllWorks().filter { it.id in annotations }.map { work ->
+            if (annotations.isEmpty()) return@withTransaction emptyList()
+            val identifiers = dao.getAnnotatedIdentifiers().groupBy { it.workId }
+            dao.getAnnotatedTitles().map { work ->
                 dev.paperreader.logic.interop.AnnotatedPaperSnapshot(
                     workId = WorkId(work.id),
                     title = work.title,

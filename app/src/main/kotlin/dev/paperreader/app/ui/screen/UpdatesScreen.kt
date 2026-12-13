@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,8 +49,8 @@ import dev.paperreader.app.ui.components.PaperStatePanel
 import dev.paperreader.app.ui.components.PaperSurface
 import dev.paperreader.app.ui.components.PaperTextButton
 import dev.paperreader.app.ui.components.StatusBadge
+import dev.paperreader.app.ui.model.PaperTitleUi
 import dev.paperreader.app.ui.model.PaperDateFormat
-import dev.paperreader.app.ui.model.PaperUi
 import dev.paperreader.app.ui.model.displayProviderName
 import dev.paperreader.app.ui.model.toEnglishDisplayDateTime
 import dev.paperreader.app.ui.model.toEnglishRelativeTime
@@ -70,7 +71,7 @@ import dev.paperreader.logic.task.PaperTask
 @Composable
 fun UpdatesScreen(
     tasks: LoadState<List<PaperTask>>,
-    library: LoadState<List<PaperUi>> = LoadState.Loading,
+    library: LoadState<List<PaperTitleUi>> = LoadState.Loading,
     providers: ProviderManagerState,
     savedSearches: LoadState<List<SavedSearchFeed>> = LoadState.Ready(emptyList()),
     savedSearchActions: SavedSearchActionUiState = SavedSearchActionUiState(),

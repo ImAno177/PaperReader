@@ -44,12 +44,14 @@ internal class RoomLibraryArchiveRepository(
     private suspend fun recoverOrphans() {
         sessions.recoverTemporaryDirectories()
         if (!Files.isDirectory(papersRoot, NOFOLLOW_LINKS)) return
+        var owned: Set<String>? = null
         Files.list(papersRoot).use { paths ->
             for (path in paths.iterator()) {
                 currentCoroutineContext().ensureActive()
                 if (!Files.isRegularFile(path, NOFOLLOW_LINKS) || !path.fileName.toString().matches(RESTORED_PDF)) continue
                 val relative = filesRoot.relativize(path).toString()
-                if (dao.getFileByLocalPath(relative) == null) Files.deleteIfExists(path)
+                if (owned == null) owned = dao.getStoredPaths().toHashSet()
+                if (relative !in owned && dao.getFileByLocalPath(relative) == null) Files.deleteIfExists(path)
             }
         }
     }
@@ -178,8 +180,10 @@ internal class RoomLibraryArchiveRepository(
                 report
             } finally {
                 withContext(NonCancellable) {
+                    val owned = if (published.size > 1) dao.getStoredPaths().toHashSet() else emptySet()
                     for (path in published.values) {
-                        if (dao.getFileByLocalPath(filesRoot.relativize(path).toString()) == null) Files.deleteIfExists(path)
+                        val relative = filesRoot.relativize(path).toString()
+                        if (relative !in owned && dao.getFileByLocalPath(relative) == null) Files.deleteIfExists(path)
                     }
                     if (completed) sessions.discard(token)
                 }

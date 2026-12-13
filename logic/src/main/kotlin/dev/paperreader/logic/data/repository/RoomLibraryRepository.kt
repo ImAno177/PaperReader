@@ -52,6 +52,22 @@ internal class RoomLibraryRepository(
     override fun observePaper(workId: WorkId): Flow<dev.paperreader.logic.domain.LibraryPaper?> =
         dao.observeLibraryPaper(workId.value).distinctUntilChanged().map { it?.toDomain() }
 
+    override fun observeTaskTitles(): Flow<Map<WorkId, String>> =
+        dao.observeTaskTitles()
+            .map { rows -> rows.associate { WorkId(it.id) to it.title } }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
+
+    override fun observeWorkIdentifiers(): Flow<Map<WorkId, Set<PaperIdentifier>>> =
+        dao.observeWorkIdentifiers()
+            .map { rows ->
+                rows.associate { row ->
+                    WorkId(row.id) to row.identifiers.mapTo(linkedSetOf()) { it.toDomain() }
+                }
+            }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
+
     override fun observePaperCount(): Flow<Int> = dao.observeWorkCount().distinctUntilChanged()
 
     override fun observeCollectionCount(): Flow<Int> = dao.observeCollectionCount().distinctUntilChanged()

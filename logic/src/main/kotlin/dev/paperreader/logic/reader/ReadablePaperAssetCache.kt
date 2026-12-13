@@ -71,15 +71,11 @@ internal class ReadablePaperAssetCache(
         val group = runCatching { groupDirectory(groupKey) }.getOrNull() ?: return null
         if (!Files.isDirectory(group, LinkOption.NOFOLLOW_LINKS)) return null
         val path = assetPath(group, asset.id)
-        if (!isValidFile(path, asset)) return null
         return runCatching {
-            val bytes = Files.readAllBytes(path)
-            if (bytes.size.toLong() == asset.byteLength && sha256Hex(bytes) == asset.sha256) {
-                touch(path, group)
-                bytes
-            } else {
-                null
-            }
+            val bytes = path.readCacheFile(maximumAssetBytes, asset.byteLength) ?: return@runCatching null
+            if (sha256Hex(bytes) != asset.sha256) return@runCatching null
+            touch(path, group)
+            bytes
         }.getOrNull()
     }
 

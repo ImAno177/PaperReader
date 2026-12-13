@@ -38,6 +38,7 @@ import dev.paperreader.logic.provider.RemoteManifestation
 import dev.paperreader.logic.provider.RemotePaper
 import dev.paperreader.logic.reader.ReadablePaperFailure
 import dev.paperreader.logic.reader.ReadablePaperLoader
+import dev.paperreader.logic.reader.ReadablePaperCacheReadiness
 import dev.paperreader.logic.reader.ReadablePaperResult
 import java.time.Instant
 import java.time.Duration
@@ -330,6 +331,14 @@ class PaperReaderUseCasesTest {
             assertEquals(manifestation, received)
             ReadablePaperResult.Unavailable(ReadablePaperFailure.SOURCE_NOT_FOUND)
         }
+        val readiness = GetReadablePaperCacheReadiness(repository, loader)
+        val secondId = ManifestationId("other-version")
+        repository.paper = repository.paper!!.copy(manifestations = listOf(manifestation, manifestation.copy(id = secondId)))
+        assertEquals(
+            setOf(manifestationId, secondId).associateWith { ReadablePaperCacheReadiness.NOT_CACHED },
+            readiness.awaitAll(workId),
+        )
+        assertEquals(1, repository.getCalls)
         val useCase = LoadReadablePaper(repository, loader)
 
         assertEquals(
@@ -408,7 +417,11 @@ class PaperReaderUseCasesTest {
             return WorkId("w-saved")
         }
 
-        override suspend fun get(workId: WorkId): LibraryPaper? = paper
+        var getCalls = 0
+        override suspend fun get(workId: WorkId): LibraryPaper? {
+            getCalls++
+            return paper
+        }
 
         override suspend fun updateReadingState(state: ReadingState) {
             readingState = state

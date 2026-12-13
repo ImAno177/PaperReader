@@ -23,8 +23,10 @@ import dev.paperreader.logic.plugin.SourceExtensionTransport
 import java.nio.file.Files
 import java.time.Instant
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -53,7 +55,7 @@ class PluginReadablePaperLoaderTest {
         )
         val first = loader.load("Sample", manifestation(), null) as ReadablePaperResult.Ready
 
-        assertEquals(17, first.document.assets.size)
+        assertEquals(assetIds, first.document.assets.map { it.id })
         assertEquals(17, assetCalls)
         assertEquals(1, transport.readableCalls)
         assertFalse(first.document.servedFromCache)
@@ -73,11 +75,25 @@ class PluginReadablePaperLoaderTest {
     @Test
     fun `replaces an unavailable asset while preserving its caption`() = runTest {
         val id = "1".repeat(64)
-        val body = "<article><p>${"content ".repeat(60)}</p><figure><img src=\"paperreader-asset://$id\"><figcaption>Important caption</figcaption></figure></article>"
+        val available = "2".repeat(64)
+        val bytes = byteArrayOf(1, 2, 3, 4)
+        val body = """
+            <article><p>${"content ".repeat(60)}</p>
+            <figure><img src="paperreader-asset://$id"><figcaption>Important caption</figcaption></figure>
+            <figure><img src="paperreader-asset://$available"></figure></article>
+        """.trimIndent()
+        val assets = listOf(asset(id, 0), asset(available, 1))
+        val directory = Files.createTempDirectory("plugin-readable-unavailable")
         val loader = PluginReadablePaperLoader(
-            transportForProvider = { FakeTransport(RemoteReadableDocument(metadata(body, listOf(asset(id, 0))), body.toByteArray())) },
-            fetcher = ReadableResourceFetcher { ReadableRemoteResult.Unavailable },
-            cache = ReadablePaperCache(Files.createTempDirectory("plugin-readable-unavailable")),
+            transportForProvider = { FakeTransport(RemoteReadableDocument(metadata(body, assets), body.toByteArray())) },
+            fetcher = ReadableResourceFetcher { request ->
+                if (request.url == assets.last().sourceUrl) {
+                    ReadableRemoteResult.Success(ReadableRemoteResource(bytes, "image/png"))
+                } else {
+                    ReadableRemoteResult.Unavailable
+                }
+            },
+            cache = ReadablePaperCache(directory),
         )
 
         val result = loader.load("Sample", manifestation(), null) as ReadablePaperResult.Ready
@@ -85,7 +101,30 @@ class PluginReadablePaperLoaderTest {
         assertTrue(result.document.warnings.contains(ReadablePaperWarning.FIGURE_UNAVAILABLE))
         assertTrue(result.document.bodyHtml.contains("Important caption"))
         assertTrue(result.document.bodyHtml.contains("paperreader-figure-unavailable"))
-        assertFalse(result.document.bodyHtml.contains("paperreader-asset://"))
+        val document = result.document
+        assertFalse(document.bodyHtml.contains("paperreader-asset://$id"))
+        assertTrue(document.bodyHtml.contains("paperreader-asset://$available"))
+        assertEquals(sha256(document.bodyHtml.toByteArray()), document.documentSha256)
+        assertEquals(available, document.assets.single().id)
+        assertNull(loader.readAssetBytes(document, id))
+        assertArrayEquals(bytes, loader.readAssetBytes(document, available))
+        assertArrayEquals(bytes, loader.openAsset(document, available)?.inputStream?.use { it.readBytes() })
+
+        val path = directory.resolveSibling("${directory.fileName}-assets")
+            .resolve(checkNotNull(document.assetGroupKey))
+            .resolve("$available.asset")
+        for (invalid in listOf(bytes.copyOf(bytes.size - 1), bytes.copyOf(bytes.size + 1), bytes.reversedArray())) {
+            Files.write(path, invalid)
+            assertNull(loader.readAssetBytes(document, available))
+            assertNull(loader.openAsset(document, available))
+        }
+
+        val repaired = loader.load("Sample", manifestation(), null) as ReadablePaperResult.Ready
+        assertFalse(repaired.document.servedFromCache)
+        assertArrayEquals(bytes, loader.readAssetBytes(repaired.document, available))
+        val reopened = loader.load("Sample", manifestation(), null) as ReadablePaperResult.Ready
+        assertTrue(reopened.document.servedFromCache)
+        assertArrayEquals(bytes, loader.readAssetBytes(reopened.document, available))
     }
 
     @Test

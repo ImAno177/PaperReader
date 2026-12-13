@@ -36,6 +36,7 @@ import dev.paperreader.app.ui.components.PaperStatePanel
 import dev.paperreader.app.ui.components.PaperSurface
 import dev.paperreader.app.ui.model.PaperCollectionUi
 import dev.paperreader.app.ui.model.PaperStatsSnapshot
+import dev.paperreader.app.ui.model.pendingCount
 import dev.paperreader.app.ui.model.PaperUi
 import dev.paperreader.app.ui.model.ReadingHistoryUi
 import dev.paperreader.app.ui.model.buildStatsSnapshot

@@ -36,7 +36,7 @@ import dev.paperreader.app.ui.components.PaperLabel
 import dev.paperreader.app.ui.components.PaperSectionHeader
 import dev.paperreader.app.ui.components.PaperStatePanel
 import dev.paperreader.app.ui.components.PaperSurface
-import dev.paperreader.app.ui.model.PaperUi
+import dev.paperreader.app.ui.model.PaperTitleUi
 import dev.paperreader.app.ui.state.DownloadActionUiState
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.theme.PaperIcon
@@ -50,7 +50,7 @@ import dev.paperreader.logic.task.TaskState
 @Composable
 fun DownloadQueueScreen(
     tasks: LoadState<List<PaperTask>>,
-    library: LoadState<List<PaperUi>> = LoadState.Loading,
+    library: LoadState<List<PaperTitleUi>> = LoadState.Loading,
     actions: DownloadActionUiState = DownloadActionUiState(),
     onOpenPaper: (String) -> Unit = {},
     onCancel: (String) -> Unit = {},

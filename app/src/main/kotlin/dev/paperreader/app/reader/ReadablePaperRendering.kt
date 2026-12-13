@@ -53,7 +53,7 @@ private val BIBLIOGRAPHY_HREF = Regex(
     """href\s*=\s*(["'])#(bib\.[A-Za-z0-9._:-]{1,150})\1""",
     RegexOption.IGNORE_CASE,
 )
-private val READABLE_ASSET_SOURCE = Regex(
+internal val READABLE_ASSET_SOURCE = Regex(
     """(src\s*=\s*["'])paperreader-asset://([0-9a-f]{64})(["'])""",
     RegexOption.IGNORE_CASE,
 )
@@ -82,15 +82,7 @@ internal fun renderReadablePaperHtml(
     assetUrlForId: (String) -> String = ::readableLocalAssetUrl,
     authorDetailsSummary: String? = null,
 ): String {
-    listOf(
-        palette.background,
-        palette.surface,
-        palette.text,
-        palette.mutedText,
-        palette.border,
-        palette.link,
-        palette.selection,
-    ).forEach { require(it.matches(HEX_COLOR_PATTERN)) }
+    val opening = readablePaperHtmlOpening(palette, dark, layout, showImages, exportMetadata)
     val presentationBodyHtml = authorDetailsSummary
         ?.takeIf(String::isNotBlank)
         ?.let { collapseLongAuthorDetails(sanitizedBodyHtml, it) }
@@ -101,6 +93,27 @@ internal fun renderReadablePaperHtml(
         presentationBodyHtml
     }
     val rendererBodyHtml = rewriteReadableAssetSources(citationBodyHtml, assetUrlForId)
+    return opening + rendererBodyHtml + READABLE_HTML_END
+}
+
+internal const val READABLE_HTML_END = "</body>\n        </html>"
+
+internal fun readablePaperHtmlOpening(
+    palette: ReadablePaperPalette,
+    dark: Boolean,
+    layout: ReadablePaperLayout = ReadablePaperLayout(),
+    showImages: Boolean = true,
+    exportMetadata: ReadablePaperExportMetadata? = null,
+): String {
+    listOf(
+        palette.background,
+        palette.surface,
+        palette.text,
+        palette.mutedText,
+        palette.border,
+        palette.link,
+        palette.selection,
+    ).forEach { require(it.matches(HEX_COLOR_PATTERN)) }
     val exportHeadMetadata = exportMetadata?.toHeadMetadata().orEmpty()
     val exportProvenance = exportMetadata?.toProvenanceMarkup().orEmpty()
     return """
@@ -371,8 +384,7 @@ internal fun renderReadablePaperHtml(
             }
           </style>
         </head>
-        <body>$exportProvenance$rendererBodyHtml</body>
-        </html>
+        <body>$exportProvenance
     """.trimIndent()
 }
 

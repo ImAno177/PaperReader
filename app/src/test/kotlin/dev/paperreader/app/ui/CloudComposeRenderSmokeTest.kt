@@ -56,6 +56,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.time.Instant
 import java.time.LocalDate
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -139,9 +140,7 @@ class CloudComposeRenderSmokeTest {
         composeRule.onNodeWithText("No saved papers match").assertIsDisplayed()
         composeRule.onNodeWithText("Reset filters").performClick()
         composeRule.runOnIdle {
-            assertTrue(LibraryAction.SetQuery("") in actions)
-            assertTrue(LibraryAction.SetStatusFilter(LibraryStatusFilter.ALL) in actions)
-            assertTrue(LibraryAction.SetCollection(null) in actions)
+            assertEquals(listOf<LibraryAction>(LibraryAction.ClearFilters), actions)
         }
     }
 

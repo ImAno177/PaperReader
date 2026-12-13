@@ -26,7 +26,11 @@ data class ReadablePaperDocument(
     val sourceRecordId: String = "",
     val readableContractVersion: String = "legacy",
     val rendererContractVersion: String = READABLE_RENDERER_CONTRACT_VERSION,
-)
+) {
+    internal val assetsById by lazy {
+        buildMap { for (asset in assets) putIfAbsent(asset.id, asset) }
+    }
+}
 
 data class ReadablePaperAsset(
     val id: String,

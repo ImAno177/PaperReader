@@ -315,11 +315,13 @@ internal class RoomLocalPdfImportRepository(
                     .toList()
             }
         }
+        val storedPaths = if (candidates.size > 1) dao.getStoredPaths().toHashSet() else emptySet()
         candidates.forEach { path ->
+            currentCoroutineContext().ensureActive()
             val name = path.fileName.toString()
             val relativePath = filesRoot.relativize(path).toString().replace('\\', '/')
             val owned = !name.matches(LOCAL_PDF_TEMPORARY_NAME) &&
-                dao.getFileByLocalPath(relativePath) != null
+                (relativePath in storedPaths || dao.getFileByLocalPath(relativePath) != null)
             if (!owned) withContext(Dispatchers.IO) { Files.deleteIfExists(path) }
         }
         publishedStoreChecked = true

@@ -6,8 +6,8 @@ import androidx.lifecycle.viewModelScope
 import dev.paperreader.app.download.DownloadWorkScheduler
 import dev.paperreader.app.ui.SavedSearchActionController
 import dev.paperreader.app.ui.SavedSearchActionUiState
-import dev.paperreader.app.ui.model.PaperUi
-import dev.paperreader.app.ui.model.toPaperUi
+import dev.paperreader.app.ui.model.PaperTitleUi
+import dev.paperreader.app.ui.model.asTaskTitlesState
 import dev.paperreader.app.ui.state.DownloadActionUiState
 import dev.paperreader.app.ui.state.DownloadTaskActionController
 import dev.paperreader.app.ui.state.LoadState
@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.stateIn
 @Immutable
 data class UpdatesUiState(
     val tasks: LoadState<List<PaperTask>> = LoadState.Loading,
-    val library: LoadState<List<PaperUi>> = LoadState.Loading,
+    val library: LoadState<List<PaperTitleUi>> = LoadState.Loading,
     val providers: ProviderManagerState = ProviderManagerState(),
     val savedSearches: LoadState<List<SavedSearchFeed>> = LoadState.Loading,
     val savedSearchActions: SavedSearchActionUiState = SavedSearchActionUiState(),
@@ -58,7 +58,7 @@ class UpdatesViewModel(
     val uiState: StateFlow<UpdatesUiState> = combine(
         combine(
             logic.tasks.tasks.toLoadStateFlow { it },
-            logic.useCases.observeLibrary.subscribe().toLoadStateFlow { papers -> papers.map { it.toPaperUi() } },
+            logic.useCases.observeLibrary.subscribeTaskTitles().asTaskTitlesState(viewModelScope),
             logic.providers.state,
         ) { tasks, library, providers ->
             Triple(tasks, library, providers)

@@ -7,6 +7,15 @@ import androidx.room.Query
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
+data class SavedSearchHitSnapshot(
+    val id: String,
+    val providerRecordId: String,
+    val fingerprint: String,
+    val linkedWorkId: String?,
+    val firstSeenAtEpochMillis: Long,
+    val unread: Boolean,
+)
+
 @Dao
 interface SavedSearchDao {
     @Query("SELECT * FROM saved_searches ORDER BY createdAtEpochMillis, id")
@@ -33,14 +42,17 @@ interface SavedSearchDao {
     suspend fun getHit(id: String): SavedSearchHitEntity?
 
     @Query(
-        "SELECT * FROM saved_search_hits WHERE searchId = :searchId " +
-            "AND providerId = :providerId AND providerRecordId = :providerRecordId LIMIT 1",
+        """
+        SELECT id, providerRecordId, fingerprint, linkedWorkId, firstSeenAtEpochMillis, unread
+        FROM saved_search_hits
+        WHERE searchId = :searchId AND providerId = :providerId AND providerRecordId IN (:recordIds)
+        """,
     )
-    suspend fun getHitByProviderIdentity(
+    suspend fun getHitSnapshots(
         searchId: String,
         providerId: String,
-        providerRecordId: String,
-    ): SavedSearchHitEntity?
+        recordIds: List<String>,
+    ): List<SavedSearchHitSnapshot>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertSearch(search: SavedSearchEntity): Long

@@ -219,6 +219,21 @@ class CommunitySourceProviderTest {
         assertTrue(unavailable is ProviderException.Unavailable)
     }
 
+    @Test
+    fun `accepts date-only updatedAt and rejects malformed updatedAt as invalid response`() = runTest {
+        val dateOnlyPaper = CommunitySourceProvider(
+            FakeTransport(SourceSearchPage("request", listOf(record().copy(updatedAt = "2025-01-08")))),
+        ).search(PaperSearchQuery("query")).items.single()
+        assertEquals(java.time.Instant.parse("2025-01-08T00:00:00Z"), dateOnlyPaper.updatedAt)
+
+        val failure = runCatching {
+            CommunitySourceProvider(
+                FakeTransport(SourceSearchPage("request", listOf(record().copy(updatedAt = "not-a-date")))),
+            ).search(PaperSearchQuery("query"))
+        }.exceptionOrNull()
+        assertTrue(failure is ProviderException.InvalidResponse)
+    }
+
     private fun record() = SourcePaperRecord(
         providerRecordId = "sample-1",
         title = "A readable paper",

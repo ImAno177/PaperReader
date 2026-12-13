@@ -30,6 +30,7 @@ import dev.paperreader.app.importer.IncomingPaperReferenceRequest
 import dev.paperreader.app.reader.PdfReaderActivity
 import dev.paperreader.app.reader.ReadablePaperActivity
 import dev.paperreader.app.search.GoogleSearchActivity
+import dev.paperreader.app.ui.components.openUriSafely
 import dev.paperreader.app.ui.model.LocalPdfImportUiState
 import dev.paperreader.app.ui.model.PaperDateFormat
 import dev.paperreader.app.ui.model.PaperUi
@@ -291,7 +292,7 @@ internal fun AppNavHost(
                 onOpenStats = { navController.navigateToMoreBranch(AppRoutes.MORE_STATS) },
                 onOpenSettings = { navController.navigateToMoreBranch(AppRoutes.MORE_SETTINGS) },
                 onOpenAbout = { navController.navigateToMoreBranch(AppRoutes.MORE_ABOUT) },
-                onOpenHelp = { uriHandler.openUri(PAPERREADER_HELP_URL) },
+                onOpenHelp = { uriHandler.openUriSafely(PAPERREADER_HELP_URL) },
             )
         }
         composable(AppRoutes.MORE_APPEARANCE) {

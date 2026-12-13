@@ -53,8 +53,6 @@ import dev.paperreader.app.importer.IncomingPaperReferencePayload
 import dev.paperreader.app.importer.IncomingPaperReferenceRequest
 import dev.paperreader.app.ui.components.paperTopRule
 import dev.paperreader.app.ui.model.LocalPdfImportUiState
-import dev.paperreader.app.ui.model.MetadataBackupOperation
-import dev.paperreader.app.ui.model.MetadataBackupUiState
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
 import dev.paperreader.app.ui.theme.PaperTheme
@@ -166,22 +164,6 @@ internal fun shouldOpenMoreForLocalPdfImport(state: LocalPdfImportUiState): Bool
     is LocalPdfImportUiState.Complete,
     is LocalPdfImportUiState.Failed,
     -> true
-}
-
-internal enum class MoreAttentionDestination { DATA_BACKUP, READING_IMPORTS }
-
-internal fun moreAttentionDestination(
-    metadataBackup: MetadataBackupUiState,
-    localPdfImport: LocalPdfImportUiState,
-): MoreAttentionDestination? {
-    val restoreNeedsAttention = metadataBackup is MetadataBackupUiState.Preview ||
-        metadataBackup is MetadataBackupUiState.Restoring ||
-        (metadataBackup is MetadataBackupUiState.Failed && metadataBackup.operation == MetadataBackupOperation.PREVIEW)
-    return when {
-        restoreNeedsAttention -> MoreAttentionDestination.DATA_BACKUP
-        shouldOpenMoreForLocalPdfImport(localPdfImport) -> MoreAttentionDestination.READING_IMPORTS
-        else -> null
-    }
 }
 
 internal fun NavHostController.navigateToPrimaryDestination(route: String) {

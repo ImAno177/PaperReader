@@ -23,12 +23,39 @@ current branch. Released sections correspond to Git tags.
 - Reader dialog buttons and the text size controls in the Neobrutalism theme have a 2dp ink outline
   and a 48dp minimum height. Dialogs use the same 12dp corners as the app; Apply and Save use the
   orange action color, while Cancel, Reset, and Close remain secondary actions.
+- Publication sorting (`Newest publication`) uses `publicationYear` alongside full `publishedDate`
+  values so year-only entries sort ahead of older publications.
 
 ### Fixed
 
 - The readable reader's Highlight action appears in the text selection toolbar, so the Highlights
   empty state's instruction to choose Highlight from the text menu is accurate. It was previously
   hidden in the toolbar's overflow menu.
+- Readable paper reloads with the same identity preserve newly materialized asset groups instead of
+  deleting them alongside stale cache entries.
+- Plugin source mapping accepts ISO date-only `updatedAt` timestamps and translates malformed dates
+  into `ProviderException.InvalidResponse` instead of crashing the provider boundary.
+- Extension store index fetches validate each redirect hop against the same HTTPS origin before
+  connecting, route shared client DNS through `PublicAddressDns`, and release cancelled responses
+  cleanly.
+- Binder callback settlement in `AndroidSourceExtensionTransport`, file moves during archive export
+  and restore when `ATOMIC_MOVE` is unsupported, `ExtensionPackageReceiver` during
+  `EXTRA_REPLACING` upgrades, `PdfReaderActivity` post-state fragment commits, and external link
+  actions via `UriHandler` fail or settle safely without crashing.
+
+### Removed
+
+- Legacy unused extraction pipeline classes (`Extraction`, `ExtractionService`,
+  `ReaderDocumentLoader`), unused `ProviderHttpClient`, dead cache URL cleanup methods, dead UI
+  helpers (`StyleDecoration`, `CollectionsAction`, `moreAttentionDestination`), unused UI tooling
+  and Espresso test dependencies, and 16 superseded emulator/release screenshots.
+
+### Build
+
+- Added `checkMaxFileLines` to `hostLint` enforcing the 600-line ceiling on production Kotlin
+  files.
+- Enabled Robolectric 4.18.1 native-graphics Compose UI unit testing in `:app` (`cloud` JVM render
+  smoke check for Light and Dark Library screens).
 
 ## [0.2.1] - 2026-11-14
 

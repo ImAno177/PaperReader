@@ -75,9 +75,10 @@ internal class ReadablePaperCache(
         }
 
     @Synchronized
-    fun removeByIdentity(identity: ReadablePaperCacheIdentity): Int {
+    fun removeByIdentity(identity: ReadablePaperCacheIdentity, exceptKey: String? = null): Int {
         var removed = 0
         storedKeys().forEach { key ->
+            if (key == exceptKey) return@forEach
             val metadata = readIdentityMetadata(key) ?: return@forEach
             if (metadata.identity() != identity) return@forEach
             val entry = readInternal(key, prune = false)
@@ -260,35 +261,6 @@ internal class ReadablePaperCache(
     }
 
     @Synchronized
-    fun removeBySourceUrl(sourceUrl: String, exceptKey: String? = null): Int {
-        if (sourceUrl.isBlank() || !Files.isDirectory(directory)) return 0
-        var removed = 0
-        storedKeys().forEach { key ->
-            if (key != exceptKey && storedSourceUrl(key) == sourceUrl) {
-                if (!deleteEntry(key)) {
-                    throw IOException("Unable to remove readable artifact $key")
-                }
-                removed += 1
-            }
-        }
-        return removed
-    }
-
-    @Synchronized
-    fun removeSourcesNotIn(sourceUrls: Set<String>): Int {
-        var removed = 0
-        storedKeys().forEach { key ->
-            if (storedSourceUrl(key) !in sourceUrls) {
-                if (!deleteEntry(key)) {
-                    throw IOException("Unable to remove orphan readable artifact $key")
-                }
-                removed += 1
-            }
-        }
-        return removed
-    }
-
-    @Synchronized
     fun write(key: String, record: CachedReadablePaper) {
         require(key.matches(SHA256_PATTERN))
         require(record.assets.isEmpty() || record.assetGroupKey == key)
@@ -427,23 +399,6 @@ internal class ReadablePaperCache(
         if (!valid && deleteInvalid) runCatching { Files.deleteIfExists(marker) }
         return valid
     }
-
-    private fun storedSourceUrl(key: String): String? = runCatching {
-        val manifest = directory.resolve("$key$MANIFEST_SUFFIX")
-        if (!Files.isRegularFile(manifest) || Files.size(manifest) > MAXIMUM_MANIFEST_BYTES) {
-            return@runCatching null
-        }
-        val fields = Files.readAllLines(manifest, Charsets.UTF_8)
-        if (fields.firstOrNull() != CACHE_HEADER) return@runCatching null
-        fields.asSequence()
-            .mapNotNull { line ->
-                val separator = line.indexOf('=')
-                if (separator <= 0) null else line.substring(0, separator) to line.substring(separator + 1)
-            }
-            .firstOrNull { it.first == "source_url" }
-            ?.second
-            ?.let(::decode)
-    }.getOrNull()
 
     private fun deleteEntry(key: String): Boolean {
         var complete = true

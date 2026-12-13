@@ -8,16 +8,11 @@ import dev.paperreader.logic.reader.ReadableResourceRequest
 import java.io.IOException
 import java.net.URI
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import okhttp3.Call
-import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 internal class OkHttpReadableAssetFetcher(
     private val client: OkHttpClient,
@@ -56,7 +51,7 @@ internal class OkHttpReadableAssetFetcher(
                 .build()
         }.getOrNull() ?: return ReadableRemoteResult.Invalid
         return try {
-            client.newCall(httpRequest).awaitReadable().use { response ->
+            client.newCall(httpRequest).awaitResponse().use { response ->
                 val finalUri = response.request.url.toUri()
                 if (!finalUri.isAllowed() || !finalUri.host.equals(requestedUri.host, ignoreCase = true)) {
                     return ReadableRemoteResult.Invalid
@@ -64,7 +59,7 @@ internal class OkHttpReadableAssetFetcher(
                 when {
                     response.code == 404 || response.code == 410 -> ReadableRemoteResult.NotFound
                     response.code == 429 -> ReadableRemoteResult.RateLimited(
-                        response.header("Retry-After")?.let(ProviderHttpClient::parseRetryAfter),
+                        response.header("Retry-After")?.let(::parseRetryAfter),
                     )
                     response.code in setOf(408, 425) || response.code in 500..599 -> {
                         ReadableRemoteResult.Unavailable
@@ -84,7 +79,7 @@ internal class OkHttpReadableAssetFetcher(
 
     private fun Response.readBounded(maximumBytes: Long): ReadableRemoteResult {
         if (maximumBytes <= 0) return ReadableRemoteResult.Invalid
-        val responseBody = body ?: return ReadableRemoteResult.Invalid
+        val responseBody = body
         if (responseBody.contentLength() > maximumBytes) return ReadableRemoteResult.TooLarge
         val mediaType = responseBody.contentType()?.toString()?.takeIf(String::isNotBlank)
             ?: return ReadableRemoteResult.Invalid
@@ -106,23 +101,4 @@ internal class OkHttpReadableAssetFetcher(
     companion object {
         private const val DEFAULT_MAXIMUM_CONCURRENT_ASSETS = 4
     }
-}
-
-private suspend fun Call.awaitReadable(): Response = suspendCancellableCoroutine { continuation ->
-    continuation.invokeOnCancellation { cancel() }
-    enqueue(
-        object : Callback {
-            override fun onFailure(call: Call, e: IOException) {
-                if (continuation.isActive) continuation.resumeWithException(e)
-            }
-
-            override fun onResponse(call: Call, response: Response) {
-                if (continuation.isActive) {
-                    continuation.resume(response) { _, value, _ -> value.close() }
-                } else {
-                    response.close()
-                }
-            }
-        },
-    )
 }

@@ -441,6 +441,14 @@ class ExtensionInstallReceiver : BroadcastReceiver() {
 
 class ExtensionPackageReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (
+            !shouldHandlePackageChangeBroadcast(
+                action = intent.action,
+                replacing = intent.getBooleanExtra(Intent.EXTRA_REPLACING, false),
+            )
+        ) {
+            return
+        }
         val application = context.applicationContext as? PaperReaderApplication ?: return
         application.extensionInstaller.handlePackageChanged(
             packageName = intent.data?.schemeSpecificPart,
@@ -448,6 +456,9 @@ class ExtensionPackageReceiver : BroadcastReceiver() {
         )
     }
 }
+
+internal fun shouldHandlePackageChangeBroadcast(action: String?, replacing: Boolean): Boolean =
+    !(action == Intent.ACTION_PACKAGE_REMOVED && replacing)
 
 internal fun verifyDownloadedApk(file: File, expectedHash: String, expectedSize: Long) {
     require(file.length() == expectedSize) { "Downloaded APK size does not match the signed registry" }

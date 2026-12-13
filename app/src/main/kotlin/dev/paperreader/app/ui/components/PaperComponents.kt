@@ -1,6 +1,5 @@
 package dev.paperreader.app.ui.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.border
@@ -48,7 +47,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -58,7 +57,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.widthIn
-import dev.paperreader.app.ui.theme.PaperDecoration
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
 import dev.paperreader.app.ui.theme.PaperTheme
@@ -495,79 +493,4 @@ fun PaperProgress(
     }
 }
 
-@Composable
-fun StyleDecoration(
-    modifier: Modifier = Modifier,
-    color: Color = PaperTheme.tokens.primary,
-    height: Dp = 9.dp,
-) {
-    when (PaperTheme.tokens.decoration) {
-        PaperDecoration.NONE -> Spacer(modifier.height(0.dp))
-        PaperDecoration.DOODLE -> Canvas(modifier.fillMaxWidth().height(height)) {
-            val y = size.height * 0.56f
-            drawLine(
-                color = color,
-                start = androidx.compose.ui.geometry.Offset(4f, y),
-                end = androidx.compose.ui.geometry.Offset(size.width * 0.32f, y - 6f),
-                strokeWidth = 4f,
-                cap = StrokeCap.Round,
-            )
-            drawLine(
-                color = color,
-                start = androidx.compose.ui.geometry.Offset(size.width * 0.32f, y - 6f),
-                end = androidx.compose.ui.geometry.Offset(size.width * 0.62f, y + 5f),
-                strokeWidth = 4f,
-                cap = StrokeCap.Round,
-            )
-            drawLine(
-                color = color,
-                start = androidx.compose.ui.geometry.Offset(size.width * 0.62f, y + 5f),
-                end = androidx.compose.ui.geometry.Offset(size.width - 4f, y - 1f),
-                strokeWidth = 4f,
-                cap = StrokeCap.Round,
-            )
-            drawCircle(
-                color = color.copy(alpha = 0.35f),
-                radius = 5f,
-                center = androidx.compose.ui.geometry.Offset(size.width * 0.86f, (y - 7f).coerceAtLeast(5f)),
-            )
-        }
-        PaperDecoration.RETRO_GRID -> Canvas(modifier.fillMaxWidth().height(height)) {
-            val spacing = 18f
-            var x = 0f
-            while (x < size.width) {
-                drawLine(
-                    color = color.copy(alpha = 0.20f),
-                    start = androidx.compose.ui.geometry.Offset(x, 0f),
-                    end = androidx.compose.ui.geometry.Offset(x, size.height),
-                    strokeWidth = 1f,
-                )
-                x += spacing
-            }
-            var y = 0f
-            while (y < size.height) {
-                drawLine(
-                    color = color.copy(alpha = 0.20f),
-                    start = androidx.compose.ui.geometry.Offset(0f, y),
-                    end = androidx.compose.ui.geometry.Offset(size.width, y),
-                    strokeWidth = 1f,
-                )
-                y += spacing
-            }
-            drawLine(
-                color = color,
-                start = androidx.compose.ui.geometry.Offset(size.width - 38f, 4f),
-                end = androidx.compose.ui.geometry.Offset(size.width - 38f, size.height - 4f),
-                strokeWidth = 3f,
-                cap = StrokeCap.Square,
-            )
-            drawLine(
-                color = color,
-                start = androidx.compose.ui.geometry.Offset(size.width - 25f, 4f),
-                end = androidx.compose.ui.geometry.Offset(size.width - 25f, size.height - 4f),
-                strokeWidth = 3f,
-                cap = StrokeCap.Square,
-            )
-        }
-    }
-}
+internal fun UriHandler.openUriSafely(url: String): Boolean = runCatching { openUri(url) }.isSuccess

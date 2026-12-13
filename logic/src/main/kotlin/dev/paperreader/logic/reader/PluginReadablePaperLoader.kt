@@ -9,6 +9,7 @@ import dev.paperreader.logic.domain.PaperManifestation
 import dev.paperreader.logic.plugin.RemoteReadableDocument
 import dev.paperreader.logic.plugin.SourceExtensionRequestException
 import dev.paperreader.logic.plugin.SourceExtensionTransport
+import dev.paperreader.logic.storage.sha256Hex
 import java.io.IOException
 import java.net.URI
 import java.nio.ByteBuffer
@@ -112,7 +113,7 @@ internal class PluginReadablePaperLoader(
             bodyHtml = bodyHtml,
             sourceUrl = remote.metadata.sourceUrl,
             sourceSha256 = remote.metadata.sourceSha256,
-            documentSha256 = sha256(bodyHtml.toByteArray(Charsets.UTF_8)),
+            documentSha256 = sha256Hex(bodyHtml.toByteArray(Charsets.UTF_8)),
             retrievedAt = now(),
             sourceLicense = remote.metadata.license,
             sections = remote.metadata.sections.map { ReadablePaperSection(it.anchor, it.title, it.level) },
@@ -157,7 +158,7 @@ internal class PluginReadablePaperLoader(
             !assetSanitizer.isSafeDocumentUrl(document.sourceUrl) ||
             !SHA256_PATTERN.matches(document.sourceSha256) ||
             !SHA256_PATTERN.matches(document.documentSha256) ||
-            sha256(document.bodyHtml.toByteArray(Charsets.UTF_8)) != document.documentSha256
+            sha256Hex(document.bodyHtml.toByteArray(Charsets.UTF_8)) != document.documentSha256
         ) return false
         val key = ReadablePaperCache.keyFor(
             providerId = identity.providerId,
@@ -231,7 +232,7 @@ internal class PluginReadablePaperLoader(
             val asset = ReadablePaperAsset(
                 id = reference.id,
                 mediaType = safe.mediaType,
-                sha256 = sha256(safe.bytes),
+                sha256 = sha256Hex(safe.bytes),
                 byteLength = safe.bytes.size.toLong(),
             )
             try {
@@ -286,7 +287,7 @@ internal class PluginReadablePaperLoader(
             remote.body.size.toLong() > PaperExtensionContract.MAX_READABLE_DOCUMENT_BYTES ||
             !SHA256_PATTERN.matches(metadata.sourceSha256) ||
             !SHA256_PATTERN.matches(metadata.documentSha256) ||
-            sha256(remote.body) != metadata.documentSha256 ||
+            sha256Hex(remote.body) != metadata.documentSha256 ||
             !assetSanitizer.isSafeDocumentUrl(metadata.sourceUrl)
         ) return false
         val body = decodeUtf8(remote.body) ?: return false

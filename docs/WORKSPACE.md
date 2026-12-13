@@ -25,8 +25,15 @@ remote head or add provider modules to the host's `settings.gradle.kts`.
 
 ## Verify Android compatibility
 
-Use the JDK and SDK versions in the [host testing guide](TESTING.md). This command runs JVM tests,
-debug lint, and debug assembly in all three extension repositories against this checkout's SDK:
+Use the JDK and SDK versions in the [host testing guide](TESTING.md). These commands run JVM
+tests, debug lint, and debug assembly in all three extension repositories against this checkout's
+SDK:
+
+```bash
+./tools/verify-extensions.sh
+```
+
+On Windows PowerShell:
 
 ```powershell
 .\tools\verify-extensions.ps1

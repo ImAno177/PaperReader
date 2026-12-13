@@ -39,7 +39,6 @@ import dev.paperreader.logic.reader.ReadablePaperSection
 import java.util.concurrent.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -56,7 +55,6 @@ class ReadablePaperActivity : AppCompatActivity() {
     private val sessionState: ReaderSessionViewModel by viewModels()
     private var currentDocument: ReadablePaperDocument? = null
     private var loadJob: Job? = null
-    private var progressSaveJob: Job? = null
     private var pendingRestoreProgression = 0.0
     private var restoredInstanceProgression: Double? = null
     private var restoredDocumentSha256: String? = null
@@ -70,7 +68,7 @@ class ReadablePaperActivity : AppCompatActivity() {
     private var citationReturnScrollY: Int? = null
     private var citationReturnProgression: Double? = null
     private var restoredCitationReturnProgression: Double? = null
-    private lateinit var readerStatePersistence: ReaderStatePersistence
+    private lateinit var progressCoordinator: ReadablePaperProgressCoordinator
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(newBase.withEnglishLocale())
@@ -91,7 +89,12 @@ class ReadablePaperActivity : AppCompatActivity() {
         }
         readerArgs = parsedArgs
         val app = application as PaperReaderApplication
-        readerStatePersistence = ReaderStatePersistence(app, readerArgs.workId)
+        progressCoordinator = ReadablePaperProgressCoordinator(
+            persistence = ReaderStatePersistence(app, readerArgs.workId),
+            scope = lifecycleScope,
+            workId = readerArgs.workId,
+            manifestationId = readerArgs.manifestationId,
+        )
         communityTheme = app.themeExtensionManager.theme(readerArgs.themeKey)
         readerIcons = communityTheme?.let { PaperIconSet.community(it.iconPaths) }
             ?: paperIconSet(readerArgs.themePreset)
@@ -149,7 +152,7 @@ class ReadablePaperActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         loadJob?.cancel()
-        progressSaveJob?.cancel()
+        if (::progressCoordinator.isInitialized) progressCoordinator.cancel()
         if (::annotationController.isInitialized) annotationController.cancel()
         if (::webView.isInitialized) {
             webView.cancelAppOwnedCommand()
@@ -248,7 +251,11 @@ class ReadablePaperActivity : AppCompatActivity() {
             },
             onPageReady = ::finishReadablePageLoad,
             onProgressionChanged = { progression ->
-                if (restorationReady) scheduleProgressSave(progression)
+                if (restorationReady) {
+                    currentDocument?.let { document ->
+                        progressCoordinator.scheduleProgressSave(document, progression)
+                    }
+                }
             },
             onReaderScroll = { towardTop ->
                 if (!documentLoaded || findController.isVisible) return@configureReadablePaperWebView
@@ -327,7 +334,7 @@ class ReadablePaperActivity : AppCompatActivity() {
     }
 
     private suspend fun showDocument(document: ReadablePaperDocument) {
-        val databaseProgress = prepareReadingState(document)
+        val databaseProgress = progressCoordinator.prepareOpen(document)
         annotationController.loadInitial(document)
         val exactRestoredProgression = restoredInstanceProgression
             ?.takeIf { restoredDocumentSha256 == document.documentSha256 }
@@ -393,68 +400,13 @@ class ReadablePaperActivity : AppCompatActivity() {
     private fun showFailure(reason: ReadablePaperFailure) {
         loading.visibility = View.GONE
         errorContainer.visibility = View.VISIBLE
-        errorBody.setText(
-            when (reason) {
-                ReadablePaperFailure.PAPER_NOT_FOUND -> R.string.readable_reader_paper_missing
-                ReadablePaperFailure.MANIFESTATION_NOT_FOUND -> R.string.readable_reader_manifestation_missing
-                ReadablePaperFailure.UNSUPPORTED_SOURCE -> R.string.readable_reader_unsupported
-                ReadablePaperFailure.UNVERSIONED_SOURCE -> R.string.readable_reader_unversioned
-                ReadablePaperFailure.SOURCE_NOT_FOUND -> R.string.readable_reader_source_missing
-                ReadablePaperFailure.RATE_LIMITED -> R.string.readable_reader_rate_limited
-                ReadablePaperFailure.OFFLINE_OR_UNAVAILABLE -> R.string.readable_reader_offline
-                ReadablePaperFailure.RESPONSE_TOO_LARGE -> R.string.readable_reader_too_large
-                ReadablePaperFailure.INVALID_RESPONSE -> R.string.readable_reader_invalid
-            },
-        )
+        errorBody.setText(readableFailureMessageRes(reason))
         errorContainer.contentDescription = "${getString(R.string.readable_reader_failed_title)}. ${errorBody.text}"
         errorContainer.requestFocus()
     }
 
-    private suspend fun prepareReadingState(document: ReadablePaperDocument): Double? =
-        readerStatePersistence.open(
-            restore = { existing ->
-                restorableReadableProgress(
-                    existing,
-                    readerArgs.manifestationId,
-                    document.documentSha256,
-                )
-            },
-            stateForOpen = { existing, now ->
-                readableStateForOpen(
-                    existing,
-                    readerArgs.workId,
-                    readerArgs.manifestationId,
-                    document.documentSha256,
-                    now,
-                )
-            },
-        )
-
-    private fun scheduleProgressSave(progression: Double) {
-        progressSaveJob?.cancel()
-        progressSaveJob = lifecycleScope.launch {
-            delay(PROGRESS_SAVE_DEBOUNCE_MILLIS)
-            persistProgress(progression)
-        }
-    }
-
-    private suspend fun persistProgress(progression: Double) {
-        val document = currentDocument ?: return
-        readerStatePersistence.persist { existing, now ->
-            readableStateForProgress(
-                existing,
-                readerArgs.workId,
-                readerArgs.manifestationId,
-                document.documentSha256,
-                progression,
-                now,
-            )
-        }
-    }
-
     private fun flushReaderState(includeSession: Boolean) {
-        progressSaveJob?.cancel()
-        if (!::readerStatePersistence.isInitialized) return
+        if (!::progressCoordinator.isInitialized) return
         val document = currentDocument.takeIf { restorationReady }
         val progression = document?.let { webView.currentProgression() }
         val sessionDuration = if (includeSession) {
@@ -462,23 +414,7 @@ class ReadablePaperActivity : AppCompatActivity() {
         } else {
             null
         }
-        readerStatePersistence.flush(
-            stateForUpdate = if (document != null && progression != null) {
-                { existing, now ->
-                    readableStateForProgress(
-                        existing,
-                        readerArgs.workId,
-                        readerArgs.manifestationId,
-                        document.documentSha256,
-                        progression,
-                        now,
-                    )
-                }
-            } else {
-                null
-            },
-            sessionDuration = sessionDuration,
-        )
+        progressCoordinator.flush(document, progression, sessionDuration)
     }
 
     private fun showReaderChrome() {
@@ -561,7 +497,7 @@ class ReadablePaperActivity : AppCompatActivity() {
         findController.hide(clearQuery = true)
         clearCitationReturn()
         pendingRestoreProgression = webView.currentProgression()
-        progressSaveJob?.cancel()
+        progressCoordinator.cancel()
         documentLoaded = false
         restorationReady = false
         webView.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
@@ -572,7 +508,6 @@ class ReadablePaperActivity : AppCompatActivity() {
 
     companion object {
         internal const val EXTRA_THEME_MODE = READABLE_EXTRA_THEME_MODE
-        private const val PROGRESS_SAVE_DEBOUNCE_MILLIS = 750L
         private const val RESTORE_SETTLE_MILLIS = 120L
         private const val MINIMUM_READING_SESSION_MILLIS = 1_000L
 

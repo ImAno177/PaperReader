@@ -2,6 +2,7 @@ package dev.paperreader.app.ui.screen
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,8 +26,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,15 +36,23 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.paperreader.app.R
-import dev.paperreader.app.ui.state.LoadState
+import dev.paperreader.app.reader.PdfReaderActivity
+import dev.paperreader.app.reader.ReadablePaperActivity
 import dev.paperreader.app.ui.components.PaperTextButton
 import dev.paperreader.app.ui.model.PaperCollectionUi
 import dev.paperreader.app.ui.model.PaperUi
 import dev.paperreader.app.ui.model.displayValue
-import dev.paperreader.app.ui.theme.PaperTheme
+import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
+import dev.paperreader.app.ui.theme.PaperTheme
+import dev.paperreader.app.ui.theme.PaperThemeMode
+import dev.paperreader.app.ui.theme.PaperThemePreset
+import dev.paperreader.logic.domain.ManifestationId
+import dev.paperreader.logic.domain.ManifestationType
+import dev.paperreader.logic.domain.WorkId
 import dev.paperreader.logic.domain.repository.SetPaperCollectionsResult
+import dev.paperreader.logic.task.DownloadedPaper
 import java.util.concurrent.CancellationException
 import kotlinx.coroutines.launch
 
@@ -226,3 +235,114 @@ internal fun CollectionAssignmentDialog(
         },
     )
 }
+
+@Composable
+internal fun ManifestationDeleteDialog(
+    isImportedLocalPdf: Boolean,
+    deleting: Boolean,
+    onDismiss: () -> Unit,
+    onConfirmDelete: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = { if (!deleting) onDismiss() },
+        title = { Text(stringResource(R.string.delete_local_copy_title)) },
+        text = {
+            Text(
+                stringResource(
+                    if (isImportedLocalPdf) R.string.delete_imported_local_copy_body
+                    else R.string.delete_local_copy_body,
+                ),
+            )
+        },
+        dismissButton = {
+            PaperTextButton(onClick = onDismiss, enabled = !deleting) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
+        confirmButton = {
+            PaperTextButton(enabled = !deleting, onClick = onConfirmDelete) {
+                if (deleting) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        color = PaperTheme.tokens.ink,
+                        strokeWidth = 2.dp,
+                    )
+                    Spacer(Modifier.size(8.dp))
+                }
+                Text(stringResource(R.string.delete))
+            }
+        },
+    )
+}
+
+internal fun openDownloadedPdf(
+    context: Context,
+    downloadedPaper: DownloadedPaper,
+    workId: String,
+    paperTitle: String,
+    themePreset: PaperThemePreset,
+    themeKey: String,
+    themeMode: PaperThemeMode,
+) {
+    context.startActivity(
+        PdfReaderActivity.createIntent(
+            context = context,
+            downloadedPaper = downloadedPaper,
+            workId = WorkId(workId),
+            title = paperTitle,
+            themePreset = themePreset,
+            themeKey = themeKey,
+            themeMode = themeMode,
+        ),
+    )
+}
+
+internal fun openReadablePaper(
+    context: Context,
+    workId: String,
+    manifestationId: String,
+    paperTitle: String,
+    themePreset: PaperThemePreset,
+    themeKey: String,
+    themeMode: PaperThemeMode,
+    showImagesInDescription: Boolean,
+) {
+    context.startActivity(
+        ReadablePaperActivity.createIntent(
+            context = context,
+            workId = WorkId(workId),
+            manifestationId = ManifestationId(manifestationId),
+            title = paperTitle,
+            themePreset = themePreset,
+            themeKey = themeKey,
+            themeMode = themeMode,
+            showImagesInDescription = showImagesInDescription,
+        ),
+    )
+}
+
+@Composable
+internal fun downloadFailureMessage(failureCode: String?): String = when {
+    failureCode == "PDF_TOO_LARGE" -> stringResource(R.string.download_failed_too_large)
+    failureCode == "INVALID_PDF" -> stringResource(R.string.download_failed_invalid_pdf)
+    failureCode == "PDF_UNAVAILABLE" -> stringResource(R.string.download_failed_unavailable)
+    failureCode == "HTTP_401" -> stringResource(R.string.download_failed_auth_required)
+    failureCode == "HTTP_403" -> stringResource(R.string.download_failed_forbidden)
+    failureCode in setOf("HTTP_404", "HTTP_410") -> stringResource(R.string.download_failed_missing)
+    failureCode?.endsWith("_RETRY_EXHAUSTED") == true -> stringResource(R.string.download_failed_retry_exhausted)
+    failureCode?.startsWith("HTTP_") == true -> stringResource(
+        R.string.download_failed_http,
+        failureCode.removePrefix("HTTP_"),
+    )
+    else -> stringResource(R.string.download_failed_generic)
+}
+
+@Composable
+internal fun manifestationTypeLabel(type: ManifestationType): String = stringResource(
+    when (type) {
+        ManifestationType.PREPRINT -> R.string.manifestation_preprint
+        ManifestationType.ACCEPTED_MANUSCRIPT -> R.string.manifestation_accepted
+        ManifestationType.VERSION_OF_RECORD -> R.string.manifestation_record
+        ManifestationType.OTHER -> R.string.manifestation_other
+    },
+)

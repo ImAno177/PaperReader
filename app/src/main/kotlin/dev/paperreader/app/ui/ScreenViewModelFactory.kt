@@ -41,7 +41,7 @@ internal class ScreenViewModelFactory(
     }
 
     internal fun updates(): ViewModelProvider.Factory = viewModelFactory {
-        initializer { UpdatesViewModel(logic, downloadWorkScheduler, preferences) }
+        initializer { UpdatesViewModel(logic, downloadWorkScheduler) }
     }
 
     internal fun more(): ViewModelProvider.Factory = viewModelFactory {

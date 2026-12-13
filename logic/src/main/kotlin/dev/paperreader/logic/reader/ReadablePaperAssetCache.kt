@@ -1,5 +1,8 @@
 package dev.paperreader.logic.reader
 
+import dev.paperreader.logic.storage.moveAtomically
+import dev.paperreader.logic.storage.sha256Hex
+import dev.paperreader.logic.storage.toLowerHex
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -30,7 +33,7 @@ internal class ReadablePaperAssetCache(
         ) {
             throw IOException("Readable asset group is not a directory")
         }
-        require(sha256(bytes) == asset.sha256)
+        require(sha256Hex(bytes) == asset.sha256)
         Files.createDirectories(group)
         val destination = assetPath(group, asset.id)
         val temporary = Files.createTempFile(group, ".${asset.id}-", TEMPORARY_SUFFIX)
@@ -71,7 +74,7 @@ internal class ReadablePaperAssetCache(
         if (!isValidFile(path, asset)) return null
         return runCatching {
             val bytes = Files.readAllBytes(path)
-            if (bytes.size.toLong() == asset.byteLength && sha256(bytes) == asset.sha256) {
+            if (bytes.size.toLong() == asset.byteLength && sha256Hex(bytes) == asset.sha256) {
                 touch(path, group)
                 bytes
             } else {
@@ -309,5 +312,5 @@ private fun fileSha256(path: Path): String {
             if (read > 0) digest.update(buffer, 0, read)
         }
     }
-    return digest.digest().joinToString("") { "%02x".format(it) }
+    return digest.digest().toLowerHex()
 }

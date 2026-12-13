@@ -10,7 +10,11 @@ apply(from = rootProject.file("gradle/jacoco-android.gradle.kts"))
 android {
     buildToolsVersion = libs.versions.buildTools.get()
     namespace = "dev.paperreader.logic"
-    compileSdk = libs.versions.compileSdk.get().toInt()
+    compileSdk {
+        version = release(libs.versions.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
+        }
+    }
 
     defaultConfig {
         minSdk = libs.versions.minSdk.get().toInt()

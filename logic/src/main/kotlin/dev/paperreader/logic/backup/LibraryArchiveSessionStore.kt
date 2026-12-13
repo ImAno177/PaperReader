@@ -1,13 +1,12 @@
 package dev.paperreader.logic.backup
 
+import dev.paperreader.logic.storage.moveAtomically
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.io.OutputStream
-import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.time.Clock
 import java.util.UUID
 import kotlinx.coroutines.CoroutineStart
@@ -58,11 +57,7 @@ internal class LibraryArchiveSessionStore(
             }
             require(Files.size(temporary) in 1..MAX_ARCHIVE_BYTES)
             val destination = path(token, kind)
-            try {
-                Files.move(temporary, destination, ATOMIC_MOVE)
-            } catch (_: AtomicMoveNotSupportedException) {
-                Files.move(temporary, destination)
-            }
+            moveAtomically(temporary, destination, replaceExisting = false)
             return token
         } finally {
             Files.deleteIfExists(temporary)

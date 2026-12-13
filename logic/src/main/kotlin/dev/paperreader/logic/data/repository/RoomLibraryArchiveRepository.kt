@@ -5,15 +5,15 @@ import dev.paperreader.logic.backup.*
 import dev.paperreader.logic.data.FileEntity
 import dev.paperreader.logic.data.LibraryDatabase
 import dev.paperreader.logic.local.hasPdfMagic
+import dev.paperreader.logic.storage.moveAtomically
+import dev.paperreader.logic.storage.toLowerHex
 import java.io.InputStream
 import java.io.OutputStream
-import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.security.MessageDigest
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
 import java.nio.file.Paths
-import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.time.Clock
 import java.time.Instant
 import java.util.UUID
@@ -106,7 +106,7 @@ internal class RoomLibraryArchiveRepository(
                 digest.update(buffer, 0, count)
             }
         }
-        digest.digest().joinToString("") { "%02x".format(it) }
+        digest.digest().toLowerHex()
     }.onFailure { if (it is CancellationException) throw it }.getOrNull()
 
     suspend fun writeExport(token: String, output: OutputStream) = operation(LibraryArchiveFailure.EXPORT_FAILED) {
@@ -147,11 +147,7 @@ internal class RoomLibraryArchiveRepository(
                 for ((document, staged) in archive.documents) {
                     currentCoroutineContext().ensureActive()
                     val target = papersRoot.resolve("restored-${UUID.randomUUID()}.pdf")
-                    try {
-                        Files.move(staged, target, ATOMIC_MOVE)
-                    } catch (_: AtomicMoveNotSupportedException) {
-                        Files.move(staged, target)
-                    }
+                    moveAtomically(staged, target, replaceExisting = false)
                     published[document] = target
                 }
                 val report = database.withTransaction {

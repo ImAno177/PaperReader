@@ -5,6 +5,7 @@ private val HTML_CLASS_ATTRIBUTE = Regex(
     """\sclass\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""",
     RegexOption.IGNORE_CASE,
 )
+private val CLASS_SEPARATOR = Regex("""\s+""")
 private val AUTHOR_DETAIL_CLASSES = setOf(
     "ltx_author_notes",
     "paperreader-author-details",
@@ -16,15 +17,21 @@ private val VOID_HTML_ELEMENTS = setOf(
 private const val AUTHOR_DETAILS_COLLAPSE_THRESHOLD = 160
 
 internal fun collapseLongAuthorDetails(html: String, summaryLabel: String): String {
+    val lastCandidate = AUTHOR_DETAIL_CLASSES.maxOf { html.lastIndexOf(it) }
+    if (lastCandidate < 0) return html
     val summary = escapeHtmlText(summaryLabel)
     val output = StringBuilder(html.length)
     var copiedThrough = 0
     var searchFrom = 0
-    while (searchFrom < html.length) {
+    while (searchFrom <= lastCandidate) {
         val openStart = html.indexOf('<', searchFrom)
-        if (openStart < 0) break
+        if (openStart !in 0..lastCandidate) break
         val openEnd = findHtmlTagEnd(html, openStart) ?: break
         val openTag = html.substring(openStart, openEnd + 1)
+        if (AUTHOR_DETAIL_CLASSES.none { openTag.contains(it) }) {
+            searchFrom = openEnd + 1
+            continue
+        }
         val tagName = HTML_TAG_NAME.find(openTag)
             ?.takeIf { it.groupValues[1].isEmpty() }
             ?.groupValues
@@ -33,7 +40,7 @@ internal fun collapseLongAuthorDetails(html: String, summaryLabel: String): Stri
         val classes = HTML_CLASS_ATTRIBUTE.find(openTag)?.let { match ->
             (1..3).mapNotNull { index -> match.groups[index]?.value }
                 .joinToString(" ")
-                .split(Regex("\\s+"))
+                .split(CLASS_SEPARATOR)
         }.orEmpty()
         if (
             tagName == null || tagName in VOID_HTML_ELEMENTS ||

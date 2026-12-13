@@ -177,10 +177,11 @@ class PaperDownloadCoordinator internal constructor(
             val destination = papersRoot.resolve(stableHash(manifestationId.value)).normalize()
             check(destination.startsWith(papersRoot))
             val previous = localFiles.get(manifestationId)
+            var progressTask = running
             val downloaded = downloader.download(
                 url = checkNotNull(manifestation.pdfUrl),
                 destinationDirectory = destination,
-                onProgress = { progress -> tasks.updateProgress(running.id, progress) },
+                onProgress = { progress -> progressTask = tasks.updateProgress(progressTask, progress) },
             )
             val relativePath = filesRoot.relativize(downloaded.path.toAbsolutePath().normalize())
                 .toString()
@@ -375,7 +376,7 @@ private fun String?.safeHttpUrlOrNull(): String? = this?.takeIf { value ->
 
 private fun stableHash(value: String): String = MessageDigest.getInstance("SHA-256")
     .digest(value.toByteArray(Charsets.UTF_8))
-    .joinToString("") { "%02x".format(it) }
+    .toHexString()
 
 private fun fileSha256(path: Path): String {
     val digest = MessageDigest.getInstance("SHA-256")
@@ -387,5 +388,5 @@ private fun fileSha256(path: Path): String {
             if (read > 0) digest.update(buffer, 0, read)
         }
     }
-    return digest.digest().joinToString("") { "%02x".format(it) }
+    return digest.digest().toHexString()
 }

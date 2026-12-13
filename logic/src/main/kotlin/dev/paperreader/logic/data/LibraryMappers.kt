@@ -35,7 +35,7 @@ internal fun WorkEntity.toDomain(
     manifestations = manifestations.sortedBy { it.id }.map(ManifestationEntity::toDomain),
     readingState = readingState?.toDomain(),
     localArtifacts = files.mapNotNull(FileEntity::toDomain).associateBy { it.manifestationId },
-    collectionIds = collections.map { CollectionId(it.id) }.toSet(),
+    collectionIds = if (collections.isEmpty()) emptySet() else collections.mapTo(linkedSetOf()) { CollectionId(it.id) },
     annotationCount = annotationCount,
 )
 
@@ -66,7 +66,7 @@ internal fun WorkEntity.toDomain(
     abstractText = abstractText,
     subjects = subjects.split(SUBJECT_SEPARATOR).filter(String::isNotBlank).toSet(),
     authors = authors.sortedBy { it.position }.map { PaperAuthor(it.displayName, it.givenName, it.familyName, it.orcid) },
-    identifiers = identifiers.map(IdentifierEntity::toDomain).toSet(),
+    identifiers = identifiers.mapTo(linkedSetOf(), IdentifierEntity::toDomain),
     publishedDate = publishedDateEpochDay?.let(LocalDate::ofEpochDay),
     publicationYear = publicationYear,
     createdAt = Instant.ofEpochMilli(createdAtEpochMillis),
@@ -145,7 +145,7 @@ internal data class RemotePaperEntities(
 internal fun mergeIdentifiers(
     existing: List<IdentifierEntity>,
     incoming: List<IdentifierEntity>,
-): List<IdentifierEntity> = (existing + incoming).distinctBy { listOf(it.workId, it.type, it.value, it.authority) }
+): List<IdentifierEntity> = (existing + incoming).distinct()
 
 internal fun mergeManifestations(
     existing: List<ManifestationEntity>,
@@ -177,6 +177,6 @@ internal fun stableWorkId(identifiers: Iterable<PaperIdentifier>): WorkId {
 }
 
 private fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
-    .digest(value.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+    .digest(value.toByteArray(Charsets.UTF_8)).toHexString()
 
 private const val SUBJECT_SEPARATOR = "\u001f"

@@ -431,6 +431,4 @@ private fun moveAtomically(source: Path, destination: Path) {
     }
 }
 
-private fun ByteArray.toHexString(): String = joinToString("") { "%02x".format(it) }
-
 private const val MAX_DISPLAY_NAME_LENGTH = 240

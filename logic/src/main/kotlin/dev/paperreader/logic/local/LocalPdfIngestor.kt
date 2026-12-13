@@ -95,6 +95,4 @@ internal fun Path.sha256(): String {
     return digest.digest().toHexString()
 }
 
-private fun ByteArray.toHexString(): String = joinToString("") { "%02x".format(it) }
-
 private val PDF_MAGIC = "%PDF-".toByteArray(Charsets.US_ASCII)

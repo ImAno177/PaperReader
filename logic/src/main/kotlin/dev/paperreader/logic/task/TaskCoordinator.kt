@@ -86,11 +86,15 @@ class TaskCoordinator(
 
     suspend fun updateProgress(id: TaskId, progress: Double): PaperTask {
         val current = checkNotNull(repository.get(id)) { "Unknown task: $id" }
+        return updateProgress(current, progress)
+    }
+
+    internal suspend fun updateProgress(current: PaperTask, progress: Double): PaperTask {
         require(current.state == TaskState.RUNNING) { "Only running tasks report progress" }
         require(progress in current.progress..1.0) { "Task progress cannot move backwards" }
         val updated = current.copy(progress = progress, updatedAt = clock.instant())
         if (!repository.updateIfCurrent(updated, current)) {
-            throw ConcurrentTaskUpdateException(id)
+            throw ConcurrentTaskUpdateException(current.id)
         }
         return updated
     }

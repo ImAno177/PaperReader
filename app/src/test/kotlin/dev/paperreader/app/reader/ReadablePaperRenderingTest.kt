@@ -139,6 +139,11 @@ class ReadablePaperRenderingTest {
             authorDetailsSummary = "Details",
         )
 
+        val body = "<p class='ltx_para'>Normal paragraph</p>".repeat(200)
+        val note = "<aside class='extra ltx_note_frontmatter'>${"Affiliation ".repeat(20)}</aside>"
+        assertEquals(body, collapseLongAuthorDetails(body, "Details"))
+        assertTrue(collapseLongAuthorDetails(body + note + body, "Details").endsWith("$note</details>$body"))
+
         assertTrue(html.contains(".ltx_creator, .paperreader-author"))
         assertTrue(html.contains("grid-template-columns: repeat(2, minmax(0, 1fr))"))
         assertTrue(html.contains(".ltx_author_notes, .paperreader-author-details"))

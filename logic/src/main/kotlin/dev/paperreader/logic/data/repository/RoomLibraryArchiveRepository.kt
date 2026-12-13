@@ -105,7 +105,7 @@ internal class RoomLibraryArchiveRepository(
                 digest.update(buffer, 0, count)
             }
         }
-        digest.digest().joinToString("") { "%02x".format(it) }
+        digest.digest().toHexString()
     }.onFailure { if (it is CancellationException) throw it }.getOrNull()
 
     suspend fun writeExport(token: String, output: OutputStream) = operation(LibraryArchiveFailure.EXPORT_FAILED) {

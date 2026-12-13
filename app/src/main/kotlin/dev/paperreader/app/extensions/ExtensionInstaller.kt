@@ -353,7 +353,7 @@ class ExtensionInstaller(
         val verifiedSigningInfo = requireNotNull(signingInfo) { "APK has no signing information" }
         val certificates = verifiedSigningInfo.apkContentsSigners
         return certificates.mapTo(linkedSetOf()) { certificate ->
-            MessageDigest.getInstance("SHA-256").digest(certificate.toByteArray()).toHex()
+            MessageDigest.getInstance("SHA-256").digest(certificate.toByteArray()).toHexString()
         }
     }
 
@@ -466,10 +466,8 @@ private fun sha256(file: File): String {
             digest.update(buffer, 0, count)
         }
     }
-    return digest.digest().toHex()
+    return digest.digest().toHexString()
 }
-
-private fun ByteArray.toHex(): String = joinToString("") { byte -> "%02x".format(byte) }
 
 private data class InstallRequest(
     val kind: ExtensionReleaseKind,

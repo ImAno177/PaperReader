@@ -37,7 +37,10 @@ class TaskCoordinatorTest {
     fun `coordinator owns lifecycle attempts and monotonic progress`() = runTest {
         val queued = coordinator.enqueue(TaskKind.EXTRACTION, WorkId("w-1"), "pdf-sha")
         val running = coordinator.transition(queued.id, TaskState.RUNNING)
-        val halfway = coordinator.updateProgress(queued.id, 0.5)
+        val halfway = coordinator.updateProgress(running, 0.5)
+        val stale = runCatching { coordinator.updateProgress(running, 0.8) }
+        assertEquals(true, stale.exceptionOrNull() is ConcurrentTaskUpdateException)
+        assertEquals(halfway, coordinator.get(queued.id))
         val complete = coordinator.transition(queued.id, TaskState.SUCCEEDED)
 
         assertEquals(1, running.attempt)

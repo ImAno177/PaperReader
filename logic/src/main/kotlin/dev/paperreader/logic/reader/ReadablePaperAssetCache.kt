@@ -309,5 +309,5 @@ private fun fileSha256(path: Path): String {
             if (read > 0) digest.update(buffer, 0, read)
         }
     }
-    return digest.digest().joinToString("") { "%02x".format(it) }
+    return digest.digest().toHexString()
 }

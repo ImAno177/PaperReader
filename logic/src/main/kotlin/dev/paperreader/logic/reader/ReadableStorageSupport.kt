@@ -11,7 +11,7 @@ internal fun String.normalizedMediaType(): String = substringBefore(';').trim().
 
 internal fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256")
     .digest(bytes)
-    .joinToString("") { "%02x".format(it) }
+    .toHexString()
 
 internal fun moveAtomically(source: Path, destination: Path) {
     try {

@@ -37,7 +37,7 @@ internal object SavedSearchRecordCodec {
 
     fun fingerprint(payload: String): String = MessageDigest.getInstance("SHA-256")
         .digest(payload.toByteArray(Charsets.UTF_8))
-        .joinToString("") { "%02x".format(it) }
+        .toHexString()
 
     private fun requireBounded(record: RemotePaper) {
         require(record.authors.size <= MAX_AUTHORS)

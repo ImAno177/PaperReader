@@ -101,7 +101,7 @@ internal class PdfDownloader(
                 }
                 if (total <= 0 || !temporary.hasPdfMagic()) throw PdfDownloadException.InvalidPdf()
 
-                val sha256 = digest.digest().joinToString("") { "%02x".format(it) }
+                val sha256 = digest.digest().toHexString()
                 val destination = destinationDirectory.resolve("$sha256.pdf")
                 moveAtomically(temporary, destination)
                 DownloadedPdf(destination, sha256, total)

@@ -297,7 +297,7 @@ internal fun mergeSavedSearchHit(
 
 private fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
     .digest(value.toByteArray(Charsets.UTF_8))
-    .joinToString("") { "%02x".format(it) }
+    .toHexString()
 
 private const val SUBJECT_SEPARATOR = "\u001f"
 private const val HASH_SEPARATOR = "\u001e"

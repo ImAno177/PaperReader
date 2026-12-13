@@ -190,7 +190,7 @@ fun stableBibliographyRecordId(entry: BibliographyEntry): String {
         digest.update(bytes.size.toByte())
         digest.update(bytes)
     }
-    val hex = digest.digest().joinToString("") { byte -> "%02x".format(byte) }
+    val hex = digest.digest().toHexString()
     return "bib-$hex"
 }
 

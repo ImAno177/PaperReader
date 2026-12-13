@@ -124,13 +124,15 @@ class FederatedPaperSearchTest {
         val doi = PaperIdentifier(IdentifierType.DOI, "10.1000/bridge")
         val arxiv = PaperIdentifier(IdentifierType.ARXIV, "2401.12345")
         val first = remote("arxiv", "2401.12345", setOf(doi))
-        val second = remote("crossref", "10.1000/bridge", setOf(arxiv))
-        val bridge = remote("semanticscholar", "s2-bridge", setOf(doi, arxiv))
+        val pmid = PaperIdentifier(IdentifierType.PMID, "12345")
+        val second = remote("crossref", "10.1000/bridge", setOf(arxiv, pmid))
+        val bridge = remote("semanticscholar", "s2-bridge", setOf(arxiv, pmid, doi))
+        val later = remote("other", "record-4", setOf(pmid))
 
-        val clusters = SearchResultClusterer.cluster(listOf(first, second, bridge))
+        val clusters = SearchResultClusterer.cluster(listOf(first, second, bridge, later))
 
         assertEquals(1, clusters.size)
-        assertEquals(setOf("arxiv", "crossref", "semanticscholar"), clusters.single().records.map { it.providerId }.toSet())
+        assertEquals(listOf(first, bridge, second, later), clusters.single().records)
     }
 
     @Test

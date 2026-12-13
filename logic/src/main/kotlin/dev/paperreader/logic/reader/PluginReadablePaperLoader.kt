@@ -126,7 +126,7 @@ internal class PluginReadablePaperLoader(
             rendererContractVersion = READABLE_RENDERER_CONTRACT_VERSION,
         )
         runCatching {
-            cache.removeByIdentity(identity)
+            cache.removeByIdentity(identity, exceptKey = cacheKey)
             cache.write(cacheKey, record)
         }.onFailure { error ->
             if (error !is IOException && error !is IllegalArgumentException) throw error

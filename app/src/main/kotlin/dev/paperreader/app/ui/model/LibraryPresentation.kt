@@ -62,7 +62,8 @@ fun List<PaperUi>.filterAndSortLibrary(
         )
 
         LibrarySortOrder.NEWEST_PUBLICATION -> filtered.sortedWith(
-            compareByDescending<PaperUi> { it.publishedDate }
+            compareByDescending<PaperUi> { it.publishedDate?.year ?: it.publicationYear }
+                .thenByDescending { it.publishedDate }
                 .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title },
         )
     }

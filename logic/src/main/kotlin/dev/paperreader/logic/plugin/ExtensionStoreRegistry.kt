@@ -1,5 +1,7 @@
 package dev.paperreader.logic.plugin
 
+import dev.paperreader.logic.network.awaitResponse
+import java.io.IOException
 import java.net.URI
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
@@ -10,14 +12,11 @@ import java.time.Duration
 import java.time.Instant
 import java.util.Base64
 import java.util.UUID
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -25,13 +24,10 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import okhttp3.Call
-import okhttp3.Callback
-import okhttp3.OkHttpClient
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.Response
-import java.io.IOException
 
 data class ExtensionStoreRecord(
     val indexUrl: String,
@@ -58,11 +54,15 @@ data class ExtensionStorePreview(
 
 class ExtensionStoreRegistry(
     directory: Path,
-    private val client: OkHttpClient = OkHttpClient(),
+    client: OkHttpClient = OkHttpClient(),
     private val userAgent: String = "PaperReader/0.1 (Android; +https://github.com/ImAno177/PaperReader)",
     private val clock: Clock = Clock.systemUTC(),
     private val envelopeFetcher: (suspend (String) -> ByteArray)? = null,
 ) {
+    private val noRedirectClient = client.newBuilder()
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .build()
     private val registryFile = directory.resolve("stores.json")
     private val verifier = ExtensionStoreIndexVerifier(clock)
     private val mutex = Mutex()
@@ -325,28 +325,47 @@ class ExtensionStoreRegistry(
     }
 
     private suspend fun fetchEnvelopeFromNetwork(indexUrl: String): ByteArray = withTimeout(FETCH_TIMEOUT_MILLIS) {
-        val request = Request.Builder()
-            .url(indexUrl)
-            .header("Accept", "application/vnd.paperreader.extension-index+json, application/json")
-            .header("User-Agent", userAgent)
-            .build()
-        client.newCall(request).await().use { response ->
-            withContext(Dispatchers.IO) {
-                require(
-                    isSameHttpsOrigin(indexUrl, response.request.url),
-                ) {
-                    "Extension store redirected to another origin"
+        var currentUrl = indexUrl.toHttpUrl()
+        for (hop in 0..MAX_REDIRECTS) {
+            val request = Request.Builder()
+                .url(currentUrl)
+                .header("Accept", "application/vnd.paperreader.extension-index+json, application/json")
+                .header("User-Agent", userAgent)
+                .build()
+            val nextUrl = noRedirectClient.newCall(request).awaitResponse().use { response ->
+                withContext(Dispatchers.IO) {
+                    require(isSameHttpsOrigin(indexUrl, response.request.url)) {
+                        "Extension store redirected to another origin"
+                    }
+                    if (response.code in REDIRECT_CODES) {
+                        require(hop < MAX_REDIRECTS) { "Too many extension store redirects" }
+                        val location = response.header("Location")?.trim()?.takeIf(String::isNotBlank)
+                            ?: throw IllegalArgumentException("Extension store redirect missing Location")
+                        val resolved = currentUrl.resolve(location)
+                            ?: throw IllegalArgumentException("Extension store redirected to an invalid URL")
+                        require(isSameHttpsOrigin(indexUrl, resolved)) {
+                            "Extension store redirected to another origin"
+                        }
+                        resolved to null
+                    } else {
+                        require(response.isSuccessful) { "Extension store returned HTTP ${response.code}" }
+                        val announcedLength = response.body.contentLength()
+                        require(announcedLength < 0 || announcedLength <= MAX_ENVELOPE_BYTES) {
+                            "Extension store envelope is too large"
+                        }
+                        val source = response.body.source()
+                        require(!source.request(MAX_ENVELOPE_BYTES + 1L)) {
+                            "Extension store envelope is too large"
+                        }
+                        null to source.readByteArray()
+                    }
                 }
-                require(response.isSuccessful) { "Extension store returned HTTP ${response.code}" }
-                val announcedLength = response.body.contentLength()
-                require(announcedLength < 0 || announcedLength <= MAX_ENVELOPE_BYTES) {
-                    "Extension store envelope is too large"
-                }
-                val source = response.body.source()
-                require(!source.request(MAX_ENVELOPE_BYTES + 1L)) { "Extension store envelope is too large" }
-                source.readByteArray()
             }
+            val bytes = nextUrl.second
+            if (bytes != null) return@withTimeout bytes
+            currentUrl = checkNotNull(nextUrl.first)
         }
+        throw IllegalArgumentException("Too many extension store redirects")
     }
 
     private fun loadRegistry(): Pair<List<CachedStore>, List<ExtensionStoreIssue>> {
@@ -484,6 +503,8 @@ class ExtensionStoreRegistry(
         const val REGISTRY_SCHEMA_VERSION = 1
         const val MAX_STORES = 10
         const val MAX_PENDING_PREVIEWS = 3
+        const val MAX_REDIRECTS = 3
+        val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
         const val MAX_ENVELOPE_BYTES = 2L * 1024L * 1024L
         const val MAX_REGISTRY_BYTES = 24L * 1024L * 1024L
         const val FETCH_TIMEOUT_MILLIS = 20_000L
@@ -515,16 +536,3 @@ private data class StoredStoreWire(
     val sequence: Long,
     val envelopeBase64: String,
 )
-
-private suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation ->
-    continuation.invokeOnCancellation { cancel() }
-    enqueue(object : Callback {
-        override fun onFailure(call: Call, e: IOException) {
-            if (continuation.isActive) continuation.resumeWithException(e)
-        }
-
-        override fun onResponse(call: Call, response: Response) {
-            if (continuation.isActive) continuation.resume(response) else response.close()
-        }
-    })
-}

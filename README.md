@@ -6,6 +6,8 @@ Pre-1.0; requires Android 9 (API 28) or newer.
 [![Android CI](https://github.com/ImAno177/PaperReader/actions/workflows/android-ci.yml/badge.svg)](https://github.com/ImAno177/PaperReader/actions/workflows/android-ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
+Website: [imano177.github.io/paperreader-site](https://imano177.github.io/paperreader-site/)
+
 ## Features
 
 - Search Semantic Scholar, arXiv, and Europe PMC through separately installed source extensions;

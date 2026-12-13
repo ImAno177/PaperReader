@@ -26,6 +26,17 @@
         <item name="colorOnSurface">@color/reader_ink</item>
         <item name="colorSurfaceVariant">@color/reader_surface</item>
         <item name="colorOnSurfaceVariant">@color/reader_ink_muted</item>
+        <item name="colorSurfaceContainerLowest">@color/reader_canvas</item>
+        <item name="colorSurfaceContainerLow">@color/reader_canvas</item>
+        <item name="colorSurfaceContainer">@color/reader_surface</item>
+        <item name="colorSurfaceContainerHigh">@color/reader_surface</item>
+        <item name="colorSurfaceContainerHighest">@color/reader_surface</item>
+        <item name="colorSurfaceBright">@color/reader_canvas</item>
+        <item name="colorSurfaceDim">@color/reader_surface</item>
+        <item name="colorPrimaryContainer">@color/reader_accent</item>
+        <item name="colorOnPrimaryContainer">@color/reader_on_accent</item>
+        <item name="colorSecondaryContainer">@color/reader_accent</item>
+        <item name="colorOnSecondaryContainer">@color/reader_on_accent</item>
     </style>
 
     <style name="Theme.PaperReader.PdfReader.Neobrutalism" parent="Theme.PaperReader.PdfReader">
@@ -43,5 +54,75 @@
         <item name="colorSurfaceVariant">@color/reader_neo_surface_muted</item>
         <item name="colorOnSurfaceVariant">@color/reader_neo_ink_muted</item>
         <item name="colorOutline">@color/reader_neo_border</item>
+        <item name="colorSurfaceContainerLowest">@color/reader_neo_surface</item>
+        <item name="colorSurfaceContainerLow">@color/reader_neo_surface</item>
+        <item name="colorSurfaceContainer">@color/reader_neo_surface</item>
+        <item name="colorSurfaceContainerHigh">@color/reader_neo_surface</item>
+        <item name="colorSurfaceContainerHighest">@color/reader_neo_surface_muted</item>
+        <item name="colorSurfaceBright">@color/reader_neo_surface</item>
+        <item name="colorSurfaceDim">@color/reader_neo_surface_muted</item>
+        <item name="colorPrimaryContainer">@color/reader_neo_selection</item>
+        <item name="colorOnPrimaryContainer">@color/reader_neo_ink</item>
+        <item name="android:colorBackgroundFloating">@color/reader_neo_surface</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.PaperReader.Neobrutalism.Dialog.Alert</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.PaperReader.Neobrutalism.MaterialAlertDialog</item>
+        <item name="materialButtonOutlinedStyle">@style/Widget.PaperReader.Neobrutalism.Button.Outlined</item>
+        <item name="materialButtonStyle">@style/Widget.PaperReader.Neobrutalism.Button.Action</item>
+        <item name="borderlessButtonStyle">@style/Widget.PaperReader.Neobrutalism.Button.Borderless</item>
+    </style>
+
+    <style name="ThemeOverlay.PaperReader.Neobrutalism.Dialog.Alert" parent="ThemeOverlay.Material3.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/reader_neo_dialog_background</item>
+        <item name="buttonBarButtonStyle">@style/Widget.PaperReader.Neobrutalism.Button.Dialog</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Widget.PaperReader.Neobrutalism.Button.Dialog</item>
+        <item name="buttonBarNeutralButtonStyle">@style/Widget.PaperReader.Neobrutalism.Button.Dialog</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Widget.PaperReader.Neobrutalism.Button.Dialog.Action</item>
+    </style>
+
+    <style name="ThemeOverlay.PaperReader.Neobrutalism.MaterialAlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="android:windowBackground">@drawable/reader_neo_dialog_background</item>
+        <item name="buttonBarButtonStyle">@style/Widget.PaperReader.Neobrutalism.Button.Dialog</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Widget.PaperReader.Neobrutalism.Button.Dialog</item>
+        <item name="buttonBarNeutralButtonStyle">@style/Widget.PaperReader.Neobrutalism.Button.Dialog</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Widget.PaperReader.Neobrutalism.Button.Dialog.Action</item>
+    </style>
+
+    <style name="PaperReaderNeobrutalismButtonShape">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">12dp</item>
+    </style>
+
+    <style name="Widget.PaperReader.Neobrutalism.Button.Base" parent="Widget.Material3.Button">
+        <item name="android:minHeight">48dp</item>
+        <item name="shapeAppearanceOverlay">@style/PaperReaderNeobrutalismButtonShape</item>
+        <item name="strokeColor">@color/reader_neo_border</item>
+        <item name="strokeWidth">2dp</item>
+        <item name="rippleColor">@color/reader_neo_selection</item>
+    </style>
+
+    <style name="Widget.PaperReader.Neobrutalism.Button.Outlined" parent="Widget.PaperReader.Neobrutalism.Button.Base">
+        <item name="android:textColor">@color/reader_neo_ink</item>
+        <item name="backgroundTint">@color/reader_neo_surface</item>
+    </style>
+
+    <style name="Widget.PaperReader.Neobrutalism.Button.Action" parent="Widget.PaperReader.Neobrutalism.Button.Base">
+        <item name="android:textColor">@color/reader_neo_on_action</item>
+        <item name="backgroundTint">@color/reader_neo_action</item>
+    </style>
+
+    <style name="Widget.PaperReader.Neobrutalism.Button.Borderless" parent="Widget.Material3.Button.TextButton">
+        <item name="android:minHeight">48dp</item>
+        <item name="android:textColor">@color/reader_neo_ink</item>
+        <item name="backgroundTint">@android:color/transparent</item>
+        <item name="strokeWidth">0dp</item>
+        <item name="rippleColor">@color/reader_neo_selection</item>
+    </style>
+
+    <style name="Widget.PaperReader.Neobrutalism.Button.Dialog" parent="Widget.PaperReader.Neobrutalism.Button.Outlined">
+        <item name="android:layout_marginStart">8dp</item>
+    </style>
+
+    <style name="Widget.PaperReader.Neobrutalism.Button.Dialog.Action" parent="Widget.PaperReader.Neobrutalism.Button.Action">
+        <item name="android:layout_marginStart">8dp</item>
     </style>
 </resources>

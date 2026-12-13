@@ -120,6 +120,7 @@ class PaperThemeContrastTest {
                 "primary" to "surface",
                 "on_primary" to "primary",
                 "ink" to "selection",
+                "on_action" to "action",
             ).forEach { (foreground, background) ->
                 val ratio = contrastRatio(colors.getValue(foreground), colors.getValue(background))
                 assertTrue("$folder reader $foreground on $background contrast was $ratio", ratio >= WCAG_AA_NORMAL_TEXT)

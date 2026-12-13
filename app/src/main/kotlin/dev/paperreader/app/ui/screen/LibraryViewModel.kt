@@ -3,9 +3,9 @@ package dev.paperreader.app.ui.screen
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.paperreader.app.settings.PaperReaderPreferences
-import dev.paperreader.app.ui.model.PaperUi
+import dev.paperreader.app.ui.model.LibraryStatusFilter
 import dev.paperreader.app.ui.model.toPaperCollectionUi
-import dev.paperreader.app.ui.model.toPaperUi
+import dev.paperreader.app.ui.model.asLibraryState
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.state.asLoadState
 import dev.paperreader.logic.PaperReaderLogic
@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class LibraryViewModel(
@@ -25,11 +27,11 @@ class LibraryViewModel(
     val uiState: StateFlow<LibraryUiState> = mutableUiState.asStateFlow()
 
     init {
+        val library = logic.useCases.observeLibrary.subscribe().asLibraryState(viewModelScope)
         viewModelScope.launch {
-            logic.useCases.observeLibrary
-                .subscribe()
-                .asLoadState(viewModelScope) { papers -> papers.map { it.toPaperUi() } }
-                .collectLatest { papers -> mutableUiState.value = mutableUiState.value.copy(papers = papers) }
+            mutableUiState.subscriptionCount.map { it > 0 }.distinctUntilChanged().collectLatest { visible ->
+                if (visible) library.collect { papers -> mutableUiState.value = mutableUiState.value.copy(papers = papers) }
+            }
         }
         viewModelScope.launch {
             logic.useCases.observeCollections
@@ -54,6 +56,11 @@ class LibraryViewModel(
 
     fun onAction(action: LibraryAction) {
         when (action) {
+            LibraryAction.ClearFilters -> mutableUiState.value = mutableUiState.value.copy(
+                query = "",
+                statusFilter = LibraryStatusFilter.ALL,
+                selectedCollectionId = null,
+            )
             is LibraryAction.SetLayout -> viewModelScope.launch { preferences.setLibraryLayout(action.layout) }
             is LibraryAction.SetQuery -> mutableUiState.value = mutableUiState.value.copy(query = action.query)
             is LibraryAction.SetStatusFilter -> mutableUiState.value = mutableUiState.value.copy(statusFilter = action.filter)

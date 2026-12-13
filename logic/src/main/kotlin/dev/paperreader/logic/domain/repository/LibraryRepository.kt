@@ -3,6 +3,7 @@ package dev.paperreader.logic.domain.repository
 import dev.paperreader.logic.domain.LibraryPaper
 import dev.paperreader.logic.domain.CollectionId
 import dev.paperreader.logic.domain.PaperCollection
+import dev.paperreader.logic.domain.PaperIdentifier
 import dev.paperreader.logic.domain.ReadingState
 import dev.paperreader.logic.domain.WorkId
 import dev.paperreader.logic.provider.RemotePaper
@@ -46,6 +47,14 @@ interface LibraryRepository {
 
     fun observePaper(workId: WorkId): Flow<LibraryPaper?> = library.map { papers ->
         papers.firstOrNull { it.work.id == workId }
+    }
+
+    fun observeTaskTitles(): Flow<Map<WorkId, String>> = library.map { papers ->
+        papers.associate { it.work.id to it.work.title }
+    }
+
+    fun observeWorkIdentifiers(): Flow<Map<WorkId, Set<PaperIdentifier>>> = library.map { papers ->
+        papers.associate { it.work.id to it.work.identifiers }
     }
 
     fun observePaperCount(): Flow<Int> = library.map { it.size }

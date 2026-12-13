@@ -73,13 +73,13 @@ internal fun WorkEntity.toDomain(
     updatedAt = Instant.ofEpochMilli(updatedAtEpochMillis),
 )
 
-private fun IdentifierEntity.toDomain() = PaperIdentifier(
+internal fun IdentifierEntity.toDomain() = PaperIdentifier(
     type = IdentifierType.valueOf(type),
     value = value,
     authority = authority.takeIf(String::isNotEmpty),
 )
 
-private fun ManifestationEntity.toDomain() = PaperManifestation(
+internal fun ManifestationEntity.toDomain() = PaperManifestation(
     id = ManifestationId(id), workId = WorkId(workId), type = ManifestationType.valueOf(type),
     sourceProvider = sourceProvider, sourceRecordId = sourceRecordId, version = version,
     landingPageUrl = landingPageUrl, pdfUrl = pdfUrl, license = license,

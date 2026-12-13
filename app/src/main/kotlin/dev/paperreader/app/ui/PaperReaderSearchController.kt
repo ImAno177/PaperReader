@@ -1,8 +1,7 @@
 package dev.paperreader.app.ui
 
 import dev.paperreader.app.ui.model.SearchPaperUi
-import dev.paperreader.app.ui.model.PaperUi
-import dev.paperreader.app.ui.model.persistedSavedWorkIds
+import dev.paperreader.app.ui.model.SavedPaperIndex
 import dev.paperreader.app.ui.model.toSearchPaperUi
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.state.asLoadState
@@ -29,6 +28,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -103,7 +103,7 @@ internal class PaperReaderSearchController(
     private val scope: CoroutineScope,
     private val providers: StateFlow<ProviderManagerState>,
     private val preferences: PaperReaderPreferences,
-    private val library: StateFlow<LoadState<List<PaperUi>>>,
+    library: Flow<LoadState<SavedPaperIndex>> = emptyFlow(),
 ) {
     val savedSearches: StateFlow<LoadState<List<SavedSearchFeed>>> = logic.useCases.observeSavedSearches
         .subscribe()
@@ -113,7 +113,7 @@ internal class PaperReaderSearchController(
     val search: StateFlow<SearchUiState> = mutableSearch
     private var searchJob: Job? = null
     private var searchGeneration = 0L
-    private var savedLibrary = emptyList<PaperUi>()
+    private var savedLibrary = SavedPaperIndex(emptyMap())
     private val newlySavedWorkIds = linkedMapOf<String, String>()
 
     private val mutableSavedSearchActions = MutableStateFlow(SavedSearchActionUiState())
@@ -124,7 +124,7 @@ internal class PaperReaderSearchController(
             library.collect { state ->
                 if (state !is LoadState.Ready) return@collect
                 savedLibrary = state.value
-                val liveWorkIds = savedLibrary.mapTo(hashSetOf(), PaperUi::id)
+                val liveWorkIds = savedLibrary.workIds
                 newlySavedWorkIds.entries.removeAll { (_, workId) -> workId !in liveWorkIds }
                 val current = mutableSearch.value
                 mutableSearch.value = current.copy(savedWorkIds = savedWorkIdsFor(current.results))
@@ -179,7 +179,7 @@ internal class PaperReaderSearchController(
                             val rankedResults = withContext(Dispatchers.Default) {
                                 SearchResultRanker.rank(
                                     submitted,
-                                    SearchResultClusterer.cluster(records.toList()),
+                                    SearchResultClusterer.cluster(records),
                                 ).map { it.toSearchPaperUi(providerNames) }
                             }
                             if (generation == searchGeneration) {
@@ -267,11 +267,8 @@ internal class PaperReaderSearchController(
         }
     }
 
-    private fun savedWorkIdsFor(results: List<SearchPaperUi>): Map<String, String> {
-        val resultKeys = results.mapTo(hashSetOf(), SearchPaperUi::key)
-        return persistedSavedWorkIds(results, savedLibrary) +
-            newlySavedWorkIds.filterKeys(resultKeys::contains)
-    }
+    private fun savedWorkIdsFor(results: List<SearchPaperUi>): Map<String, String> =
+        savedLibrary.savedWorkIdsFor(results, newlySavedWorkIds)
 
     fun createSavedSearch(query: String) {
         val searchState = mutableSearch.value

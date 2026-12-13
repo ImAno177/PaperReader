@@ -21,11 +21,16 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
     attrs: AttributeSet? = null,
 ) : WebView(context, attrs) {
     var onProgressionChanged: ((Double) -> Unit)? = null
-    var onReaderScroll: ((scrollingTowardTop: Boolean) -> Unit)? = null
+    var onReaderScroll: ((Boolean) -> Unit)? = null
     var onReaderInteraction: (() -> Unit)? = null
     var onHighlightSelectionRequested: (() -> Unit)? = null
     private var appCommandSerial = 0
     private var appCommandTimeout: Runnable? = null
+    private class PendingHighlights(val annotations: List<Annotation>, val onResult: (Int) -> Unit)
+
+    private var pendingHighlights: PendingHighlights? = null
+    private var layoutPending = false
+    private var afterLayout: (() -> Unit)? = null
     private var loadSerial = 0L
     private var touchDownX = 0f
     private var touchDownY = 0f
@@ -134,7 +139,35 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
         })
     }
 
+    fun applyLayout(layout: ReadablePaperLayout, onResult: (Boolean) -> Unit) {
+        layoutPending = true
+        executeCommand(readableLayoutScript(layout)) { result ->
+            if (result != "true") clearLayoutQueue()
+            onResult(result == "true")
+            if (result == "true") drainLayoutQueue()
+        }
+    }
+
+    private fun drainLayoutQueue() {
+        val highlights = pendingHighlights
+        if (highlights != null) {
+            pendingHighlights = null
+            executeCommand(readableAnnotationRenderScript(highlights.annotations)) { raw ->
+                highlights.onResult(raw?.toIntOrNull() ?: 0)
+                drainLayoutQueue()
+            }
+        } else {
+            val next = afterLayout
+            clearLayoutQueue()
+            next?.invoke()
+        }
+    }
+
     fun applyAnnotations(annotations: List<Annotation>, onResult: (Int) -> Unit = {}) {
+        if (layoutPending) {
+            pendingHighlights = PendingHighlights(annotations, onResult)
+            return
+        }
         runAppOwnedCommand(readableAnnotationRenderScript(annotations)) { raw ->
             onResult(raw?.toIntOrNull() ?: 0)
         }
@@ -151,7 +184,18 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
         ) {}
     }
 
+    private fun clearLayoutQueue() {
+        layoutPending = false
+        pendingHighlights = null
+        afterLayout = null
+    }
+
     fun cancelAppOwnedCommand() {
+        clearLayoutQueue()
+        stopActiveCommand()
+    }
+
+    private fun stopActiveCommand() {
         appCommandSerial += 1
         appCommandTimeout?.let(::removeCallbacks)
         appCommandTimeout = null
@@ -159,7 +203,12 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
     }
 
     private fun runAppOwnedCommand(script: String, onResult: (String?) -> Unit) {
-        cancelAppOwnedCommand()
+        if (layoutPending) afterLayout = { executeCommand(script, onResult) }
+        else executeCommand(script, onResult)
+    }
+
+    private fun executeCommand(script: String, onResult: (String?) -> Unit) {
+        stopActiveCommand()
         val serial = ++appCommandSerial
         settings.javaScriptEnabled = true
         val timeout = Runnable { finishAppOwnedCommand(serial, null, onResult) }

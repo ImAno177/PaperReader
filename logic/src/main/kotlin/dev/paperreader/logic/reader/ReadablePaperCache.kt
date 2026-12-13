@@ -3,6 +3,7 @@ package dev.paperreader.logic.reader
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.BasicFileAttributes
 import java.time.Instant
 import java.util.Base64
 
@@ -12,6 +13,8 @@ internal class ReadablePaperCache(
     private val maximumTotalCacheBytes: Long = 160L * 1024L * 1024L,
     private val maximumRetainedBytes: Long = maximumTotalCacheBytes * 3L / 4L,
 ) {
+    private val contracts = ReadableContractIndex(directory)
+    private val recentKeys = LinkedHashMap<ReadablePaperCacheIdentity, String>(16, 0.75f, true)
     internal val assetCache = ReadablePaperAssetCache(
         directory = directory.resolveSibling(
             "${directory.fileName?.toString() ?: "readable-cache"}-assets",
@@ -46,42 +49,72 @@ internal class ReadablePaperCache(
         rendererContractVersion: String,
         documentSha256: String?,
         mutateCache: Boolean,
-    ): CachedReadablePaperEntry? = storedKeys().asSequence()
-        .mapNotNull { key ->
-            readIdentityMetadata(key)
-                ?.takeIf { metadata ->
-                    metadata.sourceProvider == identity.providerId &&
-                        metadata.sourceRecordId == identity.providerRecordId &&
-                        metadata.sourceVersion == identity.sourceVersion &&
-                        metadata.rendererContractVersion == rendererContractVersion &&
-                        key == keyFor(
-                            providerId = metadata.sourceProvider,
-                            providerRecordId = metadata.sourceRecordId,
-                            sourceVersion = metadata.sourceVersion,
-                            readableContractVersion = metadata.readableContractVersion,
-                            rendererContractVersion = metadata.rendererContractVersion,
-                        )
-                }
-                ?.let {
-                    readInternal(key, prune = false, mutateCache = mutateCache)
-                        ?.let { paper -> CachedReadablePaperEntry(key, paper) }
-                }
-        }
-        .firstOrNull { entry ->
-            (documentSha256 == null || entry.paper.documentSha256 == documentSha256) &&
-                (entry.paper.keptForOffline ||
-                    assetCache.allPresent(entry.paper.assetGroupKey, entry.paper.assets, touch = mutateCache)) &&
-                bodyReferencesKnownAssets(entry.paper.bodyHtml, entry.paper.assets)
+    ): CachedReadablePaperEntry? {
+        fun match(key: String, metadata: CacheIdentityMetadata?): CachedReadablePaperEntry? {
+            if (metadata == null || metadata.identity != identity ||
+                metadata.rendererContractVersion != rendererContractVersion ||
+                identity.key(metadata.readableContractVersion, rendererContractVersion) != key
+            ) return null
+            val paper = readInternal(key, prune = false, mutateCache = mutateCache, metadata = metadata)
+                ?: return null
+            if (documentSha256 != null && paper.documentSha256 != documentSha256) return null
+            if (!paper.keptForOffline && !assetCache.allPresent(paper.assetGroupKey, paper.assets, touch = mutateCache)) {
+                return null
+            }
+            if (!bodyReferencesKnownAssets(paper.bodyHtml, paper.assets)) return null
+            if (documentSha256 == null) rememberKey(identity, key)
+            return CachedReadablePaperEntry(key, paper)
         }
 
+        val hint = recentKeys[identity]
+        if (hint != null) match(hint, readIdentityMetadata(hint))?.let { return it }
+        contracts.current()?.let { versions ->
+            for (version in versions) {
+                val key = identity.key(version, rendererContractVersion)
+                if (key != hint) match(key, readIdentityMetadata(key))?.let { return it }
+            }
+            return null
+        }
+        if (!Files.isDirectory(directory)) return null
+        var startedAt = contracts.lastChange()
+        val tried = hashSetOf<String>()
+        Files.newDirectoryStream(directory).use { paths ->
+            for (path in paths) {
+                val key = manifestKey(path) ?: continue
+                val metadata = readIdentityMetadata(key)
+                if (metadata == null) {
+                    startedAt = null
+                    continue
+                }
+                val contract = metadata.readableContractVersion
+                if (!tried.add(contract)) continue
+                val candidate = identity.key(contract, rendererContractVersion)
+                if (candidate == hint) continue
+                val projected = if (candidate == key) metadata else readIdentityMetadata(candidate)
+                match(candidate, projected)?.let { return it }
+            }
+        }
+        contracts.record(tried, startedAt)
+        return null
+    }
+
+    private fun ReadablePaperCacheIdentity.key(contract: String, renderer: String) =
+        keyFor(providerId, providerRecordId, sourceVersion, contract, renderer)
+
+    private fun rememberKey(identity: ReadablePaperCacheIdentity, key: String) {
+        recentKeys[identity] = key
+        if (recentKeys.size > MAXIMUM_RECENT_KEYS) recentKeys.remove(recentKeys.keys.first())
+    }
+
     @Synchronized
-    fun removeByIdentity(identity: ReadablePaperCacheIdentity): Int {
+    fun removeByIdentity(identity: ReadablePaperCacheIdentity, preserveAssetGroup: String? = null): Int {
+        recentKeys.remove(identity)
         var removed = 0
         storedKeys().forEach { key ->
             val metadata = readIdentityMetadata(key) ?: return@forEach
-            if (metadata.identity() != identity) return@forEach
-            val entry = readInternal(key, prune = false)
-            if (entry != null && entry.identity() == identity && deleteEntry(key)) removed += 1
+            if (metadata.identity != identity) return@forEach
+            val entry = readInternal(key, prune = false, metadata = metadata)
+            if (entry?.identity() == identity && deleteEntry(key, removeAssets = key != preserveAssetGroup)) removed += 1
         }
         return removed
     }
@@ -90,20 +123,31 @@ internal class ReadablePaperCache(
     fun reconcileIdentities(identities: Set<ReadablePaperCacheIdentity>): Int {
         var removed = 0
         val retainedKeys = linkedSetOf<String>()
+        val startedAt = contracts.lastChange()
+        val versions = mutableSetOf<String>()
         storedKeys().forEach { key ->
-            val entry = readInternal(key, prune = false)
-            if (entry == null) return@forEach
-            if (entry.identity() in identities) {
+            val entry = readInternal(key, prune = false, touch = false) ?: return@forEach
+            val identity = entry.identity()
+            if (identity in identities) {
                 retainedKeys += key
+                versions += entry.readableContractVersion
+                if (identity !in recentKeys) rememberKey(identity, key)
             } else if (deleteEntry(key)) {
                 removed += 1
             }
         }
+        contracts.record(versions, startedAt)
         runCatching { assetCache.removeGroupsNotIn(retainedKeys) }
         return removed
     }
 
-    private fun readInternal(key: String, prune: Boolean, mutateCache: Boolean = true): CachedReadablePaper? {
+    private fun readInternal(
+        key: String,
+        prune: Boolean,
+        mutateCache: Boolean = true,
+        metadata: CacheIdentityMetadata? = null,
+        touch: Boolean = mutateCache,
+    ): CachedReadablePaper? {
         if (!key.matches(SHA256_PATTERN)) return null
         if (prune) {
             try {
@@ -114,13 +158,13 @@ internal class ReadablePaperCache(
         val manifestPath = directory.resolve("$key$MANIFEST_SUFFIX")
         val bodyPath = directory.resolve("$key$BODY_SUFFIX")
         val record = runCatching {
-            if (!Files.isRegularFile(bodyPath) || Files.size(bodyPath) > maximumCachedBodyBytes) return@runCatching null
-            val values = readManifestValues(key) ?: return@runCatching null
-            val body = Files.newBufferedReader(bodyPath, Charsets.UTF_8).use { it.readText() }
+            val header = metadata ?: readIdentityMetadata(key) ?: return@runCatching null
+            val values = header.values
             val documentSha = values.getValue("document_sha256")
-            if (!documentSha.matches(SHA256_PATTERN) || sha256(body.toByteArray(Charsets.UTF_8)) != documentSha) {
-                return@runCatching null
-            }
+            if (!documentSha.matches(SHA256_PATTERN)) return@runCatching null
+            val bytes = bodyPath.readCacheFile(maximumCachedBodyBytes) ?: return@runCatching null
+            if (sha256(bytes) != documentSha) return@runCatching null
+            val body = bytes.decodeToString(throwOnInvalidSequence = true)
             val sourceSha = values.getValue("source_sha256")
             if (!sourceSha.matches(SHA256_PATTERN)) return@runCatching null
             val assetGroupKey = values["asset_group"]
@@ -149,25 +193,21 @@ internal class ReadablePaperCache(
                     assetCache.isKeptForOffline(
                         groupKey = assetGroupKey.orEmpty(),
                         assets = assets,
-                        touch = mutateCache,
+                        touch = touch,
                         deleteInvalidMarker = mutateCache,
                     ),
-                sourceProvider = values["source_provider"]?.let(::decode).orEmpty(),
-                sourceRecordId = values["source_record_id"]?.let(::decode).orEmpty(),
-                sourceVersion = values["source_version"]?.let(::decode).orEmpty(),
-                readableContractVersion = values["readable_contract_version"]?.let(::decode)
-                    ?.takeIf(String::isNotBlank)
-                    ?: "legacy",
-                rendererContractVersion = values["renderer_contract_version"]?.let(::decode)
-                    ?.takeIf(String::isNotBlank)
-                    ?: READABLE_RENDERER_CONTRACT_VERSION,
+                sourceProvider = header.identity.providerId,
+                sourceRecordId = header.identity.providerRecordId,
+                sourceVersion = header.identity.sourceVersion,
+                readableContractVersion = header.readableContractVersion,
+                rendererContractVersion = header.rendererContractVersion,
             )
         }.getOrNull()
         if (record == null) {
             if (mutateCache) deleteEntry(key)
             return null
         }
-        if (mutateCache) {
+        if (touch) {
             runCatching {
                 val now = java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis())
                 Files.setLastModifiedTime(bodyPath, now)
@@ -179,23 +219,26 @@ internal class ReadablePaperCache(
 
     private fun readManifestValues(key: String): Map<String, String>? {
         val manifestPath = directory.resolve("$key$MANIFEST_SUFFIX")
-        if (!Files.isRegularFile(manifestPath) || Files.size(manifestPath) > MAXIMUM_MANIFEST_BYTES) {
-            return null
+        val bytes = manifestPath.readCacheFile(MAXIMUM_MANIFEST_BYTES) ?: return null
+        val fields = bytes.decodeToString(throwOnInvalidSequence = true).lineSequence().iterator()
+        if (fields.next() != CACHE_HEADER) return null
+        return buildMap {
+            for (line in fields) {
+                val separator = line.indexOf('=')
+                if (separator > 0) put(line.substring(0, separator), line.substring(separator + 1))
+            }
         }
-        val fields = Files.readAllLines(manifestPath, Charsets.UTF_8)
-        if (fields.firstOrNull() != CACHE_HEADER) return null
-        return fields.drop(1).mapNotNull { line ->
-            val separator = line.indexOf('=')
-            if (separator <= 0) null else line.substring(0, separator) to line.substring(separator + 1)
-        }.toMap()
     }
 
     private fun readIdentityMetadata(key: String): CacheIdentityMetadata? = runCatching {
         val values = readManifestValues(key) ?: return@runCatching null
         CacheIdentityMetadata(
-            sourceProvider = values["source_provider"]?.let(::decode).orEmpty(),
-            sourceRecordId = values["source_record_id"]?.let(::decode).orEmpty(),
-            sourceVersion = values["source_version"]?.let(::decode).orEmpty(),
+            values = values,
+            identity = ReadablePaperCacheIdentity(
+                values["source_provider"]?.let(::decode).orEmpty(),
+                values["source_record_id"]?.let(::decode).orEmpty(),
+                values["source_version"]?.let(::decode).orEmpty(),
+            ),
             readableContractVersion = values["readable_contract_version"]?.let(::decode)
                 ?.takeIf(String::isNotBlank)
                 ?: "legacy",
@@ -317,11 +360,13 @@ internal class ReadablePaperCache(
         Files.createDirectories(directory)
         val bodyPath = directory.resolve("$key$BODY_SUFFIX")
         val manifestPath = directory.resolve("$key$MANIFEST_SUFFIX")
+        contracts.invalidate()
         val bodyTemporary = Files.createTempFile(directory, ".$key-", BODY_TEMP_SUFFIX)
         val manifestTemporary = Files.createTempFile(directory, ".$key-", MANIFEST_TEMP_SUFFIX)
         try {
-            Files.newBufferedWriter(bodyTemporary, Charsets.UTF_8).use { it.write(record.bodyHtml) }
-            Files.newBufferedWriter(manifestTemporary, Charsets.UTF_8).use { it.write(manifest) }
+            Files.write(bodyTemporary, bodyBytes)
+            Files.write(manifestTemporary, manifestBytes)
+            recentKeys.remove(record.identity())
             moveAtomically(bodyTemporary, bodyPath)
             moveAtomically(manifestTemporary, manifestPath)
             try {
@@ -356,30 +401,21 @@ internal class ReadablePaperCache(
             val body = directory.resolve("$key$BODY_SUFFIX")
             val manifest = directory.resolve("$key$MANIFEST_SUFFIX")
             val offline = directory.resolve("$key$OFFLINE_SUFFIX")
-            if (!Files.isRegularFile(body) || !Files.isRegularFile(manifest)) {
-                deleteEntry(key)
-                return@mapNotNull null
-            }
-            val bodySize = runCatching { Files.size(body) }.getOrNull()
-            val manifestSize = runCatching { Files.size(manifest) }.getOrNull()
-            if (bodySize == null || manifestSize == null) {
-                deleteEntry(key)
-                return@mapNotNull null
-            }
-            if (bodySize > maximumCachedBodyBytes || manifestSize > MAXIMUM_MANIFEST_BYTES) {
-                deleteEntry(key)
-                return@mapNotNull null
-            }
             runCatching {
+                val bodyInfo = Files.readAttributes(body, BasicFileAttributes::class.java)
+                val manifestInfo = Files.readAttributes(manifest, BasicFileAttributes::class.java)
+                if (!bodyInfo.isRegularFile || !manifestInfo.isRegularFile ||
+                    bodyInfo.size() > maximumCachedBodyBytes || manifestInfo.size() > MAXIMUM_MANIFEST_BYTES
+                ) {
+                    deleteEntry(key)
+                    return@mapNotNull null
+                }
                 CacheEntry(
                     key = key,
-                    bytes = bodySize + manifestSize + runCatching {
+                    bytes = bodyInfo.size() + manifestInfo.size() + runCatching {
                         if (Files.isRegularFile(offline)) Files.size(offline) else 0L
                     }.getOrDefault(0L),
-                    lastUsedMillis = maxOf(
-                        Files.getLastModifiedTime(body).toMillis(),
-                        Files.getLastModifiedTime(manifest).toMillis(),
-                    ),
+                    lastUsedMillis = maxOf(bodyInfo.lastModifiedTime(), manifestInfo.lastModifiedTime()).toMillis(),
                     keptForOffline = hasValidOfflineMarker(key),
                 )
             }.getOrElse {
@@ -388,6 +424,7 @@ internal class ReadablePaperCache(
             }
         }
         var totalBytes = entries.sumOf(CacheEntry::bytes)
+        if (totalBytes <= maximumTotalCacheBytes) return
         entries.sortedBy(CacheEntry::lastUsedMillis).forEach { entry ->
             if (totalBytes <= maximumTotalCacheBytes) return
             if (entry.key == protectedKey || entry.keptForOffline) return@forEach
@@ -396,16 +433,14 @@ internal class ReadablePaperCache(
         }
     }
 
+    private fun manifestKey(path: Path): String? = path.fileName.toString()
+        .takeIf { it.endsWith(MANIFEST_SUFFIX) }
+        ?.removeSuffix(MANIFEST_SUFFIX)
+        ?.takeIf { it.matches(SHA256_PATTERN) }
+
     private fun storedKeys(): List<String> {
         if (!Files.isDirectory(directory)) return emptyList()
-        return Files.newDirectoryStream(directory).use { paths ->
-            paths.mapNotNull { path ->
-                path.fileName.toString()
-                    .takeIf { it.endsWith(MANIFEST_SUFFIX) }
-                    ?.removeSuffix(MANIFEST_SUFFIX)
-                    ?.takeIf { it.matches(SHA256_PATTERN) }
-            }.toList()
-        }
+        return Files.newDirectoryStream(directory).use { paths -> paths.mapNotNull(::manifestKey) }
     }
 
     private fun entryBytes(key: String): Long? = runCatching {
@@ -429,23 +464,10 @@ internal class ReadablePaperCache(
     }
 
     private fun storedSourceUrl(key: String): String? = runCatching {
-        val manifest = directory.resolve("$key$MANIFEST_SUFFIX")
-        if (!Files.isRegularFile(manifest) || Files.size(manifest) > MAXIMUM_MANIFEST_BYTES) {
-            return@runCatching null
-        }
-        val fields = Files.readAllLines(manifest, Charsets.UTF_8)
-        if (fields.firstOrNull() != CACHE_HEADER) return@runCatching null
-        fields.asSequence()
-            .mapNotNull { line ->
-                val separator = line.indexOf('=')
-                if (separator <= 0) null else line.substring(0, separator) to line.substring(separator + 1)
-            }
-            .firstOrNull { it.first == "source_url" }
-            ?.second
-            ?.let(::decode)
+        readManifestValues(key)?.get("source_url")?.let(::decode)
     }.getOrNull()
 
-    private fun deleteEntry(key: String): Boolean {
+    private fun deleteEntry(key: String, removeAssets: Boolean = true): Boolean {
         var complete = true
         listOf(BODY_SUFFIX, MANIFEST_SUFFIX, OFFLINE_SUFFIX).forEach { suffix ->
             try {
@@ -454,7 +476,7 @@ internal class ReadablePaperCache(
                 complete = false
             }
         }
-        if (!assetCache.removeGroup(key)) complete = false
+        if (removeAssets && !assetCache.removeGroup(key)) complete = false
         return complete
     }
 
@@ -465,8 +487,9 @@ internal class ReadablePaperCache(
     )
 
     private fun bodyReferencesKnownAssets(bodyHtml: String, assets: List<ReadablePaperAsset>): Boolean {
+        if ("paperreader-asset://" !in bodyHtml) return true
         val known = assets.mapTo(hashSetOf(), ReadablePaperAsset::id)
-        return Regex("paperreader-asset://([0-9a-f]{64})").findAll(bodyHtml)
+        return ASSET_REFERENCE.findAll(bodyHtml)
             .all { it.groupValues[1] in known }
     }
 
@@ -478,20 +501,14 @@ internal class ReadablePaperCache(
     )
 
     private data class CacheIdentityMetadata(
-        val sourceProvider: String,
-        val sourceRecordId: String,
-        val sourceVersion: String,
+        val values: Map<String, String>,
+        val identity: ReadablePaperCacheIdentity,
         val readableContractVersion: String,
         val rendererContractVersion: String,
     )
 
-    private fun CacheIdentityMetadata.identity() = ReadablePaperCacheIdentity(
-        providerId = sourceProvider,
-        providerRecordId = sourceRecordId,
-        sourceVersion = sourceVersion,
-    )
-
     companion object {
+        private const val MAXIMUM_RECENT_KEYS = 2048
         private const val CACHE_HEADER = "PAPERREADER-READABLE-CACHE-3"
         private const val OFFLINE_HEADER = "PAPERREADER-READABLE-OFFLINE-1\n"
         private const val MAXIMUM_MANIFEST_BYTES = 256L * 1024L
@@ -501,6 +518,7 @@ internal class ReadablePaperCache(
         private const val OFFLINE_SUFFIX = ".offline"
         private const val BODY_TEMP_SUFFIX = ".body.part"
         private const val MANIFEST_TEMP_SUFFIX = ".manifest.part"
+        private val ASSET_REFERENCE = Regex("paperreader-asset://([0-9a-f]{64})")
         private val SHA256_PATTERN = Regex("[0-9a-f]{64}")
 
         fun keyFor(

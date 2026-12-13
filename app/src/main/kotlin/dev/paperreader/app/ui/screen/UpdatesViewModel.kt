@@ -6,8 +6,8 @@ import dev.paperreader.app.download.DownloadWorkScheduler
 import dev.paperreader.app.settings.PaperReaderPreferences
 import dev.paperreader.app.ui.PaperReaderSearchController
 import dev.paperreader.app.ui.SavedSearchActionUiState
-import dev.paperreader.app.ui.model.PaperUi
-import dev.paperreader.app.ui.model.toPaperUi
+import dev.paperreader.app.ui.model.PaperTitleUi
+import dev.paperreader.app.ui.model.asTaskTitlesState
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.state.DownloadActionUiState
 import dev.paperreader.app.ui.state.asLoadState
@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
 
 data class UpdatesUiState(
     val tasks: LoadState<List<PaperTask>> = LoadState.Loading,
-    val library: LoadState<List<PaperUi>> = LoadState.Loading,
+    val library: LoadState<List<PaperTitleUi>> = LoadState.Loading,
     val providers: ProviderManagerState = ProviderManagerState(),
     val savedSearches: LoadState<List<SavedSearchFeed>> = LoadState.Loading,
     val savedSearchActions: SavedSearchActionUiState = SavedSearchActionUiState(),
@@ -52,14 +52,13 @@ class UpdatesViewModel(
     preferences: PaperReaderPreferences,
 ) : ViewModel() {
     private val library = logic.useCases.observeLibrary
-        .subscribe()
-        .asLoadState(viewModelScope) { papers -> papers.map { it.toPaperUi() } }
+        .subscribeTaskTitles()
+        .asTaskTitlesState(viewModelScope)
     private val searchController = PaperReaderSearchController(
         logic = logic,
         scope = viewModelScope,
         providers = logic.providers.state,
         preferences = preferences,
-        library = library,
     )
     private val mutableUiState = MutableStateFlow(UpdatesUiState())
     val uiState: StateFlow<UpdatesUiState> = mutableUiState.asStateFlow()

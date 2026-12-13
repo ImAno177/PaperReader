@@ -2,10 +2,9 @@ package dev.paperreader.app.ui.model
 
 import dev.paperreader.logic.domain.IdentifierType
 import dev.paperreader.logic.domain.PaperIdentifier
-import dev.paperreader.logic.domain.ReadingStatus
+import dev.paperreader.logic.domain.WorkId
 import dev.paperreader.logic.provider.RemotePaper
 import dev.paperreader.logic.usecase.SearchResultCluster
-import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -47,39 +46,38 @@ class SearchPresentationTest {
     @Test
     fun `persisted arxiv alias marks a fresh versioned result as saved`() {
         val savedIdentifier = PaperIdentifier(IdentifierType.ARXIV, "1506.02640")
-        val savedPaper = PaperUi(
-            id = "work-yolo",
-            title = "You Only Look Once: Unified, Real-Time Object Detection",
-            authors = emptyList(),
-            savedAt = Instant.EPOCH,
-            updatedAt = Instant.EPOCH,
-            publishedDate = null,
-            sources = listOf("arxiv"),
-            primaryIdentifier = savedIdentifier,
-            identifiers = listOf(savedIdentifier),
-            abstractText = null,
-            progress = 0f,
-            status = ReadingStatus.UNREAD,
-            subjects = emptyList(),
-            manifestations = emptyList(),
+        val title = "You Only Look Once: Unified, Real-Time Object Detection"
+        val doi = PaperIdentifier(IdentifierType.DOI, "10.1000/example")
+        val provider = PaperIdentifier(IdentifierType.PROVIDER, "unrelated", "arxiv")
+        val index = SavedPaperIndex(
+            linkedMapOf(
+                WorkId("work-z") to setOf(savedIdentifier),
+                WorkId("work-yolo") to setOf(savedIdentifier, provider),
+                WorkId("work-doi") to setOf(doi),
+            ),
         )
         val versioned = SearchResultCluster(
             listOf(
                 RemotePaper(
                     "arxiv",
                     "1506.02640v5",
-                    savedPaper.title,
+                    title,
                     identifiers = setOf(PaperIdentifier(IdentifierType.ARXIV, "1506.02640v5")),
                 ),
             ),
         ).toSearchPaperUi()
         val sameTitleWithoutAlias = SearchResultCluster(
-            listOf(RemotePaper("arxiv", "unrelated", savedPaper.title)),
+            listOf(RemotePaper("arxiv", "unrelated", title)),
         ).toSearchPaperUi()
 
+        val results = listOf(versioned, sameTitleWithoutAlias.copy(identifiers = listOf(provider)))
+        assertEquals(mapOf(versioned.key to "work-yolo"), index.savedWorkIdsFor(results))
+        val enriched = versioned.copy(identifiers = listOf(doi) + versioned.identifiers)
+        assertEquals(mapOf(versioned.key to "work-yolo"), index.savedWorkIdsFor(listOf(enriched)))
         assertEquals(
-            mapOf(versioned.key to savedPaper.id),
-            persistedSavedWorkIds(listOf(versioned, sameTitleWithoutAlias), listOf(savedPaper)),
+            mapOf(versioned.key to "work-doi"),
+            index.savedWorkIdsFor(results, mapOf(versioned.key to "work-doi", "off-page" to "other")),
         )
+        assertTrue(SavedPaperIndex(emptyMap()).savedWorkIdsFor(results).isEmpty())
     }
 }

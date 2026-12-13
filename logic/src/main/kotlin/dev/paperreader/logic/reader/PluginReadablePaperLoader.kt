@@ -17,6 +17,7 @@ import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -45,16 +46,15 @@ internal class PluginReadablePaperLoader(
         }
         val identity = identityFor(manifestation)
             ?: return unavailable(ReadablePaperFailure.UNVERSIONED_SOURCE)
-        val cached = cache.readForIdentity(
-            identity = identity,
-            rendererContractVersion = READABLE_RENDERER_CONTRACT_VERSION,
-        )
+        val cached = withContext(Dispatchers.IO) {
+            cache.readForIdentity(identity, READABLE_RENDERER_CONTRACT_VERSION)
+        }
         if (cached != null) {
             if (retainDocumentSha256 != null && cached.paper.documentSha256 != retainDocumentSha256) {
                 return unavailable(ReadablePaperFailure.INVALID_RESPONSE)
             }
             val retained = cached.paper.keptForOffline ||
-                (retainDocumentSha256 != null && cache.keepForOffline(cached.key, cached.paper))
+                (retainDocumentSha256 != null && withContext(Dispatchers.IO) { cache.keepForOffline(cached.key, cached.paper) })
             return ReadablePaperResult.Ready(
                 cached.paper.copy(keptForOffline = retained).toDocument(
                     title = title,
@@ -87,10 +87,8 @@ internal class PluginReadablePaperLoader(
         } catch (_: Exception) {
             return unavailable(ReadablePaperFailure.OFFLINE_OR_UNAVAILABLE)
         }
-        if (!isValidRemoteDocument(remote, request)) {
-            return unavailable(ReadablePaperFailure.INVALID_RESPONSE)
-        }
-        val body = decodeUtf8(remote.body) ?: return unavailable(ReadablePaperFailure.INVALID_RESPONSE)
+        val body = withContext(Dispatchers.Default) { validatedBody(remote, request) }
+            ?: return unavailable(ReadablePaperFailure.INVALID_RESPONSE)
         val references = remote.metadata.assets.map { asset ->
             ReadablePaperAssetReference(asset.id, asset.sourceUrl)
         }
@@ -104,15 +102,15 @@ internal class PluginReadablePaperLoader(
         val materialized = materializeAssets(cacheKey, references)
         val warnings = remote.metadata.warnings.mapTo(linkedSetOf(), ::toReadableWarning)
         if (materialized.unavailableIds.isNotEmpty()) warnings += ReadablePaperWarning.FIGURE_UNAVAILABLE
-        val bodyHtml = assetSanitizer.replaceUnavailableAssetReferences(
-            bodyHtml = body,
-            unavailableIds = materialized.unavailableIds,
-        )
+        val (bodyHtml, digest) = withContext(Dispatchers.Default) {
+            val html = assetSanitizer.replaceUnavailableAssetReferences(body, materialized.unavailableIds)
+            html to if (html === body) remote.metadata.documentSha256 else sha256(html.toByteArray())
+        }
         val record = CachedReadablePaper(
             bodyHtml = bodyHtml,
             sourceUrl = remote.metadata.sourceUrl,
             sourceSha256 = remote.metadata.sourceSha256,
-            documentSha256 = sha256(bodyHtml.toByteArray(Charsets.UTF_8)),
+            documentSha256 = digest,
             retrievedAt = now(),
             sourceLicense = remote.metadata.license,
             sections = remote.metadata.sections.map { ReadablePaperSection(it.anchor, it.title, it.level) },
@@ -126,8 +124,10 @@ internal class PluginReadablePaperLoader(
             rendererContractVersion = READABLE_RENDERER_CONTRACT_VERSION,
         )
         runCatching {
-            cache.removeByIdentity(identity)
-            cache.write(cacheKey, record)
+            withContext(Dispatchers.IO) {
+                cache.removeByIdentity(identity, preserveAssetGroup = record.assetGroupKey)
+                cache.write(cacheKey, record)
+            }
         }.onFailure { error ->
             if (error !is IOException && error !is IllegalArgumentException) throw error
         }
@@ -143,7 +143,10 @@ internal class PluginReadablePaperLoader(
         )
     }
 
-    override suspend fun retain(document: ReadablePaperDocument): Boolean {
+    override suspend fun retain(document: ReadablePaperDocument): Boolean =
+        withContext(Dispatchers.IO) { retainVerified(document) }
+
+    private fun retainVerified(document: ReadablePaperDocument): Boolean {
         val identity = ReadablePaperCacheIdentity(
             providerId = document.sourceProvider,
             providerRecordId = document.sourceRecordId,
@@ -201,8 +204,13 @@ internal class PluginReadablePaperLoader(
     }
 
     fun openAsset(document: ReadablePaperDocument, assetId: String): ReadablePaperAssetContent? {
-        val asset = document.assets.firstOrNull { it.id == assetId } ?: return null
+        val asset = document.assetsById[assetId] ?: return null
         return cache.assetCache.open(document.assetGroupKey, asset)
+    }
+
+    fun readAssetBytes(document: ReadablePaperDocument, assetId: String): ByteArray? {
+        val asset = document.assetsById[assetId] ?: return null
+        return cache.assetCache.readBytes(document.assetGroupKey, asset)
     }
 
     suspend fun reconcileArtifacts(manifestations: Collection<PaperManifestation>) {
@@ -213,39 +221,45 @@ internal class PluginReadablePaperLoader(
     private suspend fun materializeAssets(
         assetGroupKey: String,
         references: List<ReadablePaperAssetReference>,
-    ): MaterializedAssets = coroutineScope {
-        val fetched = references.map { reference ->
-            async {
-                assetPermits.withPermit { reference to fetchAsset(reference) }
+    ): MaterializedAssets {
+        if (references.isEmpty()) return MaterializedAssets(emptyList(), emptySet())
+        val results = try {
+            coroutineScope {
+                references.map { reference ->
+                    async {
+                        assetPermits.withPermit {
+                            val result = fetchAsset(reference)
+                            withContext(Dispatchers.IO) { storeAsset(assetGroupKey, reference.id, result) }
+                        }
+                    }
+                }.awaitAll()
             }
-        }.awaitAll()
-        val assets = mutableListOf<ReadablePaperAsset>()
+        } finally {
+            withContext(NonCancellable + Dispatchers.IO) {
+                cache.assetCache.prune(protectedGroupKey = assetGroupKey)
+            }
+        }
         val unavailableIds = linkedSetOf<String>()
-        fetched.forEach { (reference, result) ->
-            val safe = (result as? ReadableRemoteResult.Success)?.resource?.let(assetSanitizer::sanitize)
-            if (safe == null) {
-                unavailableIds += reference.id
-                cache.assetCache.remove(assetGroupKey, reference.id)
-                return@forEach
-            }
-            val asset = ReadablePaperAsset(
-                id = reference.id,
-                mediaType = safe.mediaType,
-                sha256 = sha256(safe.bytes),
-                byteLength = safe.bytes.size.toLong(),
-            )
+        results.forEachIndexed { index, asset ->
+            if (asset == null) unavailableIds += references[index].id
+        }
+        return MaterializedAssets(results.filterNotNull(), unavailableIds)
+    }
+
+    private fun storeAsset(group: String, id: String, result: ReadableRemoteResult): ReadablePaperAsset? {
+        val safe = (result as? ReadableRemoteResult.Success)?.resource?.let(assetSanitizer::sanitize)
+        if (safe != null) {
+            val asset = ReadablePaperAsset(id, safe.mediaType, sha256(safe.bytes), safe.bytes.size.toLong())
             try {
-                cache.assetCache.write(assetGroupKey, asset, safe.bytes, prune = false)
-                assets += asset
+                cache.assetCache.write(group, asset, safe.bytes, prune = false)
+                return asset
             } catch (_: IOException) {
-                unavailableIds += reference.id
-                cache.assetCache.remove(assetGroupKey, reference.id)
+                cache.assetCache.remove(group, id)
+                return null
             }
         }
-        if (references.isNotEmpty()) {
-            cache.assetCache.prune(protectedGroupKey = assetGroupKey)
-        }
-        MaterializedAssets(assets, unavailableIds)
+        cache.assetCache.remove(group, id)
+        return null
     }
 
     private suspend fun fetchAsset(reference: ReadablePaperAssetReference): ReadableRemoteResult {
@@ -273,10 +287,10 @@ internal class PluginReadablePaperLoader(
         }
     }
 
-    private fun isValidRemoteDocument(
+    private fun validatedBody(
         remote: RemoteReadableDocument,
         request: SourceGetReadableDocumentRequest,
-    ): Boolean {
+    ): String? {
         val metadata = remote.metadata
         if (
             metadata.requestId != request.requestId ||
@@ -288,23 +302,23 @@ internal class PluginReadablePaperLoader(
             !SHA256_PATTERN.matches(metadata.documentSha256) ||
             sha256(remote.body) != metadata.documentSha256 ||
             !assetSanitizer.isSafeDocumentUrl(metadata.sourceUrl)
-        ) return false
-        val body = decodeUtf8(remote.body) ?: return false
+        ) return null
+        val body = decodeUtf8(remote.body) ?: return null
         val parsed = Jsoup.parseBodyFragment(body, metadata.sourceUrl)
-        if (parsed.body().text().length < MINIMUM_ARTICLE_TEXT_LENGTH) return false
-        if (parsed.select(EXECUTABLE_SELECTORS).isNotEmpty()) return false
+        if (parsed.body().text().length < MINIMUM_ARTICLE_TEXT_LENGTH) return null
+        if (parsed.select(EXECUTABLE_SELECTORS).isNotEmpty()) return null
         if (parsed.allElements.any { element ->
                 element.attributes().any { attribute -> attribute.key.startsWith("on", ignoreCase = true) }
             }
-        ) return false
-        if (parsed.select("img[src]").any { image -> !ASSET_REFERENCE.matches(image.attr("src")) }) return false
+        ) return null
+        if (parsed.select("img[src]").any { image -> !ASSET_REFERENCE.matches(image.attr("src")) }) return null
         val assetIds = remote.metadata.assets.mapTo(hashSetOf(), dev.paperreader.extensions.api.SourceReadableAsset::id)
-        if (ASSET_REFERENCE.findAll(body).any { it.groupValues[1] !in assetIds }) return false
+        if (ASSET_REFERENCE.findAll(body).any { it.groupValues[1] !in assetIds }) return null
         if (remote.metadata.assets.any { asset ->
                 !assetSanitizer.isTrustedAssetUrl(metadata.sourceUrl, asset.sourceUrl)
             }
-        ) return false
-        return parsed.select("a[href]").all(::isSafeLink)
+        ) return null
+        return body.takeIf { parsed.select("a[href]").all(::isSafeLink) }
     }
 
     private fun isSafeLink(link: org.jsoup.nodes.Element): Boolean {

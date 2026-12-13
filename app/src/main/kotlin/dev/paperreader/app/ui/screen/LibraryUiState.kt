@@ -18,6 +18,7 @@ data class LibraryUiState(
 )
 
 sealed interface LibraryAction {
+    data object ClearFilters : LibraryAction
     data class SetLayout(val layout: LibraryLayout) : LibraryAction
     data class SetQuery(val query: String) : LibraryAction
     data class SetStatusFilter(val filter: LibraryStatusFilter) : LibraryAction

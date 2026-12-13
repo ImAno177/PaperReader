@@ -14,6 +14,28 @@ internal data class ReadablePaperUserLayout(
     val sideMargin: ReadableSideMargin,
 )
 
+internal fun readableLayoutScript(layout: ReadablePaperLayout): String = """
+    (() => {
+      const root = document.documentElement;
+      const page = document.scrollingElement;
+      if (!page || !root) return false;
+      const y = Math.min(80, innerHeight / 3);
+      const hit = document.elementFromPoint(innerWidth / 2, y);
+      const block = hit && hit.closest('[data-paperreader-block-id], p, li, figure, h1, h2, h3');
+      const top = block && block.getBoundingClientRect().top;
+      const offset = page.scrollTop;
+      const range = page.scrollHeight - page.clientHeight;
+      root.style.setProperty('--reader-line-height', '${layout.spacing.lineHeightCss}');
+      root.style.setProperty('--reader-paragraph-margin', '${layout.spacing.paragraphMarginCss}');
+      root.style.setProperty('--reader-side-margin', '${layout.sideMargin.cssPixels}px');
+      if (offset <= 0) page.scrollTop = 0;
+      else if (offset >= range - 1) page.scrollTop = page.scrollHeight;
+      else if (block) page.scrollTop += block.getBoundingClientRect().top - top;
+      else page.scrollTop = (page.scrollHeight - page.clientHeight) * offset / range;
+      return true;
+    })()
+""".trimIndent()
+
 internal class ReadablePaperLayoutPreferences(context: Context) {
     private val preferences = context.getSharedPreferences(READER_PREFERENCES, Context.MODE_PRIVATE)
 

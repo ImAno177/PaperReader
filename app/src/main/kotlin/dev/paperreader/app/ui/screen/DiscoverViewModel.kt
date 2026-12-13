@@ -7,14 +7,16 @@ import dev.paperreader.app.ui.PaperReaderSearchController
 import dev.paperreader.app.ui.SavedSearchActionKey
 import dev.paperreader.app.ui.SavedSearchActionUiState
 import dev.paperreader.app.ui.SearchUiState
-import dev.paperreader.app.ui.model.PaperUi
+import dev.paperreader.app.ui.model.SavedPaperIndex
 import dev.paperreader.app.ui.model.SearchPaperUi
-import dev.paperreader.app.ui.model.toPaperUi
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.state.asLoadState
 import dev.paperreader.logic.PaperReaderLogic
 import dev.paperreader.logic.domain.SavedSearchFeed
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 
 sealed interface DiscoverAction {
     data class Search(val query: String) : DiscoverAction
@@ -31,9 +33,11 @@ class DiscoverViewModel(
     private val logic: PaperReaderLogic,
     private val preferences: PaperReaderPreferences,
 ) : ViewModel() {
-    private val library: StateFlow<LoadState<List<PaperUi>>> = logic.useCases.observeLibrary
-        .subscribe()
-        .asLoadState(viewModelScope) { papers -> papers.map { it.toPaperUi() } }
+    private val library = logic.useCases.observeLibrary
+        .subscribeIdentifiers()
+        .map(::SavedPaperIndex)
+        .flowOn(Dispatchers.Default)
+        .asLoadState(viewModelScope) { it }
     private val controller = PaperReaderSearchController(
         logic = logic,
         scope = viewModelScope,

@@ -6,6 +6,7 @@ import dev.paperreader.logic.domain.LibraryPaper
 import dev.paperreader.logic.domain.ManifestationType
 import dev.paperreader.logic.domain.PaperIdentifier
 import dev.paperreader.logic.domain.ReadingStatus
+import dev.paperreader.logic.domain.WorkId
 import dev.paperreader.logic.domain.identity.IdentityResolver
 import dev.paperreader.logic.domain.history.ReadingHistoryEntry
 import dev.paperreader.logic.provider.RemotePaper
@@ -33,9 +34,19 @@ data class LocalCopyUi(
     val updatedAt: Instant,
 )
 
+sealed interface PaperTitleUi {
+    val id: String
+    val title: String
+}
+
+internal data class TaskPaperTitleUi(
+    override val id: String,
+    override val title: String,
+) : PaperTitleUi
+
 data class PaperUi(
-    val id: String,
-    val title: String,
+    override val id: String,
+    override val title: String,
     val authors: List<String>,
     val savedAt: Instant,
     val updatedAt: Instant,
@@ -51,7 +62,7 @@ data class PaperUi(
     val collectionIds: Set<Long> = emptySet(),
     val annotationCount: Int = 0,
     val publicationYear: Int? = null,
-)
+) : PaperTitleUi
 
 data class PaperCollectionUi(
     val id: Long,
@@ -222,27 +233,32 @@ fun SearchResultCluster.toSearchPaperUi(providerNames: Map<String, String> = emp
     )
 }
 
-internal fun persistedSavedWorkIds(
-    results: List<SearchPaperUi>,
-    library: List<PaperUi>,
-): Map<String, String> {
-    val workIdByExactKey = buildMap {
-        library.sortedBy(PaperUi::id).forEach { paper ->
-            paper.identifiers.nonProviderExactKeys().forEach { key -> putIfAbsent(key, paper.id) }
-        }
-    }
-    return buildMap {
-        results.forEach { result ->
-            result.identifiers.nonProviderExactKeys()
-                .firstNotNullOfOrNull(workIdByExactKey::get)
-                ?.let { workId -> put(result.key, workId) }
-        }
-    }
-}
+internal class SavedPaperIndex(library: Map<WorkId, Set<PaperIdentifier>>) {
+    val workIds = library.keys.mapTo(hashSetOf()) { it.value }
 
-private fun Iterable<PaperIdentifier>.nonProviderExactKeys(): List<String> = IdentityResolver
-    .exactKeys(filterNot { it.type == IdentifierType.PROVIDER })
-    .sorted()
+    private val owners = buildMap<String, String> {
+        for ((workId, identifiers) in library) {
+            for (key in identifiers.nonProviderExactKeys()) {
+                val previous = get(key)
+                if (previous == null || workId.value < previous) put(key, workId.value)
+            }
+        }
+    }
+
+    fun savedWorkIdsFor(
+        results: List<SearchPaperUi>,
+        newlySaved: Map<String, String> = emptyMap(),
+    ): Map<String, String> = buildMap {
+        for (result in results) {
+            val owner = newlySaved[result.key] ?: result.identifiers.nonProviderExactKeys()
+                .sorted().firstNotNullOfOrNull(owners::get)
+            if (owner != null) put(result.key, owner)
+        }
+    }
+
+    private fun Iterable<PaperIdentifier>.nonProviderExactKeys() =
+        IdentityResolver.exactKeys(filterNot { it.type == IdentifierType.PROVIDER })
+}
 
 fun ReadingHistoryEntry.toReadingHistoryUi() = ReadingHistoryUi(
     workId = workId.value,

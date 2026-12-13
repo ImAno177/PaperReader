@@ -113,6 +113,18 @@ class LibraryPresentationTest {
         assertEquals(listOf("reading"), byAuthor.map(PaperUi::id))
         assertEquals(listOf("unread"), byIdentifier.map(PaperUi::id))
         assertEquals(listOf("reading"), byStatus.map(PaperUi::id))
+
+        val papers = listOf(unread, reading.copy(collectionIds = setOf(5L)))
+        var results = LibraryResults(papers)
+        for (text in listOf("le", "learning", "learning ai", "learning aids", "le", "ada", "DOI:10", "")) {
+            results = results.filter(text, LibraryStatusFilter.ALL, null)
+            assertEquals(papers.filterLibrary(text, LibraryStatusFilter.ALL), results.visible)
+        }
+        results = results.filter("", LibraryStatusFilter.READING, 5L)
+        assertEquals(listOf(papers.last()), results.visible)
+        results = results.filter("", LibraryStatusFilter.UNREAD, null)
+        assertEquals(listOf(unread), results.visible)
+        assertEquals(papers, results.filter("", LibraryStatusFilter.ALL, null).visible)
     }
 
     @Test
@@ -126,6 +138,11 @@ class LibraryPresentationTest {
         )
 
         assertEquals(listOf("annotated"), filtered.map(PaperUi::id))
+        val papers = listOf(plain, annotated, plain.copy(status = ReadingStatus.FINISHED))
+        val counts = papers.statusCounts()
+        LibraryStatusFilter.entries.forEach { filter ->
+            assertEquals(papers.filterLibrary("", filter).size, counts.getValue(filter))
+        }
     }
 
     @Test

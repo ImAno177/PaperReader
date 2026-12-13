@@ -53,17 +53,26 @@ class RoomLibraryRemovalAndroidTest {
     @Test
     fun removalIsTransactionalAndCascadesDependentRows() = runBlocking {
         val workId = repository.save(remote("record-1"))
+        val identifiers = repository.observeWorkIdentifiers().first()
+        assertEquals(mapOf(workId to repository.get(workId)!!.work.identifiers), identifiers)
         repository.updateReadingState(ReadingState(workId = workId, updatedAt = now))
         database.readingHistoryDao().record(workId.value, now.toEpochMilli(), 60_000)
         val tasks = TaskCoordinator(RoomTaskRepository(database), Clock.fixed(now, ZoneOffset.UTC))
+        assertTrue(repository.observeTaskTitles().first().isEmpty())
+
         val task = tasks.enqueue(TaskKind.DOWNLOAD, workId, "https://example.org/paper.pdf")
+        assertEquals(mapOf(workId to repository.get(workId)!!.work.title), repository.observeTaskTitles().first())
+
         tasks.transition(task.id, TaskState.RUNNING)
         tasks.transition(task.id, TaskState.SUCCEEDED)
 
         assertEquals(RemovePaperResult.Removed, repository.remove(workId))
 
         assertNull(repository.get(workId))
+        assertTrue(repository.observeWorkIdentifiers().first().isEmpty())
         assertTrue(database.readingHistoryDao().observeHistory().first().isEmpty())
+        assertTrue(repository.observeTaskTitles().first().isEmpty())
+
         assertNull(RoomTaskRepository(database).get(task.id))
     }
 

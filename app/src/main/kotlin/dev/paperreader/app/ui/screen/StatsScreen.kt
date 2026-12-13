@@ -18,6 +18,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -31,6 +32,7 @@ import dev.paperreader.app.ui.components.PaperStatePanel
 import dev.paperreader.app.ui.components.PaperSurface
 import dev.paperreader.app.ui.model.PaperCollectionUi
 import dev.paperreader.app.ui.model.PaperStatsSnapshot
+import dev.paperreader.app.ui.model.pendingCount
 import dev.paperreader.app.ui.model.PaperUi
 import dev.paperreader.app.ui.model.ReadingHistoryUi
 import dev.paperreader.app.ui.model.buildStatsSnapshot
@@ -62,13 +64,18 @@ fun StatsScreen(
         tasks is LoadState.Loading ||
         savedSearches is LoadState.Loading
     val snapshot = if (!failed && !loading) {
-        buildStatsSnapshot(
-            library = (library as LoadState.Ready).value,
-            history = (history as LoadState.Ready).value,
-            collectionCount = (collections as LoadState.Ready).value.size,
-            tasks = (tasks as LoadState.Ready).value,
-            savedSearchCount = (savedSearches as LoadState.Ready).value.size,
-        )
+        val collectionCount = (collections as LoadState.Ready).value.size
+        val searchCount = (savedSearches as LoadState.Ready).value.size
+        val queue = (tasks as LoadState.Ready).value
+        remember(library, history, collectionCount, searchCount, queue.pendingCount()) {
+            buildStatsSnapshot(
+                library = (library as LoadState.Ready).value,
+                history = (history as LoadState.Ready).value,
+                collectionCount = collectionCount,
+                tasks = queue,
+                savedSearchCount = searchCount,
+            )
+        }
     } else {
         null
     }

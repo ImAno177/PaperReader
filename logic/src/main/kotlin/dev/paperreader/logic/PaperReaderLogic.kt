@@ -35,7 +35,6 @@ import dev.paperreader.logic.plugin.SourceExtensionCoordinator
 import dev.paperreader.logic.plugin.TrustedSourceExtension
 import okhttp3.OkHttpClient
 import java.io.Closeable
-import kotlinx.coroutines.flow.first
 
 data class PaperReaderConfiguration(
     val databaseName: String = "paper-reader.db",
@@ -64,7 +63,7 @@ class PaperReaderLogic private constructor(
     val extensionStores: ExtensionStoreRegistry,
     private val sourceExtensionCoordinator: SourceExtensionCoordinator,
     private val reconcileReadableArtifactStore: suspend () -> Unit,
-    private val openReadableAsset: (ReadablePaperDocument, String) -> ReadablePaperAssetContent?,
+    private val readablePaperLoader: PluginReadablePaperLoader,
     private val database: LibraryDatabase,
 ) : Closeable {
     suspend fun reconcileSourceExtensions() = sourceExtensionCoordinator.reconcile()
@@ -77,7 +76,10 @@ class PaperReaderLogic private constructor(
     fun openReadablePaperAsset(
         document: ReadablePaperDocument,
         assetId: String,
-    ): ReadablePaperAssetContent? = openReadableAsset(document, assetId)
+    ): ReadablePaperAssetContent? = readablePaperLoader.openAsset(document, assetId)
+
+    fun readReadablePaperAsset(document: ReadablePaperDocument, assetId: String): ByteArray? =
+        readablePaperLoader.readAssetBytes(document, assetId)
 
     fun setDisabledProviderIds(providerIds: Set<String>) = providers.setDisabledProviderIds(providerIds)
 
@@ -193,10 +195,9 @@ class PaperReaderLogic private constructor(
                 extensionStores = extensionStores,
                 sourceExtensionCoordinator = sourceExtensionCoordinator,
                 reconcileReadableArtifactStore = {
-                    val manifestations = library.library.first().flatMap { it.manifestations }
-                    readablePaperLoader.reconcileArtifacts(manifestations)
+                    readablePaperLoader.reconcileArtifacts(library.libraryManifestations())
                 },
-                openReadableAsset = readablePaperLoader::openAsset,
+                readablePaperLoader = readablePaperLoader,
                 database = database,
             )
         }

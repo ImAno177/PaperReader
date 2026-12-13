@@ -93,6 +93,41 @@ class RoomSavedSearchRepositoryAndroidTest {
     }
 
     @Test
+    fun refreshKeepsExistingLinksAndLeavesNewAmbiguousHitsUnlinked() = runBlocking {
+        val searchId = (repository.create("aliases", setOf("arxiv")) as CreateSavedSearchResult.Created).searchId
+        val library = RoomLibraryRepository(database, FIXED_CLOCK)
+        val original = record("2401.00001v1", "First", CHECK_ONE)
+        val firstId = library.save(original)
+        val doi = PaperIdentifier(IdentifierType.DOI, "10.1000/second")
+        val secondId = library.save(RemotePaper("crossref", "shared", "Second", identifiers = setOf(doi)))
+        repository.recordSuccess(searchId, "arxiv", listOf(original), CHECK_ONE)
+
+        val conflicting = original.copy(identifiers = original.identifiers + doi)
+        val newConflict = conflicting.copy(providerRecordId = "2401.00001v2")
+        val otherAuthority = original.copy(providerRecordId = "shared", identifiers = emptySet())
+        val incoming = listOf(conflicting, newConflict, otherAuthority, original)
+        assertEquals(3, repository.recordSuccess(searchId, "arxiv", incoming, CHECK_TWO))
+
+        val hits = repository.feeds.first().single().hits.associateBy { it.paper.providerRecordId }
+        assertEquals(3, hits.size)
+        assertEquals(firstId, hits.getValue(original.providerRecordId).linkedWorkId)
+        assertEquals(CHECK_ONE, hits.getValue(original.providerRecordId).firstSeenAt)
+        assertNull(hits.getValue(newConflict.providerRecordId).linkedWorkId)
+        assertNull(hits.getValue(otherAuthority.providerRecordId).linkedWorkId)
+
+        val duplicate = PaperIdentifier(IdentifierType.DOI, "10.1000/both")
+        database.libraryDao().upsertIdentifiers(
+            listOf(firstId, secondId).map {
+                dev.paperreader.logic.data.IdentifierEntity(it.value, duplicate.type.name, duplicate.value, "")
+            },
+        )
+        val ambiguous = original.copy(providerRecordId = "ambiguous", identifiers = setOf(duplicate))
+        repository.recordSuccess(searchId, "arxiv", listOf(ambiguous), CHECK_THREE)
+        val hit = repository.feeds.first().single().hits.single { it.paper.providerRecordId == "ambiguous" }
+        assertNull(hit.linkedWorkId)
+    }
+
+    @Test
     fun deletionCascadesSourcesAndHits() = runBlocking {
         val searchId = (repository.create("deletion", setOf("semanticscholar")) as CreateSavedSearchResult.Created).searchId
         repository.recordSuccess(

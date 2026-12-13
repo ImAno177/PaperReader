@@ -171,7 +171,7 @@ class PaperDetailViewModel(
 
     suspend fun readReadablePaperAsset(document: ReadablePaperDocument, assetId: String): ByteArray? =
         withContext(Dispatchers.IO) {
-            logic.openReadablePaperAsset(document, assetId)?.inputStream?.use { it.readBytes() }
+            logic.readReadablePaperAsset(document, assetId)
         }
 
     suspend fun deleteDownload(manifestationId: String): DeleteDownloadResult =
@@ -187,18 +187,15 @@ class PaperDetailViewModel(
         readinessIdentity = identity
         readinessJob?.cancel()
         readinessJob = viewModelScope.launch {
+            val byId = try {
+                logic.useCases.readablePaperCacheReadiness.awaitAll(WorkId(workId))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                emptyMap()
+            }
             val readiness = paper.manifestations.associate { manifestation ->
-                val result = try {
-                    logic.useCases.readablePaperCacheReadiness.await(
-                        WorkId(workId),
-                        ManifestationId(manifestation.id),
-                    )
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    ReadablePaperCacheReadiness.NOT_CACHED
-                }
-                manifestation.id to result
+                manifestation.id to (byId[ManifestationId(manifestation.id)] ?: ReadablePaperCacheReadiness.NOT_CACHED)
             }
             update { copy(readableCacheReadiness = readiness) }
         }

@@ -3,8 +3,8 @@ package dev.paperreader.app.ui.screen
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.paperreader.app.download.DownloadWorkScheduler
-import dev.paperreader.app.ui.model.PaperUi
-import dev.paperreader.app.ui.model.toPaperUi
+import dev.paperreader.app.ui.model.PaperTitleUi
+import dev.paperreader.app.ui.model.asTaskTitlesState
 import dev.paperreader.app.ui.state.DownloadActionUiState
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.state.asLoadState
@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 
 data class DownloadQueueUiState(
     val tasks: LoadState<List<PaperTask>> = LoadState.Loading,
-    val library: LoadState<List<PaperUi>> = LoadState.Loading,
+    val library: LoadState<List<PaperTitleUi>> = LoadState.Loading,
     val actions: DownloadActionUiState = DownloadActionUiState(),
 )
 
@@ -47,8 +47,8 @@ class DownloadQueueViewModel(
         }
         viewModelScope.launch {
             logic.useCases.observeLibrary
-                .subscribe()
-                .asLoadState(viewModelScope) { papers -> papers.map { it.toPaperUi() } }
+                .subscribeTaskTitles()
+                .asTaskTitlesState(viewModelScope)
                 .collectLatest { library -> update { copy(library = library) } }
         }
     }

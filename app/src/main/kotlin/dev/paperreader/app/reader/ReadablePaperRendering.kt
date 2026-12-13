@@ -55,7 +55,8 @@ private val BIBLIOGRAPHY_HREF = Regex(
     """href\s*=\s*(["'])#(bib\.[A-Za-z0-9._:-]{1,150})\1""",
     RegexOption.IGNORE_CASE,
 )
-private val READABLE_ASSET_SOURCE = Regex(
+private val PALETTE_COLOR = Regex("#[0-9A-Fa-f]{6}")
+internal val READABLE_ASSET_SOURCE = Regex(
     """(src\s*=\s*["'])paperreader-asset://([0-9a-f]{64})(["'])""",
     RegexOption.IGNORE_CASE,
 )
@@ -152,33 +153,55 @@ internal fun readableAnnotationRenderScript(annotations: List<Annotation>): Stri
         .joinToString(",")
     return """
         (() => {
+          const parents = new Set();
           document.querySelectorAll('.paperreader-highlight').forEach(mark => {
             const parent = mark.parentNode;
             while (mark.firstChild) parent.insertBefore(mark.firstChild, mark);
             parent.removeChild(mark);
-            parent.normalize();
+            parents.add(parent);
           });
+          parents.forEach(parent => parent.normalize());
           const annotations = [$safe];
+          if (!annotations.length) return 0;
+          const needed = new Set(annotations.map(a => a.blockId));
+          const blocks = new Map();
+          if (needed.size <= 8) {
+            needed.forEach(id => blocks.set(id, document.querySelector('[data-paperreader-block-id="' + id + '"]')));
+          } else {
+            for (const block of document.querySelectorAll('[data-paperreader-block-id]')) {
+              const id = block.getAttribute('data-paperreader-block-id');
+              if (needed.delete(id)) blocks.set(id, block);
+              if (!needed.size) break;
+            }
+          }
           let applied = 0;
-          const textNodes = block => {
-            const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
-            const nodes = [];
-            while (walker.nextNode()) nodes.push(walker.currentNode);
-            return nodes;
-          };
+          let current = null;
+          let nodes = [];
+          let limit = 0;
           annotations.forEach(annotation => {
-            const block = document.querySelector('[data-paperreader-block-id="' + annotation.blockId + '"]');
-            if (!block || annotation.start < 0 || annotation.end <= annotation.start || annotation.end > block.textContent.length) return;
-            let cursor = 0;
+            const block = blocks.get(annotation.blockId);
+            if (!block) return;
+            if (block !== current || annotation.end > limit) {
+              current = block;
+              nodes = [];
+              limit = 0;
+              const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+              while (walker.nextNode()) {
+                const node = walker.currentNode;
+                nodes.push({node, start: limit});
+                limit += node.data.length;
+              }
+            }
+            if (annotation.end > limit) return;
+            limit = annotation.start;
             let wrapped = false;
-            textNodes(block).forEach(node => {
-              const nodeStart = cursor;
-              const nodeEnd = cursor + node.data.length;
-              cursor = nodeEnd;
-              if (nodeEnd <= annotation.start || nodeStart >= annotation.end) return;
+            while (nodes.length) {
+              const {node, start: nodeStart} = nodes[nodes.length - 1];
+              if (nodeStart + node.data.length <= annotation.start) break;
+              if (nodeStart >= annotation.start) nodes.pop();
+              if (nodeStart >= annotation.end || !node.data.length) continue;
               const localStart = Math.max(0, annotation.start - nodeStart);
               const localEnd = Math.min(node.data.length, annotation.end - nodeStart);
-              if (localEnd <= localStart) return;
               const selected = node.splitText(localStart);
               selected.splitText(localEnd - localStart);
               const insideLink = node.parentElement && node.parentElement.closest('a');
@@ -196,7 +219,7 @@ internal fun readableAnnotationRenderScript(annotations: List<Annotation>): Stri
               selected.parentNode.replaceChild(mark, selected);
               mark.appendChild(selected);
               wrapped = true;
-            });
+            }
             if (wrapped) applied += 1;
           });
           return applied;
@@ -238,15 +261,7 @@ internal fun renderReadablePaperHtml(
     assetUrlForId: (String) -> String = ::readableLocalAssetUrl,
     authorDetailsSummary: String? = null,
 ): String {
-    listOf(
-        palette.background,
-        palette.surface,
-        palette.text,
-        palette.mutedText,
-        palette.border,
-        palette.link,
-        palette.selection,
-    ).forEach { require(it.matches(Regex("#[0-9A-Fa-f]{6}"))) }
+    val opening = readablePaperHtmlOpening(palette, dark, layout, showImages, exportMetadata)
     val presentationBodyHtml = authorDetailsSummary
         ?.takeIf(String::isNotBlank)
         ?.let { collapseLongAuthorDetails(sanitizedBodyHtml, it) }
@@ -257,6 +272,27 @@ internal fun renderReadablePaperHtml(
         presentationBodyHtml
     }
     val rendererBodyHtml = rewriteReadableAssetSources(citationBodyHtml, assetUrlForId)
+    return opening + rendererBodyHtml + READABLE_HTML_END
+}
+
+internal const val READABLE_HTML_END = "</body>\n        </html>"
+
+internal fun readablePaperHtmlOpening(
+    palette: ReadablePaperPalette,
+    dark: Boolean,
+    layout: ReadablePaperLayout = ReadablePaperLayout(),
+    showImages: Boolean = true,
+    exportMetadata: ReadablePaperExportMetadata? = null,
+): String {
+    listOf(
+        palette.background,
+        palette.surface,
+        palette.text,
+        palette.mutedText,
+        palette.border,
+        palette.link,
+        palette.selection,
+    ).forEach { require(it.matches(PALETTE_COLOR)) }
     val exportHeadMetadata = exportMetadata?.toHeadMetadata().orEmpty()
     val exportProvenance = exportMetadata?.toProvenanceMarkup().orEmpty()
     return """
@@ -518,8 +554,7 @@ internal fun renderReadablePaperHtml(
             }
           </style>
         </head>
-        <body>$exportProvenance$rendererBodyHtml</body>
-        </html>
+        <body>$exportProvenance
     """.trimIndent()
 }
 

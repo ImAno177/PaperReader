@@ -93,8 +93,12 @@ preset. Empty-state headlines are unframed and use an accessible accent.
 Library grid cards wrap full titles, omit authors, and use one compact state row instead of
 reserving empty rows for status, annotations, and progress.
 Library list cards show at most two authors with a compact remainder count. Reading-status filters
-show their current counts, while Paper Detail keeps DOI and license labels explicit without turning
-every metadata value into a status badge.
+show their current counts. When no saved papers match, readers can clear the query, status, and
+collection filters together without changing the sort order or layout. Back closes library search.
+The list and grid share the first visible paper when switching layouts. Filtering uses a separate
+scroll position so clearing the last filter returns to the unfiltered list.
+Paper Detail keeps DOI and license labels explicit without turning every metadata value into a
+status badge.
 Root-tab navigation restores each destination's existing state, including the submitted search and
 scroll position. A zero-percent reading state does not reserve space for a progress bar.
 
@@ -237,8 +241,10 @@ Reader chrome hides on a downward document scroll and returns on an upward scrol
 find, contents, source, and system Back remain reachable through the reader's native actions.
 
 The renderer is a non-exported, network-blocked WebView with a deny-by-default CSP. JavaScript is off
-except for short, app-owned commands required for bounded find, selection, and anchor navigation,
-then disabled again.
+except for short, app-owned commands for selection, highlights, navigation, and layout changes,
+then disabled again. Changing spacing or side margins adjusts the existing page and keeps the
+visible passage anchored when possible. The reader can reload the verified document if the layout
+command fails.
 
 The layout must provide:
 

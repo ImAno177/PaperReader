@@ -71,6 +71,19 @@ class RoomAnnotationsAndroidTest {
     }
 
     @Test
+    fun markdownIncludesOnlyAnnotatedPapersWithTheirOwnPublicIdentifiers() = runBlocking {
+        val workId = preparedWork()
+        library.save(RemotePaper("crossref", "unrelated", "Another paper"))
+        assertTrue(annotations.snapshotForMarkdown().isEmpty())
+        assertTrue(annotations.save(workId, selection(), "Compare proofs") is SaveAnnotationResult.Saved)
+        val snapshot = annotations.snapshotForMarkdown().single()
+        assertEquals(workId, snapshot.workId)
+        assertEquals("Annotation test paper", snapshot.title)
+        assertEquals(setOf(PaperIdentifier(IdentifierType.ARXIV, "2501.04510")), snapshot.identifiers)
+        assertEquals("Compare proofs", snapshot.annotations.single().note)
+    }
+
+    @Test
     fun staleAndOverlappingAnchorsFailClosed() = runBlocking {
         val workId = preparedWork()
         assertTrue(annotations.save(workId, selection(), null) is SaveAnnotationResult.Saved)

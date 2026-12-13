@@ -200,7 +200,7 @@ abstract class CheckRepoRules : DefaultTask() {
         val violations = mutableListOf<String>()
 
         sources.files.sortedBy { it.path }.forEach { file ->
-            if (Regex("Utils?\\.(kt|java)").matches(file.name)) {
+            if (Regex(".*Utils?\\.(kt|java)").matches(file.name)) {
                 violations += "${file.rel()}: generic Utils files are not allowed. Move each helper " +
                     "beside its only feature, or to ui/components when two features share it."
             }

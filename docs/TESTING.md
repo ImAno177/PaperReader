@@ -7,7 +7,7 @@ a pull request.
 ## Local gate
 
 Build and dependency versions are pinned in [`gradle/libs.versions.toml`](../gradle/libs.versions.toml).
-Use the Gradle wrapper with JDK 21, Android SDK Platform 37.0, and Build-Tools 36.1.0. Java and Kotlin
+Use the Gradle wrapper with JDK 21, Android SDK Platform 37.1, and Build-Tools 36.1.0. Java and Kotlin
 bytecode target 17:
 
 ```powershell

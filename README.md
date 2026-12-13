@@ -28,7 +28,7 @@ Pre-1.0; requires Android 9 (API 28) or newer.
 
 ## Build
 
-Use JDK 21, Android SDK Platform 37.0, and Build-Tools 36.1.0. From the repository root:
+Use JDK 21, Android SDK Platform 37.1, and Build-Tools 36.1.0. From the repository root:
 
 ```powershell
 .\gradlew.bat :app:assembleDebug

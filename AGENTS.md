@@ -34,12 +34,12 @@ Update the relevant document when a decision changes.
 - Use relative links for files in this repository and give every linked document one short description.
   Keep external links stable, remove tracking parameters, and never paste tool citation tokens.
 - Prefer concrete names, versions, commands, file paths, and test evidence over broad claims. Avoid
-  promotional filler, unexplained acronyms, em dashes, and placeholder text.
+  promotional filler, unexplained acronyms, and placeholder text.
 - Keep tables for compact comparisons. Use paragraphs for reasoning and lists for genuinely parallel
   items. Do not duplicate the same contract across multiple documents; link to its source of truth.
 - CHANGELOG entry format: [`CONTRIBUTING.md`](CONTRIBUTING.md#development-workflow).
 - Before opening a pull request, run the Markdown gate in [`docs/TESTING.md`](docs/TESTING.md), check
-  links and code examples, remove stale claims, and confirm the documentation index still resolves.
+  code examples, and remove stale claims.
 
 ## Project boundary
 
@@ -56,11 +56,10 @@ Update the relevant document when a decision changes.
 - Put each root destination or More branch in `ui/screen/<Feature>Screen.kt`. Keep private cards,
   dialogs, labels, and presentation transformations beside their feature.
 - Move a visual helper to `ui/components` only when at least two features share the same behavior and
-  interface. Do not add pass-through wrappers, one-implementation interfaces, generic `Utils`, or
+  interface. Do not add pass-through wrappers, one-implementation interfaces, or
   speculative packages.
 - Keep screen interfaces stable and state-driven. Navigation and Compose tests call the same root
   screen interface; do not add test-only seams.
-- Kotlin file size limit and the split rule: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#code-organization).
 - Mirror ownership in tests: presentation logic in `app/src/test`, Android semantics/geometry in
   `app/src/androidTest`, IPC/trust in `logic`, external provider parsers in the source repository, and
   persistence in `logic`.
@@ -97,14 +96,16 @@ Identity, persistence, and migration rules are in
 
 ## Development and verification
 
+- `hostLint` runs `checkMaxFileLines`, which rejects production Kotlin files over 600 lines, and
+  `checkRepoRules`, which rejects `Utils` files, destructive migrations, lint baselines, analytics
+  SDKs, em dashes in Markdown, and broken relative Markdown links.
 - Toolchain (JDK 21, Android SDK Platform 37.0, Build-Tools 36.1.0, bytecode target 17) and the gate
   command: [`docs/TESTING.md`](docs/TESTING.md#local-gate).
 - Test authoring rules, including extending the nearest existing test and keeping one-off tests out:
   [`docs/TESTING.md`](docs/TESTING.md#test-case-policy).
-- Never weaken or baseline `LogicBoundaryTest`, add a lint baseline, or use a destructive Room
-  migration. Boundary checks: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#verification).
-- Do not add analytics, proprietary SDKs, credentials, private endpoints, or redistribution claims
-  without an explicit product and license review. Do not add speculative modules.
+- Never weaken `LogicBoundaryTest`. Boundary checks: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#verification).
+- Do not add credentials, private endpoints, or redistribution claims without an explicit product
+  and license review. Do not add speculative modules.
 - Preserve coroutine cancellation; do not block the main thread with database, network, parsing,
   hashing, or Binder work.
 - Connected-test runs: report the exact device/API and actions, per [`docs/TESTING.md`](docs/TESTING.md#local-gate).

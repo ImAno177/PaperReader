@@ -125,6 +125,46 @@ class PluginReadablePaperLoaderTest {
         )
     }
 
+    @Test
+    fun `reloading an entry with missing cached asset preserves newly materialized assets under same cacheKey`() = runTest {
+        val id = "3".repeat(64)
+        val body = "<article><p>${"Readable scholarly content ".repeat(40)}</p><figure><img src=\"paperreader-asset://$id\"><figcaption>Figure 1</figcaption></figure></article>"
+        val metadata = metadata(body, assets = listOf(asset(id, 0)))
+        val directory = Files.createTempDirectory("plugin-readable-reload-assets")
+        val cache = ReadablePaperCache(directory)
+        var calls = 0
+        val loader = PluginReadablePaperLoader(
+            transportForProvider = { FakeTransport(RemoteReadableDocument(metadata, body.toByteArray())) },
+            fetcher = ReadableResourceFetcher {
+                calls += 1
+                ReadableRemoteResult.Success(ReadableRemoteResource(byteArrayOf(7, 8, 9), "image/png"))
+            },
+            cache = cache,
+            now = { Instant.parse("2026-09-07T00:00:00Z") },
+        )
+
+        val first = loader.load("Sample", manifestation(), null) as ReadablePaperResult.Ready
+        val groupKey = requireNotNull(first.document.assetGroupKey)
+        val firstBytes = loader.openAsset(first.document, id)?.inputStream?.use { it.readBytes() }
+        assertTrue(firstBytes != null && firstBytes.contentEquals(byteArrayOf(7, 8, 9)))
+
+        cache.assetCache.removeGroup(groupKey)
+
+        val reloaded = loader.load("Sample", manifestation(), null) as ReadablePaperResult.Ready
+        assertFalse(reloaded.document.servedFromCache)
+        assertEquals(2, calls)
+        val reloadedBytes = loader.openAsset(reloaded.document, id)?.inputStream?.use { it.readBytes() }
+        assertTrue(reloadedBytes != null && reloadedBytes.contentEquals(byteArrayOf(7, 8, 9)))
+
+        val cached = PluginReadablePaperLoader(
+            transportForProvider = { error("reloaded cache must not hit plugin") },
+            fetcher = ReadableResourceFetcher { error("reloaded cache must not fetch assets") },
+            cache = cache,
+        ).load("Sample", manifestation(), null) as ReadablePaperResult.Ready
+        assertTrue(cached.document.servedFromCache)
+        assertEquals(reloaded.document.assets, cached.document.assets)
+    }
+
     private fun metadata(body: String, assets: List<SourceReadableAsset>) = SourceReadableDocumentMetadata(
         requestId = REQUEST_ID,
         title = "Sample paper",

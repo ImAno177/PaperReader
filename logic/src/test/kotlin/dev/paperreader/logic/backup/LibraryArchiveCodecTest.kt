@@ -167,17 +167,16 @@ class LibraryArchiveCodecTest {
     fun `read observes cancellation and removes its temporary archive`() = runBlocking {
         val archive = archiveBytes(LibraryArchiveManifest(createdAtEpochMillis = 1), byteArrayOf(1), emptyList())
         val destination = Files.createTempDirectory("library-archive-cancelled")
-        val operation = Job()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val input = object : ByteArrayInputStream(archive) {
             override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
                 val count = super.read(buffer, offset, length)
-                if (count > 0) operation.cancel()
+                if (count > 0) scope.coroutineContext[Job]?.cancel()
                 return count
             }
         }
         try {
-            val task = scope.async(operation) { LibraryArchiveCodec.read(input, destination) }
+            val task = scope.async { LibraryArchiveCodec.read(input, destination) }
             val failure = runCatching { task.await() }.exceptionOrNull()
             assertTrue(failure is CancellationException)
             assertTrue(directoryIsEmpty(destination))
@@ -205,7 +204,7 @@ class LibraryArchiveCodecTest {
     ): ByteArray = ByteArrayOutputStream().also { output ->
         ZipOutputStream(output).use { zip ->
             zip.putNextEntry(ZipEntry("library.json"))
-            zip.write(Json { encodeDefaults = true }.encodeToString(LibraryArchiveManifest.serializer(), manifest).toByteArray())
+            zip.write(TEST_JSON.encodeToString(LibraryArchiveManifest.serializer(), manifest).toByteArray())
             zip.closeEntry()
             zip.putNextEntry(ZipEntry("metadata.backup"))
             zip.write(metadata)
@@ -246,5 +245,9 @@ class LibraryArchiveCodecTest {
             closed = true
             super.close()
         }
+    }
+
+    private companion object {
+        val TEST_JSON = Json { encodeDefaults = true }
     }
 }

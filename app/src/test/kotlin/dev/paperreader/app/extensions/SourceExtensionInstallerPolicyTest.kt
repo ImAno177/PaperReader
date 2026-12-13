@@ -117,5 +117,25 @@ class SourceExtensionInstallerPolicyTest {
         assertEquals(failed, recoveredInstallState(installedVersionCode = null, expectedVersionCode = 4))
     }
 
+    @Test
+    fun `package removed broadcast during upgrade replacement is ignored`() {
+        assertEquals(
+            false,
+            shouldHandlePackageChangeBroadcast(android.content.Intent.ACTION_PACKAGE_REMOVED, replacing = true),
+        )
+        assertEquals(
+            true,
+            shouldHandlePackageChangeBroadcast(android.content.Intent.ACTION_PACKAGE_REMOVED, replacing = false),
+        )
+        assertEquals(
+            true,
+            shouldHandlePackageChangeBroadcast(android.content.Intent.ACTION_PACKAGE_REPLACED, replacing = true),
+        )
+        assertEquals(
+            true,
+            shouldHandlePackageChangeBroadcast(android.content.Intent.ACTION_PACKAGE_ADDED, replacing = false),
+        )
+    }
+
     private fun ByteArray.toHex(): String = joinToString("") { byte -> "%02x".format(byte) }
 }

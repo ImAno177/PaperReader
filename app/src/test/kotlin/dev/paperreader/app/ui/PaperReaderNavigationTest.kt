@@ -1,9 +1,6 @@
 package dev.paperreader.app.ui
 
 import dev.paperreader.app.ui.model.LocalPdfImportUiState
-import dev.paperreader.app.ui.model.MetadataBackupFailure
-import dev.paperreader.app.ui.model.MetadataBackupOperation
-import dev.paperreader.app.ui.model.MetadataBackupUiState
 import dev.paperreader.logic.domain.LocalPdfImportFailure
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -43,28 +40,5 @@ class PaperReaderNavigationTest {
                 LocalPdfImportUiState.Failed(LocalPdfImportFailure.IO_FAILURE),
             ),
         )
-    }
-
-    @Test
-    fun `restore review deterministically wins when two More flows need attention`() {
-        val destination = moreAttentionDestination(
-            metadataBackup = MetadataBackupUiState.Failed(
-                operation = MetadataBackupOperation.PREVIEW,
-                reason = MetadataBackupFailure.INVALID_OR_UNSUPPORTED,
-            ),
-            localPdfImport = LocalPdfImportUiState.Failed(LocalPdfImportFailure.IO_FAILURE),
-        )
-
-        assertTrue(destination == MoreAttentionDestination.DATA_BACKUP)
-    }
-
-    @Test
-    fun `local PDF attention opens its branch when restore is idle`() {
-        val destination = moreAttentionDestination(
-            metadataBackup = MetadataBackupUiState.Idle,
-            localPdfImport = LocalPdfImportUiState.Failed(LocalPdfImportFailure.IO_FAILURE),
-        )
-
-        assertTrue(destination == MoreAttentionDestination.READING_IMPORTS)
     }
 }

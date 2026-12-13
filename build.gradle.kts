@@ -128,11 +128,56 @@ val checkNoSourceComments = tasks.register<CheckNoSourceComments>("checkNoSource
     )
 }
 
+abstract class CheckMaxFileLines : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sources: ConfigurableFileCollection
+
+    @get:Internal
+    abstract val rootDirectory: DirectoryProperty
+
+    @TaskAction
+    fun check() {
+        val root = rootDirectory.get().asFile
+        val violations = sources.files.sortedBy { it.path }.mapNotNull { file ->
+            val lines = file.readLines().size
+            if (lines > MAXIMUM_PRODUCTION_KOTLIN_LINES) {
+                "${file.relativeTo(root).invariantSeparatorsPath}:$lines lines (limit $MAXIMUM_PRODUCTION_KOTLIN_LINES)"
+            } else {
+                null
+            }
+        }
+        if (violations.isNotEmpty()) {
+            throw GradleException(
+                "Production Kotlin files exceed $MAXIMUM_PRODUCTION_KOTLIN_LINES lines:\n" +
+                    violations.joinToString("\n"),
+            )
+        }
+    }
+
+    private companion object {
+        const val MAXIMUM_PRODUCTION_KOTLIN_LINES = 600
+    }
+}
+
+val checkMaxFileLines = tasks.register<CheckMaxFileLines>("checkMaxFileLines") {
+    group = "verification"
+    description = "Fails when production Kotlin files exceed 600 lines."
+    rootDirectory.set(layout.projectDirectory)
+    sources.from(
+        fileTree(layout.projectDirectory) {
+            include("app/src/main/**", "logic/src/main/**", "extension-api/src/main/**")
+            exclude("**/build/**")
+        }.filter { file -> file.extension == "kt" },
+    )
+}
+
 tasks.register("hostLint") {
     group = "verification"
-    description = "Runs the source-comment check and the debug lint gate for every production module."
+    description = "Runs the source-comment check, file line-limit check, and the debug lint gate for every production module."
     dependsOn(
         checkNoSourceComments,
+        checkMaxFileLines,
         ":extension-api:lintDebug",
         ":logic:lintDebug",
         ":app:lintDebug",

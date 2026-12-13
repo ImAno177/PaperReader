@@ -98,8 +98,12 @@ class PaperReaderLogic private constructor(
                 .build()
             val applicationContext = context.applicationContext
             val providers = MutableProviderManager(builtInProviders)
+            val httpClient = OkHttpClient.Builder()
+                .dns(dev.paperreader.logic.network.PublicAddressDns)
+                .build()
             val extensionStores = configuration.extensionStoreRegistry ?: ExtensionStoreRegistry(
                 directory = applicationContext.noBackupFilesDir.toPath().resolve("extension-stores"),
+                client = httpClient,
                 userAgent = configuration.userAgent,
             )
             val sourceExtensionCoordinator = SourceExtensionCoordinator(
@@ -117,7 +121,6 @@ class PaperReaderLogic private constructor(
                 },
             )
             val tasks = TaskCoordinator(RoomTaskRepository(database))
-            val httpClient = OkHttpClient()
             val downloads = PaperDownloadCoordinator(
                 library = library,
                 localFiles = RoomLocalFileRepository(database),

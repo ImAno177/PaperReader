@@ -15,6 +15,7 @@ import dev.paperreader.app.BuildConfig
 import dev.paperreader.app.R
 import dev.paperreader.app.ui.components.PaperSecondaryButton
 import dev.paperreader.app.ui.components.PaperSurface
+import dev.paperreader.app.ui.components.openUriSafely
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
 import dev.paperreader.app.ui.theme.PaperTheme
@@ -41,7 +42,7 @@ fun AboutScreen(onBack: () -> Unit) {
         }
         item {
             PaperSecondaryButton(
-                onClick = { uriHandler.openUri(PROJECT_URL) },
+                onClick = { uriHandler.openUriSafely(PROJECT_URL) },
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 PaperIcon(PaperIconKey.OPEN_EXTERNAL, contentDescription = null)
@@ -50,7 +51,7 @@ fun AboutScreen(onBack: () -> Unit) {
         }
         item {
             PaperSecondaryButton(
-                onClick = { uriHandler.openUri(NOTICES_URL) },
+                onClick = { uriHandler.openUriSafely(NOTICES_URL) },
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 PaperIcon(PaperIconKey.INFO, contentDescription = null)

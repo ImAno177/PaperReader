@@ -126,6 +126,75 @@ class ExtensionStoreRegistryTest {
     }
 
     @Test
+    fun `cross-origin redirect is rejected before requesting redirect target`() = kotlinx.coroutines.runBlocking {
+        val requestedUrls = mutableListOf<String>()
+        val client = okhttp3.OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val url = chain.request().url.toString()
+                requestedUrls += url
+                okhttp3.Response.Builder()
+                    .request(chain.request())
+                    .protocol(okhttp3.Protocol.HTTP_1_1)
+                    .code(302)
+                    .message("Found")
+                    .header("Location", "https://evil.example/steal.json")
+                    .body(with(okhttp3.ResponseBody.Companion) { ByteArray(0).toResponseBody(null) })
+                    .build()
+            }
+            .build()
+        val registry = ExtensionStoreRegistry(
+            directory = temporaryFolder.newFolder("cross-origin-redirect").toPath(),
+            client = client,
+            clock = clock,
+        )
+
+        val failure = runCatching { registry.preview(INDEX_URL, publicKey) }.exceptionOrNull()
+
+        assertTrue(failure is IllegalArgumentException)
+        assertTrue(failure?.message?.contains("another origin") == true)
+        assertEquals(listOf(INDEX_URL), requestedUrls)
+    }
+
+    @Test
+    fun `same-origin relative redirect follows bounded hop and verifies envelope`() = kotlinx.coroutines.runBlocking {
+        val requestedUrls = mutableListOf<String>()
+        val client = okhttp3.OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val url = chain.request().url.toString()
+                requestedUrls += url
+                if (requestedUrls.size == 1) {
+                    okhttp3.Response.Builder()
+                        .request(chain.request())
+                        .protocol(okhttp3.Protocol.HTTP_1_1)
+                        .code(302)
+                        .message("Found")
+                        .header("Location", "/extensions/v2/index.signed.json")
+                        .body(with(okhttp3.ResponseBody.Companion) { ByteArray(0).toResponseBody(null) })
+                        .build()
+                } else {
+                    okhttp3.Response.Builder()
+                        .request(chain.request())
+                        .protocol(okhttp3.Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body(with(okhttp3.ResponseBody.Companion) { envelope.toResponseBody(null) })
+                        .build()
+                }
+            }
+            .build()
+        val registry = ExtensionStoreRegistry(
+            directory = temporaryFolder.newFolder("same-origin-redirect").toPath(),
+            client = client,
+            clock = clock,
+        )
+
+        val preview = registry.preview(INDEX_URL, publicKey)
+
+        assertEquals(7, preview.index.sequence)
+        assertEquals(listOf(INDEX_URL, "https://example.org/extensions/v2/index.signed.json"), requestedUrls)
+    }
+
+    @Test
     fun `ensure pinned creates a pinned store and refreshes the existing record`() = runTest {
         val registry = registry(temporaryFolder.newFolder("pinned").toPath())
 

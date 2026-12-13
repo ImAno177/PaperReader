@@ -128,11 +128,138 @@ val checkNoSourceComments = tasks.register<CheckNoSourceComments>("checkNoSource
     )
 }
 
+abstract class CheckRepoRules : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val productionKotlin: ConfigurableFileCollection
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sources: ConfigurableFileCollection
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val buildScripts: ConfigurableFileCollection
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val markdown: ConfigurableFileCollection
+
+    @get:Internal
+    abstract val rootDirectory: DirectoryProperty
+
+    private val maxProductionLines = 600
+    private val forbiddenDependencies = listOf(
+        "firebase", "crashlytics", "com.google.android.gms", "analytics", "sentry", "appcenter",
+        "mixpanel", "amplitude", "bugsnag", "datadog", "newrelic", "flurry",
+    )
+
+    @TaskAction
+    fun check() {
+        val root = rootDirectory.get().asFile
+        fun File.rel() = relativeTo(root).invariantSeparatorsPath
+        val violations = mutableListOf<String>()
+
+        productionKotlin.files.sortedBy { it.path }.forEach { file ->
+            val lines = file.readLines().size
+            if (lines >= maxProductionLines) {
+                violations += "${file.rel()}: $lines lines. Production Kotlin files stay below " +
+                    "$maxProductionLines lines; split at an existing feature, renderer, repository, or " +
+                    "screen-state boundary."
+            }
+        }
+        sources.files.sortedBy { it.path }.forEach { file ->
+            if (Regex("Utils?\\.(kt|java)").matches(file.name)) {
+                violations += "${file.rel()}: generic Utils files are not allowed. Move each helper " +
+                    "beside its only feature, or to ui/components when two features share it."
+            }
+            if ("fallbackToDestructiveMigration" in file.readText()) {
+                violations += "${file.rel()}: destructive Room migration. Write a Migration and export " +
+                    "the schema under logic/schemas instead."
+            }
+        }
+        buildScripts.files.sortedBy { it.path }.forEach { file ->
+            if (file.name == "lint-baseline.xml") {
+                violations += "${file.rel()}: lint baselines are not allowed. Fix or explicitly " +
+                    "disable each lint issue with a reason in the module lint block."
+                return@forEach
+            }
+            val text = file.readText()
+            if (file.extension == "kts" && Regex("\\bbaseline\\s*(=|\\()").containsMatchIn(text)) {
+                violations += "${file.rel()}: lint baselines are not allowed. Fix the reported issues."
+            }
+            text.lineSequence().forEachIndexed { index, line ->
+                val hit = forbiddenDependencies.firstOrNull { line.lowercase().contains(it) }
+                if (hit != null && (file.extension == "toml" || "implementation" in line)) {
+                    violations += "${file.rel()}:${index + 1}: '$hit' looks like an analytics or " +
+                        "proprietary SDK. Adding one needs an explicit product and license review."
+                }
+            }
+        }
+        val link = Regex("\\]\\(([^)\\s]+)(?:\\s+\"[^\"]*\")?\\)")
+        val fence = Regex("(?ms)^\\s*```.*?^\\s*```")
+        markdown.files.sortedBy { it.path }.forEach { file ->
+            val text = file.readText().replace("\r\n", "\n")
+            text.lines().forEachIndexed { index, line ->
+                if ('—' in line) {
+                    violations += "${file.rel()}:${index + 1}: em dash. Use a comma, colon, " +
+                        "parentheses, or two sentences."
+                }
+            }
+            val prose = fence.replace(text) { match -> "\n".repeat(match.value.count { it == '\n' }) }
+            prose.lines().forEachIndexed { index, line ->
+                link.findAll(line).forEach { match ->
+                    val target = match.groupValues[1].substringBefore('#')
+                    val external = Regex("^[a-z][a-z0-9+.-]*:", RegexOption.IGNORE_CASE)
+                    if (target.isNotEmpty() && !external.containsMatchIn(target) &&
+                        !file.parentFile.resolve(target).exists()
+                    ) {
+                        violations += "${file.rel()}:${index + 1}: broken relative link '$target'. " +
+                            "Point it at an existing file or remove it."
+                    }
+                }
+            }
+        }
+        if (violations.isNotEmpty()) {
+            throw GradleException("Repository rules failed:\n" + violations.joinToString("\n"))
+        }
+    }
+}
+
+val checkRepoRules = tasks.register<CheckRepoRules>("checkRepoRules") {
+    group = "verification"
+    description = "Fails on oversized production files, Utils files, destructive migrations, " +
+        "lint baselines, analytics SDKs, em dashes, and broken relative Markdown links."
+    rootDirectory.set(layout.projectDirectory)
+    productionKotlin.from(
+        fileTree(layout.projectDirectory) {
+            include("app/src/main/**/*.kt", "logic/src/main/**/*.kt", "extension-api/src/main/**/*.kt")
+        },
+    )
+    sources.from(
+        fileTree(layout.projectDirectory) {
+            include("app/src/**", "logic/src/**", "extension-api/src/**")
+        }.filter { file -> file.extension in setOf("kt", "java") },
+    )
+    buildScripts.from(
+        fileTree(layout.projectDirectory) {
+            include("*.kts", "*/build.gradle.kts", "gradle/libs.versions.toml", "*/lint-baseline.xml")
+        },
+    )
+    markdown.from(
+        fileTree(layout.projectDirectory) {
+            include("**/*.md")
+            exclude("external/**", "**/build/**", "**/.gradle/**", "**/node_modules/**")
+        },
+    )
+}
+
 tasks.register("hostLint") {
     group = "verification"
-    description = "Runs the source-comment check and the debug lint gate for every production module."
+    description = "Runs the repository rule checks and the debug lint gate for every production module."
     dependsOn(
         checkNoSourceComments,
+        checkRepoRules,
         ":extension-api:lintDebug",
         ":logic:lintDebug",
         ":app:lintDebug",

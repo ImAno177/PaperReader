@@ -15,6 +15,7 @@ import dev.paperreader.app.ui.theme.PaperThemePreset
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 private val Context.paperReaderSettings by preferencesDataStore(name = "paper-reader-settings")
@@ -27,41 +28,41 @@ class PaperReaderPreferences(context: Context) {
 
     val themeKey: Flow<String> = preferences.map { values ->
         values[THEME_KEY] ?: PaperThemePreset.NEOBRUTALISM.storageKey
-    }
+    }.distinctUntilChanged()
 
-    val theme: Flow<PaperThemePreset> = themeKey.map(PaperThemePreset::fromStorageKey)
+    val theme: Flow<PaperThemePreset> = themeKey.map(PaperThemePreset::fromStorageKey).distinctUntilChanged()
 
     val themeMode: Flow<PaperThemeMode> = preferences.map { values ->
         PaperThemeMode.fromStorageKey(values[THEME_MODE_KEY])
-    }
+    }.distinctUntilChanged()
 
     val libraryLayout: Flow<LibraryLayout> = preferences.map { values ->
         LibraryLayout.fromStorageKey(values[LIBRARY_LAYOUT_KEY])
-    }
+    }.distinctUntilChanged()
 
     val dateFormat: Flow<PaperDateFormat> = preferences.map { values ->
         PaperDateFormat.fromStorageKey(values[DATE_FORMAT_KEY])
-    }
+    }.distinctUntilChanged()
 
     val relativeTime: Flow<Boolean> = preferences.map { values ->
         values[RELATIVE_TIME_KEY] ?: false
-    }
+    }.distinctUntilChanged()
 
     val tabletUiMode: Flow<TabletUiMode> = preferences.map { values ->
         TabletUiMode.fromStorageKey(values[TABLET_UI_MODE_KEY])
-    }
+    }.distinctUntilChanged()
 
     val showImagesInDescription: Flow<Boolean> = preferences.map { values ->
         values[SHOW_IMAGES_IN_DESCRIPTION_KEY] ?: true
-    }
+    }.distinctUntilChanged()
 
     val automaticSavedSearchRefreshEnabled: Flow<Boolean> = preferences.map { values ->
         values[AUTOMATIC_SAVED_SEARCH_REFRESH_KEY] ?: false
-    }
+    }.distinctUntilChanged()
 
     val disabledProviderIds: Flow<Set<String>> = preferences.map { values ->
         values[DISABLED_PROVIDER_IDS_KEY].orEmpty()
-    }
+    }.distinctUntilChanged()
 
     val recentSearchQueries: Flow<List<String>> = preferences.map { values ->
         values[RECENT_SEARCH_QUERIES_KEY]
@@ -71,7 +72,7 @@ class PaperReaderPreferences(context: Context) {
             .filter(String::isNotEmpty)
             .distinctBy(String::lowercase)
             .take(MAX_RECENT_SEARCHES)
-    }
+    }.distinctUntilChanged()
 
     suspend fun setTheme(preset: PaperThemePreset) {
         setThemeKey(preset.storageKey)
@@ -79,8 +80,8 @@ class PaperReaderPreferences(context: Context) {
 
     suspend fun setThemeKey(storageKey: String) {
         require(
-            storageKey in PaperThemePreset.entries.map(PaperThemePreset::storageKey) ||
-                storageKey.matches(Regex("community:[a-zA-Z0-9._-]+:[a-z0-9][a-z0-9._-]{1,63}")),
+            storageKey in VALID_BUILTIN_THEME_KEYS ||
+                COMMUNITY_THEME_KEY_PATTERN.matches(storageKey),
         ) { "Invalid theme storage key" }
         dataStore.edit { values -> values[THEME_KEY] = storageKey }
     }
@@ -124,7 +125,7 @@ class PaperReaderPreferences(context: Context) {
 
     suspend fun setRecentSearchQueries(queries: List<String>) {
         val normalized = queries
-            .map { it.trim().replace(Regex("\\s+"), " ") }
+            .map { it.trim().replace(WHITESPACE_PATTERN, " ") }
             .filter(String::isNotEmpty)
             .distinctBy(String::lowercase)
             .take(MAX_RECENT_SEARCHES)
@@ -148,6 +149,9 @@ class PaperReaderPreferences(context: Context) {
         val AUTOMATIC_SAVED_SEARCH_REFRESH_KEY = booleanPreferencesKey("automatic_saved_search_refresh")
         val DISABLED_PROVIDER_IDS_KEY = stringSetPreferencesKey("disabled_provider_ids")
         val RECENT_SEARCH_QUERIES_KEY = stringPreferencesKey("recent_search_queries")
+        val COMMUNITY_THEME_KEY_PATTERN = Regex("community:[a-zA-Z0-9._-]+:[a-z0-9][a-z0-9._-]{1,63}")
+        val WHITESPACE_PATTERN = Regex("\\s+")
+        val VALID_BUILTIN_THEME_KEYS = PaperThemePreset.entries.mapTo(hashSetOf(), PaperThemePreset::storageKey)
         const val RECENT_SEARCH_SEPARATOR = "\u0000"
         const val MAX_RECENT_SEARCHES = 8
     }

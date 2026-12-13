@@ -17,6 +17,7 @@ import java.time.Clock
 import java.time.Instant
 import java.util.Locale
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 internal class RoomAnnotationRepository(
@@ -43,6 +44,7 @@ internal class RoomAnnotationRepository(
     override fun observe(workId: WorkId, documentSha256: String): Flow<List<Annotation>> =
         dao.observeAnnotations(workId.value, canonicalDocumentSha256(documentSha256))
             .map { rows -> rows.map(AnnotationEntity::toDomain) }
+            .distinctUntilChanged()
 
     override suspend fun save(
         workId: WorkId,

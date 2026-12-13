@@ -27,7 +27,8 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 
 class SourceExtensionUpdateScheduler(context: Context) {
-    private val workManager = WorkManager.getInstance(context.applicationContext)
+    private val applicationContext = context.applicationContext
+    private val workManager by lazy { WorkManager.getInstance(applicationContext) }
 
     fun schedule() {
         val request = PeriodicWorkRequestBuilder<SourceExtensionUpdateWorker>(24, TimeUnit.HOURS)
@@ -115,7 +116,9 @@ internal data class ExtensionUpdateCandidate(
 class ExtensionNotificationPublisher(context: Context) {
     private val context = context.applicationContext
     private val notificationManager = context.getSystemService(NotificationManager::class.java)
-    private val preferences = context.getSharedPreferences("source-extension-notifications", Context.MODE_PRIVATE)
+    private val preferences by lazy {
+        context.getSharedPreferences("source-extension-notifications", Context.MODE_PRIVATE)
+    }
 
     fun createChannel() {
         notificationManager.createNotificationChannel(

@@ -1,5 +1,6 @@
 package dev.paperreader.app.ui.screen
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.paperreader.app.download.DownloadWorkScheduler
@@ -10,18 +11,17 @@ import dev.paperreader.app.ui.model.toPaperUi
 import dev.paperreader.app.ui.state.DownloadActionUiState
 import dev.paperreader.app.ui.state.DownloadTaskActionController
 import dev.paperreader.app.ui.state.LoadState
-import dev.paperreader.app.ui.state.asLoadState
+import dev.paperreader.app.ui.state.toLoadStateFlow
 import dev.paperreader.logic.PaperReaderLogic
 import dev.paperreader.logic.domain.SavedSearchFeed
 import dev.paperreader.logic.provider.ProviderManagerState
 import dev.paperreader.logic.task.PaperTask
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 
+@Immutable
 data class UpdatesUiState(
     val tasks: LoadState<List<PaperTask>> = LoadState.Loading,
     val library: LoadState<List<PaperUi>> = LoadState.Loading,
@@ -55,42 +55,35 @@ class UpdatesViewModel(
         downloadWorkScheduler = downloadWorkScheduler,
         scope = viewModelScope,
     )
-    private val mutableUiState = MutableStateFlow(UpdatesUiState())
-    val uiState: StateFlow<UpdatesUiState> = mutableUiState.asStateFlow()
-
-    init {
-        viewModelScope.launch {
-            logic.tasks.tasks
-                .asLoadState(viewModelScope) { it }
-                .collectLatest { tasks -> mutableUiState.update { it.copy(tasks = tasks) } }
-        }
-        viewModelScope.launch {
-            logic.useCases.observeLibrary
-                .subscribe()
-                .asLoadState(viewModelScope) { papers -> papers.map { it.toPaperUi() } }
-                .collectLatest { library -> mutableUiState.update { it.copy(library = library) } }
-        }
-        viewModelScope.launch {
-            logic.providers.state.collectLatest { providers ->
-                mutableUiState.update { it.copy(providers = providers) }
-            }
-        }
-        viewModelScope.launch {
-            savedSearchController.savedSearches.collectLatest { searches ->
-                mutableUiState.update { it.copy(savedSearches = searches) }
-            }
-        }
-        viewModelScope.launch {
-            savedSearchController.savedSearchActions.collectLatest { actions ->
-                mutableUiState.update { it.copy(savedSearchActions = actions) }
-            }
-        }
-        viewModelScope.launch {
-            taskActionController.state.collectLatest { actions ->
-                mutableUiState.update { it.copy(downloadActions = actions) }
-            }
-        }
-    }
+    val uiState: StateFlow<UpdatesUiState> = combine(
+        combine(
+            logic.tasks.tasks.toLoadStateFlow { it },
+            logic.useCases.observeLibrary.subscribe().toLoadStateFlow { papers -> papers.map { it.toPaperUi() } },
+            logic.providers.state,
+        ) { tasks, library, providers ->
+            Triple(tasks, library, providers)
+        },
+        combine(
+            savedSearchController.savedSearches,
+            savedSearchController.savedSearchActions,
+            taskActionController.state,
+        ) { searches, searchActions, downloadActions ->
+            Triple(searches, searchActions, downloadActions)
+        },
+    ) { (tasks, library, providers), (searches, searchActions, downloadActions) ->
+        UpdatesUiState(
+            tasks = tasks,
+            library = library,
+            providers = providers,
+            savedSearches = searches,
+            savedSearchActions = searchActions,
+            downloadActions = downloadActions,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000),
+        initialValue = UpdatesUiState(),
+    )
 
     fun onAction(action: UpdatesAction) {
         when (action) {

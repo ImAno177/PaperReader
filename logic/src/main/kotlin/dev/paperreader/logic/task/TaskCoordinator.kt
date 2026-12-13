@@ -28,6 +28,8 @@ class TaskCoordinator(
 ) {
     val tasks: Flow<List<PaperTask>> = repository.tasks
 
+    fun tasksForWork(workId: WorkId): Flow<List<PaperTask>> = repository.observeTasksForWork(workId)
+
     suspend fun get(id: TaskId): PaperTask? = repository.get(id)
 
     suspend fun find(kind: TaskKind, workId: WorkId?, targetKey: String): PaperTask? =

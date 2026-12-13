@@ -19,7 +19,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 class DownloadWorkScheduler(context: Context) {
-    private val workManager = WorkManager.getInstance(context.applicationContext)
+    private val applicationContext = context.applicationContext
+    private val workManager by lazy { WorkManager.getInstance(applicationContext) }
 
     fun enqueue(taskId: TaskId) {
         workManager.enqueueUniqueWork(

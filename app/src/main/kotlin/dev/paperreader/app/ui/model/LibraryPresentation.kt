@@ -69,12 +69,16 @@ fun List<PaperUi>.filterAndSortLibrary(
     }
 }
 
-private fun PaperUi.matchesLibraryQuery(query: String): Boolean = sequenceOf(
-    title,
-    authors.joinToString(" "),
-    subjects.joinToString(" "),
-    identifiers.joinToString(" ") { it.displayValue() },
-).any { value -> value.contains(query, ignoreCase = true) }
+private fun PaperUi.matchesLibraryQuery(query: String): Boolean {
+    if (title.contains(query, ignoreCase = true)) return true
+    if (authors.any { it.contains(query, ignoreCase = true) }) return true
+    if (subjects.any { it.contains(query, ignoreCase = true) }) return true
+    if (identifiers.any { it.displayValue().contains(query, ignoreCase = true) }) return true
+    if (query.none(Char::isWhitespace)) return false
+    return authors.joinToString(" ").contains(query, ignoreCase = true) ||
+        subjects.joinToString(" ").contains(query, ignoreCase = true) ||
+        identifiers.joinToString(" ") { it.displayValue() }.contains(query, ignoreCase = true)
+}
 
 private fun LibraryStatusFilter.toReadingStatus(): ReadingStatus? = when (this) {
     LibraryStatusFilter.ALL -> null

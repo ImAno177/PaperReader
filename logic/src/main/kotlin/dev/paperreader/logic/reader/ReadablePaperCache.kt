@@ -119,17 +119,18 @@ internal class ReadablePaperCache(
         val record = runCatching {
             if (!Files.isRegularFile(bodyPath) || Files.size(bodyPath) > maximumCachedBodyBytes) return@runCatching null
             val values = readManifestValues(key) ?: return@runCatching null
-            val body = Files.newBufferedReader(bodyPath, Charsets.UTF_8).use { it.readText() }
             val documentSha = values.getValue("document_sha256")
-            if (!documentSha.matches(SHA256_PATTERN) || sha256Hex(body.toByteArray(Charsets.UTF_8)) != documentSha) {
+            val sourceSha = values.getValue("source_sha256")
+            if (!documentSha.matches(SHA256_PATTERN) || !sourceSha.matches(SHA256_PATTERN)) {
                 return@runCatching null
             }
-            val sourceSha = values.getValue("source_sha256")
-            if (!sourceSha.matches(SHA256_PATTERN)) return@runCatching null
             val assetGroupKey = values["asset_group"]
                 ?.takeIf { it.matches(READABLE_SHA256) }
             val assets = decodeAssets(values["assets"].orEmpty())
             if (assets.isNotEmpty() && assetGroupKey != key) return@runCatching null
+            val bodyBytes = Files.readAllBytes(bodyPath)
+            if (sha256Hex(bodyBytes) != documentSha) return@runCatching null
+            val body = bodyBytes.toString(Charsets.UTF_8)
             CachedReadablePaper(
                 bodyHtml = body,
                 sourceUrl = decode(values.getValue("source_url")),

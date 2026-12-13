@@ -32,12 +32,8 @@ class PaperReaderApplication : Application() {
     internal val applicationIoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     internal val readerWriteMutex = Mutex()
     val preferences: PaperReaderPreferences by lazy { PaperReaderPreferences(this) }
-    val extensionStoreRegistry: ExtensionStoreRegistry by lazy {
-        ExtensionStoreRegistry(
-            directory = noBackupFilesDir.toPath().resolve("extension-stores"),
-            userAgent = USER_AGENT,
-        )
-    }
+    val extensionStoreRegistry: ExtensionStoreRegistry
+        get() = logic.extensionStores
     val themeExtensionManager: CommunityThemeExtensionManager by lazy {
         CommunityThemeExtensionManager(this, developerThemeExtensions())
     }
@@ -69,7 +65,6 @@ class PaperReaderApplication : Application() {
             configuration = PaperReaderConfiguration(
                 userAgent = USER_AGENT,
                 trustedSourceExtensions = developerSourceExtensions(),
-                extensionStoreRegistry = extensionStoreRegistry,
             ),
         )
     }
@@ -82,14 +77,15 @@ class PaperReaderApplication : Application() {
             return
         }
         if (!isMainApplicationProcess(processName, packageName)) return
-        savedSearchNotificationPublisher.createChannel()
-        extensionNotificationPublisher.createChannel()
-        sourceExtensionUpdateScheduler.schedule()
-        applicationIoScope.launch { themeExtensionManager.refresh() }
-        applicationIoScope.launch { savedSearchRefreshScheduler.reconcile() }
-        applicationIoScope.launch { reconcileInstalledExtensions() }
-        applicationIoScope.launch { logic.reconcileReadableArtifacts() }
         applicationIoScope.launch {
+            savedSearchNotificationPublisher.createChannel()
+            extensionNotificationPublisher.createChannel()
+            sourceExtensionUpdateScheduler.schedule()
+            savedSearchRefreshScheduler.reconcile()
+        }
+        applicationIoScope.launch {
+            reconcileInstalledExtensions()
+            logic.reconcileReadableArtifacts()
             refreshExtensionCatalogs()
         }
     }

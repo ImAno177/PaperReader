@@ -488,7 +488,11 @@ class ReadablePaperActivity : AppCompatActivity() {
             readerLayout = selected
             webView.settings.textZoom = readerLayout.textZoom
             ReadablePaperLayoutPreferences(this).save(selected)
-            if (layoutChanged) reloadReadableLayout()
+            if (layoutChanged) {
+                webView.applyLayout(ReadablePaperLayout(selected.textSpacing, selected.sideMargin)) { applied ->
+                    if (!applied && !isDestroyed) reloadReadableLayout()
+                }
+            }
         }
     }
 

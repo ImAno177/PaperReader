@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -175,6 +176,33 @@ class TaskCoordinatorTest {
             runBlocking { coordinator.updateProgress(task.id, 1.1) }
         }
         assertEquals(task.id, coordinator.find(TaskKind.DOWNLOAD, null, "validation")?.id)
+    }
+
+    @Test
+    fun `tasksForWork filters to target work and suppresses unrelated updates`() = runTest {
+        val emissions = mutableListOf<List<PaperTask>>()
+        val collector = launch {
+            coordinator.tasksForWork(WorkId("w-1")).collect { emissions += it }
+        }
+        testScheduler.advanceUntilIdle()
+        assertEquals(1, emissions.size)
+        assertTrue(emissions.last().isEmpty())
+
+        val target = coordinator.enqueue(TaskKind.DOWNLOAD, WorkId("w-1"), "m-1")
+        testScheduler.advanceUntilIdle()
+        assertEquals(2, emissions.size)
+        assertEquals(listOf(target), emissions.last())
+
+        val unrelated = coordinator.enqueue(TaskKind.DOWNLOAD, WorkId("w-2"), "m-2")
+        coordinator.transition(unrelated.id, TaskState.RUNNING)
+        testScheduler.advanceUntilIdle()
+        assertEquals(2, emissions.size)
+
+        val updated = coordinator.transition(target.id, TaskState.RUNNING)
+        testScheduler.advanceUntilIdle()
+        assertEquals(3, emissions.size)
+        assertEquals(listOf(updated), emissions.last())
+        collector.cancel()
     }
 
     private class FakeTaskRepository : PaperTaskRepository {

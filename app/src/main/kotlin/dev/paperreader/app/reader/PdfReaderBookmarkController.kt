@@ -1,5 +1,6 @@
 package dev.paperreader.app.reader
 
+import android.graphics.drawable.Drawable
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -20,6 +21,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+private data class RenderedBookmarkMenu(
+    val loaded: Boolean,
+    val toggleEnabled: Boolean,
+    val bookmarked: Boolean,
+)
+
 internal class PdfReaderBookmarkController(
     private val activity: AppCompatActivity,
     private val args: PdfReaderArgs,
@@ -33,6 +40,9 @@ internal class PdfReaderBookmarkController(
     private var bookmarkDialog: AlertDialog? = null
     private var bookmarks: List<ReadingBookmark> = emptyList()
     private var actionRunning = false
+    private var lastRenderedMenu: RenderedBookmarkMenu? = null
+    private var addDrawable: Drawable? = null
+    private var removeDrawable: Drawable? = null
 
     fun observe() {
         activity.lifecycleScope.launch {
@@ -55,18 +65,29 @@ internal class PdfReaderBookmarkController(
         val toolbar = toolbarProvider() ?: return
         val currentPage = latestPosition()?.pageIndex
         val loaded = documentLoaded()
+        val toggleEnabled = loaded && currentPage != null && !actionRunning
         val isBookmarked = currentPage != null && isReaderPageBookmarked(bookmarks, currentPage)
+        val desired = RenderedBookmarkMenu(
+            loaded = loaded,
+            toggleEnabled = toggleEnabled,
+            bookmarked = isBookmarked,
+        )
+        if (desired == lastRenderedMenu) return
+        lastRenderedMenu = desired
         toolbar.menu.findItem(R.id.action_toggle_bookmark)?.apply {
-            isEnabled = loaded && currentPage != null && !actionRunning
+            isEnabled = toggleEnabled
             title = activity.getString(
                 if (isBookmarked) R.string.reader_remove_bookmark else R.string.reader_add_bookmark,
             )
-            icon = icons.drawable(
-                activity,
-                if (isBookmarked) PaperIconKey.BOOKMARK_REMOVE else PaperIconKey.BOOKMARK_ADD,
-            )
+            icon = bookmarkIcon(isBookmarked)
         }
         toolbar.menu.findItem(R.id.action_view_bookmarks)?.isEnabled = loaded
+    }
+
+    private fun bookmarkIcon(bookmarked: Boolean): Drawable = if (bookmarked) {
+        removeDrawable ?: icons.drawable(activity, PaperIconKey.BOOKMARK_REMOVE).also { removeDrawable = it }
+    } else {
+        addDrawable ?: icons.drawable(activity, PaperIconKey.BOOKMARK_ADD).also { addDrawable = it }
     }
 
     fun toggleCurrentPage() {

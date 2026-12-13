@@ -1,5 +1,6 @@
 package dev.paperreader.app.ui
 
+import androidx.compose.runtime.Immutable
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.state.asLoadState
 import dev.paperreader.logic.PaperReaderLogic
@@ -25,6 +26,7 @@ enum class SavedSearchCreateFailure {
     STORAGE,
 }
 
+@Immutable
 data class SavedSearchActionUiState(
     val creatingSearches: Set<SavedSearchActionKey> = emptySet(),
     val createdSearchIds: Map<SavedSearchActionKey, String> = emptyMap(),
@@ -37,6 +39,7 @@ data class SavedSearchActionUiState(
     val savedHitWorkIds: Map<String, String> = emptyMap(),
 )
 
+@Immutable
 data class SavedSearchActionKey(
     val queryText: String,
     val providerIds: List<String>,

@@ -35,7 +35,7 @@ import dev.paperreader.logic.plugin.SourceExtensionCoordinator
 import dev.paperreader.logic.plugin.TrustedSourceExtension
 import okhttp3.OkHttpClient
 import java.io.Closeable
-import kotlinx.coroutines.flow.first
+import dev.paperreader.logic.data.toDomain
 
 data class PaperReaderConfiguration(
     val databaseName: String = "paper-reader.db",
@@ -196,7 +196,7 @@ class PaperReaderLogic private constructor(
                 extensionStores = extensionStores,
                 sourceExtensionCoordinator = sourceExtensionCoordinator,
                 reconcileReadableArtifactStore = {
-                    val manifestations = library.library.first().flatMap { it.manifestations }
+                    val manifestations = database.libraryDao().getAllManifestations().map { it.toDomain() }
                     readablePaperLoader.reconcileArtifacts(manifestations)
                 },
                 openReadableAsset = readablePaperLoader::openAsset,

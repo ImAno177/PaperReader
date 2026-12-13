@@ -244,6 +244,24 @@ class ReadablePaperRenderingTest {
         assertNull(restorableReadableProgress(opened, manifestationId, "b".repeat(64)))
     }
 
+    @Test
+    fun `live layout update script writes expected CSS custom properties`() {
+        val script = readableLayoutUpdateScript(
+            ReadablePaperLayout(
+                spacing = ReadableTextSpacing.RELAXED,
+                sideMargin = ReadableSideMargin.WIDE,
+            ),
+        )
+
+        assertTrue(script.contains("--reader-line-height"))
+        assertTrue(script.contains("1.85"))
+        assertTrue(script.contains("--reader-paragraph-margin"))
+        assertTrue(script.contains("1.18em"))
+        assertTrue(script.contains("--reader-side-margin"))
+        assertTrue(script.contains("28px"))
+        assertFalse(script.contains("https://"))
+    }
+
     private fun palette() = ReadablePaperPalette(
         background = "#FFFFFF",
         surface = "#F4F4F4",

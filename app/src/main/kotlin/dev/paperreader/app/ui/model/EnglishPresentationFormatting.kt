@@ -26,10 +26,7 @@ enum class PaperDateFormat(
     }
 }
 
-fun LocalDate.toEnglishDisplayDate(): String = DateTimeFormatter
-    .ofLocalizedDate(FormatStyle.MEDIUM)
-    .withLocale(Locale.ENGLISH)
-    .format(this)
+fun LocalDate.toEnglishDisplayDate(): String = MEDIUM_DATE_FORMATTER.format(this)
 
 fun Instant.toEnglishDisplayDateTime(zoneId: ZoneId = ZoneId.systemDefault()): String =
     toEnglishDisplayDateTime(PaperDateFormat.DEFAULT, zoneId)
@@ -39,12 +36,12 @@ fun Instant.toEnglishDisplayDateTime(
     zoneId: ZoneId = ZoneId.systemDefault(),
 ): String {
     val formatter = when (format) {
-        PaperDateFormat.DEFAULT -> DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
-        PaperDateFormat.US_SHORT -> DateTimeFormatter.ofPattern("MM/dd/yy HH:mm", Locale.ENGLISH)
-        PaperDateFormat.EUROPEAN -> DateTimeFormatter.ofPattern("dd/MM/yy HH:mm", Locale.ENGLISH)
-        PaperDateFormat.ISO -> DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ENGLISH)
-        PaperDateFormat.LONG -> DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm", Locale.ENGLISH)
-    }.withLocale(Locale.ENGLISH)
+        PaperDateFormat.DEFAULT -> DEFAULT_DATE_TIME_FORMATTER
+        PaperDateFormat.US_SHORT -> US_SHORT_FORMATTER
+        PaperDateFormat.EUROPEAN -> EUROPEAN_FORMATTER
+        PaperDateFormat.ISO -> ISO_FORMATTER
+        PaperDateFormat.LONG -> LONG_FORMATTER
+    }
     return formatter.format(atZone(zoneId))
 }
 
@@ -64,3 +61,14 @@ fun Instant.toEnglishRelativeTime(now: Instant = Instant.now()): String {
     val value = "$amount $unit${if (amount == 1L) "" else "s"}"
     return if (future) "in $value" else "$value ago"
 }
+
+private val MEDIUM_DATE_FORMATTER = DateTimeFormatter
+    .ofLocalizedDate(FormatStyle.MEDIUM)
+    .withLocale(Locale.ENGLISH)
+private val DEFAULT_DATE_TIME_FORMATTER = DateTimeFormatter
+    .ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+    .withLocale(Locale.ENGLISH)
+private val US_SHORT_FORMATTER = DateTimeFormatter.ofPattern("MM/dd/yy HH:mm", Locale.ENGLISH)
+private val EUROPEAN_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yy HH:mm", Locale.ENGLISH)
+private val ISO_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ENGLISH)
+private val LONG_FORMATTER = DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm", Locale.ENGLISH)

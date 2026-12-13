@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -25,6 +24,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -86,14 +86,18 @@ fun UpdatesScreen(
     dateFormat: PaperDateFormat = PaperDateFormat.DEFAULT,
     relativeTimeEnabled: Boolean = false,
 ) {
-    val paperTitles = (library as? LoadState.Ready)
-        ?.value
-        ?.associate { it.id to it.title }
-        .orEmpty()
+    val paperTitles = remember(library) {
+        (library as? LoadState.Ready)
+            ?.value
+            ?.associate { it.id to it.title }
+            .orEmpty()
+    }
     var pendingDeleteSearch by rememberSaveable { mutableStateOf<String?>(null) }
-    val pendingDeleteFeed = (savedSearches as? LoadState.Ready)
-        ?.value
-        ?.firstOrNull { it.search.id.value == pendingDeleteSearch }
+    val pendingDeleteFeed = remember(savedSearches, pendingDeleteSearch) {
+        (savedSearches as? LoadState.Ready)
+            ?.value
+            ?.firstOrNull { it.search.id.value == pendingDeleteSearch }
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -119,11 +123,11 @@ fun UpdatesScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (showSavedSearches) {
-                item {
+                item(contentType = "section-header") {
                     PaperSectionHeader(title = stringResource(R.string.saved_searches_title))
                 }
                 when (savedSearches) {
-                LoadState.Loading -> item {
+                LoadState.Loading -> item(contentType = "state-panel") {
                     PaperStatePanel(
                         title = stringResource(R.string.saved_searches_loading),
                         loading = true,
@@ -131,7 +135,7 @@ fun UpdatesScreen(
                     )
                 }
 
-                LoadState.Failed -> item {
+                LoadState.Failed -> item(contentType = "state-panel") {
                     PaperStatePanel(
                         title = stringResource(R.string.saved_searches_load_failed),
                         body = stringResource(R.string.data_error_body),
@@ -141,7 +145,7 @@ fun UpdatesScreen(
                 }
 
                 is LoadState.Ready -> if (savedSearches.value.isEmpty()) {
-                    item {
+                    item(contentType = "state-panel") {
                         PaperStatePanel(
                             title = stringResource(R.string.saved_searches_empty_title),
                             body = stringResource(R.string.saved_searches_empty_body),
@@ -153,7 +157,10 @@ fun UpdatesScreen(
                     }
                 } else {
                     savedSearches.value.forEach { feed ->
-                        item(key = "saved-search-${feed.search.id.value}") {
+                        item(
+                            key = "saved-search-${feed.search.id.value}",
+                            contentType = "saved-search-header",
+                        ) {
                             SavedSearchHeader(
                                 feed = feed,
                                 providers = providers,
@@ -167,7 +174,10 @@ fun UpdatesScreen(
                             )
                         }
                         if (feed.hits.isEmpty()) {
-                            item(key = "saved-search-empty-${feed.search.id.value}") {
+                            item(
+                                key = "saved-search-empty-${feed.search.id.value}",
+                                contentType = "state-panel",
+                            ) {
                                 PaperStatePanel(
                                     title = stringResource(
                                         if (feed.search.lastCheckedAt == null) {
@@ -191,6 +201,7 @@ fun UpdatesScreen(
                             items(
                                 items = feed.hits,
                                 key = { "saved-hit-${it.id.value}" },
+                                contentType = { "saved-search-hit" },
                             ) { hit ->
                                 SavedSearchHitRow(
                                     hit = hit,
@@ -209,11 +220,11 @@ fun UpdatesScreen(
                 }
                 }
             }
-            item {
+            item(contentType = "section-header") {
                 PaperSectionHeader(title = stringResource(R.string.download_queue_title))
             }
             when (tasks) {
-                LoadState.Loading -> item {
+                LoadState.Loading -> item(contentType = "state-panel") {
                     PaperStatePanel(
                         title = stringResource(screenTitleRes),
                         loading = true,
@@ -221,7 +232,7 @@ fun UpdatesScreen(
                     )
                 }
 
-                LoadState.Failed -> item {
+                LoadState.Failed -> item(contentType = "state-panel") {
                     PaperStatePanel(
                         title = stringResource(R.string.data_error_title),
                         body = stringResource(R.string.data_error_body),
@@ -231,7 +242,7 @@ fun UpdatesScreen(
                 }
 
                 is LoadState.Ready -> if (tasks.value.isEmpty()) {
-                    item {
+                    item(contentType = "state-panel") {
                         PaperStatePanel(
                             title = stringResource(R.string.download_queue_empty_title),
                             icon = PaperIconKey.SYNC,
@@ -239,7 +250,11 @@ fun UpdatesScreen(
                         )
                     }
                 } else {
-                    items(tasks.value, key = { it.id.value }) { task ->
+                    items(
+                        items = tasks.value,
+                        key = { it.id.value },
+                        contentType = { "download-task" },
+                    ) { task ->
                         val workId = task.workId?.value
                         DownloadTaskRow(
                             task = task,

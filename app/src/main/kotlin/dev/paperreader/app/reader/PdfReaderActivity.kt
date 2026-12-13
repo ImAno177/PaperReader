@@ -60,6 +60,9 @@ class PdfReaderActivity : AppCompatActivity() {
     private lateinit var readerIcons: PaperIconSet
     private lateinit var bookmarkController: PdfReaderBookmarkController
     private lateinit var readerStatePersistence: ReaderStatePersistence
+    private var renderedIndicatorPage = -1
+    private var renderedIndicatorPageCount = -1
+    private var lastScheduledPosition: ReaderPosition? = null
 
     private val viewportListener = object : PdfView.OnViewportChangedListener {
         override fun onViewportChanged(
@@ -186,6 +189,9 @@ class PdfReaderActivity : AppCompatActivity() {
         documentLoaded = true
         restorationReady = false
         latestPosition = null
+        renderedIndicatorPage = -1
+        renderedIndicatorPageCount = -1
+        lastScheduledPosition = null
         loadingIndicator.visibility = View.GONE
         pageIndicator.bringToFront()
         pageIndicator.visibility = View.GONE
@@ -196,6 +202,9 @@ class PdfReaderActivity : AppCompatActivity() {
 
     internal fun onPdfDocumentError() {
         documentLoaded = false
+        renderedIndicatorPage = -1
+        renderedIndicatorPageCount = -1
+        lastScheduledPosition = null
         pageIndicator.visibility = View.GONE
         jumpPageDialog?.dismiss()
         pauseReaderSession()
@@ -234,6 +243,9 @@ class PdfReaderActivity : AppCompatActivity() {
 
     private fun updatePageIndicator(position: ReaderPosition?) {
         if (!::pageIndicator.isInitialized || position == null || !documentLoaded) return
+        if (position.pageIndex == renderedIndicatorPage && pageCount == renderedIndicatorPageCount) return
+        renderedIndicatorPage = position.pageIndex
+        renderedIndicatorPageCount = pageCount
         pageIndicator.text = getString(R.string.reader_page_indicator, position.pageIndex + 1, pageCount)
         pageIndicator.contentDescription = getString(
             R.string.reader_page_indicator_action,
@@ -382,6 +394,8 @@ class PdfReaderActivity : AppCompatActivity() {
     }
 
     private fun schedulePositionSave(position: ReaderPosition) {
+        if (position == lastScheduledPosition) return
+        lastScheduledPosition = position
         progressSaveJob?.cancel()
         progressSaveJob = lifecycleScope.launch {
             delay(PROGRESS_SAVE_DEBOUNCE_MILLIS)

@@ -11,6 +11,9 @@ interface TaskDao {
     @Query("SELECT * FROM paper_tasks ORDER BY createdAtEpochMillis, id")
     fun observeTasks(): Flow<List<TaskEntity>>
 
+    @Query("SELECT * FROM paper_tasks WHERE workId = :workId ORDER BY createdAtEpochMillis, id")
+    fun observeTasksForWork(workId: String): Flow<List<TaskEntity>>
+
     @Query("SELECT * FROM paper_tasks WHERE id = :id LIMIT 1")
     suspend fun getTask(id: String): TaskEntity?
 

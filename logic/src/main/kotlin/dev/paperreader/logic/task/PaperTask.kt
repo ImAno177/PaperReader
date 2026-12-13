@@ -4,6 +4,8 @@ import dev.paperreader.logic.domain.WorkId
 import java.security.MessageDigest
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 @JvmInline
 value class TaskId(val value: String) {
@@ -39,6 +41,10 @@ data class PaperTask(
 
 interface PaperTaskRepository {
     val tasks: Flow<List<PaperTask>>
+
+    fun observeTasksForWork(workId: WorkId): Flow<List<PaperTask>> = tasks
+        .map { list -> list.filter { it.workId == workId } }
+        .distinctUntilChanged()
 
     suspend fun get(id: TaskId): PaperTask?
 

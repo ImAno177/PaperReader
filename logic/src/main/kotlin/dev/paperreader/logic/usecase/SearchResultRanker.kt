@@ -4,49 +4,64 @@ import dev.paperreader.logic.domain.IdentifierType
 import dev.paperreader.logic.domain.PaperIdentifier
 import dev.paperreader.logic.domain.identity.IdentifierNormalizer
 import dev.paperreader.logic.domain.identity.IdentityResolver
+import dev.paperreader.logic.provider.RemotePaper
 import java.text.Normalizer
 
 object SearchResultRanker {
     private val mainTitleSeparator = Regex("(?::|\\s[-–—]\\s)")
 
+    private val marks = Regex("\\p{M}+")
+    private val separators = Regex("[^\\p{L}\\p{N}]+")
+
     fun rank(query: String, clusters: List<SearchResultCluster>): List<SearchResultCluster> {
+        if (clusters.size < 2) return clusters.toList()
         val normalizedQuery = query.normalizedSearchText()
         val queryTokens = normalizedQuery.split(' ').filter(String::isNotEmpty).toSet()
         val exactKeys = query.exactIdentifierKeys()
 
-        return clusters.sortedWith(
-            compareByDescending<SearchResultCluster> { cluster ->
-                exactKeys.isNotEmpty() && cluster.records.any { record ->
-                    IdentityResolver.exactKeys(record.identifiers).any(exactKeys::contains)
+        class RankedCluster(val cluster: SearchResultCluster) {
+            val exactIdentifier = exactKeys.isNotEmpty() && cluster.records.any { record ->
+                IdentityResolver.exactKeys(record.identifiers).any(exactKeys::contains)
+            }
+            val titles = cluster.records.map { it.title.normalizedSearchText() }
+            val exactTitle = normalizedQuery in titles
+            val phraseTier = if (queryTokens.size < 2) 0 else cluster.records.indices.maxOf { index ->
+                cluster.records[index].titlePhraseTier(titles[index], normalizedQuery)
+            }
+            val score by lazy(LazyThreadSafetyMode.NONE) {
+                cluster.records.indices.maxOf { index ->
+                    cluster.records[index].textualScore(titles[index], normalizedQuery, queryTokens)
                 }
-            }.thenByDescending { cluster ->
-                cluster.records.any { it.title.normalizedSearchText() == normalizedQuery }
-            }.thenByDescending { cluster ->
-                cluster.records.maxOf { record -> record.titlePhraseTier(normalizedQuery, queryTokens.size) }
-            }.thenByDescending { cluster ->
-                cluster.records.maxOf { record -> record.textualScore(normalizedQuery, queryTokens) }
-            }.thenByDescending { cluster ->
-                cluster.records.maxOfOrNull { record ->
-                    record.citationMetrics?.takeIf { it.sourceId == "semanticscholar" }?.count ?: 0
-                } ?: 0
-            }.thenByDescending { cluster ->
-                cluster.records.maxOfOrNull { it.publishedDate ?: java.time.LocalDate.MIN }
-            }.thenBy { cluster ->
+            }
+            val citations = cluster.records.maxOf { record ->
+                record.citationMetrics?.takeIf { it.sourceId == "semanticscholar" }?.count ?: 0
+            }
+            val published = cluster.records.maxOf { it.publishedDate ?: java.time.LocalDate.MIN }
+            val stableKey by lazy(LazyThreadSafetyMode.NONE) {
                 cluster.records
                     .map { "${it.providerId.lowercase()}:${it.providerRecordId.lowercase()}" }
                     .sorted()
                     .joinToString("|")
-            },
+            }
+        }
+
+        val ranked = clusters.mapTo(ArrayList(clusters.size), ::RankedCluster)
+        ranked.sortWith(
+            compareByDescending<RankedCluster> { it.exactIdentifier }
+                .thenByDescending { it.exactTitle }
+                .thenByDescending { it.phraseTier }
+                .thenByDescending { it.score }
+                .thenByDescending { it.citations }
+                .thenByDescending { it.published }
+                .thenBy { it.stableKey },
         )
+        return ranked.map { it.cluster }
     }
 
-    private fun dev.paperreader.logic.provider.RemotePaper.titlePhraseTier(
-        normalizedQuery: String,
-        queryTokenCount: Int,
-    ): Int {
-        if (queryTokenCount < 2) return 0
-        val titleText = title.normalizedSearchText()
-        val mainTitleText = title.split(mainTitleSeparator, limit = 2).first().normalizedSearchText()
+    private fun RemotePaper.titlePhraseTier(titleText: String, normalizedQuery: String): Int {
+        val mainTitleText = mainTitleSeparator.find(title)?.let {
+            title.substring(0, it.range.first).normalizedSearchText()
+        } ?: titleText
         return when {
             mainTitleText == normalizedQuery -> 3
             titleText.startsWith("$normalizedQuery ") -> 2
@@ -55,12 +70,12 @@ object SearchResultRanker {
         }
     }
 
-    private fun dev.paperreader.logic.provider.RemotePaper.textualScore(
+    private fun RemotePaper.textualScore(
+        titleText: String,
         normalizedQuery: String,
         queryTokens: Set<String>,
     ): Int {
         if (queryTokens.isEmpty()) return 0
-        val titleText = title.normalizedSearchText()
         val abstractText = abstractText.orEmpty().normalizedSearchText()
         val authorText = authors.joinToString(" ") { it.displayName }.normalizedSearchText()
         fun coverage(text: String, weight: Int): Int =
@@ -99,10 +114,9 @@ object SearchResultRanker {
 
     private fun String.normalizedSearchText(): String = Normalizer.normalize(this, Normalizer.Form.NFKD)
         .lowercase()
-        .replace(Regex("\\p{M}+"), "")
-        .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+        .replace(marks, "")
+        .replace(separators, " ")
         .trim()
-        .replace(Regex("\\s+"), " ")
 
     private fun String.containsToken(token: String): Boolean =
         this == token || startsWith("$token ") || endsWith(" $token") || contains(" $token ")

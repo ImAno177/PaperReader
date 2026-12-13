@@ -140,8 +140,8 @@ class ExtensionStoreIndexVerifier(
             websiteUrl = index.websiteUrl,
             sequence = index.sequence,
             generatedAt = generatedAt,
-            publicKeySha256 = MessageDigest.getInstance("SHA-256").digest(publicKey).toHex(),
-            signedPayloadSha256 = MessageDigest.getInstance("SHA-256").digest(payload).toHex(),
+            publicKeySha256 = MessageDigest.getInstance("SHA-256").digest(publicKey).toHexString(),
+            signedPayloadSha256 = MessageDigest.getInstance("SHA-256").digest(payload).toHexString(),
             releases = releases.sortedWith(compareBy(VerifiedExtensionRelease::displayName, VerifiedExtensionRelease::packageName)),
         )
     }
@@ -341,5 +341,3 @@ private fun normalizeFingerprint(value: String): String {
     require(normalized.matches(Regex("[0-9a-f]{64}"))) { "Invalid SHA-256 fingerprint" }
     return normalized
 }
-
-private fun ByteArray.toHex(): String = joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }

@@ -75,7 +75,8 @@ import dev.paperreader.app.ui.model.LibrarySortOrder
 import dev.paperreader.app.ui.model.LibraryStatusFilter
 import dev.paperreader.app.ui.model.PaperCollectionUi
 import dev.paperreader.app.ui.model.PaperUi
-import dev.paperreader.app.ui.model.filterAndSortLibrary
+import dev.paperreader.app.ui.model.filterLibrary
+import dev.paperreader.app.ui.model.sortedLibrary
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
@@ -97,17 +98,16 @@ fun LibraryScreen(
     var searchVisible by rememberSaveable { mutableStateOf(false) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
     val papers = (state.papers as? LoadState.Ready)?.value.orEmpty()
+    val sortedPapers = remember(papers, state.sortOrder) { papers.sortedLibrary(state.sortOrder) }
     val visiblePapers = remember(
-        papers,
+        sortedPapers,
         state.query,
         state.statusFilter,
-        state.sortOrder,
         state.selectedCollectionId,
     ) {
-        papers.filterAndSortLibrary(
+        sortedPapers.filterLibrary(
             state.query,
             state.statusFilter,
-            state.sortOrder,
             state.selectedCollectionId,
         )
     }

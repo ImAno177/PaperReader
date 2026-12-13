@@ -259,7 +259,7 @@ internal fun stableHitId(searchId: SavedSearchId, providerId: String, providerRe
     val key = "${searchId.value}|$providerId|$providerRecordId"
     return "ssh-" + MessageDigest.getInstance("SHA-256")
         .digest(key.toByteArray(Charsets.UTF_8))
-        .joinToString("") { "%02x".format(it) }
+        .toHexString()
 }
 
 internal fun stableSavedSearchId(queryText: String, providerIds: List<String>): SavedSearchId {
@@ -267,6 +267,6 @@ internal fun stableSavedSearchId(queryText: String, providerIds: List<String>): 
     return SavedSearchId(
         "ss-" + MessageDigest.getInstance("SHA-256")
             .digest(key.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) },
+            .toHexString(),
     )
 }

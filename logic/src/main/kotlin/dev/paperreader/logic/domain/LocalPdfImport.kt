@@ -15,7 +15,7 @@ data class LocalPdfCandidate(
 
 fun localPdfSourceKey(sourceUri: String): String = MessageDigest.getInstance("SHA-256")
     .digest(sourceUri.toByteArray(Charsets.UTF_8))
-    .joinToString("") { "%02x".format(it) }
+    .toHexString()
 
 enum class LocalPdfImportFailure {
     INVALID_URI,

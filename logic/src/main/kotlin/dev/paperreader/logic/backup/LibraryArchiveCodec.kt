@@ -390,11 +390,6 @@ internal object LibraryArchiveCodec {
 
     private fun archiveFailure(failure: LibraryArchiveFailure): Nothing = throw LibraryArchiveException(failure)
 
-    private fun ByteArray.toHexString(): String = joinToString("") { byte ->
-        val value = byte.toInt() and 0xff
-        "0123456789abcdef"[value ushr 4].toString() + "0123456789abcdef"[value and 0x0f]
-    }
-
     private class CappedOutputStream(output: OutputStream, private val maximumBytes: Long) : FilterOutputStream(output) {
         private var total = 0L
 

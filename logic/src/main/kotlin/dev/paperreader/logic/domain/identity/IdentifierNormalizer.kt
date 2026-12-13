@@ -13,6 +13,10 @@ data class NormalizedArxivId(
 }
 
 object IdentifierNormalizer {
+    private val doiLabel = Regex("^doi:\\s*", RegexOption.IGNORE_CASE)
+    private val arxivLabel = Regex("^arxiv:\\s*", RegexOption.IGNORE_CASE)
+    private val arxivUrl = Regex("^https?://(?:www\\.)?arxiv\\.org/(?:abs|html|pdf)/", RegexOption.IGNORE_CASE)
+    private val pdfSuffix = Regex("\\.pdf$", RegexOption.IGNORE_CASE)
     private val doiPattern = Regex("^10\\.\\d{4,9}/\\S+$", RegexOption.IGNORE_CASE)
     private val doiResolverPrefix = Regex("^https?://(?:dx\\.)?doi\\.org/", RegexOption.IGNORE_CASE)
     private val modernArxivPattern = Regex("^(\\d{4}\\.\\d{4,5})(?:v(\\d+))?$", RegexOption.IGNORE_CASE)
@@ -21,7 +25,7 @@ object IdentifierNormalizer {
 
     fun doi(raw: String): String {
         var candidate = raw.trim()
-        candidate = candidate.replace(Regex("^doi:\\s*", RegexOption.IGNORE_CASE), "")
+        candidate = candidate.replace(doiLabel, "")
         val resolverUrl = doiResolverPrefix.containsMatchIn(candidate)
         candidate = candidate.replace(doiResolverPrefix, "")
         if (resolverUrl) candidate = candidate.substringBefore('?').substringBefore('#')
@@ -32,13 +36,10 @@ object IdentifierNormalizer {
 
     fun arxiv(raw: String): NormalizedArxivId {
         var candidate = raw.trim()
-        candidate = candidate.replace(Regex("^arxiv:\\s*", RegexOption.IGNORE_CASE), "")
-        candidate = candidate.replace(
-            Regex("^https?://(?:www\\.)?arxiv\\.org/(?:abs|html|pdf)/", RegexOption.IGNORE_CASE),
-            "",
-        )
+        candidate = candidate.replace(arxivLabel, "")
+        candidate = candidate.replace(arxivUrl, "")
         candidate = candidate.substringBefore('?').substringBefore('#')
-        candidate = candidate.replace(Regex("\\.pdf$", RegexOption.IGNORE_CASE), "")
+        candidate = candidate.replace(pdfSuffix, "")
 
         val match = modernArxivPattern.matchEntire(candidate)
             ?: legacyArxivPattern.matchEntire(candidate)
@@ -62,14 +63,15 @@ object IdentifierNormalizer {
     }
 
     private fun decodePercentEscapes(value: String): String {
+        if ('%' !in value) return value
         return URLDecoder.decode(value.replace("+", "%2B"), StandardCharsets.UTF_8.name())
     }
 }
 
 object IdentityResolver {
     fun exactKeys(identifiers: Iterable<PaperIdentifier>): Set<String> = identifiers
-        .map(IdentifierNormalizer::canonical)
-        .mapTo(linkedSetOf()) { identifier ->
+        .mapTo(linkedSetOf()) { raw ->
+            val identifier = IdentifierNormalizer.canonical(raw)
             when (identifier.type) {
                 IdentifierType.PROVIDER ->
                     "provider:${identifier.authority}:${identifier.value}"

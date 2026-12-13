@@ -29,43 +29,40 @@ enum class LibrarySortOrder {
     NEWEST_PUBLICATION,
 }
 
-fun List<PaperUi>.filterAndSortLibrary(
-    query: String,
-    statusFilter: LibraryStatusFilter,
-    sortOrder: LibrarySortOrder,
-    collectionId: Long? = null,
-): List<PaperUi> {
-    val needle = query.trim()
-    val filtered = asSequence()
-        .filter { paper ->
-            when (statusFilter) {
-                LibraryStatusFilter.ALL -> true
-                LibraryStatusFilter.ANNOTATED -> paper.annotationCount > 0
-                else -> paper.status == statusFilter.toReadingStatus()
-            }
-        }
-        .filter { paper -> collectionId == null || collectionId in paper.collectionIds }
-        .filter { paper ->
-            needle.isEmpty() || paper.matchesLibraryQuery(needle)
-        }
-        .toList()
-
+internal fun List<PaperUi>.sortedLibrary(sortOrder: LibrarySortOrder): List<PaperUi> {
     return when (sortOrder) {
-        LibrarySortOrder.RECENTLY_SAVED -> filtered.sortedWith(
+        LibrarySortOrder.RECENTLY_SAVED -> sortedWith(
             compareByDescending<PaperUi> { it.savedAt }
                 .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title },
         )
 
-        LibrarySortOrder.TITLE -> filtered.sortedWith(
+        LibrarySortOrder.TITLE -> sortedWith(
             compareBy<PaperUi, String>(String.CASE_INSENSITIVE_ORDER) { it.title }
                 .thenByDescending { it.savedAt },
         )
 
-        LibrarySortOrder.NEWEST_PUBLICATION -> filtered.sortedWith(
+        LibrarySortOrder.NEWEST_PUBLICATION -> sortedWith(
             compareByDescending<PaperUi> { it.publishedDate?.year ?: it.publicationYear }
                 .thenByDescending { it.publishedDate }
                 .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title },
         )
+    }
+}
+
+internal fun List<PaperUi>.filterLibrary(
+    query: String,
+    statusFilter: LibraryStatusFilter,
+    collectionId: Long? = null,
+): List<PaperUi> {
+    val needle = query.trim()
+    if (needle.isEmpty() && statusFilter == LibraryStatusFilter.ALL && collectionId == null) return this
+
+    val status = statusFilter.toReadingStatus()
+    return filter { paper ->
+        (status == null || paper.status == status) &&
+            (statusFilter != LibraryStatusFilter.ANNOTATED || paper.annotationCount > 0) &&
+            (collectionId == null || collectionId in paper.collectionIds) &&
+            (needle.isEmpty() || paper.matchesLibraryQuery(needle))
     }
 }
 

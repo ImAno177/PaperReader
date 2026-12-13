@@ -98,7 +98,7 @@ data class SearchResultCluster(val records: List<RemotePaper>) {
 
 object SearchResultClusterer {
     fun cluster(records: Iterable<RemotePaper>): List<SearchResultCluster> {
-        data class MutableCluster(
+        class MutableCluster(
             val order: Int,
             val records: MutableList<RemotePaper> = mutableListOf(),
             val keys: MutableSet<String> = linkedSetOf(),
@@ -109,28 +109,22 @@ object SearchResultClusterer {
         val clustersByKey = mutableMapOf<String, MutableCluster>()
         records.forEach { record ->
             val recordKeys = identityKeys(record)
-            val matching = recordKeys.mapNotNull(clustersByKey::get).distinct().sortedBy(MutableCluster::order)
-            if (matching.isEmpty()) {
-                val cluster = MutableCluster(order = clusters.size).also {
-                    it.records += record
-                    it.keys += recordKeys
-                }
-                clusters += cluster
-                recordKeys.forEach { key -> clustersByKey[key] = cluster }
-            } else {
-                val target = matching.first()
-                target.records += record
-                target.keys += recordKeys
-                recordKeys.forEach { key -> clustersByKey[key] = target }
-                matching.drop(1).forEach { extra ->
-                    target.records += extra.records
-                    target.keys += extra.keys
-                    extra.active = false
-                    extra.keys.forEach { key -> clustersByKey[key] = target }
-                }
+            val matching = recordKeys.mapNotNullTo(mutableListOf(), clustersByKey::get)
+            matching.sortBy { it.order }
+            val target = matching.firstOrNull()
+                ?: MutableCluster(order = clusters.size).also { clusters += it }
+            target.records += record
+            target.keys += recordKeys
+            recordKeys.forEach { key -> clustersByKey[key] = target }
+            for (extra in matching) {
+                if (extra === target || !extra.active) continue
+                target.records += extra.records
+                target.keys += extra.keys
+                extra.active = false
+                extra.keys.forEach { key -> clustersByKey[key] = target }
             }
         }
-        return clusters.filter(MutableCluster::active).map { SearchResultCluster(it.records) }
+        return clusters.mapNotNull { if (it.active) SearchResultCluster(it.records) else null }
     }
 
     private fun identityKeys(record: RemotePaper): Set<String> =

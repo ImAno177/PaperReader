@@ -36,10 +36,9 @@ class LibraryPresentationTest {
             savedAt = Instant.parse("2025-01-02T00:00:00Z"),
         )
 
-        val filtered = listOf(inCollection, outsideCollection).filterAndSortLibrary(
+        val filtered = listOf(inCollection, outsideCollection).filterLibrary(
             query = "",
             statusFilter = LibraryStatusFilter.ALL,
-            sortOrder = LibrarySortOrder.RECENTLY_SAVED,
             collectionId = 7L,
         )
 
@@ -82,7 +81,7 @@ class LibraryPresentationTest {
             id = "unread",
             title = "Attention Is All You Need",
             authors = listOf("Ashish Vaswani"),
-            subjects = listOf("Machine Learning"),
+            subjects = listOf("Machine Learning", "AI"),
             identifier = PaperIdentifier(IdentifierType.ARXIV, "1706.03762"),
             status = ReadingStatus.UNREAD,
         )
@@ -95,22 +94,25 @@ class LibraryPresentationTest {
             status = ReadingStatus.READING,
         )
 
-        val byAuthor = listOf(unread, reading).filterAndSortLibrary(
+        val byAuthor = listOf(unread, reading).filterLibrary(
             query = "lovelace",
             statusFilter = LibraryStatusFilter.ALL,
-            sortOrder = LibrarySortOrder.TITLE,
         )
-        val byIdentifier = listOf(unread, reading).filterAndSortLibrary(
+        val byIdentifier = listOf(unread, reading).filterLibrary(
             query = "1706.03762",
             statusFilter = LibraryStatusFilter.ALL,
-            sortOrder = LibrarySortOrder.TITLE,
         )
-        val byStatus = listOf(unread, reading).filterAndSortLibrary(
+        val byStatus = listOf(unread, reading).filterLibrary(
             query = "",
             statusFilter = LibraryStatusFilter.READING,
-            sortOrder = LibrarySortOrder.TITLE,
         )
 
+        val byPhrase = listOf(unread, reading).filterLibrary(
+            query = "  learning Ai  ",
+            statusFilter = LibraryStatusFilter.ALL,
+        )
+
+        assertEquals(listOf(unread), byPhrase)
         assertEquals(listOf("reading"), byAuthor.map(PaperUi::id))
         assertEquals(listOf("unread"), byIdentifier.map(PaperUi::id))
         assertEquals(listOf("reading"), byStatus.map(PaperUi::id))
@@ -121,10 +123,9 @@ class LibraryPresentationTest {
         val plain = paper(id = "plain", title = "Plain")
         val annotated = paper(id = "annotated", title = "Annotated").copy(annotationCount = 2)
 
-        val filtered = listOf(plain, annotated).filterAndSortLibrary(
+        val filtered = listOf(plain, annotated).filterLibrary(
             query = "",
             statusFilter = LibraryStatusFilter.ANNOTATED,
-            sortOrder = LibrarySortOrder.TITLE,
         )
 
         assertEquals(listOf("annotated"), filtered.map(PaperUi::id))
@@ -147,27 +148,15 @@ class LibraryPresentationTest {
 
         assertEquals(
             listOf("a", "z"),
-            listOf(olderSave, newerSave).filterAndSortLibrary(
-                query = "",
-                statusFilter = LibraryStatusFilter.ALL,
-                sortOrder = LibrarySortOrder.RECENTLY_SAVED,
-            ).map(PaperUi::id),
+            listOf(olderSave, newerSave).sortedLibrary(LibrarySortOrder.RECENTLY_SAVED).map(PaperUi::id),
         )
         assertEquals(
             listOf("a", "z"),
-            listOf(olderSave, newerSave).filterAndSortLibrary(
-                query = "",
-                statusFilter = LibraryStatusFilter.ALL,
-                sortOrder = LibrarySortOrder.TITLE,
-            ).map(PaperUi::id),
+            listOf(olderSave, newerSave).sortedLibrary(LibrarySortOrder.TITLE).map(PaperUi::id),
         )
         assertEquals(
             listOf("z", "a"),
-            listOf(olderSave, newerSave).filterAndSortLibrary(
-                query = "",
-                statusFilter = LibraryStatusFilter.ALL,
-                sortOrder = LibrarySortOrder.NEWEST_PUBLICATION,
-            ).map(PaperUi::id),
+            listOf(olderSave, newerSave).sortedLibrary(LibrarySortOrder.NEWEST_PUBLICATION).map(PaperUi::id),
         )
     }
 
@@ -202,11 +191,7 @@ class LibraryPresentationTest {
             publicationYear = null,
         )
 
-        val sorted = listOf(undated, yearOnly2024, yearOnly2026, exact2025, exactNewest).filterAndSortLibrary(
-            query = "",
-            statusFilter = LibraryStatusFilter.ALL,
-            sortOrder = LibrarySortOrder.NEWEST_PUBLICATION,
-        )
+        val sorted = listOf(undated, yearOnly2024, yearOnly2026, exact2025, exactNewest).sortedLibrary(LibrarySortOrder.NEWEST_PUBLICATION)
 
         assertEquals(
             listOf("exact-2026", "year-2026", "exact-2025", "year-2024", "undated"),
@@ -232,10 +217,9 @@ class LibraryPresentationTest {
         )
         val library = listOf(attention, other)
 
-        fun queryIds(q: String): List<String> = library.filterAndSortLibrary(
+        fun queryIds(q: String): List<String> = library.filterLibrary(
             query = q,
             statusFilter = LibraryStatusFilter.ALL,
-            sortOrder = LibrarySortOrder.TITLE,
         ).map(PaperUi::id)
 
         assertEquals(listOf("attention"), queryIds("attention"))

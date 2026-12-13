@@ -23,6 +23,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import dev.paperreader.app.ui.components.PaperPrimaryButton
+import dev.paperreader.app.ui.components.PaperProgress
 import dev.paperreader.app.ui.components.PaperSurface
 import dev.paperreader.app.ui.model.LibraryLayout
 import dev.paperreader.app.ui.model.LibraryStatusFilter
@@ -142,6 +143,23 @@ class CloudComposeRenderSmokeTest {
             assertTrue(LibraryAction.SetStatusFilter(LibraryStatusFilter.ALL) in actions)
             assertTrue(LibraryAction.SetCollection(null) in actions)
         }
+    }
+
+    @Test
+    fun progressShowsClampedPercentageOnlyWhenLabelledOrRequested() {
+        composeRule.setContent {
+            PaperReaderTheme(preset = PaperThemePreset.NEOBRUTALISM, themeMode = PaperThemeMode.LIGHT) {
+                Column {
+                    PaperProgress(progress = 0.426f, label = "Reading")
+                    PaperProgress(progress = 1.7f, showPercentage = true)
+                    PaperProgress(progress = 0.33f)
+                }
+            }
+        }
+        composeRule.onNodeWithText("Reading").assertIsDisplayed()
+        composeRule.onNodeWithText("42%").assertIsDisplayed()
+        composeRule.onNodeWithText("100%").assertIsDisplayed()
+        composeRule.onNodeWithText("33%").assertDoesNotExist()
     }
 
     @Test

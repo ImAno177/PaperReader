@@ -48,6 +48,9 @@ current branch. Released sections correspond to Git tags.
   files.
 - Enabled Robolectric 4.18.1 native-graphics Compose UI unit testing in `:app` (`cloud` JVM render
   smoke check for Light and Dark Library screens).
+- Added `checkRepoRules` to `hostLint`. It fails on `Utils` files, destructive Room migrations, lint
+  baselines, analytics SDK dependencies, em dashes in Markdown, and broken relative Markdown links.
+  `AGENTS.md`, `CONTRIBUTING.md`, and `docs/ARCHITECTURE.md` drop the prose these checks replace.
 
 ## [0.2.1] - 2026-11-14
 

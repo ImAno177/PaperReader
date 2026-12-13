@@ -24,7 +24,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
       - name: Reject vulnerable dependency changes
-        uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec
         with:
           base-ref: main
           head-ref: ${{ github.sha }}
@@ -39,7 +39,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
       - name: Lint Markdown
-        uses: DavidAnson/markdownlint-cli2-action@696eb3f2509270d7b882d2aa68347bc676e7af34
+        uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7
 
       - name: Validate GitHub Actions workflows
         shell: bash
@@ -98,7 +98,7 @@ jobs:
           retention-days: 14
 
       - name: Generate SPDX SBOM
-        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56
         with:
           path: .
           format: spdx-json
@@ -162,7 +162,7 @@ jobs:
           python-version: "3.12"
 
       - name: Run MobSF static analysis
-        uses: MobSF/mobsfscan@18cce72c077cbac1925439c3158363fd3bb361aa
+        uses: MobSF/mobsfscan@e48f780d04c4fdd38ec07c1de3d2210513f48ecd
         with:
           args: >-
             . --type android --sarif --output mobsfscan.sarif --no-fail
@@ -170,7 +170,7 @@ jobs:
       - name: Upload MobSF SARIF
         if: always()
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
         with:
           sarif_file: mobsfscan.sarif
           category: mobsfscan

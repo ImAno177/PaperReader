@@ -325,6 +325,7 @@ class PdfReaderActivity : AppCompatActivity() {
     }
 
     private fun configurePdfFragment() {
+        if (isFinishing || isDestroyed || supportFragmentManager.isStateSaved) return
         val restored = supportFragmentManager.findFragmentByTag(PDF_FRAGMENT_TAG) as? PaperPdfViewerFragment
         val fragment = restored ?: PaperPdfViewerFragment().also { created ->
             supportFragmentManager.beginTransaction()

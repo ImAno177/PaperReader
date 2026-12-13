@@ -58,7 +58,7 @@ logic/plugin/                      extension trust, discovery, and bounded IPC
 ```
 
 Root screen functions are the UI test seam. A helper remains feature-private until a second real
-consumer needs the same behavior. `checkRepoRules` keeps production Kotlin files below 600 lines. Split a large file at an existing
+consumer needs the same behavior. `checkMaxFileLines` keeps production Kotlin files at or below 600 lines. Split a large file at an existing
 feature, state-machine, or lifecycle seam without growing its public or package interface, and
 without pass-through wrappers.
 

@@ -7,6 +7,7 @@ import dev.paperreader.logic.data.LibraryDatabase
 import dev.paperreader.logic.local.hasPdfMagic
 import java.io.InputStream
 import java.io.OutputStream
+import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.security.MessageDigest
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
@@ -146,7 +147,11 @@ internal class RoomLibraryArchiveRepository(
                 for ((document, staged) in archive.documents) {
                     currentCoroutineContext().ensureActive()
                     val target = papersRoot.resolve("restored-${UUID.randomUUID()}.pdf")
-                    Files.move(staged, target, ATOMIC_MOVE)
+                    try {
+                        Files.move(staged, target, ATOMIC_MOVE)
+                    } catch (_: AtomicMoveNotSupportedException) {
+                        Files.move(staged, target)
+                    }
                     published[document] = target
                 }
                 val report = database.withTransaction {

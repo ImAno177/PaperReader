@@ -96,8 +96,9 @@ Identity, persistence, and migration rules are in
 
 ## Development and verification
 
-- `checkRepoRules` in `hostLint` rejects oversized production files, `Utils` files, destructive
-  migrations, lint baselines, analytics SDKs, em dashes, and broken relative Markdown links.
+- `hostLint` runs `checkMaxFileLines`, which rejects production Kotlin files over 600 lines, and
+  `checkRepoRules`, which rejects `Utils` files, destructive migrations, lint baselines, analytics
+  SDKs, em dashes in Markdown, and broken relative Markdown links.
 - Toolchain (JDK 21, Android SDK Platform 37.0, Build-Tools 36.1.0, bytecode target 17) and the gate
   command: [`docs/TESTING.md`](docs/TESTING.md#local-gate).
 - Test authoring rules, including extending the nearest existing test and keeping one-off tests out:

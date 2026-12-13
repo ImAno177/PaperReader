@@ -13,12 +13,6 @@ import dev.paperreader.logic.domain.repository.DeleteCollectionResult
 import dev.paperreader.logic.domain.repository.RenameCollectionResult
 import kotlinx.coroutines.flow.StateFlow
 
-sealed interface CollectionsAction {
-    data class Create(val name: String) : CollectionsAction
-    data class Rename(val id: Long, val name: String) : CollectionsAction
-    data class Delete(val id: Long) : CollectionsAction
-}
-
 class CollectionsViewModel(
     private val logic: PaperReaderLogic,
 ) : ViewModel() {

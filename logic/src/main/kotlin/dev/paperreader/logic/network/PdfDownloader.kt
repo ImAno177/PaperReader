@@ -9,13 +9,9 @@ import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import okhttp3.Call
-import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.Response
 
 data class DownloadedPdf(
     val path: Path,
@@ -57,11 +53,11 @@ internal class PdfDownloader(
                 .header("User-Agent", userAgent)
                 .apply { if (!contactEmail.isNullOrBlank()) header("From", contactEmail) }
                 .build()
-            client.newCall(request).await().use { response ->
+            client.newCall(request).awaitResponse().use { response ->
                 when {
                     response.code == 429 -> throw PdfDownloadException.RetryableHttp(
                         statusCode = response.code,
-                        retryAfterMillis = response.header("Retry-After")?.let(ProviderHttpClient::parseRetryAfter),
+                        retryAfterMillis = response.header("Retry-After")?.let(::parseRetryAfter),
                     )
 
                     response.code in setOf(408, 425) || response.code in 500..599 -> {
@@ -71,7 +67,7 @@ internal class PdfDownloader(
                     !response.isSuccessful -> throw PdfDownloadException.Http(response.code)
                 }
 
-                val body = response.body ?: throw PdfDownloadException.InvalidPdf()
+                val body = response.body
                 val expectedLength = body.contentLength()
                 if (expectedLength > maximumBytes) throw PdfDownloadException.TooLarge(maximumBytes)
 
@@ -130,19 +126,4 @@ private fun moveAtomically(source: Path, destination: Path) {
     } catch (_: AtomicMoveNotSupportedException) {
         Files.move(source, destination, StandardCopyOption.REPLACE_EXISTING)
     }
-}
-
-private suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation ->
-    continuation.invokeOnCancellation { cancel() }
-    enqueue(
-        object : Callback {
-            override fun onFailure(call: Call, e: IOException) {
-                continuation.resumeWith(Result.failure(e))
-            }
-
-            override fun onResponse(call: Call, response: Response) {
-                continuation.resume(response) { _, value, _ -> value.close() }
-            }
-        },
-    )
 }

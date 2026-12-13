@@ -18,6 +18,39 @@ current branch. Released sections correspond to Git tags.
   backup for metadata is now an outlined button. Both labels are unchanged.
 - The Library list and grid headers read Papers instead of the sort name. The paper count stays
   beside the title.
+- Publication sorting (`Newest publication`) uses `publicationYear` alongside full `publishedDate`
+  values so year-only entries sort ahead of older publications.
+
+### Fixed
+
+- Readable paper reloads with the same identity preserve newly materialized asset groups instead of
+  deleting them alongside stale cache entries.
+- Plugin source mapping accepts ISO date-only `updatedAt` timestamps and translates malformed dates
+  into `ProviderException.InvalidResponse` instead of crashing the provider boundary.
+- Extension store index fetches validate each redirect hop against the same HTTPS origin before
+  connecting, route shared client DNS through `PublicAddressDns`, and release cancelled responses
+  cleanly.
+- Binder callback settlement in `AndroidSourceExtensionTransport`, file moves during archive export
+  and restore when `ATOMIC_MOVE` is unsupported, `ExtensionPackageReceiver` during
+  `EXTRA_REPLACING` upgrades, `PdfReaderActivity` post-state fragment commits, and external link
+  actions via `UriHandler` fail or settle safely without crashing.
+
+### Removed
+
+- Legacy unused extraction pipeline classes (`Extraction`, `ExtractionService`,
+  `ReaderDocumentLoader`), unused `ProviderHttpClient`, dead cache URL cleanup methods, dead UI
+  helpers (`StyleDecoration`, `CollectionsAction`, `moreAttentionDestination`), unused UI tooling
+  and Espresso test dependencies, and 16 superseded emulator/release screenshots.
+
+### Build
+
+- Added `checkMaxFileLines` to `hostLint` enforcing the 600-line ceiling on production Kotlin
+  files.
+- Enabled Robolectric 4.18.1 native-graphics Compose UI unit testing in `:app` (`cloud` JVM render
+  smoke check for Light and Dark Library screens).
+- Added `checkRepoRules` to `hostLint`. It fails on `Utils` files, destructive Room migrations, lint
+  baselines, analytics SDK dependencies, em dashes in Markdown, and broken relative Markdown links.
+  `AGENTS.md`, `CONTRIBUTING.md`, and `docs/ARCHITECTURE.md` drop the prose these checks replace.
 
 ## [0.2.1] - 2026-11-14
 

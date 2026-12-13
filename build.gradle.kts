@@ -128,11 +128,51 @@ val checkNoSourceComments = tasks.register<CheckNoSourceComments>("checkNoSource
     )
 }
 
-abstract class CheckRepoRules : DefaultTask() {
+abstract class CheckMaxFileLines : DefaultTask() {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val productionKotlin: ConfigurableFileCollection
+    abstract val sources: ConfigurableFileCollection
 
+    @get:Internal
+    abstract val rootDirectory: DirectoryProperty
+
+    @TaskAction
+    fun check() {
+        val root = rootDirectory.get().asFile
+        val violations = sources.files.sortedBy { it.path }.mapNotNull { file ->
+            val lines = file.readLines().size
+            if (lines > MAXIMUM_PRODUCTION_KOTLIN_LINES) {
+                "${file.relativeTo(root).invariantSeparatorsPath}:$lines lines (limit $MAXIMUM_PRODUCTION_KOTLIN_LINES)"
+            } else {
+                null
+            }
+        }
+        if (violations.isNotEmpty()) {
+            throw GradleException(
+                "Production Kotlin files exceed $MAXIMUM_PRODUCTION_KOTLIN_LINES lines:\n" +
+                    violations.joinToString("\n"),
+            )
+        }
+    }
+
+    private companion object {
+        const val MAXIMUM_PRODUCTION_KOTLIN_LINES = 600
+    }
+}
+
+val checkMaxFileLines = tasks.register<CheckMaxFileLines>("checkMaxFileLines") {
+    group = "verification"
+    description = "Fails when production Kotlin files exceed 600 lines."
+    rootDirectory.set(layout.projectDirectory)
+    sources.from(
+        fileTree(layout.projectDirectory) {
+            include("app/src/main/**", "logic/src/main/**", "extension-api/src/main/**")
+            exclude("**/build/**")
+        }.filter { file -> file.extension == "kt" },
+    )
+}
+
+abstract class CheckRepoRules : DefaultTask() {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val sources: ConfigurableFileCollection
@@ -148,7 +188,6 @@ abstract class CheckRepoRules : DefaultTask() {
     @get:Internal
     abstract val rootDirectory: DirectoryProperty
 
-    private val maxProductionLines = 600
     private val forbiddenDependencies = listOf(
         "firebase", "crashlytics", "com.google.android.gms", "analytics", "sentry", "appcenter",
         "mixpanel", "amplitude", "bugsnag", "datadog", "newrelic", "flurry",
@@ -160,14 +199,6 @@ abstract class CheckRepoRules : DefaultTask() {
         fun File.rel() = relativeTo(root).invariantSeparatorsPath
         val violations = mutableListOf<String>()
 
-        productionKotlin.files.sortedBy { it.path }.forEach { file ->
-            val lines = file.readLines().size
-            if (lines >= maxProductionLines) {
-                violations += "${file.rel()}: $lines lines. Production Kotlin files stay below " +
-                    "$maxProductionLines lines; split at an existing feature, renderer, repository, or " +
-                    "screen-state boundary."
-            }
-        }
         sources.files.sortedBy { it.path }.forEach { file ->
             if (Regex("Utils?\\.(kt|java)").matches(file.name)) {
                 violations += "${file.rel()}: generic Utils files are not allowed. Move each helper " +
@@ -228,14 +259,9 @@ abstract class CheckRepoRules : DefaultTask() {
 
 val checkRepoRules = tasks.register<CheckRepoRules>("checkRepoRules") {
     group = "verification"
-    description = "Fails on oversized production files, Utils files, destructive migrations, " +
-        "lint baselines, analytics SDKs, em dashes, and broken relative Markdown links."
+    description = "Fails on Utils files, destructive migrations, lint baselines, analytics SDKs, " +
+        "em dashes, and broken relative Markdown links."
     rootDirectory.set(layout.projectDirectory)
-    productionKotlin.from(
-        fileTree(layout.projectDirectory) {
-            include("app/src/main/**/*.kt", "logic/src/main/**/*.kt", "extension-api/src/main/**/*.kt")
-        },
-    )
     sources.from(
         fileTree(layout.projectDirectory) {
             include("app/src/**", "logic/src/**", "extension-api/src/**")
@@ -256,9 +282,10 @@ val checkRepoRules = tasks.register<CheckRepoRules>("checkRepoRules") {
 
 tasks.register("hostLint") {
     group = "verification"
-    description = "Runs the repository rule checks and the debug lint gate for every production module."
+    description = "Runs the source-comment, file line-limit, and repository rule checks and the debug lint gate for every production module."
     dependsOn(
         checkNoSourceComments,
+        checkMaxFileLines,
         checkRepoRules,
         ":extension-api:lintDebug",
         ":logic:lintDebug",

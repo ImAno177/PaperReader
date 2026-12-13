@@ -14,7 +14,11 @@ version = "0.2.0"
 android {
     buildToolsVersion = libs.versions.buildTools.get()
     namespace = "dev.paperreader.extensions.api"
-    compileSdk = libs.versions.compileSdk.get().toInt()
+    compileSdk {
+        version = release(libs.versions.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
+        }
+    }
 
     defaultConfig {
         minSdk = libs.versions.minSdk.get().toInt()

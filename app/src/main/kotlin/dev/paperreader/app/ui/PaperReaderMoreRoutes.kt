@@ -1,0 +1,310 @@
+package dev.paperreader.app.ui
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.composable
+import dev.paperreader.app.ui.components.openUriSafely
+import dev.paperreader.app.ui.model.LocalPdfImportUiState
+import dev.paperreader.app.ui.screen.AboutScreen
+import dev.paperreader.app.ui.screen.AppearanceAction
+import dev.paperreader.app.ui.screen.AppearanceScreen
+import dev.paperreader.app.ui.screen.AppearanceViewModel
+import dev.paperreader.app.ui.screen.CollectionsScreen
+import dev.paperreader.app.ui.screen.CollectionsViewModel
+import dev.paperreader.app.ui.screen.DataBackupAction
+import dev.paperreader.app.ui.screen.DataBackupScreen
+import dev.paperreader.app.ui.screen.DataBackupViewModel
+import dev.paperreader.app.ui.screen.DownloadQueueAction
+import dev.paperreader.app.ui.screen.DownloadQueueScreen
+import dev.paperreader.app.ui.screen.DownloadQueueViewModel
+import dev.paperreader.app.ui.screen.LibrarySettingsScreen
+import dev.paperreader.app.ui.screen.LibraryTransferViewModel
+import dev.paperreader.app.ui.screen.MoreAction
+import dev.paperreader.app.ui.screen.MoreScreen
+import dev.paperreader.app.ui.screen.MoreViewModel
+import dev.paperreader.app.ui.screen.ReaderSettingsScreen
+import dev.paperreader.app.ui.screen.ReadingImportsAction
+import dev.paperreader.app.ui.screen.ReadingImportsScreen
+import dev.paperreader.app.ui.screen.ReadingImportsViewModel
+import dev.paperreader.app.ui.screen.SettingsScreen
+import dev.paperreader.app.ui.screen.SettingsViewModel
+import dev.paperreader.app.ui.screen.SourcesAction
+import dev.paperreader.app.ui.screen.SourcesScreen
+import dev.paperreader.app.ui.screen.SourcesViewModel
+import dev.paperreader.app.ui.screen.StatsScreen
+import dev.paperreader.app.ui.screen.StatsViewModel
+import dev.paperreader.app.ui.screen.UpdatesNotificationsScreen
+
+internal fun NavGraphBuilder.registerMoreRoutes(
+    navController: NavHostController,
+    screenViewModelFactory: ScreenViewModelFactory,
+    settings: AppShellSettings,
+    notifications: NotificationSettingsBindings,
+    extensionInstalls: ExtensionInstallBindings,
+    activeIncomingPdfRequestId: () -> Long?,
+    onClearActiveIncomingPdfRequest: () -> Unit,
+    onIncomingPdfConsumed: (Long) -> Unit,
+) {
+    composable(AppRoutes.MORE) { entry ->
+        val uriHandler = LocalUriHandler.current
+        val moreEntry = remember(entry) { navController.getBackStackEntry(AppRoutes.MORE) }
+        val moreViewModel: MoreViewModel = viewModel(
+            viewModelStoreOwner = moreEntry,
+            factory = remember(screenViewModelFactory) { screenViewModelFactory.more() },
+        )
+        val importsViewModel: ReadingImportsViewModel = viewModel(
+            viewModelStoreOwner = moreEntry,
+            factory = remember(screenViewModelFactory) { screenViewModelFactory.readingImports() },
+        )
+        val backupViewModel: DataBackupViewModel = viewModel(
+            viewModelStoreOwner = moreEntry,
+            factory = remember(screenViewModelFactory) { screenViewModelFactory.dataBackup() },
+        )
+        val moreState by moreViewModel.uiState.collectAsStateWithLifecycle()
+        val importsState by importsViewModel.uiState.collectAsStateWithLifecycle()
+        val backupState by backupViewModel.uiState.collectAsStateWithLifecycle()
+        LaunchedEffect(importsState, backupState, notifications.notificationsAvailable) {
+            moreViewModel.onAction(MoreAction.SetLocalPdfImportState(importsState))
+            moreViewModel.onAction(MoreAction.SetBackupState(backupState))
+            moreViewModel.onAction(MoreAction.SetNotificationsAvailable(notifications.notificationsAvailable))
+        }
+        MoreScreen(
+            state = moreState,
+            selectedPreset = settings.preset,
+            selectedThemeName = settings.themeCatalog.themes
+                .firstOrNull { it.storageKey == moreState.themeKey }
+                ?.displayName,
+            onOpenAppearance = { navController.navigateToMoreBranch(AppRoutes.MORE_APPEARANCE) },
+            onOpenCollections = { navController.navigateToMoreBranch(AppRoutes.MORE_COLLECTIONS) },
+            onOpenReadingImports = { navController.navigateToMoreBranch(AppRoutes.MORE_READING_IMPORTS) },
+            onOpenUpdates = { navController.navigateToMoreBranch(AppRoutes.MORE_UPDATES) },
+            onOpenDataBackup = { navController.navigateToMoreBranch(AppRoutes.MORE_DATA_BACKUP) },
+            onOpenSources = { navController.navigateToMoreBranch(AppRoutes.MORE_SOURCES) },
+            onOpenDownloadQueue = { navController.navigateToMoreBranch(AppRoutes.MORE_DOWNLOAD_QUEUE) },
+            onOpenStats = { navController.navigateToMoreBranch(AppRoutes.MORE_STATS) },
+            onOpenSettings = { navController.navigateToMoreBranch(AppRoutes.MORE_SETTINGS) },
+            onOpenAbout = { navController.navigateToMoreBranch(AppRoutes.MORE_ABOUT) },
+            onOpenHelp = { uriHandler.openUriSafely(PAPERREADER_HELP_URL) },
+        )
+    }
+    composable(AppRoutes.MORE_APPEARANCE) {
+        val appearanceViewModel: AppearanceViewModel = viewModel(
+            factory = remember(screenViewModelFactory) { screenViewModelFactory.appearance() },
+        )
+        val appearanceState by appearanceViewModel.uiState.collectAsStateWithLifecycle()
+        AppearanceScreen(
+            selectedThemeKey = appearanceState.themeKey,
+            selectedThemeMode = appearanceState.themeMode,
+            communityThemes = settings.themeCatalog.themes,
+            communityThemesLoading = settings.themeCatalog.loading,
+            communityThemeIssues = settings.themeCatalog.issues,
+            onThemeChange = { appearanceViewModel.onAction(AppearanceAction.SetThemeKey(it)) },
+            onThemeModeChange = { appearanceViewModel.onAction(AppearanceAction.SetThemeMode(it)) },
+            selectedLibraryLayout = appearanceState.libraryLayout,
+            onLibraryLayoutChange = { appearanceViewModel.onAction(AppearanceAction.SetLibraryLayout(it)) },
+            selectedDateFormat = appearanceState.dateFormat,
+            onDateFormatChange = { appearanceViewModel.onAction(AppearanceAction.SetDateFormat(it)) },
+            relativeTimeEnabled = appearanceState.relativeTimeEnabled,
+            onRelativeTimeChange = { appearanceViewModel.onAction(AppearanceAction.SetRelativeTime(it)) },
+            tabletUiMode = appearanceState.tabletUiMode,
+            onTabletUiModeChange = { appearanceViewModel.onAction(AppearanceAction.SetTabletUiMode(it)) },
+            showImagesInDescription = appearanceState.showImagesInDescription,
+            onShowImagesInDescriptionChange = {
+                appearanceViewModel.onAction(AppearanceAction.SetShowImagesInDescription(it))
+            },
+            onBack = navController::popBackStack,
+        )
+    }
+    composable(AppRoutes.MORE_COLLECTIONS) {
+        val collectionsViewModel: CollectionsViewModel = viewModel(
+            factory = remember(screenViewModelFactory) { screenViewModelFactory.collections() },
+        )
+        val collectionsState by collectionsViewModel.uiState.collectAsStateWithLifecycle()
+        CollectionsScreen(
+            collections = collectionsState,
+            onCreateCollection = collectionsViewModel::createCollection,
+            onRenameCollection = collectionsViewModel::renameCollection,
+            onDeleteCollection = collectionsViewModel::deleteCollection,
+            onBack = navController::popBackStack,
+        )
+    }
+    composable(AppRoutes.MORE_READING_IMPORTS) { entry ->
+        val moreEntry = remember(entry) { navController.getBackStackEntry(AppRoutes.MORE) }
+        val importsViewModel: ReadingImportsViewModel = viewModel(
+            viewModelStoreOwner = moreEntry,
+            factory = remember(screenViewModelFactory) { screenViewModelFactory.readingImports() },
+        )
+        val importsState by importsViewModel.uiState.collectAsStateWithLifecycle()
+        val activeRequestId = activeIncomingPdfRequestId()
+        LaunchedEffect(importsState, activeRequestId) {
+            if (
+                activeRequestId != null &&
+                (importsState is LocalPdfImportUiState.Confirming ||
+                    importsState is LocalPdfImportUiState.Failed)
+            ) {
+                onIncomingPdfConsumed(activeRequestId)
+                onClearActiveIncomingPdfRequest()
+            }
+        }
+        val pdfPicker = rememberLauncherForActivityResult(
+            ActivityResultContracts.OpenDocument(),
+        ) { uri -> uri?.let { importsViewModel.onAction(ReadingImportsAction.Prepare(it.toString())) } }
+        ReadingImportsScreen(
+            state = importsState,
+            onRequestImport = { pdfPicker.launch(arrayOf("application/pdf")) },
+            onConfirmImport = { importsViewModel.onAction(ReadingImportsAction.Confirm(it)) },
+            onDismissImport = {
+                importsViewModel.onAction(ReadingImportsAction.Dismiss)
+                activeIncomingPdfRequestId()?.let(onIncomingPdfConsumed)
+                onClearActiveIncomingPdfRequest()
+            },
+            onOpenImportedPaper = { navController.navigate(AppRoutes.detail(it)) },
+            onBack = navController::popBackStack,
+        )
+    }
+    composable(AppRoutes.MORE_UPDATES) {
+        UpdatesNotificationsScreen(
+            notifications.automaticRefreshEnabled,
+            notifications.notificationsAvailable,
+            notifications.onAutomaticRefreshChange,
+            notifications.onOpenNotificationSettings,
+            navController::popBackStack,
+        )
+    }
+    composable(AppRoutes.MORE_DATA_BACKUP) { entry ->
+        val moreEntry = remember(entry) { navController.getBackStackEntry(AppRoutes.MORE) }
+        val backupViewModel: DataBackupViewModel = viewModel(
+            viewModelStoreOwner = moreEntry,
+            factory = remember(screenViewModelFactory) { screenViewModelFactory.dataBackup() },
+        )
+        val backupState by backupViewModel.uiState.collectAsStateWithLifecycle()
+        val transferViewModel: LibraryTransferViewModel = viewModel(
+            viewModelStoreOwner = moreEntry,
+            factory = remember(screenViewModelFactory) { screenViewModelFactory.libraryTransfer() },
+        )
+        val transferState by transferViewModel.uiState.collectAsStateWithLifecycle()
+        val transferFiles = rememberLibraryTransferFileActions(transferViewModel, backupViewModel)
+        DataBackupScreen(
+            state = backupState,
+            onRequestExport = transferFiles.exportMetadata,
+            onRequestImport = transferFiles.importMetadata,
+            transferState = transferState,
+            onExportLibrary = transferFiles.exportLibrary,
+            onImportLibrary = transferFiles.importLibrary,
+            onExportBibliography = transferFiles.exportBibliography,
+            onImportBibliography = transferFiles.importBibliography,
+            onExportNotes = transferFiles.exportNotes,
+            onConfirmTransfer = transferViewModel::confirm,
+            onDismissTransfer = transferViewModel::dismiss,
+            onConfirmRestore = { backupViewModel.onAction(DataBackupAction.ConfirmRestore) },
+            onDismissState = { backupViewModel.onAction(DataBackupAction.Dismiss) },
+            onBack = navController::popBackStack,
+        )
+    }
+    composable(AppRoutes.MORE_DOWNLOAD_QUEUE) {
+        val queueViewModel: DownloadQueueViewModel = viewModel(
+            factory = remember(screenViewModelFactory) { screenViewModelFactory.downloadQueue() },
+        )
+        val queueState by queueViewModel.uiState.collectAsStateWithLifecycle()
+        DownloadQueueScreen(
+            tasks = queueState.tasks,
+            library = queueState.library,
+            actions = queueState.actions,
+            onOpenPaper = { navController.navigate(AppRoutes.detail(it)) },
+            onCancel = { queueViewModel.onAction(DownloadQueueAction.Cancel(it)) },
+            onRetry = { queueViewModel.onAction(DownloadQueueAction.Retry(it)) },
+            onRemove = { queueViewModel.onAction(DownloadQueueAction.Remove(it)) },
+            onBack = navController::popBackStack,
+        )
+    }
+    composable(AppRoutes.MORE_STATS) {
+        val statsViewModel: StatsViewModel = viewModel(
+            factory = remember(screenViewModelFactory) { screenViewModelFactory.stats() },
+        )
+        val statsState by statsViewModel.uiState.collectAsStateWithLifecycle()
+        StatsScreen(
+            library = statsState.library,
+            history = statsState.history,
+            collections = statsState.collections,
+            tasks = statsState.tasks,
+            savedSearches = statsState.savedSearches,
+            onBack = navController::popBackStack,
+        )
+    }
+    composable(AppRoutes.MORE_SETTINGS) {
+        val settingsViewModel: SettingsViewModel = viewModel(
+            factory = remember(screenViewModelFactory) { screenViewModelFactory.settings() },
+        )
+        val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
+        SettingsScreen(
+            state = settingsState,
+            onAction = settingsViewModel::onAction,
+            onOpenAppearance = { navController.navigateToMoreChild(AppRoutes.MORE_SETTINGS, AppRoutes.MORE_APPEARANCE) },
+            onOpenLibrary = { navController.navigateToMoreChild(AppRoutes.MORE_SETTINGS, AppRoutes.MORE_LIBRARY_SETTINGS) },
+            onOpenReader = { navController.navigateToMoreChild(AppRoutes.MORE_SETTINGS, AppRoutes.MORE_READER_SETTINGS) },
+            onOpenDownloads = { navController.navigateToMoreChild(AppRoutes.MORE_SETTINGS, AppRoutes.MORE_DOWNLOAD_QUEUE) },
+            onOpenUpdates = { navController.navigateToMoreChild(AppRoutes.MORE_SETTINGS, AppRoutes.MORE_UPDATES) },
+            onOpenDataBackup = { navController.navigateToMoreChild(AppRoutes.MORE_SETTINGS, AppRoutes.MORE_DATA_BACKUP) },
+            onOpenSources = { navController.navigateToMoreChild(AppRoutes.MORE_SETTINGS, AppRoutes.MORE_SOURCES) },
+            onOpenAbout = { navController.navigateToMoreChild(AppRoutes.MORE_SETTINGS, AppRoutes.MORE_ABOUT) },
+            onBack = navController::popBackStack,
+        )
+    }
+    composable(AppRoutes.MORE_LIBRARY_SETTINGS) {
+        val appearanceViewModel: AppearanceViewModel = viewModel(
+            factory = remember(screenViewModelFactory) { screenViewModelFactory.appearance() },
+        )
+        val appearanceState by appearanceViewModel.uiState.collectAsStateWithLifecycle()
+        LibrarySettingsScreen(
+            selectedLayout = appearanceState.libraryLayout,
+            onLayoutChange = { appearanceViewModel.onAction(AppearanceAction.SetLibraryLayout(it)) },
+            onOpenCollections = {
+                navController.navigateToMoreChild(AppRoutes.MORE_LIBRARY_SETTINGS, AppRoutes.MORE_COLLECTIONS)
+            },
+            onBack = navController::popBackStack,
+        )
+    }
+    composable(AppRoutes.MORE_READER_SETTINGS) {
+        ReaderSettingsScreen(onBack = navController::popBackStack)
+    }
+    composable(AppRoutes.MORE_SOURCES) {
+        val sourcesViewModel: SourcesViewModel = viewModel(
+            factory = remember(screenViewModelFactory) { screenViewModelFactory.sources() },
+        )
+        val providers by sourcesViewModel.providers.collectAsStateWithLifecycle()
+        val stores by sourcesViewModel.extensionStores.collectAsStateWithLifecycle()
+        val storeAction by sourcesViewModel.action.collectAsStateWithLifecycle()
+        SourcesScreen(
+            providers = providers,
+            extensionStores = stores,
+            extensionStoreAction = storeAction,
+            onPreviewStore = { indexUrl, publicKey ->
+                sourcesViewModel.onAction(SourcesAction.PreviewStore(indexUrl, publicKey))
+            },
+            onConfirmStore = { sourcesViewModel.onAction(SourcesAction.ConfirmStore) },
+            onDismissStoreAction = { sourcesViewModel.onAction(SourcesAction.DismissStoreAction) },
+            onRefreshStore = { sourcesViewModel.onAction(SourcesAction.RefreshStore(it)) },
+            onRemoveStore = { sourcesViewModel.onAction(SourcesAction.RemoveStore(it)) },
+            installStates = extensionInstalls.installStates,
+            installedThemeVersions = settings.themeCatalog.installedVersions,
+            blockedThemePackages = settings.themeCatalog.issues.mapTo(hashSetOf()) { it.packageName },
+            onInstallExtension = extensionInstalls.onInstallExtension,
+            onDismissInstallState = extensionInstalls.onDismissInstallState,
+            onProviderEnabledChange = { providerId, enabled ->
+                sourcesViewModel.onAction(SourcesAction.SetProviderEnabled(providerId, enabled))
+            },
+            onBack = navController::popBackStack,
+        )
+    }
+    composable(AppRoutes.MORE_ABOUT) { AboutScreen(onBack = navController::popBackStack) }
+}
+
+private const val PAPERREADER_HELP_URL = "https://github.com/ImAno177/PaperReader#readme"

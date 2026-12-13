@@ -2,12 +2,22 @@ package dev.paperreader.app.ui
 
 import android.app.Application
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import dev.paperreader.app.ui.model.ManifestationUi
 import dev.paperreader.app.ui.model.PaperCollectionUi
 import dev.paperreader.app.ui.model.PaperUi
@@ -149,5 +159,60 @@ class CloudComposeRenderSmokeTest {
         val bytes = outputFile.length()
         assertTrue("Expected non-zero PNG for $mode", bytes > 0L)
         println("ROBOLECTRIC_SCREENSHOT mode=${mode.name} width=${bitmap.width} height=${bitmap.height} bytes=$bytes")
+    }
+
+    @Test
+    fun togglingShowPrimaryNavigationPreservesContentStateInCompactAndWideShells() {
+        var showPrimary by mutableStateOf(true)
+        var tabletMode by mutableStateOf(TabletUiMode.COMPACT)
+        composeRule.setContent {
+            PaperReaderTheme(
+                preset = PaperThemePreset.NEOBRUTALISM,
+                themeMode = PaperThemeMode.LIGHT,
+            ) {
+                AdaptiveAppShell(
+                    destinations = AppDestination.entries,
+                    currentRoute = AppRoutes.LIBRARY,
+                    tabletUiMode = tabletMode,
+                    showPrimaryNavigation = showPrimary,
+                    onNavigate = {},
+                ) { _ ->
+                    var count by remember { mutableIntStateOf(0) }
+                    Column {
+                        Text("counter=$count")
+                        Button(onClick = { count += 1 }) {
+                            Text("Increment")
+                        }
+                    }
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag(PRIMARY_NAVIGATION_TEST_TAG).assertIsDisplayed()
+        composeRule.onNodeWithText("counter=0").assertIsDisplayed()
+        composeRule.onNodeWithText("Increment").performClick()
+        composeRule.onNodeWithText("counter=1").assertIsDisplayed()
+
+        showPrimary = false
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(PRIMARY_NAVIGATION_TEST_TAG).assertDoesNotExist()
+        composeRule.onNodeWithText("counter=1").assertIsDisplayed()
+
+        showPrimary = true
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(PRIMARY_NAVIGATION_TEST_TAG).assertIsDisplayed()
+        composeRule.onNodeWithText("counter=1").assertIsDisplayed()
+
+        tabletMode = TabletUiMode.WIDE
+        showPrimary = true
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(PRIMARY_NAVIGATION_TEST_TAG).assertIsDisplayed()
+        composeRule.onNodeWithText("Increment").performClick()
+        composeRule.onNodeWithText("counter=1").assertIsDisplayed()
+
+        showPrimary = false
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(PRIMARY_NAVIGATION_TEST_TAG).assertDoesNotExist()
+        composeRule.onNodeWithText("counter=1").assertIsDisplayed()
     }
 }

@@ -1,5 +1,7 @@
 package dev.paperreader.logic.reader
 
+import dev.paperreader.logic.storage.moveAtomically
+import dev.paperreader.logic.storage.sha256Hex
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -119,7 +121,7 @@ internal class ReadablePaperCache(
             val values = readManifestValues(key) ?: return@runCatching null
             val body = Files.newBufferedReader(bodyPath, Charsets.UTF_8).use { it.readText() }
             val documentSha = values.getValue("document_sha256")
-            if (!documentSha.matches(SHA256_PATTERN) || sha256(body.toByteArray(Charsets.UTF_8)) != documentSha) {
+            if (!documentSha.matches(SHA256_PATTERN) || sha256Hex(body.toByteArray(Charsets.UTF_8)) != documentSha) {
                 return@runCatching null
             }
             val sourceSha = values.getValue("source_sha256")
@@ -464,7 +466,7 @@ internal class ReadablePaperCache(
             sourceVersion: String,
             readableContractVersion: String,
             rendererContractVersion: String,
-        ): String = sha256(
+        ): String = sha256Hex(
             listOf(providerId, providerRecordId, sourceVersion, readableContractVersion, rendererContractVersion)
                 .joinToString("\n")
                 .toByteArray(Charsets.UTF_8),

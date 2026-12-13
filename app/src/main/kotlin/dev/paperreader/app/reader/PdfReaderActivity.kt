@@ -21,9 +21,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
 import androidx.activity.viewModels
 import androidx.core.view.WindowCompat
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
 import androidx.pdf.view.PdfView
 import dev.paperreader.app.PaperReaderApplication
 import dev.paperreader.app.R
@@ -31,21 +29,15 @@ import dev.paperreader.app.ui.theme.PaperThemePreset
 import dev.paperreader.app.ui.theme.PaperThemeMode
 import dev.paperreader.app.ui.theme.CommunityPaperTheme
 import dev.paperreader.app.ui.theme.PaperIconSet
-import dev.paperreader.app.ui.theme.PaperIconKey
 import dev.paperreader.app.ui.theme.paperIconSet
 import dev.paperreader.app.withEnglishLocale
-import dev.paperreader.logic.domain.ManifestationId
-import dev.paperreader.logic.domain.ReadingBookmark
 import dev.paperreader.logic.domain.WorkId
-import dev.paperreader.logic.domain.repository.ToggleReadingBookmarkResult
 import dev.paperreader.logic.task.DownloadedPaper
 import java.util.concurrent.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 class PdfReaderActivity : AppCompatActivity() {
@@ -59,16 +51,14 @@ class PdfReaderActivity : AppCompatActivity() {
     private var progressSaveJob: Job? = null
     private val sessionState: ReaderSessionViewModel by viewModels()
     private var errorDialog: AlertDialog? = null
-    private var bookmarkDialog: AlertDialog? = null
     private var jumpPageDialog: AlertDialog? = null
-    private var bookmarks: List<ReadingBookmark> = emptyList()
-    private var bookmarkActionRunning = false
     private lateinit var toolbar: Toolbar
     private lateinit var loadingIndicator: ProgressBar
     private lateinit var pageIndicator: TextView
     private var readerResumed = false
     private var communityTheme: CommunityPaperTheme? = null
     private lateinit var readerIcons: PaperIconSet
+    private lateinit var bookmarkController: PdfReaderBookmarkController
     private lateinit var readerStatePersistence: ReaderStatePersistence
 
     private val viewportListener = object : PdfView.OnViewportChangedListener {
@@ -102,7 +92,7 @@ class PdfReaderActivity : AppCompatActivity() {
             ) ?: return
             latestPosition = position
             updatePageIndicator(position)
-            updateBookmarkActions()
+            bookmarkController.updateActions()
             if (restorationReady) schedulePositionSave(position)
         }
     }
@@ -130,6 +120,16 @@ class PdfReaderActivity : AppCompatActivity() {
         communityTheme = app.themeExtensionManager.theme(readerArgs.themeKey)
         readerIcons = communityTheme?.let { PaperIconSet.community(it.iconPaths) }
             ?: paperIconSet(readerArgs.themePreset)
+        bookmarkController = PdfReaderBookmarkController(
+            activity = this,
+            args = readerArgs,
+            icons = readerIcons,
+            toolbarProvider = { if (::toolbar.isInitialized) toolbar else null },
+            documentLoaded = { documentLoaded },
+            pageCount = { pageCount },
+            latestPosition = { latestPosition },
+            onJumpToPage = ::jumpToPage,
+        )
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_pdf_reader)
         val readerRoot = findViewById<View>(R.id.reader_root)
@@ -161,7 +161,7 @@ class PdfReaderActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         errorDialog?.dismiss()
-        bookmarkDialog?.dismiss()
+        if (::bookmarkController.isInitialized) bookmarkController.dismissDialog()
         jumpPageDialog?.dismiss()
         pdfView?.removeOnViewportChangedListener(viewportListener)
         pdfView = null
@@ -220,8 +220,8 @@ class PdfReaderActivity : AppCompatActivity() {
             onBack = ::finish,
             onSearch = { pdfFragment?.let { it.isTextSearchActive = !it.isTextSearchActive } },
             onOpenExternal = ::openInAnotherApp,
-            onToggleBookmark = ::toggleCurrentPageBookmark,
-            onViewBookmarks = ::showBookmarks,
+            onToggleBookmark = bookmarkController::toggleCurrentPage,
+            onViewBookmarks = bookmarkController::showList,
         )
         setReaderActionsEnabled(searchEnabled = false, externalEnabled = false)
     }
@@ -229,7 +229,7 @@ class PdfReaderActivity : AppCompatActivity() {
     private fun setReaderActionsEnabled(searchEnabled: Boolean, externalEnabled: Boolean) {
         toolbar.menu.findItem(R.id.action_search_pdf)?.isEnabled = searchEnabled
         toolbar.menu.findItem(R.id.action_open_external)?.isEnabled = externalEnabled
-        updateBookmarkActions()
+        bookmarkController.updateActions()
     }
 
     private fun updatePageIndicator(position: ReaderPosition?) {
@@ -286,7 +286,7 @@ class PdfReaderActivity : AppCompatActivity() {
         calculateReaderPosition(pageIndex, pageCount)?.let { position ->
             latestPosition = position
             updatePageIndicator(position)
-            updateBookmarkActions()
+            bookmarkController.updateActions()
             if (restorationReady) schedulePositionSave(position)
         }
     }
@@ -313,7 +313,7 @@ class PdfReaderActivity : AppCompatActivity() {
                 finish()
                 return@launch
             }
-            observeBookmarks()
+            bookmarkController.observe()
             try {
                 configurePdfFragment()
             } catch (_: RuntimeException) {
@@ -336,106 +336,6 @@ class PdfReaderActivity : AppCompatActivity() {
         if (fragment.documentUri != readerArgs.contentUri) {
             fragment.documentUri = readerArgs.contentUri
         }
-    }
-
-    private fun observeBookmarks() {
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                (application as PaperReaderApplication).logic.useCases.observeReadingBookmarks
-                    .subscribe(
-                        workId = readerArgs.workId,
-                        manifestationId = readerArgs.manifestationId,
-                        documentSha256 = readerArgs.documentSha256,
-                    )
-                    .collect { observed ->
-                        bookmarks = observed
-                        updateBookmarkActions()
-                    }
-            }
-        }
-    }
-
-    private fun updateBookmarkActions() {
-        if (!::toolbar.isInitialized) return
-        val currentPage = latestPosition?.pageIndex
-        val isBookmarked = currentPage != null && isReaderPageBookmarked(bookmarks, currentPage)
-        toolbar.menu.findItem(R.id.action_toggle_bookmark)?.apply {
-            isEnabled = documentLoaded && currentPage != null && !bookmarkActionRunning
-            title = getString(
-                if (isBookmarked) R.string.reader_remove_bookmark else R.string.reader_add_bookmark,
-            )
-            icon = readerIcons.drawable(
-                this@PdfReaderActivity,
-                if (isBookmarked) PaperIconKey.BOOKMARK_REMOVE else PaperIconKey.BOOKMARK_ADD,
-            )
-        }
-        toolbar.menu.findItem(R.id.action_view_bookmarks)?.isEnabled = documentLoaded
-    }
-
-    private fun toggleCurrentPageBookmark() {
-        val position = latestPosition?.takeIf { documentLoaded && it.pageIndex in 0 until pageCount } ?: return
-        if (bookmarkActionRunning) return
-        bookmarkActionRunning = true
-        updateBookmarkActions()
-        val app = application as PaperReaderApplication
-        val args = readerArgs
-        app.applicationIoScope.launch {
-            val result = try {
-                app.readerWriteMutex.withLock {
-                    app.logic.useCases.toggleReadingBookmark.await(
-                        workId = args.workId,
-                        manifestationId = args.manifestationId,
-                        documentSha256 = args.documentSha256,
-                        pageIndex = position.pageIndex,
-                    )
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                null
-            }
-            withContext(Dispatchers.Main.immediate) {
-                if (isDestroyed) return@withContext
-                bookmarkActionRunning = false
-                updateBookmarkActions()
-                val message = when (result) {
-                    is ToggleReadingBookmarkResult.Added -> getString(
-                        R.string.reader_bookmark_added,
-                        position.pageIndex + 1,
-                    )
-
-                    ToggleReadingBookmarkResult.Removed -> getString(
-                        R.string.reader_bookmark_removed,
-                        position.pageIndex + 1,
-                    )
-
-                    else -> getString(R.string.reader_bookmark_failed)
-                }
-                Toast.makeText(this@PdfReaderActivity, message, Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
-    private fun showBookmarks() {
-        if (!documentLoaded || isFinishing) return
-        bookmarkDialog?.dismiss()
-        val visibleBookmarks = boundedReaderBookmarks(bookmarks, pageCount)
-        val builder = AlertDialog.Builder(this)
-            .setTitle(R.string.reader_bookmarks_title)
-            .setNegativeButton(R.string.reader_close, null)
-        if (visibleBookmarks.isEmpty()) {
-            builder.setMessage(R.string.reader_bookmarks_empty)
-        } else {
-            builder.setItems(
-                visibleBookmarks.map { getString(R.string.reader_bookmark_page, it.pageIndex + 1) }
-                    .toTypedArray(),
-            ) { dialog, index ->
-                val pageIndex = visibleBookmarks[index].pageIndex
-                jumpToPage(pageIndex)
-                dialog.dismiss()
-            }
-        }
-        bookmarkDialog = builder.show()
     }
 
     private fun prepareReaderState() {
@@ -477,7 +377,7 @@ class PdfReaderActivity : AppCompatActivity() {
             }
             pageIndicator.visibility = View.VISIBLE
             updatePageIndicator(latestPosition)
-            updateBookmarkActions()
+            bookmarkController.updateActions()
         }
     }
 

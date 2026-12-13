@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.paperreader.app.settings.PaperReaderPreferences
 import dev.paperreader.app.ui.PaperReaderSearchController
-import dev.paperreader.app.ui.SavedSearchActionKey
+import dev.paperreader.app.ui.SavedSearchActionController
 import dev.paperreader.app.ui.SavedSearchActionUiState
 import dev.paperreader.app.ui.SearchUiState
 import dev.paperreader.app.ui.model.PaperUi
@@ -21,10 +21,6 @@ sealed interface DiscoverAction {
     data object ClearSearch : DiscoverAction
     data class Save(val result: SearchPaperUi) : DiscoverAction
     data class CreateSavedSearch(val query: String) : DiscoverAction
-    data class RefreshSavedSearch(val searchId: String) : DiscoverAction
-    data class DeleteSavedSearch(val searchId: String) : DiscoverAction
-    data class MarkSavedSearchHitRead(val hitId: String) : DiscoverAction
-    data class SaveSavedSearchHit(val hitId: String) : DiscoverAction
 }
 
 class DiscoverViewModel(
@@ -34,28 +30,36 @@ class DiscoverViewModel(
     private val library: StateFlow<LoadState<List<PaperUi>>> = logic.useCases.observeLibrary
         .subscribe()
         .asLoadState(viewModelScope) { papers -> papers.map { it.toPaperUi() } }
-    private val controller = PaperReaderSearchController(
+    private val searchController = PaperReaderSearchController(
         logic = logic,
         scope = viewModelScope,
         providers = logic.providers.state,
         preferences = preferences,
         library = library,
     )
+    private val savedSearchController = SavedSearchActionController(
+        logic = logic,
+        scope = viewModelScope,
+        providers = logic.providers.state,
+    )
 
-    val uiState: StateFlow<SearchUiState> = controller.search
-    val savedSearches: StateFlow<LoadState<List<SavedSearchFeed>>> = controller.savedSearches
-    val savedSearchActions: StateFlow<SavedSearchActionUiState> = controller.savedSearchActions
+    val uiState: StateFlow<SearchUiState> = searchController.search
+    val savedSearches: StateFlow<LoadState<List<SavedSearchFeed>>> = savedSearchController.savedSearches
+    val savedSearchActions: StateFlow<SavedSearchActionUiState> = savedSearchController.savedSearchActions
 
     fun onAction(action: DiscoverAction) {
         when (action) {
-            is DiscoverAction.Search -> controller.search(action.query)
-            DiscoverAction.ClearSearch -> controller.clearSearch()
-            is DiscoverAction.Save -> controller.save(action.result)
-            is DiscoverAction.CreateSavedSearch -> controller.createSavedSearch(action.query)
-            is DiscoverAction.RefreshSavedSearch -> controller.refreshSavedSearch(action.searchId)
-            is DiscoverAction.DeleteSavedSearch -> controller.deleteSavedSearch(action.searchId)
-            is DiscoverAction.MarkSavedSearchHitRead -> controller.markSavedSearchHitRead(action.hitId)
-            is DiscoverAction.SaveSavedSearchHit -> controller.saveSavedSearchHit(action.hitId)
+            is DiscoverAction.Search -> searchController.search(action.query)
+            DiscoverAction.ClearSearch -> searchController.clearSearch()
+            is DiscoverAction.Save -> searchController.save(action.result)
+            is DiscoverAction.CreateSavedSearch -> {
+                val searchState = searchController.search.value
+                savedSearchController.createSavedSearch(
+                    query = action.query,
+                    submittedQuery = searchState.submittedQuery,
+                    submittedProviderIds = searchState.providerIds,
+                )
+            }
         }
     }
 }

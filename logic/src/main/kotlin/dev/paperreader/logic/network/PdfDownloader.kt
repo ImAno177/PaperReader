@@ -1,10 +1,10 @@
 package dev.paperreader.logic.network
 
+import dev.paperreader.logic.storage.moveAtomically
+import dev.paperreader.logic.storage.toLowerHex
 import java.io.IOException
-import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -97,7 +97,7 @@ internal class PdfDownloader(
                 }
                 if (total <= 0 || !temporary.hasPdfMagic()) throw PdfDownloadException.InvalidPdf()
 
-                val sha256 = digest.digest().joinToString("") { "%02x".format(it) }
+                val sha256 = digest.digest().toLowerHex()
                 val destination = destinationDirectory.resolve("$sha256.pdf")
                 moveAtomically(temporary, destination)
                 DownloadedPdf(destination, sha256, total)
@@ -112,18 +112,5 @@ private fun Path.hasPdfMagic(): Boolean {
     val prefix = ByteArray(5)
     return Files.newInputStream(this).use { input ->
         input.read(prefix) == prefix.size && prefix.contentEquals("%PDF-".toByteArray(Charsets.US_ASCII))
-    }
-}
-
-private fun moveAtomically(source: Path, destination: Path) {
-    try {
-        Files.move(
-            source,
-            destination,
-            StandardCopyOption.ATOMIC_MOVE,
-            StandardCopyOption.REPLACE_EXISTING,
-        )
-    } catch (_: AtomicMoveNotSupportedException) {
-        Files.move(source, destination, StandardCopyOption.REPLACE_EXISTING)
     }
 }

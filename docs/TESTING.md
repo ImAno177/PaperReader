@@ -164,9 +164,15 @@ dispatch again after each push that needs CI evidence.
 PaperReader separates dependency review, tests, lint, artifacts, and security checks. Each workflow
 owns one gate so a test command is not copied into security or release jobs.
 The root Gradle tasks `hostUnitTest` and `hostLint` are the single command definitions for the host
-unit-test and lint gates. `hostLint` first runs `checkNoSourceComments`, which rejects comments
-in code: Kotlin, Kotlin script, Java, and AIDL sources. XML, ProGuard, and catalog files may
-carry comments. All three Android workflows share
+unit-test and lint gates. `hostLint` first runs three repository checks:
+
+- `checkNoSourceComments` rejects comments in Kotlin, Kotlin script, Java, and AIDL sources. XML,
+  ProGuard, and catalog files may carry comments.
+- `checkMaxFileLines` rejects production Kotlin files over 600 lines.
+- `checkRepoRules` rejects `Utils` files, destructive migrations, lint baselines, analytics SDK
+  dependencies, em dashes in Markdown, and broken relative Markdown links.
+
+All three Android workflows share
 [the Android setup action](../.github/actions/setup-android/action.yml), which reads tool versions
 from the Gradle catalog. Third-party actions remain pinned by commit.
 

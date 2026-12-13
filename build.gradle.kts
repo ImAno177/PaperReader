@@ -188,6 +188,10 @@ abstract class CheckRepoRules : DefaultTask() {
     @get:Internal
     abstract val rootDirectory: DirectoryProperty
 
+    private val dependencyDeclaration = Regex(
+        "(implementation|api|compileOnly|runtimeOnly)\"?\\s*\\(",
+        RegexOption.IGNORE_CASE,
+    )
     private val forbiddenDependencies = listOf(
         "firebase", "crashlytics", "com.google.android.gms", "analytics", "sentry", "appcenter",
         "mixpanel", "amplitude", "bugsnag", "datadog", "newrelic", "flurry",
@@ -221,7 +225,7 @@ abstract class CheckRepoRules : DefaultTask() {
             }
             text.lineSequence().forEachIndexed { index, line ->
                 val hit = forbiddenDependencies.firstOrNull { line.lowercase().contains(it) }
-                if (hit != null && (file.extension == "toml" || "implementation" in line)) {
+                if (hit != null && (file.extension == "toml" || dependencyDeclaration.containsMatchIn(line))) {
                     violations += "${file.rel()}:${index + 1}: '$hit' looks like an analytics or " +
                         "proprietary SDK. Adding one needs an explicit product and license review."
                 }

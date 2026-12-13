@@ -37,8 +37,8 @@ Keep Compose libraries governed by its BOM. Editor whitespace and line endings f
 [`.editorconfig`](.editorconfig) and [`.gitattributes`](.gitattributes).
 
 Provider unit tests must use recorded local fixtures. Live API calls belong in an explicit manual
-verification, not the deterministic suite. Prohibited shortcuts, such as weakening `LogicBoundaryTest`
-or adding a lint baseline, are listed in [`AGENTS.md`](AGENTS.md#development-and-verification).
+verification, not the deterministic suite. Prohibited shortcuts, such as weakening `LogicBoundaryTest`,
+are listed in [`AGENTS.md`](AGENTS.md#development-and-verification).
 
 Dependabot checks grouped Gradle and GitHub Actions updates at 09:00 ICT on the first and fifteenth of
 each month. The schedule in [`.github/dependabot.yml`](.github/dependabot.yml) is authoritative.

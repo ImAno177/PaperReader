@@ -95,6 +95,15 @@ BLOCKED = (
     'git commit -m "$(cat <<\'EOF\'\nfix: the 5\" display\nEOF\n)"\ngit commit -a -m "x"',
     "git commit -m 'Don\u2019t fix' -a",
     "echo $(git commit -a)",
+    'echo "$(git commit -a)"',
+    'echo "$(adb shell pm uninstall dev.paperreader.app)"',
+    'echo "`git commit -a`"',
+    "cat <<EOF\n$(git commit -a)\nEOF",
+    "git commit -F - <<EOF\n`git commit -a`\nEOF",
+    "echo $(( $(git commit -a) ))",
+    "git commit -m $(cat msg) -a",
+    'git commit -m "$(cat msg)" -a',
+    "(" * 5000 + "$(" * 3000,
 )
 
 POWERSHELL_BLOCKED = (
@@ -145,6 +154,9 @@ ALLOWED = (
     "echo ok # git commit -a",
     'git commit -m "$(cat <<\'EOF\'\nfix: never git commit -a\nEOF\n)"',
     "git status 2>&1 | tail -3",
+    "git log --grep commit --all",
+    "cat <<'EOF'\n$(git commit -a)\nEOF",
+    "git -C repo log -a",
 )
 
 RAW_ALLOWED = ("", "{", "[]", '"hello"', "null", '{"tool_input": "pm clear dev.paperreader.app"}',

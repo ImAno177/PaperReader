@@ -25,17 +25,41 @@ LONG_WITH_VALUE = {
     "--message", "--file", "--reuse-message", "--reedit-message", "--fixup", "--squash",
     "--author", "--date", "--template", "--cleanup", "--trailer", "--pathspec-from-file",
 }
+GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env"}
 SEPARATOR = object()
 
 
 class HeredocBody(str):
-    pass
+    def __new__(cls, text, expands):
+        body = super().__new__(cls, text)
+        body.expands = expands
+        return body
 
 
 class Scanner:
     def __init__(self, command):
         self.command = command
         self.length = len(command)
+        self.substitutions = []
+
+    def tokens(self):
+        tokens, _ = self.scan()
+        for inner in self.substitutions:
+            tokens.append(SEPARATOR)
+            tokens.extend(inner)
+        return tokens
+
+    def substitution(self, index, closing):
+        if closing == ")":
+            inner, end = self.scan(index, closing_paren=True)
+        else:
+            end = index
+            while end < self.length and self.command[end] != "`":
+                end += 2 if self.command[end] == "\\" else 1
+            inner, _ = Scanner(self.command[index:end]).scan()
+            end += 1
+        self.substitutions.append(inner)
+        return min(end, self.length)
 
     def scan(self, index=0, closing_paren=False):
         tokens = []
@@ -69,7 +93,12 @@ class Scanner:
                     index += 1
                     current.append(following)
                 elif command.startswith("$(", index) and not command.startswith("$((", index):
-                    _, end = self.scan(index + 2, closing_paren=True)
+                    end = self.substitution(index + 2, ")")
+                    current.append(command[index:end])
+                    index = end
+                    continue
+                elif char == "`":
+                    end = self.substitution(index + 1, "`")
                     current.append(command[index:end])
                     index = end
                     continue
@@ -78,16 +107,22 @@ class Scanner:
             elif command.startswith("$((", index):
                 end = command.find("))", index)
                 end = self.length if end < 0 else end + 2
+                self.substitutions.append(Scanner(command[index + 3:max(index + 3, end - 2)]).tokens())
                 current.append(command[index:end])
                 started = True
                 index = end
                 continue
             elif command.startswith("$(", index):
-                flush()
-                inner, index = self.scan(index + 2, closing_paren=True)
-                tokens.append(SEPARATOR)
-                tokens.extend(inner)
-                tokens.append(SEPARATOR)
+                end = self.substitution(index + 2, ")")
+                current.append(command[index:end])
+                started = True
+                index = end
+                continue
+            elif char == "`" and not current and not started and following not in ("\n", "\r", ""):
+                end = self.substitution(index + 1, "`")
+                current.append(command[index:end])
+                started = True
+                index = end
                 continue
             elif closing_paren and char == ")":
                 flush()
@@ -107,9 +142,9 @@ class Scanner:
                 continue
             elif command.startswith("<<", index):
                 flush()
-                delimiter, index = self.read_delimiter(index + 2)
+                delimiter, quoted, index = self.read_delimiter(index + 2)
                 if delimiter:
-                    pending.append((delimiter, len(tokens)))
+                    pending.append((delimiter, not quoted, len(tokens)))
                 continue
             elif char in "\\`" and following in ("\n", "\r"):
                 index += 2 if command[index + 1:index + 3] == "\r\n" else 1
@@ -138,20 +173,27 @@ class Scanner:
         flush()
         return tokens, index
 
+    def tokens_of_substitutions(self):
+        self.scan()
+        return self.substitutions
+
     def read_delimiter(self, index):
         command = self.command
         while command[index:index + 1] in ("-", " ", "\t"):
             index += 1
         delimiter = []
+        quoted = False
         while index < self.length and not command[index].isspace() and command[index] not in SEPARATORS + REDIRECTS:
-            if command[index] not in "'\"\\":
+            if command[index] in "'\"\\":
+                quoted = True
+            else:
                 delimiter.append(command[index])
             index += 1
-        return "".join(delimiter), index
+        return "".join(delimiter), quoted, index
 
     def insert_bodies(self, tokens, pending, index):
         bodies = []
-        for delimiter, position in pending:
+        for delimiter, expands, position in pending:
             lines = []
             while index < self.length:
                 end = self.command.find("\n", index)
@@ -161,14 +203,17 @@ class Scanner:
                 if line.strip() == delimiter:
                     break
                 lines.append(line)
-            bodies.append((position, HeredocBody("\n".join(lines))))
+            body = HeredocBody("\n".join(lines), expands)
+            if expands:
+                self.substitutions.extend(Scanner('"' + body.replace('"', '\\"') + '"').tokens_of_substitutions())
+            bodies.append((position, body))
         for position, body in reversed(bodies):
             tokens.insert(position, body)
         return index
 
 
 def segments(command):
-    tokens, _ = Scanner(command).scan()
+    tokens = Scanner(command).tokens()
     current = []
     for token in tokens:
         if token is SEPARATOR:
@@ -223,6 +268,19 @@ def nested_commands(start):
     return []
 
 
+def git_subcommand(words):
+    index = 1
+    while index < len(words):
+        word = words[index]
+        if word in GIT_OPTIONS_WITH_VALUE:
+            index += 2
+        elif word.startswith("-"):
+            index += 1
+        else:
+            return index
+    return None
+
+
 def commit_stages_all(arguments):
     index = 0
     while index < len(arguments):
@@ -256,9 +314,11 @@ def violation(command, depth=0):
             continue
         plain = [word for word in start if not isinstance(word, HeredocBody)]
         name = program(start[0])
-        if name == "git" and "commit" in plain:
-            if commit_stages_all(plain[plain.index("commit") + 1:]):
-                return COMMIT_ALL
+        if name == "git":
+            subcommand = git_subcommand(plain)
+            if subcommand is not None and plain[subcommand] == "commit":
+                if commit_stages_all(plain[subcommand + 1:]):
+                    return COMMIT_ALL
         if name in DEVICE_TOOLS and PACKAGE in plain:
             for action, message in PACKAGE_MESSAGES.items():
                 if action in plain:
@@ -289,7 +349,10 @@ def main():
         payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
     except (ValueError, RecursionError):
         return 0
-    message = violation(command_text(payload))
+    try:
+        message = violation(command_text(payload))
+    except RecursionError:
+        message = "Blocked: the command nests too deeply to check. Split it into simpler commands."
     if message:
         print(message, file=sys.stderr)
         return 2

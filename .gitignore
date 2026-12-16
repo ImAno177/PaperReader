@@ -36,3 +36,4 @@ Thumbs.db
 # Personal Claude Code settings
 .claude/settings.local.json
 CLAUDE.local.md
+__pycache__/

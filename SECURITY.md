@@ -35,7 +35,7 @@ spoofing surface. Users can still use the in-app Google search or Android's shar
 
 ## MobSF triage
 
-MobSF runs on every default-branch push and pull request. Findings are reviewed against the host's
+MobSF runs in `security.yml`, on demand and before every release. Findings are reviewed against the host's
 local-first threat model rather than treated as automatic defects:
 
 - database migration SQL is fixed, compile-time schema DDL with no user-controlled input;

@@ -12,7 +12,7 @@ on:
         required: true
         type: number
       dry_run:
-        description: Run validation, the Android gate, and CodeQL without publishing a tag, release, or asset
+        description: Run validation, the Android gate, and security checks without publishing a tag, release, or asset
         required: false
         type: boolean
         default: false
@@ -66,17 +66,11 @@ jobs:
     uses: ./.github/workflows/android-ci.yml
     with:
       release-gate: true
-    permissions:
-      actions: read
-      contents: read
-      security-events: write
 
-  codeql:
-    name: CodeQL
+  security:
+    name: Security
     needs: validate
-    uses: ./.github/workflows/codeql.yml
-    with:
-      dry_run: ${{ inputs.dry_run }}
+    uses: ./.github/workflows/security.yml
     permissions:
       actions: read
       contents: read
@@ -86,7 +80,7 @@ jobs:
   release:
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-24.04
-    needs: [android-gate, codeql]
+    needs: [android-gate, security]
     timeout-minutes: 45
     permissions:
       contents: write

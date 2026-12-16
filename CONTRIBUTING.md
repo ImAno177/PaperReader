@@ -27,7 +27,7 @@ large UI, schema, provider, reader, or dependency changes.
 5. Run the Markdown and local host gates defined in [`docs/TESTING.md`](docs/TESTING.md). A pull
    request merges after these gates pass on its head commit and a code review finds no open problems.
    No GitHub status check is required. CI runs on demand with
-   `gh workflow run android-ci.yml --ref <branch>`; releases run the Android gate and CodeQL before
+   `gh workflow run android-ci.yml --ref <branch>`; releases run the Android gate and `security.yml` before
    they publish. A release dry run (`dry_run=true`) runs the same checks and publishes nothing; see
    [`docs/TESTING.md`](docs/TESTING.md).
 6. Run the connected gate for Android runtime/UI changes and report the device/API used.

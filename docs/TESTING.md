@@ -143,9 +143,12 @@ picker, scrolls Library, visits each tab, and opens a paper. On Windows, run it 
 (for example a `subst` drive), because `adb pull` fails on output paths over 260 characters and the
 task then reports that no rules were generated.
 
-On the low-end emulator (API 36, 2 cores, 1.5 GB), the profile cut the first launch after install
-from 776 ms to 531 ms and the median later launch from about 382 ms to about 343 ms. Library scroll
-frame times were unchanged at p90 18 ms and p99 19 ms.
+Without these files the release APK still carries the profiles that AndroidX libraries ship, so
+the app's own rules add Library, navigation, and detail code on top of them. On the low-end
+emulator (API 36, 2 cores, empty library), six alternating rounds of fresh install plus eight cold
+launches gave a median first launch of 337 ms with the app profile against 413 ms without it, and
+a median later launch of 348 ms against 383 ms. Library scroll frame times with 2,000 papers were
+unchanged at p90 18 ms and p99 19 ms.
 
 ## Coverage
 

@@ -38,6 +38,14 @@ BLOCKED = (
     "git commit -a\n",
     'sh -c "git commit -a"',
     "C:/Program\\ Files/Git/bin/git.exe commit -a",
+    'adb shell "pm clear" dev.paperreader.app',
+    "adb uninstall $'dev.paperreader.app'",
+    'adb uninstall dev.paper""reader.app',
+    "adb uninstall dev.paperreader`.app",
+    "adb uninstall dev.paper\\\nreader.app",
+    "adb uninstall dev.paperreader.app; echo don't",
+    'git comm""it -a',
+    "echo `git commit -a`",
 )
 
 ALLOWED = (

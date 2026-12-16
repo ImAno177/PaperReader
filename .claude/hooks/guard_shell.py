@@ -1,13 +1,17 @@
 import json
+import re
 import shlex
 import sys
 
-PACKAGE = "dev.paperreader.app"
-PACKAGE_ACTIONS = {
+PACKAGE = re.compile(r"dev\.paperreader\.app(?![.\w])")
+PACKAGE_ACTION = re.compile(r"\b(uninstall|clear)\b")
+PACKAGE_MESSAGES = {
     "uninstall": "Blocked: dev.paperreader.app holds the user's library. Use the .uitest package instead.",
     "clear": "Blocked: clearing dev.paperreader.app wipes the user's library. Use the .uitest package instead.",
 }
 COMMIT_ALL = "Blocked: git commit -a stages external/ submodule pointers. Stage paths explicitly."
+SEPARATORS = ";&|()`\n"
+FALLBACK_WORDS = re.compile(r"[;&|()`\n]+|[^\s;&|()`]+")
 SHORT_WITH_VALUE = set("mFCct")
 LONG_WITH_VALUE = {
     "--message", "--file", "--reuse-message", "--reedit-message", "--fixup", "--squash",
@@ -15,17 +19,37 @@ LONG_WITH_VALUE = {
 }
 
 
+def shell_flattened(command):
+    joined = re.sub(r"[\\`]\r?\n", "", command)
+    return re.sub(r"[\"'\\`$]", "", joined)
+
+
 def tokens(command):
-    lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=SEPARATORS)
     lexer.whitespace_split = True
     try:
         return list(lexer)
     except ValueError:
-        return command.split()
+        return FALLBACK_WORDS.findall(command)
 
 
 def is_separator(token):
-    return bool(token) and all(c in ";&|()\n" for c in token)
+    return bool(token) and all(c in SEPARATORS for c in token)
+
+
+def segments(words):
+    current = []
+    for word in words:
+        if is_separator(word):
+            if current:
+                yield current
+            current = []
+        else:
+            if any(c.isspace() for c in word):
+                yield from segments(tokens(word))
+            current.append(word)
+    if current:
+        yield current
 
 
 def commit_stages_all(arguments):
@@ -52,38 +76,22 @@ def commit_stages_all(arguments):
     return False
 
 
-def segments(words):
-    current = []
-    for word in words:
-        if is_separator(word):
-            if current:
-                yield current
-            current = []
-        else:
-            if any(c.isspace() for c in word):
-                yield from segments(tokens(word))
-            current.append(word)
-    if current:
-        yield current
-
-
-def package_violation(words):
-    for segment in segments(words):
-        if PACKAGE in segment:
-            for action, message in PACKAGE_ACTIONS.items():
-                if action in segment:
-                    return message
-    return None
-
-
-def git_commit_all(words):
+def git_commit_all(command):
+    words = tokens(re.sub(r"\"\"|''", "", command))
     for segment in segments(words):
         names = [word.replace("\\", "/").rsplit("/", 1)[-1].lower() for word in segment]
-        if "git" not in names and "git.exe" not in names or "commit" not in segment:
-            continue
-        if commit_stages_all(segment[segment.index("commit") + 1:]):
-            return True
+        if ("git" in names or "git.exe" in names) and "commit" in segment:
+            if commit_stages_all(segment[segment.index("commit") + 1:]):
+                return True
     return False
+
+
+def package_violation(command):
+    flattened = shell_flattened(command)
+    if not PACKAGE.search(flattened):
+        return None
+    action = PACKAGE_ACTION.search(flattened)
+    return PACKAGE_MESSAGES[action.group(1)] if action else None
 
 
 def command_text(payload):
@@ -104,15 +112,11 @@ def main():
     except ValueError:
         return 0
     command = command_text(payload)
-    if "paperreader" not in command and "commit" not in command:
-        return 0
-    words = tokens(command)
-    message = package_violation(words)
+    message = package_violation(command)
+    if message is None and "commit" in shell_flattened(command) and git_commit_all(command):
+        message = COMMIT_ALL
     if message:
         print(message, file=sys.stderr)
-        return 2
-    if git_commit_all(words):
-        print(COMMIT_ALL, file=sys.stderr)
         return 2
     return 0
 

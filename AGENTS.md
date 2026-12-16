@@ -137,10 +137,9 @@ Identity, persistence, and migration rules are in
   [`.claude/hooks/guard_shell.py`](.claude/hooks/guard_shell.py) before each shell command. It blocks
   `git commit -a` and uninstalling or clearing `dev.paperreader.app`, which holds the user's library.
   It reads Bash and PowerShell quoting and inspects only commands that start with `git`, `adb`,
-  `pm`, `cmd`, or a shell, so text inside a commit message, PR body, or heredoc is blocked only when a shell or `adb shell`
-  runs it. It catches
-  mistyped commands, not deliberate evasion: a name or flag built by the shell, for example through
-  a variable, `xargs`, `$(...)`, brace expansion, or `$'\x..'` escapes, passes it. After changing
-  the hook, run
+  `pm`, `cmd`, or a shell. Text in a commit message, PR body, or heredoc is blocked only when a shell
+  or `adb shell` runs it. The hook catches mistyped commands, not deliberate evasion: a name or flag
+  built by the shell, for example through a variable, `xargs`, `$(...)`, brace expansion, or
+  `$'\x..'` escapes, passes it. After changing the hook, run
   `python -I .claude/hooks/test_guard_shell.py`.
   Keep personal settings in the ignored `.claude/settings.local.json` and `CLAUDE.local.md`.

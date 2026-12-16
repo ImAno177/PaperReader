@@ -75,6 +75,17 @@ BLOCKED = (
     "timeout 60 git commit -a",
     "env -i git commit -a",
     "! git commit -a",
+    "cat <<< hello\ngit commit -a",
+    'cat <<<"hello"\ngit commit -a',
+    "echo 'a << b'\ngit commit -a",
+    'echo "1 << n"\ngit commit -a',
+    "echo $((1<<n))\ngit commit -a",
+    "bash <<'EOF'\ngit commit -a\nEOF",
+    "sh <<EOF\ngit commit -a\nEOF",
+    "adb shell <<'EOF'\npm clear dev.paperreader.app\nEOF",
+    "powershell -ExecutionPolicy Bypass -Command git commit -a",
+    "pwsh -NoProfile -Command 'git commit -a'",
+    "cat <<EOF; git commit -a\nbody\nEOF",
 )
 
 ALLOWED = (
@@ -112,6 +123,8 @@ ALLOWED = (
     "adb shell pm list packages dev.paperreader.app",
     "adb logcat -d",
     "sh -c 'git log -a'",
+    "bash scripts/check.sh -a",
+    "cat <<EOF > notes.md\nbash -c 'git commit -a'\nEOF",
 )
 
 RAW_ALLOWED = ("", "{", "[]", '"hello"', "null", '{"tool_input": "pm clear dev.paperreader.app"}',

@@ -9,138 +9,168 @@ PACKAGE_MESSAGES = {
 }
 COMMIT_ALL = "Blocked: git commit -a stages external/ submodule pointers. Stage paths explicitly."
 SMART_QUOTES = str.maketrans({
-    "\u201c": '"', "\u201d": '"', "\u201e": '"', "\u201f": '"',
-    "\u2018": "'", "\u2019": "'", "\u201a": "'", "\u201b": "'",
+    "“": '"', "”": '"', "„": '"', "‟": '"',
+    "‘": "'", "’": "'", "‚": "'", "‛": "'",
 })
 SEPARATORS = ";&|()\n"
-SEPARATOR = object()
+REDIRECTS = "<>"
 DOUBLE_QUOTE_ESCAPES = '"\\$`'
 WRAPPERS = {"env", "sudo", "su", "time", "nohup", "nice", "timeout", "command", "exec", "xargs"}
-KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "{", "!", "&"}
-COMMAND_FLAG = re.compile(r"^(?:-\w*c|/[ck]|-command|-encodedcommand)$", re.IGNORECASE)
-
-
-class HeredocBody(str):
-    pass
+KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "{", "}", "!"}
 SHELLS = {"sh", "bash", "zsh", "dash", "pwsh", "powershell", "cmd"}
 DEVICE_TOOLS = {"adb", "pm", "cmd"}
+COMMAND_FLAG = re.compile(r"^(?:-\w*c|/[ck]|-command)$", re.IGNORECASE)
 SHORT_WITH_VALUE = set("mFCct")
 LONG_WITH_VALUE = {
     "--message", "--file", "--reuse-message", "--reedit-message", "--fixup", "--squash",
     "--author", "--date", "--template", "--cleanup", "--trailer", "--pathspec-from-file",
 }
+SEPARATOR = object()
 
 
-def read_delimiter(command, index):
-    while command[index:index + 1] in ("-", " ", "\t"):
-        index += 1
-    delimiter = []
-    while index < len(command) and not command[index].isspace() and command[index] not in SEPARATORS:
-        char = command[index]
-        if char not in "'\"\\":
-            delimiter.append(char)
-        index += 1
-    return "".join(delimiter), index
+class HeredocBody(str):
+    pass
 
 
-def read_bodies(command, index, delimiters):
-    bodies = []
-    for delimiter in delimiters:
-        lines = []
-        while index < len(command):
-            end = command.find("\n", index)
-            end = len(command) if end < 0 else end
-            line = command[index:end]
-            index = end + 1
-            if line.strip() == delimiter:
-                break
-            lines.append(line)
-        bodies.append(HeredocBody("\n".join(lines)))
-    return bodies, index
+class Scanner:
+    def __init__(self, command):
+        self.command = command
+        self.length = len(command)
 
+    def scan(self, index=0, closing_paren=False):
+        tokens = []
+        current = []
+        started = False
+        quote = None
+        pending = []
+        command = self.command
 
-def words(command):
-    result = []
-    current = []
-    started = False
-    quote = None
-    pending = []
-    index = 0
-    length = len(command)
-    while index < length:
-        char = command[index]
-        following = command[index + 1:index + 2]
-        if quote == "'":
-            if char == "'":
-                quote = None
-            else:
-                current.append(char)
-        elif quote == '"':
-            if char == '"':
-                quote = None
-            elif char == "\\" and following in ("\n", "\r"):
-                index += 2 if command[index + 1:index + 3] == "\r\n" else 1
-            elif char == "\\" and following and following in DOUBLE_QUOTE_ESCAPES:
-                index += 1
-                current.append(following)
-            else:
-                current.append(char)
-        elif command.startswith("$((", index):
-            end = command.find("))", index)
-            end = length if end < 0 else end + 2
-            current.append(command[index:end])
-            started = True
-            index = end
-            continue
-        elif char == "$" and following in ("'", '"'):
-            pass
-        elif char in "'\"":
-            quote = char
-            started = True
-        elif command.startswith("<<<", index):
-            current.append("<<<")
-            started = True
-            index += 3
-            continue
-        elif command.startswith("<<", index):
-            delimiter, index = read_delimiter(command, index + 2)
-            if delimiter:
-                pending.append(delimiter)
-            continue
-        elif char in "\\`" and following in ("\n", "\r"):
-            index += 2 if command[index + 1:index + 3] == "\r\n" else 1
-        elif char == "\\" and following and not following.isalnum():
-            index += 1
-            current.append(following)
-            started = True
-        elif char == "`" and (current or started) and following:
-            index += 1
-            current.append(following)
-        elif char == "`" or char in SEPARATORS or char.isspace():
+        def flush():
+            nonlocal current, started
             if current or started:
-                result.append("".join(current))
+                tokens.append("".join(current))
             current = []
             started = False
-            if char == "\n" and pending:
-                bodies, index = read_bodies(command, index + 1, pending)
-                result.extend(bodies)
-                pending = []
-                result.append(SEPARATOR)
+
+        while index < self.length:
+            char = command[index]
+            following = command[index + 1:index + 2]
+            if quote == "'":
+                if char == "'":
+                    quote = None
+                else:
+                    current.append(char)
+            elif quote == '"':
+                if char == '"':
+                    quote = None
+                elif char == "\\" and following in ("\n", "\r"):
+                    index += 2 if command[index + 1:index + 3] == "\r\n" else 1
+                elif char == "\\" and following and following in DOUBLE_QUOTE_ESCAPES:
+                    index += 1
+                    current.append(following)
+                elif command.startswith("$(", index) and not command.startswith("$((", index):
+                    _, end = self.scan(index + 2, closing_paren=True)
+                    current.append(command[index:end])
+                    index = end
+                    continue
+                else:
+                    current.append(char)
+            elif command.startswith("$((", index):
+                end = command.find("))", index)
+                end = self.length if end < 0 else end + 2
+                current.append(command[index:end])
+                started = True
+                index = end
                 continue
-            if not char.isspace() or char == "\n":
-                result.append(SEPARATOR)
-        else:
-            current.append(char)
-            started = True
-        index += 1
-    if current or started:
-        result.append("".join(current))
-    return result
+            elif command.startswith("$(", index):
+                flush()
+                inner, index = self.scan(index + 2, closing_paren=True)
+                tokens.append(SEPARATOR)
+                tokens.extend(inner)
+                tokens.append(SEPARATOR)
+                continue
+            elif closing_paren and char == ")":
+                flush()
+                return tokens, index + 1
+            elif char == "$" and following in ("'", '"'):
+                pass
+            elif char in "'\"":
+                quote = char
+                started = True
+            elif char == "#" and not current and not started:
+                end = command.find("\n", index)
+                index = self.length if end < 0 else end
+                continue
+            elif command.startswith("<<<", index):
+                flush()
+                index += 3
+                continue
+            elif command.startswith("<<", index):
+                flush()
+                delimiter, index = self.read_delimiter(index + 2)
+                if delimiter:
+                    pending.append((delimiter, len(tokens)))
+                continue
+            elif char in "\\`" and following in ("\n", "\r"):
+                index += 2 if command[index + 1:index + 3] == "\r\n" else 1
+            elif char == "\\" and following and not following.isalnum():
+                index += 1
+                current.append(following)
+                started = True
+            elif char == "`" and (current or started) and following:
+                index += 1
+                current.append(following)
+            elif char in REDIRECTS:
+                flush()
+            elif char == "`" or char in SEPARATORS or char.isspace():
+                flush()
+                if char == "\n" and pending:
+                    index = self.insert_bodies(tokens, pending, index + 1)
+                    pending = []
+                    tokens.append(SEPARATOR)
+                    continue
+                if not char.isspace() or char == "\n":
+                    tokens.append(SEPARATOR)
+            else:
+                current.append(char)
+                started = True
+            index += 1
+        flush()
+        return tokens, index
+
+    def read_delimiter(self, index):
+        command = self.command
+        while command[index:index + 1] in ("-", " ", "\t"):
+            index += 1
+        delimiter = []
+        while index < self.length and not command[index].isspace() and command[index] not in SEPARATORS + REDIRECTS:
+            if command[index] not in "'\"\\":
+                delimiter.append(command[index])
+            index += 1
+        return "".join(delimiter), index
+
+    def insert_bodies(self, tokens, pending, index):
+        bodies = []
+        for delimiter, position in pending:
+            lines = []
+            while index < self.length:
+                end = self.command.find("\n", index)
+                end = self.length if end < 0 else end
+                line = self.command[index:end]
+                index = end + 1
+                if line.strip() == delimiter:
+                    break
+                lines.append(line)
+            bodies.append((position, HeredocBody("\n".join(lines))))
+        for position, body in reversed(bodies):
+            tokens.insert(position, body)
+        return index
 
 
 def segments(command):
+    tokens, _ = Scanner(command).scan()
     current = []
-    for token in words(command):
+    for token in tokens:
         if token is SEPARATOR:
             if current:
                 yield current
@@ -161,6 +191,9 @@ def command_start(segment):
     wrapped = False
     while index < len(segment):
         word = segment[index]
+        if isinstance(word, HeredocBody):
+            index += 1
+            continue
         name = program(word)
         if name in WRAPPERS:
             wrapped = True
@@ -172,22 +205,22 @@ def command_start(segment):
     return segment[index:]
 
 
-def nested_command(start):
+def nested_commands(start):
     name = program(start[0])
     arguments = start[1:]
+    bodies = [word for word in arguments if isinstance(word, HeredocBody)]
+    plain = [word for word in arguments if not isinstance(word, HeredocBody)]
     if name == "adb":
-        if "shell" not in arguments:
-            return None
-        arguments = arguments[arguments.index("shell") + 1:]
-    elif name in SHELLS:
-        marker = next((i for i, word in enumerate(arguments) if COMMAND_FLAG.match(word)), None)
-        if marker is None:
-            arguments = [word for word in arguments if isinstance(word, HeredocBody)]
-        else:
-            arguments = arguments[marker + 1:]
-    else:
-        return None
-    return " ".join(arguments) or None
+        if "shell" not in plain:
+            return []
+        rest = plain[plain.index("shell") + 1:]
+        return ([" ".join(rest)] if rest else []) + bodies
+    if name in SHELLS:
+        marker = next((i for i, word in enumerate(plain) if COMMAND_FLAG.match(word)), None)
+        if marker is not None:
+            return [" ".join(plain[marker + 1:])]
+        return bodies
+    return []
 
 
 def commit_stages_all(arguments):
@@ -221,17 +254,16 @@ def violation(command, depth=0):
         start = command_start(segment)
         if not start:
             continue
+        plain = [word for word in start if not isinstance(word, HeredocBody)]
         name = program(start[0])
-        if name == "git" and "commit" in start:
-            arguments = [word for word in start[start.index("commit") + 1:] if not isinstance(word, HeredocBody)]
-            if commit_stages_all(arguments):
+        if name == "git" and "commit" in plain:
+            if commit_stages_all(plain[plain.index("commit") + 1:]):
                 return COMMIT_ALL
-        if name in DEVICE_TOOLS and PACKAGE in start:
+        if name in DEVICE_TOOLS and PACKAGE in plain:
             for action, message in PACKAGE_MESSAGES.items():
-                if action in start:
+                if action in plain:
                     return message
-        nested = nested_command(start)
-        if nested:
+        for nested in nested_commands(start):
             message = violation(nested, depth + 1)
             if message:
                 return message
@@ -247,7 +279,9 @@ def command_text(payload):
     command = tool_input.get("command")
     if isinstance(command, list):
         command = " ".join(str(part) for part in command)
-    return command.translate(SMART_QUOTES) if isinstance(command, str) else ""
+    if not isinstance(command, str):
+        return ""
+    return command.translate(SMART_QUOTES) if payload.get("tool_name") == "PowerShell" else command
 
 
 def main():

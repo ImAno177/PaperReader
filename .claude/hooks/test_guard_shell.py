@@ -47,20 +47,16 @@ BLOCKED = (
     "adb uninstall dev.paperreader.app; echo don't",
     'git comm""it -a',
     "echo `git commit -a`",
-    "adb uninstall \u201cdev.paperreader.app\u201d",
-    "adb uninstall dev.paperreader.\u2018app\u2019",
     'git commit -m "" -a',
     "git commit -F '' --all",
     'git commit -m ";" -a',
     "git commit \\\n-a",
-    "git commit \u201c-a\u201d",
     '& "C:\\Program Files\\Git\\bin\\git.exe" commit -a',
     "git commit -m x `\n-a",
     "git commit -m x `\r\n-a",
     "git commit $'-a'",
     'git commit $"-a"',
     'git commit -m x "\\\n-a"',
-    "git commit \u201b-a\u201b",
     "git comm`it -a",
     "bash -c 'adb uninstall dev.paperreader.app'",
     "if true; then git commit -a; fi",
@@ -86,6 +82,26 @@ BLOCKED = (
     "powershell -ExecutionPolicy Bypass -Command git commit -a",
     "pwsh -NoProfile -Command 'git commit -a'",
     "cat <<EOF; git commit -a\nbody\nEOF",
+    "bash <<EOF && echo ok\nadb uninstall dev.paperreader.app\nEOF",
+    "bash <<EOF; echo ok\ngit commit -a\nEOF",
+    "sh <<EOF | tee log\nadb uninstall dev.paperreader.app\nEOF",
+    "bash <<A <<B\nbody a\nA\ngit commit -a\nB",
+    "cat <<A; bash <<B\nbody a\nA\ngit commit -a\nB",
+    "# don't\ngit commit -a",
+    "echo start\n# it's fine\nadb uninstall dev.paperreader.app",
+    "# compare a << b\ngit commit -a",
+    "adb uninstall dev.paperreader.app>/dev/null",
+    "adb shell pm clear dev.paperreader.app>log",
+    'git commit -m "$(cat <<\'EOF\'\nfix: the 5\" display\nEOF\n)"\ngit commit -a -m "x"',
+    "git commit -m 'Don\u2019t fix' -a",
+    "echo $(git commit -a)",
+)
+
+POWERSHELL_BLOCKED = (
+    "adb uninstall \u201cdev.paperreader.app\u201d",
+    "adb uninstall dev.paperreader.\u2018app\u2019",
+    "git commit \u201c-a\u201d",
+    "git commit \u201b-a\u201b",
 )
 
 ALLOWED = (
@@ -125,6 +141,10 @@ ALLOWED = (
     "sh -c 'git log -a'",
     "bash scripts/check.sh -a",
     "cat <<EOF > notes.md\nbash -c 'git commit -a'\nEOF",
+    "git commit -m 'Don\u2019t fix'",
+    "echo ok # git commit -a",
+    'git commit -m "$(cat <<\'EOF\'\nfix: never git commit -a\nEOF\n)"',
+    "git status 2>&1 | tail -3",
 )
 
 RAW_ALLOWED = ("", "{", "[]", '"hello"', "null", '{"tool_input": "pm clear dev.paperreader.app"}',
@@ -135,8 +155,8 @@ def run(data):
     return subprocess.run([sys.executable, "-I", str(HOOK)], input=data.encode("utf-8"), capture_output=True)
 
 
-def command(text):
-    return json.dumps({"tool_input": {"command": text}}, ensure_ascii=False)
+def command(text, tool="Bash"):
+    return json.dumps({"tool_name": tool, "tool_input": {"command": text}}, ensure_ascii=False)
 
 
 class GuardShellTest(unittest.TestCase):
@@ -146,6 +166,11 @@ class GuardShellTest(unittest.TestCase):
                 result = run(command(text))
                 self.assertEqual(2, result.returncode)
                 self.assertTrue(result.stderr.startswith(b"Blocked:"))
+
+    def test_blocks_powershell_curly_quotes(self):
+        for text in POWERSHELL_BLOCKED:
+            with self.subTest(text=text):
+                self.assertEqual(2, run(command(text, "PowerShell")).returncode)
 
     def test_allows_safe_commands(self):
         for text in ALLOWED:

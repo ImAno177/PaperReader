@@ -89,6 +89,10 @@ current branch. Released sections correspond to Git tags.
 - Gradle 9.9.4, Android Gradle Plugin 9.5.3, Kotlin 2.5.0, KSP 2.3.15, kotlinx-serialization 1.13.0,
   and Compose BOM 2026.12.00. Modules compile against Android SDK Platform 37.1, which Compose 1.13
   requires; the target SDK is unchanged.
+- `android-ci.yml` runs only the host gate and Markdown and workflow lint. Dependency review,
+  Gitleaks, MobSF, CodeQL, and the SPDX SBOM move to the on-demand `security.yml`, which the release
+  workflow still requires. CI no longer builds coverage reports, an unsigned release APK, or APK
+  artifacts on every run.
 
 ## [0.2.1] - 2026-11-14
 

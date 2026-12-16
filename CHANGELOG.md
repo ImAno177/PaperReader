@@ -86,12 +86,9 @@ current branch. Released sections correspond to Git tags.
 - Added `checkRepoRules` to `hostLint`. It fails on `Utils` files, destructive Room migrations, lint
   baselines, analytics SDK dependencies, em dashes in Markdown, and broken relative Markdown links.
   `AGENTS.md`, `CONTRIBUTING.md`, and `docs/ARCHITECTURE.md` drop the prose these checks replace.
-
-### Build
-
-- Gradle 9.9.3, Android Gradle Plugin 9.5.3, KSP 2.3.14, kotlinx-serialization 1.13.0, and
-  Compose BOM 2026.11.01 (Compose UI 1.13.0, Material3 1.5.0). Modules compile against Android SDK
-  Platform 37.1, which Compose 1.13 requires; the target SDK is unchanged.
+- Gradle 9.9.4, Android Gradle Plugin 9.5.3, Kotlin 2.5.0, KSP 2.3.15, kotlinx-serialization 1.13.0,
+  and Compose BOM 2026.12.00. Modules compile against Android SDK Platform 37.1, which Compose 1.13
+  requires; the target SDK is unchanged.
 
 ## [0.2.1] - 2026-11-14
 

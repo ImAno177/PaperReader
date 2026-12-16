@@ -32,20 +32,3 @@ fun Modifier.paperEndRule(): Modifier {
         )
     }
 }
-
-@Composable
-fun Modifier.paperBottomRule(alpha: Float = 1f): Modifier {
-    val color = PaperTheme.tokens.border
-    val width = PaperTheme.tokens.borderWidth
-    return drawWithContent {
-        drawContent()
-        if (alpha > 0.01f) {
-            val stroke = width.toPx()
-            drawRect(
-                color = color.copy(alpha = alpha.coerceIn(0f, 1f)),
-                topLeft = Offset(0f, (size.height - stroke).coerceAtLeast(0f)),
-                size = Size(size.width, stroke),
-            )
-        }
-    }
-}

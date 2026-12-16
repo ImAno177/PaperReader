@@ -19,7 +19,7 @@ private const val AUTHOR_DETAILS_COLLAPSE_THRESHOLD = 160
 internal fun collapseLongAuthorDetails(html: String, summaryLabel: String): String {
     val lastCandidate = AUTHOR_DETAIL_CLASSES.maxOf { html.lastIndexOf(it) }
     if (lastCandidate < 0) return html
-    val summary = escapeHtmlText(summaryLabel)
+    val summary = escapeHtml(summaryLabel)
     val output = StringBuilder(html.length)
     var copiedThrough = 0
     var searchFrom = 0
@@ -98,10 +98,3 @@ private fun findHtmlTagEnd(html: String, tagStart: Int): Int? {
     }
     return null
 }
-
-private fun escapeHtmlText(value: String): String = value
-    .replace("&", "&amp;")
-    .replace("<", "&lt;")
-    .replace(">", "&gt;")
-    .replace("\"", "&quot;")
-    .replace("'", "&#39;")

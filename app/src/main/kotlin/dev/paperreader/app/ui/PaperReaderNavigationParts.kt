@@ -196,17 +196,6 @@ internal fun IncomingPaperReferenceEffect(
     }
 }
 
-internal fun shouldOpenMoreForLocalPdfImport(state: LocalPdfImportUiState): Boolean = when (state) {
-    LocalPdfImportUiState.Idle,
-    LocalPdfImportUiState.Preparing,
-    -> false
-    is LocalPdfImportUiState.Confirming,
-    is LocalPdfImportUiState.Importing,
-    is LocalPdfImportUiState.Complete,
-    is LocalPdfImportUiState.Failed,
-    -> true
-}
-
 internal fun NavHostController.navigateToPrimaryDestination(route: String) {
     if (currentDestination?.route != route) {
         navigate(route) {

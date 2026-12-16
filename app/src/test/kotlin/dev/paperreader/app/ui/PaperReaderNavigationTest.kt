@@ -1,7 +1,5 @@
 package dev.paperreader.app.ui
 
-import dev.paperreader.app.ui.model.LocalPdfImportUiState
-import dev.paperreader.logic.domain.LocalPdfImportFailure
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -29,16 +27,5 @@ class PaperReaderNavigationTest {
         assertFalse(shouldShowPrimaryNavigation("detail/{workId}"))
         assertFalse(shouldShowPrimaryNavigation("more/appearance"))
         assertFalse(shouldShowPrimaryNavigation("more/sources"))
-    }
-
-    @Test
-    fun `only local PDF states needing user attention open More`() {
-        assertFalse(shouldOpenMoreForLocalPdfImport(LocalPdfImportUiState.Idle))
-        assertFalse(shouldOpenMoreForLocalPdfImport(LocalPdfImportUiState.Preparing))
-        assertTrue(
-            shouldOpenMoreForLocalPdfImport(
-                LocalPdfImportUiState.Failed(LocalPdfImportFailure.IO_FAILURE),
-            ),
-        )
     }
 }

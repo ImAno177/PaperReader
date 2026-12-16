@@ -156,13 +156,16 @@ No GitHub status check is required for merging. To run the CI gate on a branch:
 
 ```powershell
 gh workflow run android-ci.yml --ref <branch>
+gh workflow run security.yml --ref <branch>
 ```
 
 A dispatched run checks out the branch head. Follow it with `gh run watch` or the Actions page, and
 dispatch again after each push that needs CI evidence.
 
-PaperReader separates dependency review, tests, lint, artifacts, and security checks. Each workflow
-owns one gate so a test command is not copied into security or release jobs.
+`android-ci.yml` is the everyday gate. `security.yml` holds the slower security and supply-chain
+checks; run it before merging a dependency, permission, network, or extension-trust change, and the
+release workflow always runs it.
+
 The root Gradle tasks `hostUnitTest` and `hostLint` are the single command definitions for the host
 unit-test and lint gates. `hostLint` first runs three repository checks:
 
@@ -172,30 +175,30 @@ unit-test and lint gates. `hostLint` first runs three repository checks:
 - `checkRepoRules` rejects `Utils` files, destructive migrations, lint baselines, analytics SDK
   dependencies, em dashes in Markdown, and broken relative Markdown links.
 
-All three Android workflows share
+All three workflows that build Android code share
 [the Android setup action](../.github/actions/setup-android/action.yml), which reads tool versions
 from the Gradle catalog. Third-party actions remain pinned by commit.
 
-| Workflow or job | Owns | Does not repeat |
-| --- | --- | --- |
-| `android-ci.yml` / `dependency-review` | Dependency diff between `main` and the dispatched commit | Gradle tests and builds |
-| `android-ci.yml` / `quality-and-apk` | One Gradle invocation for host tests, host lint, debug and unsigned release APKs, JaCoCo, and an SBOM | CodeQL extraction, MobSF, secrets, connected tests |
-| `android-ci.yml` / `documentation` | Markdown and GitHub Actions lint | Gradle tests or builds |
-| `android-ci.yml` / `secret-scan` | Full-history Gitleaks scan | Gradle tests and builds |
-| `android-ci.yml` / `mobsfscan` | MobSF source scan and SARIF upload | Gradle tests or builds |
-| `codeql.yml` | Java/Kotlin CodeQL extraction and analysis, on manual dispatch or a release call | Unit tests and lint; its debug build exists only to provide extraction input |
-| `release.yml` | Input validation, the Android CI gate and CodeQL (both required), then release lint, signed APK, signature verification, release SBOM, and publishing | Connected tests |
+| Workflow or job | Owns |
+| --- | --- |
+| `android-ci.yml` / `gate` | `hostUnitTest hostLint :app:assembleDebug`, with test and lint reports uploaded on failure |
+| `android-ci.yml` / `documentation` | Markdown and GitHub Actions lint |
+| `security.yml` / `dependency-review` | Dependency diff between `main` and the dispatched commit |
+| `security.yml` / `secret-scan` | Full-history Gitleaks scan |
+| `security.yml` / `mobsfscan` | MobSF source scan and SARIF upload |
+| `security.yml` / `codeql` | Java/Kotlin CodeQL extraction and analysis |
+| `security.yml` / `sbom` | SPDX SBOM for the dispatched commit |
+| `release.yml` | Input validation, `android-ci.yml` and `security.yml` (both required), then release lint, signed APK, signature verification, release SBOM, and publishing |
 
 Releases must be dispatched from `main` with a valid semantic version and an Android version code
 from 1 to 2100000000. Input validation runs first. The release workflow then calls the same Android
-gate as `android-ci.yml` and the same CodeQL workflow, and publishes only when both pass for the
+gate as `android-ci.yml` and the same `security.yml` checks, and publishes only when both pass for the
 release commit. The gate runs with `release-gate: true`, so it reads the Gradle cache without
 writing it. Signing material is restored only after both pass, and the keystore is removed even when
-a later step fails. Failed host checks upload JUnit XML, unit-test HTML, and lint reports. APK uploads
-disable redundant ZIP compression.
+a later step fails. Failed host checks upload JUnit XML, unit-test HTML, and lint reports.
 
 A dry run (`dry_run=true`) may be dispatched from any branch. It runs input validation, the Android
-gate, and CodeQL on the branch head, then skips the release job, so no tag, release, asset, or
+gate, and the security checks on the branch head, then skips the release job, so no tag, release, asset, or
 signing secret is used. Pass `0.0.0-dry-run` as `version_name` and `1` as `version_code`; the
 dry run checks their format only.
 
@@ -226,23 +229,17 @@ The API 2 public catalog is not yet published. A candidate cannot provide offici
 on a fresh device until that catalog exists. Local development-source smoke tests do not prove this
 public delivery path; never promote a candidate using only those results.
 
-Every on-demand run executes the full gate, including coverage
-packaging, the unsigned release build, and the SBOM, in one Gradle invocation so shared compilation and
-unit-test work runs once. Connected tests remain a local release-readiness gate on the declared
+Coverage reports and connected tests remain local release-readiness checks on the declared
 emulator; CI does not claim device coverage that it does not run.
 
-CodeQL Advanced scans the Java/Kotlin build only when `codeql.yml` is dispatched manually or called by
-the release workflow, so each release commit is scanned before it is published. The repository
-intentionally uses Advanced setup: `codeql.yml` is the source of truth, while GitHub's Default setup
-remains disabled so it cannot replace that pinned build-and-query policy. Because no push or
-pull-request scan runs, Code Scanning alerts update at release time. PaperReader has no formatter
-plugin and keeps Room schema/migration coverage in `logic` Android tests. Release publishing remains
-in the repository's own `release.yml` workflow.
+CodeQL Advanced scans the Java/Kotlin build only in `security.yml`, so each release commit is
+scanned before it is published. GitHub's Default setup remains disabled so it cannot replace that
+pinned build-and-query policy. Code Scanning alerts update when `security.yml` runs.
 
-Android CI also runs the GitHub-verified `MobSF/mobsfscan` source scanner for Kotlin, Java, and
-Android XML. It uploads a SARIF report to GitHub Code Scanning. The scan uses `--no-fail` so existing
-findings remain visible for triage without turning an informational baseline into a false-green
-security waiver; no findings are suppressed by repository configuration.
+MobSF scans Kotlin, Java, and Android XML and uploads a SARIF report to GitHub Code Scanning. The
+scan uses `--no-fail` so existing findings remain visible for triage without turning an
+informational baseline into a false-green security waiver; no findings are suppressed by repository
+configuration.
 
 Only main runs of `android-ci.yml` write Gradle's enhanced cache. Runs on other branches and the
 release gate read it without writing. CodeQL and the release job are read-only consumers too. Because

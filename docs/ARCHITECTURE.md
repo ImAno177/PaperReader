@@ -28,6 +28,7 @@ include their modules; extension builds consume only `:extension-api` through co
 | `:extension-api` | Published AIDL, bounded source/theme descriptors, records, requests, and result codes | Host storage, networking, UI, trust policy, or provider implementations |
 | `:logic` | Domain models, exact identity, Room, repositories, provider orchestration, signed extension-store verification, reader artifacts, cache policy, and persisted tasks | Compose, Activities, navigation, visual resources, or concrete provider parsers |
 | `:app` | Compose UI, adaptive navigation, presentation state, Android lifecycle, accessibility, WorkManager entry points, installer UI, themes, and icons | DAO access, provider HTTP/parsing, identity merging, or extraction internals |
+| `:baselineprofile` | Macrobenchmark generator for the app's Baseline and Startup Profiles | Production code; it never ships in the app |
 | External source APK | One upstream API, its request/rate policy, parser, fixtures, and provider tests | Host database, host files, host UI, another provider, or in-process code loading |
 | External theme APK | Declarative semantic palette, typography, shape tokens, and a complete icon set | Executable UI code or access to host data |
 

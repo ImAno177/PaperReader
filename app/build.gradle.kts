@@ -3,6 +3,7 @@ import com.android.build.api.variant.BuildConfigField
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.androidx.baselineprofile)
 }
 
 apply(from = rootProject.file("gradle/jacoco-android.gradle.kts"))
@@ -136,6 +137,9 @@ composeCompiler {
 
 androidComponents {
     onVariants { variant ->
+        if (variant.buildType == "nonMinifiedRelease" || variant.buildType == "benchmarkRelease") {
+            variant.applicationId.set("dev.paperreader.app.benchmark")
+        }
         variant.buildConfigFields?.apply {
             put("DEV_SOURCE_PACKAGE", BuildConfigField("String", devSourcePackage.asBuildConfigString(), null))
             put("DEV_SOURCE_SERVICE", BuildConfigField("String", devSourceService.asBuildConfigString(), null))
@@ -199,6 +203,8 @@ dependencies {
     implementation(libs.androidx.pdf.viewer)
     implementation(libs.material)
     implementation(libs.okhttp)
+    implementation(libs.androidx.profileinstaller)
+    baselineProfile(project(":baselineprofile"))
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

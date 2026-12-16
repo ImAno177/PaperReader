@@ -19,4 +19,5 @@ include(
     ":app",
     ":logic",
     ":extension-api",
+    ":baselineprofile",
 )

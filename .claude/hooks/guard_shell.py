@@ -1,6 +1,5 @@
 import json
 import re
-import shlex
 import sys
 
 PACKAGE = re.compile(r"dev\.paperreader\.app(?![.\w])")
@@ -10,8 +9,10 @@ PACKAGE_MESSAGES = {
     "clear": "Blocked: clearing dev.paperreader.app wipes the user's library. Use the .uitest package instead.",
 }
 COMMIT_ALL = "Blocked: git commit -a stages external/ submodule pointers. Stage paths explicitly."
+SMART_QUOTES = str.maketrans({"\u201c": '"', "\u201d": '"', "\u201e": '"', "\u2018": "'", "\u2019": "'", "\u201a": "'"})
 SEPARATORS = ";&|()`\n"
-FALLBACK_WORDS = re.compile(r"[;&|()`\n]+|[^\s;&|()`]+")
+SEPARATOR = object()
+DOUBLE_QUOTE_ESCAPES = '"\\$`'
 SHORT_WITH_VALUE = set("mFCct")
 LONG_WITH_VALUE = {
     "--message", "--file", "--reuse-message", "--reedit-message", "--fixup", "--squash",
@@ -24,30 +25,57 @@ def shell_flattened(command):
     return re.sub(r"[\"'\\`$]", "", joined)
 
 
-def tokens(command):
-    lexer = shlex.shlex(command, posix=True, punctuation_chars=SEPARATORS)
-    lexer.whitespace_split = True
-    try:
-        return list(lexer)
-    except ValueError:
-        return FALLBACK_WORDS.findall(command)
-
-
-def is_separator(token):
-    return bool(token) and all(c in SEPARATORS for c in token)
-
-
-def segments(words):
+def words(command):
+    result = []
     current = []
-    for word in words:
-        if is_separator(word):
+    started = False
+    quote = None
+    index = 0
+    while index < len(command):
+        char = command[index]
+        if quote:
+            if char == quote:
+                quote = None
+            elif char == "\\" and quote == '"' and command[index + 1:index + 2] in tuple(DOUBLE_QUOTE_ESCAPES):
+                index += 1
+                current.append(command[index])
+            else:
+                current.append(char)
+        elif char in "'\"":
+            quote = char
+            started = True
+        elif char == "\\" and index + 1 < len(command):
+            index += 1
+            if command[index] not in "\r\n":
+                current.append(command[index])
+                started = True
+        elif char in SEPARATORS or char.isspace():
+            if current or started:
+                result.append("".join(current))
+            current = []
+            started = False
+            if char in SEPARATORS:
+                result.append(SEPARATOR)
+        else:
+            current.append(char)
+            started = True
+        index += 1
+    if current or started:
+        result.append("".join(current))
+    return result
+
+
+def segments(tokens):
+    current = []
+    for token in tokens:
+        if token is SEPARATOR:
             if current:
                 yield current
             current = []
-        else:
-            if any(c.isspace() for c in word):
-                yield from segments(tokens(word))
-            current.append(word)
+            continue
+        if any(c.isspace() or c in SEPARATORS for c in token):
+            yield from segments(words(token))
+        current.append(token)
     if current:
         yield current
 
@@ -77,9 +105,8 @@ def commit_stages_all(arguments):
 
 
 def git_commit_all(command):
-    words = tokens(re.sub(r"\"\"|''", "", command))
-    for segment in segments(words):
-        names = [word.replace("\\", "/").rsplit("/", 1)[-1].lower() for word in segment]
+    for segment in segments(words(command)):
+        names = [token.replace("\\", "/").rsplit("/", 1)[-1].lower() for token in segment]
         if ("git" in names or "git.exe" in names) and "commit" in segment:
             if commit_stages_all(segment[segment.index("commit") + 1:]):
                 return True
@@ -102,14 +129,14 @@ def command_text(payload):
         return ""
     command = tool_input.get("command")
     if isinstance(command, list):
-        return " ".join(str(part) for part in command)
-    return command if isinstance(command, str) else ""
+        command = " ".join(str(part) for part in command)
+    return command.translate(SMART_QUOTES) if isinstance(command, str) else ""
 
 
 def main():
     try:
-        payload = json.load(sys.stdin)
-    except ValueError:
+        payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
+    except (ValueError, RecursionError):
         return 0
     command = command_text(payload)
     message = package_violation(command)

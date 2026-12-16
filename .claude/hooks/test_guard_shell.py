@@ -1,6 +1,7 @@
 import json
 import subprocess
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -46,6 +47,14 @@ BLOCKED = (
     "adb uninstall dev.paperreader.app; echo don't",
     'git comm""it -a',
     "echo `git commit -a`",
+    "adb uninstall \u201cdev.paperreader.app\u201d",
+    "adb uninstall dev.paperreader.\u2018app\u2019",
+    'git commit -m "" -a',
+    "git commit -F '' --all",
+    'git commit -m ";" -a',
+    "git commit \\\n-a",
+    "git commit \u201c-a\u201d",
+    '& "C:\\Program Files\\Git\\bin\\git.exe" commit -a',
 )
 
 ALLOWED = (
@@ -65,10 +74,13 @@ ALLOWED = (
     "echo commit -a",
     'git commit -m "unbalanced',
     "echo đọc 論文 && git commit -m 'thêm -a'",
+    'git commit -m "a; -a"',
+    'git commit -m "add -a option" && git push',
+    '& "C:\\Program Files\\Git\\bin\\git.exe" commit -m x',
 )
 
 RAW_ALLOWED = ("", "{", "[]", '"hello"', "null", '{"tool_input": "pm clear dev.paperreader.app"}',
-               '{"tool_input": {"command": 5}}', "{}")
+               '{"tool_input": {"command": 5}}', "{}", "[" * 100_000)
 
 
 def run(data):
@@ -100,8 +112,12 @@ class GuardShellTest(unittest.TestCase):
     def test_inspects_list_commands(self):
         self.assertEqual(2, run(json.dumps({"tool_input": {"command": ["git", "commit", "-a"]}})).returncode)
 
-    def test_large_command_without_keywords_is_fast(self):
-        self.assertEqual(0, run(command("echo " + "a" * 1_000_000)).returncode)
+    def test_large_commands_finish_quickly(self):
+        for text in ("echo " + "a" * 1_000_000, "git commit " + "a" * 1_000_000):
+            with self.subTest(size=len(text)):
+                started = time.monotonic()
+                self.assertEqual(0, run(command(text)).returncode)
+                self.assertLess(time.monotonic() - started, 5)
 
 
 if __name__ == "__main__":

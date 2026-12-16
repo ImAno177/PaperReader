@@ -6,6 +6,7 @@ import dev.paperreader.extensions.api.SourceCapability
 import dev.paperreader.extensions.api.SourceGetReadableDocumentRequest
 import dev.paperreader.extensions.api.SourceReadableWarning
 import dev.paperreader.logic.domain.PaperManifestation
+import dev.paperreader.logic.domain.SHA256_HEX
 import dev.paperreader.logic.plugin.RemoteReadableDocument
 import dev.paperreader.logic.plugin.SourceExtensionRequestException
 import dev.paperreader.logic.plugin.SourceExtensionTransport
@@ -42,7 +43,7 @@ internal class PluginReadablePaperLoader(
         manifestation: PaperManifestation,
         retainDocumentSha256: String?,
     ): ReadablePaperResult {
-        if (retainDocumentSha256 != null && !SHA256_PATTERN.matches(retainDocumentSha256)) {
+        if (retainDocumentSha256 != null && !SHA256_HEX.matches(retainDocumentSha256)) {
             return unavailable(ReadablePaperFailure.INVALID_RESPONSE)
         }
         val identity = identityFor(manifestation)
@@ -159,8 +160,8 @@ internal class PluginReadablePaperLoader(
             !CONTRACT_VERSION_PATTERN.matches(document.readableContractVersion) ||
             document.rendererContractVersion != READABLE_RENDERER_CONTRACT_VERSION ||
             !assetSanitizer.isSafeDocumentUrl(document.sourceUrl) ||
-            !SHA256_PATTERN.matches(document.sourceSha256) ||
-            !SHA256_PATTERN.matches(document.documentSha256) ||
+            !SHA256_HEX.matches(document.sourceSha256) ||
+            !SHA256_HEX.matches(document.documentSha256) ||
             sha256Hex(document.bodyHtml.toByteArray(Charsets.UTF_8)) != document.documentSha256
         ) return false
         val key = ReadablePaperCache.keyFor(
@@ -299,8 +300,8 @@ internal class PluginReadablePaperLoader(
             !CONTRACT_VERSION_PATTERN.matches(metadata.contractVersion) ||
             remote.body.isEmpty() ||
             remote.body.size.toLong() > PaperExtensionContract.MAX_READABLE_DOCUMENT_BYTES ||
-            !SHA256_PATTERN.matches(metadata.sourceSha256) ||
-            !SHA256_PATTERN.matches(metadata.documentSha256) ||
+            !SHA256_HEX.matches(metadata.sourceSha256) ||
+            !SHA256_HEX.matches(metadata.documentSha256) ||
             sha256Hex(remote.body) != metadata.documentSha256 ||
             !assetSanitizer.isSafeDocumentUrl(metadata.sourceUrl)
         ) return null
@@ -312,9 +313,9 @@ internal class PluginReadablePaperLoader(
                 element.attributes().any { attribute -> attribute.key.startsWith("on", ignoreCase = true) }
             }
         ) return null
-        if (parsed.select("img[src]").any { image -> !ASSET_REFERENCE.matches(image.attr("src")) }) return null
+        if (parsed.select("img[src]").any { image -> !READABLE_ASSET_REFERENCE.matches(image.attr("src")) }) return null
         val assetIds = remote.metadata.assets.mapTo(hashSetOf(), dev.paperreader.extensions.api.SourceReadableAsset::id)
-        if (ASSET_REFERENCE.findAll(body).any { it.groupValues[1] !in assetIds }) return null
+        if (READABLE_ASSET_REFERENCE.findAll(body).any { it.groupValues[1] !in assetIds }) return null
         if (remote.metadata.assets.any { asset ->
                 !assetSanitizer.isTrustedAssetUrl(metadata.sourceUrl, asset.sourceUrl)
             }
@@ -383,8 +384,6 @@ internal class PluginReadablePaperLoader(
         const val MAXIMUM_PROVIDER_RECORD_ID_LENGTH = 256
         val VERSION_PATTERN = Regex("v[1-9][0-9]*")
         val CONTRACT_VERSION_PATTERN = Regex("[a-z0-9][a-z0-9._-]{0,63}")
-        val SHA256_PATTERN = Regex("[0-9a-f]{64}")
-        val ASSET_REFERENCE = Regex("paperreader-asset://([0-9a-f]{64})")
         const val EXECUTABLE_SELECTORS =
             "script, style, link, base, iframe, frame, object, embed, form, input, button, textarea, select, svg"
     }

@@ -7,7 +7,7 @@ import java.util.Locale
 @JvmInline
 value class ReadingBookmarkId(val value: String) {
     init {
-        require(value.matches(HEX_SHA256)) { "Bookmark ID must be a SHA-256 value" }
+        require(value.matches(SHA256_HEX)) { "Bookmark ID must be a SHA-256 value" }
     }
 }
 
@@ -20,7 +20,7 @@ data class ReadingBookmark(
     val createdAt: Instant,
 ) {
     init {
-        require(documentSha256.matches(HEX_SHA256)) { "Invalid document SHA-256" }
+        require(documentSha256.matches(SHA256_HEX)) { "Invalid document SHA-256" }
         require(documentSha256 == documentSha256.lowercase(Locale.ROOT)) {
             "Document SHA-256 must be canonical lowercase"
         }
@@ -29,7 +29,7 @@ data class ReadingBookmark(
 }
 
 fun canonicalDocumentSha256(value: String): String = value.lowercase(Locale.ROOT).also { canonical ->
-    require(canonical.matches(HEX_SHA256)) { "Invalid document SHA-256" }
+    require(canonical.matches(SHA256_HEX)) { "Invalid document SHA-256" }
 }
 
 fun readingBookmarkId(
@@ -47,4 +47,4 @@ fun readingBookmarkId(
 }
 
 private const val IDENTITY_SEPARATOR = "\u001f"
-private val HEX_SHA256 = Regex("[0-9a-f]{64}")
+internal val SHA256_HEX = Regex("[0-9a-f]{64}")

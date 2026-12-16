@@ -1,5 +1,6 @@
 package dev.paperreader.logic.reader
 
+import dev.paperreader.logic.domain.SHA256_HEX
 import dev.paperreader.logic.storage.moveAtomically
 import dev.paperreader.logic.storage.sha256Hex
 import dev.paperreader.logic.storage.toLowerHex
@@ -291,10 +292,9 @@ internal class ReadablePaperAssetCache(
         private const val OFFLINE_HEADER = "PAPERREADER-READABLE-ASSETS-OFFLINE-1\n"
         private const val ASSET_SUFFIX = ".asset"
         private const val TEMPORARY_SUFFIX = ".part"
-        private val KEY_PATTERN = Regex("[0-9a-f]{64}")
 
-        private fun isValidGroupKey(value: String): Boolean = value.matches(KEY_PATTERN)
-        private fun isValidAssetId(value: String): Boolean = value.matches(KEY_PATTERN)
+        private fun isValidGroupKey(value: String): Boolean = value.matches(SHA256_HEX)
+        private fun isValidAssetId(value: String): Boolean = value.matches(SHA256_HEX)
     }
 }
 

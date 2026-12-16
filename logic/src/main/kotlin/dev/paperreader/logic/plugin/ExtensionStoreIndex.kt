@@ -8,6 +8,7 @@ import dev.paperreader.extensions.api.SourceRole
 import dev.paperreader.extensions.api.SourceSearchSort
 import dev.paperreader.extensions.api.SourceExtensionDescriptor
 import dev.paperreader.extensions.api.ThemeExtensionDescriptor
+import dev.paperreader.logic.domain.SHA256_HEX
 import java.net.URI
 import java.security.MessageDigest
 import java.time.Clock
@@ -336,8 +337,8 @@ private data class ExtensionReleaseWire(
     val themeIds: List<String> = emptyList(),
 )
 
-private fun normalizeFingerprint(value: String): String {
+internal fun normalizeFingerprint(value: String): String {
     val normalized = value.filter(Char::isLetterOrDigit).lowercase()
-    require(normalized.matches(Regex("[0-9a-f]{64}"))) { "Invalid SHA-256 fingerprint" }
+    require(normalized.matches(SHA256_HEX)) { "Invalid SHA-256 fingerprint" }
     return normalized
 }

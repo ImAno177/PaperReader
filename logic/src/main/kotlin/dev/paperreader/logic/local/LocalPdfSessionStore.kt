@@ -2,6 +2,7 @@ package dev.paperreader.logic.local
 
 import dev.paperreader.logic.domain.LocalPdfCandidate
 import dev.paperreader.logic.domain.MAX_LOCAL_PDF_TITLE_LENGTH
+import dev.paperreader.logic.domain.SHA256_HEX
 import dev.paperreader.logic.storage.moveAtomically
 import java.io.FileOutputStream
 import java.io.IOException
@@ -136,8 +137,8 @@ internal class LocalPdfSessionStore(
         formatVersion == SESSION_FORMAT_VERSION &&
             importToken == expectedToken &&
             importToken.isValidToken() &&
-            sourceKey.matches(SHA_256) &&
-            documentSha256.matches(SHA_256) &&
+            sourceKey.matches(SHA256_HEX) &&
+            documentSha256.matches(SHA256_HEX) &&
             byteLength in 1..maximumBytes &&
             displayName.isSafeText(MAX_DISPLAY_NAME_LENGTH) &&
             suggestedTitle.isSafeText(MAX_LOCAL_PDF_TITLE_LENGTH)
@@ -209,6 +210,5 @@ internal class LocalPdfSessionStore(
         const val MAX_DISPLAY_NAME_LENGTH = 240
         const val DOCUMENT_SUFFIX = ".pdf"
         const val METADATA_SUFFIX = ".json"
-        val SHA_256 = Regex("[0-9a-f]{64}")
     }
 }

@@ -1,6 +1,7 @@
 package dev.paperreader.logic.reader
 
 import dev.paperreader.logic.domain.PaperManifestation
+import dev.paperreader.logic.domain.SHA256_HEX
 import java.io.InputStream
 import java.time.Instant
 import org.jsoup.nodes.Document
@@ -39,9 +40,9 @@ data class ReadablePaperAsset(
     val byteLength: Long,
 ) {
     init {
-        require(id.matches(READABLE_ASSET_ID))
+        require(id.matches(SHA256_HEX))
         require(mediaType in SAFE_READABLE_ASSET_MEDIA_TYPES)
-        require(sha256.matches(READABLE_SHA256))
+        require(sha256.matches(SHA256_HEX))
         require(byteLength in 1..MAXIMUM_READABLE_ASSET_BYTES)
     }
 }
@@ -114,7 +115,7 @@ internal data class ReadablePaperAssetReference(
     val sourceUrl: String,
 ) {
     init {
-        require(id.matches(READABLE_ASSET_ID))
+        require(id.matches(SHA256_HEX))
         require(sourceUrl.isNotBlank())
     }
 }
@@ -167,5 +168,4 @@ internal val SAFE_READABLE_ASSET_MEDIA_TYPES = setOf(
 
 internal const val MAXIMUM_READABLE_ASSET_BYTES = 8L * 1024L * 1024L
 
-internal val READABLE_ASSET_ID = Regex("[0-9a-f]{64}")
-internal val READABLE_SHA256 = Regex("[0-9a-f]{64}")
+internal val READABLE_ASSET_REFERENCE = Regex("paperreader-asset://([0-9a-f]{64})")

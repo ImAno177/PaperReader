@@ -63,6 +63,18 @@ BLOCKED = (
     "git commit \u201b-a\u201b",
     "git comm`it -a",
     "bash -c 'adb uninstall dev.paperreader.app'",
+    "if true; then git commit -a; fi",
+    "{ git commit -a; }",
+    "for f in x; do git commit -a; done",
+    'sh -c "if true; then git commit -a; fi"',
+    "cmd /c git commit -a",
+    "powershell -Command git commit -a",
+    "C:\\Git\\cmd\\git.exe commit -a",
+    "& C:\\Git\\cmd\\git.exe commit -a",
+    "adb shell \"sh -c 'pm clear dev.paperreader.app'\"",
+    "timeout 60 git commit -a",
+    "env -i git commit -a",
+    "! git commit -a",
 )
 
 ALLOWED = (
@@ -94,6 +106,12 @@ ALLOWED = (
     "adb -s emulator-5558 install app.apk",
     "git branch -a",
     'git commit -m "$(cat msg)"',
+    "cat > n.md <<'EOF'\n```bash\ngit commit -a\n```\nEOF",
+    "cat > n.md <<EOF\nadb uninstall dev.paperreader.app\nEOF\ngit status",
+    "git commit -F - <<'EOF'\nfix: never git commit -a\nEOF",
+    "adb shell pm list packages dev.paperreader.app",
+    "adb logcat -d",
+    "sh -c 'git log -a'",
 )
 
 RAW_ALLOWED = ("", "{", "[]", '"hello"', "null", '{"tool_input": "pm clear dev.paperreader.app"}',

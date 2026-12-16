@@ -1,4 +1,5 @@
 import json
+import re
 import sys
 
 PACKAGE = "dev.paperreader.app"
@@ -14,7 +15,9 @@ SMART_QUOTES = str.maketrans({
 SEPARATORS = ";&|()\n"
 SEPARATOR = object()
 DOUBLE_QUOTE_ESCAPES = '"\\$`'
-WRAPPERS = {"env", "sudo", "su", "time", "nohup", "command", "exec", "xargs"}
+WRAPPERS = {"env", "sudo", "su", "time", "nohup", "nice", "timeout", "command", "exec", "xargs"}
+KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "{", "!", "&"}
+HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)([A-Za-z_][\w-]*)\1")
 SHELLS = {"sh", "bash", "zsh", "dash", "pwsh", "powershell", "cmd"}
 DEVICE_TOOLS = {"adb", "pm", "cmd"}
 SHORT_WITH_VALUE = set("mFCct")
@@ -56,7 +59,7 @@ def words(command):
             started = True
         elif char in "\\`" and following in ("\n", "\r"):
             index += 2 if command[index + 1:index + 3] == "\r\n" else 1
-        elif char == "\\" and following:
+        elif char == "\\" and following and not following.isalnum():
             index += 1
             current.append(following)
             started = True
@@ -79,9 +82,23 @@ def words(command):
     return result
 
 
+def without_heredoc_bodies(command):
+    lines = command.split("\n")
+    kept = []
+    delimiters = []
+    for line in lines:
+        if delimiters:
+            if line.strip() == delimiters[0]:
+                delimiters.pop(0)
+            continue
+        kept.append(line)
+        delimiters.extend(match.group(2) for match in HEREDOC.finditer(line))
+    return "\n".join(kept)
+
+
 def segments(command):
     current = []
-    for token in words(command):
+    for token in words(without_heredoc_bodies(command)):
         if token is SEPARATOR:
             if current:
                 yield current
@@ -99,17 +116,33 @@ def program(word):
 
 def command_start(segment):
     index = 0
-    while index < len(segment) and (program(segment[index]) in WRAPPERS or "=" in segment[index]):
+    wrapped = False
+    while index < len(segment):
+        word = segment[index]
+        name = program(word)
+        if name in WRAPPERS:
+            wrapped = True
+        elif word in KEYWORDS or "=" in word and not word.startswith("-"):
+            wrapped = False
+        elif not (wrapped and (word.startswith("-") or word.isdigit())):
+            break
         index += 1
     return segment[index:]
 
 
-def nested_commands(segment):
-    start = command_start(segment)
-    if start and program(start[0]) in SHELLS:
-        for word in start[1:]:
-            if any(c.isspace() for c in word):
-                yield word
+def nested_command(start):
+    name = program(start[0])
+    arguments = start[1:]
+    if name == "adb":
+        if "shell" not in arguments:
+            return None
+        arguments = arguments[arguments.index("shell") + 1:]
+    elif name in SHELLS:
+        while arguments and arguments[0][:1] in "-/" and not any(c.isspace() for c in arguments[0]):
+            arguments = arguments[1:]
+    else:
+        return None
+    return " ".join(arguments) or None
 
 
 def commit_stages_all(arguments):
@@ -137,7 +170,7 @@ def commit_stages_all(arguments):
 
 
 def violation(command, depth=0):
-    if depth > 3:
+    if depth > 4:
         return None
     for segment in segments(command):
         start = command_start(segment)
@@ -147,13 +180,12 @@ def violation(command, depth=0):
         if name == "git" and "commit" in start:
             if commit_stages_all(start[start.index("commit") + 1:]):
                 return COMMIT_ALL
-        if name in DEVICE_TOOLS:
-            flat = [part for word in start for part in (words(word) if any(c.isspace() for c in word) else [word])]
-            if PACKAGE in flat:
-                for action, message in PACKAGE_MESSAGES.items():
-                    if action in flat:
-                        return message
-        for nested in nested_commands(segment):
+        if name in DEVICE_TOOLS and PACKAGE in start:
+            for action, message in PACKAGE_MESSAGES.items():
+                if action in start:
+                    return message
+        nested = nested_command(start)
+        if nested:
             message = violation(nested, depth + 1)
             if message:
                 return message

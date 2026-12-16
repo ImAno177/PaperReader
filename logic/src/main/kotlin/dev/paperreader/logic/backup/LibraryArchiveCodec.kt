@@ -1,5 +1,6 @@
 package dev.paperreader.logic.backup
 
+import dev.paperreader.logic.domain.SHA256_HEX
 import dev.paperreader.logic.local.hasPdfMagic
 import java.io.ByteArrayOutputStream
 import java.io.FilterOutputStream
@@ -49,7 +50,6 @@ internal object LibraryArchiveCodec {
     private const val BUFFER_BYTES = 64 * 1024
 
     private val PDF_MAGIC = "%PDF-".toByteArray(StandardCharsets.US_ASCII)
-    private val sha256Pattern = Regex("[0-9a-f]{64}")
     private val manifestKeys = setOf("formatMarker", "version", "createdAtEpochMillis", "documents")
     private val documentKeys = setOf("workSourceId", "manifestationSourceId", "sha256", "byteLength", "entryName")
     private val json = Json { encodeDefaults = true }
@@ -359,7 +359,7 @@ internal object LibraryArchiveCodec {
         ) archiveFailure(if (manifest.documents.size > MAX_PDFS) LibraryArchiveFailure.LIMIT_EXCEEDED else failure)
         manifest.documents.forEachIndexed { index, document ->
             val expectedName = "$DOCUMENTS_DIRECTORY/$index-${document.sha256}.pdf"
-            if (!sha256Pattern.matches(document.sha256) || document.byteLength !in 1..MAX_PDF_BYTES ||
+            if (!SHA256_HEX.matches(document.sha256) || document.byteLength !in 1..MAX_PDF_BYTES ||
                 document.entryName != expectedName || !isSafeEntryName(document.entryName)
             ) {
                 archiveFailure(if (document.byteLength > MAX_PDF_BYTES) LibraryArchiveFailure.LIMIT_EXCEEDED else failure)

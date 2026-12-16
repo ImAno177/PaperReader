@@ -66,7 +66,7 @@ data class SavedSearchHit(
     val unread: Boolean,
 ) {
     init {
-        require(fingerprint.matches(SHA_256_PATTERN))
+        require(fingerprint.matches(SHA256_HEX))
         require(!lastSeenAt.isBefore(firstSeenAt))
     }
 }
@@ -89,4 +89,3 @@ private fun normalizeSavedSearchText(value: String, maximumLength: Int): String?
 
 const val MAX_SAVED_SEARCH_QUERY_LENGTH = 300
 
-private val SHA_256_PATTERN = Regex("[0-9a-f]{64}")

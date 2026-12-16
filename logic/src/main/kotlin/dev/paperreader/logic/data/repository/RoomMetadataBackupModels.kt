@@ -20,6 +20,7 @@ import dev.paperreader.logic.data.WorkEntity
 import dev.paperreader.logic.domain.LOCAL_PDF_SOURCE_ID
 import dev.paperreader.logic.domain.ManifestationId
 import dev.paperreader.logic.domain.PaperIdentifier
+import dev.paperreader.logic.domain.SHA256_HEX
 import dev.paperreader.logic.domain.WorkId
 import dev.paperreader.logic.domain.identity.IdentifierNormalizer
 import dev.paperreader.logic.domain.identity.IdentityResolver
@@ -231,7 +232,7 @@ internal fun BackupWorkProto.localPdfSha256OrNull(): String? = manifestations
     .asSequence()
     .filter { it.sourceProvider.equals(LOCAL_PDF_SOURCE_ID, ignoreCase = true) }
     .map { it.sourceRecordId.lowercase(Locale.ROOT) }
-    .filter { it.matches(SHA256_REGEX) }
+    .filter { it.matches(SHA256_HEX) }
     .distinct()
     .toList()
     .singleOrNull()
@@ -240,7 +241,7 @@ internal fun String.normalizedManifestationRecord(provider: String): String =
     if (provider.equals(LOCAL_PDF_SOURCE_ID, ignoreCase = true)) lowercase(Locale.ROOT) else this
 
 internal fun stableRestoredManifestationId(workId: WorkId, key: ManifestationKey): String =
-    if (key.provider == LOCAL_PDF_SOURCE_ID && key.record.matches(SHA256_REGEX)) {
+    if (key.provider == LOCAL_PDF_SOURCE_ID && key.record.matches(SHA256_HEX)) {
         "m-local-${key.record}"
     } else {
         stableManifestationId(workId, key)
@@ -297,4 +298,3 @@ internal fun mergeSavedSearchHit(
 
 private const val SUBJECT_SEPARATOR = "\u001f"
 private const val HASH_SEPARATOR = "\u001e"
-private val SHA256_REGEX = Regex("[0-9a-f]{64}")

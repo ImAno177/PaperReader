@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import dev.paperreader.logic.backup.*
 import dev.paperreader.logic.data.FileEntity
 import dev.paperreader.logic.data.LibraryDatabase
+import dev.paperreader.logic.domain.SHA256_HEX
 import dev.paperreader.logic.local.hasPdfMagic
 import dev.paperreader.logic.storage.moveAtomically
 import dev.paperreader.logic.storage.toLowerHex
@@ -89,7 +90,7 @@ internal class RoomLibraryArchiveRepository(
         val sha = file.sha256?.lowercase() ?: return null
         val size = file.byteLength ?: return null
         val localPath = file.localPath ?: return null
-        if (file.mimeType != "application/pdf" || !sha.matches(SHA256) || size !in 1..MAX_PDF_BYTES) return null
+        if (file.mimeType != "application/pdf" || !sha.matches(SHA256_HEX) || size !in 1..MAX_PDF_BYTES) return null
         val path = runCatching { storedPath(localPath) }.getOrNull() ?: return null
         val intact = runCatching {
             Files.isRegularFile(path, NOFOLLOW_LINKS) && Files.size(path) == size && path.hasPdfMagic()
@@ -250,7 +251,6 @@ internal class RoomLibraryArchiveRepository(
 
     private companion object {
         val RESTORED_PDF = Regex("restored-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.pdf")
-        val SHA256 = Regex("[0-9a-f]{64}")
         const val MAX_PDF_BYTES = 200L * 1024 * 1024
     }
 }

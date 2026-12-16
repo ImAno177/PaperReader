@@ -1,5 +1,6 @@
 package dev.paperreader.logic.reader
 
+import dev.paperreader.logic.domain.SHA256_HEX
 import dev.paperreader.logic.storage.moveAtomically
 import dev.paperreader.logic.storage.sha256Hex
 import java.io.IOException
@@ -151,7 +152,7 @@ internal class ReadablePaperCache(
         metadata: CacheIdentityMetadata? = null,
         touch: Boolean = mutateCache,
     ): CachedReadablePaper? {
-        if (!key.matches(SHA256_PATTERN)) return null
+        if (!key.matches(SHA256_HEX)) return null
         if (prune) {
             try {
                 pruneToBudget(protectedKey = key)
@@ -165,11 +166,11 @@ internal class ReadablePaperCache(
             val values = header.values
             val documentSha = values.getValue("document_sha256")
             val sourceSha = values.getValue("source_sha256")
-            if (!documentSha.matches(SHA256_PATTERN) || !sourceSha.matches(SHA256_PATTERN)) {
+            if (!documentSha.matches(SHA256_HEX) || !sourceSha.matches(SHA256_HEX)) {
                 return@runCatching null
             }
             val assetGroupKey = values["asset_group"]
-                ?.takeIf { it.matches(READABLE_SHA256) }
+                ?.takeIf { it.matches(SHA256_HEX) }
             val assets = decodeAssets(values["assets"].orEmpty())
             if (assets.isNotEmpty() && assetGroupKey != key) return@runCatching null
             val bytes = bodyPath.readCacheFile(maximumCachedBodyBytes) ?: return@runCatching null
@@ -254,7 +255,7 @@ internal class ReadablePaperCache(
 
     @Synchronized
     fun keepForOffline(key: String, verified: CachedReadablePaper): Boolean {
-        if (!key.matches(SHA256_PATTERN) || !verified.documentSha256.matches(SHA256_PATTERN)) return false
+        if (!key.matches(SHA256_HEX) || !verified.documentSha256.matches(SHA256_HEX)) return false
         if (!matchesVerifiedEntry(key, verified)) return false
         if (verified.keptForOffline) return true
         if (!assetCache.keepForOffline(verified.assetGroupKey ?: key, verified.assets)) return false
@@ -308,7 +309,7 @@ internal class ReadablePaperCache(
 
     @Synchronized
     fun write(key: String, record: CachedReadablePaper) {
-        require(key.matches(SHA256_PATTERN))
+        require(key.matches(SHA256_HEX))
         require(record.assets.isEmpty() || record.assetGroupKey == key)
         val bodyBytes = record.bodyHtml.toByteArray(Charsets.UTF_8)
         require(bodyBytes.size <= maximumCachedBodyBytes)
@@ -369,7 +370,7 @@ internal class ReadablePaperCache(
                     name.endsWith(OFFLINE_SUFFIX) -> name.removeSuffix(OFFLINE_SUFFIX)
                     else -> null
                 }
-                if (key != null && key.matches(SHA256_PATTERN)) keys += key
+                if (key != null && key.matches(SHA256_HEX)) keys += key
             }
         }
         val entries = keys.mapNotNull { key ->
@@ -411,7 +412,7 @@ internal class ReadablePaperCache(
     private fun manifestKey(path: Path): String? = path.fileName.toString()
         .takeIf { it.endsWith(MANIFEST_SUFFIX) }
         ?.removeSuffix(MANIFEST_SUFFIX)
-        ?.takeIf { it.matches(SHA256_PATTERN) }
+        ?.takeIf { it.matches(SHA256_HEX) }
 
     private fun storedKeys(): List<String> {
         if (!Files.isDirectory(directory)) return emptyList()
@@ -460,7 +461,7 @@ internal class ReadablePaperCache(
     private fun bodyReferencesKnownAssets(bodyHtml: String, assets: List<ReadablePaperAsset>): Boolean {
         if ("paperreader-asset://" !in bodyHtml) return true
         val known = assets.mapTo(hashSetOf(), ReadablePaperAsset::id)
-        return ASSET_REFERENCE.findAll(bodyHtml)
+        return READABLE_ASSET_REFERENCE.findAll(bodyHtml)
             .all { it.groupValues[1] in known }
     }
 
@@ -489,8 +490,6 @@ internal class ReadablePaperCache(
         private const val OFFLINE_SUFFIX = ".offline"
         private const val BODY_TEMP_SUFFIX = ".body.part"
         private const val MANIFEST_TEMP_SUFFIX = ".manifest.part"
-        private val ASSET_REFERENCE = Regex("paperreader-asset://([0-9a-f]{64})")
-        private val SHA256_PATTERN = Regex("[0-9a-f]{64}")
 
         fun keyFor(
             providerId: String,

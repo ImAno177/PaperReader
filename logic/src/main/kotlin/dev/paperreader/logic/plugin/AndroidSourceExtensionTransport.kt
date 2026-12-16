@@ -287,12 +287,13 @@ internal class AndroidSourceExtensionTransport(
                     require(decoded.requestId == request.requestId) {
                         "Mismatched readable document metadata request ID"
                     }
-                    val output = ByteArrayOutputStream(totalBytes.toInt())
-                    synchronized(lock) {
+                    val output = synchronized(lock) {
+                        val buffer = ByteArrayOutputStream(totalBytes.toInt())
                         chunks.entries.forEachIndexed { expectedSequence, (sequence, bytes) ->
                             require(sequence == expectedSequence) { "Readable document chunks are not contiguous" }
-                            output.write(bytes)
+                            buffer.write(bytes)
                         }
+                        buffer
                     }
                     require(output.size() > 0) { "Readable document is empty" }
                     RemoteReadableDocument(decoded, output.toByteArray())
@@ -451,11 +452,5 @@ internal class SourceExtensionProtocolException(
     cause: Throwable? = null,
     val trustIssue: ProviderTrustIssue? = null,
 ) : Exception(message, cause)
-
-private fun normalizeFingerprint(value: String): String {
-    val normalized = value.filter(Char::isLetterOrDigit).lowercase()
-    require(normalized.matches(Regex("[0-9a-f]{64}"))) { "Invalid SHA-256 fingerprint" }
-    return normalized
-}
 
 private fun String.hexToByteArray(): ByteArray = chunked(2).map { it.toInt(16).toByte() }.toByteArray()

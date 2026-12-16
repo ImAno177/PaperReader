@@ -5,6 +5,7 @@ import dev.paperreader.logic.domain.LOCAL_PDF_SOURCE_ID
 import dev.paperreader.logic.domain.ManifestationType
 import dev.paperreader.logic.domain.PaperIdentifier
 import dev.paperreader.logic.domain.ReadingStatus
+import dev.paperreader.logic.domain.SHA256_HEX
 import dev.paperreader.logic.domain.SavedSearchFailureKind
 import dev.paperreader.logic.domain.identity.IdentifierNormalizer
 import dev.paperreader.logic.domain.identity.IdentityResolver
@@ -29,7 +30,6 @@ private const val MAX_ITEMS = 50_000
 private const val MAX_STRING_CHARS = 200_000
 private const val MAX_EPOCH_MILLIS = 253402300799999L
 private const val MAX_SAVED_SEARCH_HITS_PER_SOURCE = 200
-private val SHA_256 = Regex("[0-9a-f]{64}")
 private val PROVIDER_ID = Regex("[a-z0-9][a-z0-9._-]*")
 
 internal sealed interface DecodedBackup {
@@ -249,7 +249,7 @@ internal object MetadataBackupCodec {
                     .asSequence()
                     .filter { it.sourceProvider.equals(LOCAL_PDF_SOURCE_ID, ignoreCase = true) }
                     .map { it.sourceRecordId.lowercase(Locale.ROOT) }
-                    .filter { it.matches(SHA_256) }
+                    .filter { it.matches(SHA256_HEX) }
                     .distinct()
                     .toList()
                     .singleOrNull()
@@ -410,7 +410,7 @@ internal object MetadataBackupCodec {
                 checkText(hit.recordPayload)
                 checkString(hit.linkedWorkSourceId)
                 require(hit.providerId in providerIds && hit.providerRecordId.isNotBlank())
-                require(hit.fingerprint.matches(SHA_256))
+                require(hit.fingerprint.matches(SHA256_HEX))
                 require(hit.linkedWorkSourceId == null || hit.linkedWorkSourceId in workSourceIds)
                 require(hit.providerUpdatedAtEpochMillis == null || validEpochMillis(hit.providerUpdatedAtEpochMillis))
                 require(
@@ -446,7 +446,7 @@ internal object MetadataBackupCodec {
     }
 
     private fun checkSha(value: String) {
-        require(SHA_256.matches(value)) { "SHA-256 must be 64 canonical lowercase hexadecimal characters" }
+        require(SHA256_HEX.matches(value)) { "SHA-256 must be 64 canonical lowercase hexadecimal characters" }
     }
 
     private fun validEpochMillis(value: Long): Boolean = value in 0..MAX_EPOCH_MILLIS

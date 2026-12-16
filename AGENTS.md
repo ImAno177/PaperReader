@@ -102,7 +102,7 @@ Identity, persistence, and migration rules are in
 - Toolchain (JDK 21, Android SDK Platform 37.1, Build-Tools 36.1.0, bytecode target 17) and the gate
   command: [`docs/TESTING.md`](docs/TESTING.md#local-gate).
 - While iterating, run only the affected module or class, then the full gate before a pull request:
-  `.\gradlew.bat :app:testDebugUnitTest --tests 'dev.paperreader.app.ui.LibraryPresentationTest'`,
+  `.\gradlew.bat :app:testDebugUnitTest --tests 'dev.paperreader.app.ui.model.LibraryPresentationTest'`,
   `.\gradlew.bat :logic:testDebugUnitTest`, or one connected class with
   `-Pandroid.testInstrumentationRunnerArguments.class=<class>` on `:app:connectedDebugAndroidTest`.
 - Test authoring rules, including extending the nearest existing test and keeping one-off tests out:

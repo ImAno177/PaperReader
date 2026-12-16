@@ -188,9 +188,6 @@ internal fun String.isAllowedGoogleResource(): Boolean =
         GOOGLE_RESOURCE_HOSTS.any { allowed -> host == allowed || host.endsWith(".$allowed") }
     } == true
 
-internal fun String.isArxivPaperUrl(): Boolean =
-    canonicalArxivAbsUrlOrNull() != null
-
 internal fun String.arxivResultUrlOrNull(): String? {
     canonicalArxivAbsUrlOrNull()?.let { return it }
     val googleUri = parseHttpsUri()?.takeIf { uri ->

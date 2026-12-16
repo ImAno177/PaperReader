@@ -91,9 +91,6 @@ interface LibraryDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertWorkCollections(memberships: List<WorkCollectionEntity>)
 
-    @Query("SELECT * FROM works ORDER BY createdAtEpochMillis DESC, id")
-    fun observeWorks(): Flow<List<WorkEntity>>
-
     @Query("SELECT * FROM works ORDER BY id")
     suspend fun getAllWorks(): List<WorkEntity>
 
@@ -149,18 +146,6 @@ interface LibraryDao {
     suspend fun getWork(workId: String): WorkEntity?
 
     @Query("SELECT * FROM authors WHERE workId = :workId ORDER BY position")
-    fun observeAuthors(workId: String): Flow<List<AuthorEntity>>
-
-    @Query("SELECT * FROM identifiers WHERE workId = :workId")
-    fun observeIdentifiers(workId: String): Flow<List<IdentifierEntity>>
-
-    @Query("SELECT * FROM manifestations WHERE workId = :workId ORDER BY id")
-    fun observeManifestations(workId: String): Flow<List<ManifestationEntity>>
-
-    @Query("SELECT * FROM reading_state WHERE workId = :workId LIMIT 1")
-    fun observeReadingState(workId: String): Flow<ReadingStateEntity?>
-
-    @Query("SELECT * FROM authors WHERE workId = :workId ORDER BY position")
     suspend fun getAuthors(workId: String): List<AuthorEntity>
 
     @Query("SELECT * FROM identifiers WHERE workId = :workId")
@@ -199,9 +184,6 @@ interface LibraryDao {
             "AND LOWER(sha256) = :documentSha256",
     )
     suspend fun countLocalDocument(manifestationId: String, documentSha256: String): Int
-
-    @Query("SELECT COUNT(*) FROM files WHERE localPath IS NOT NULL AND LOWER(sha256) = :documentSha256")
-    suspend fun countAnyLocalDocument(documentSha256: String): Int
 
     @Query(
         "SELECT manifestationId, LOWER(sha256) AS documentSha256 FROM files " +
@@ -255,9 +237,6 @@ interface LibraryDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertReadingStates(states: List<ReadingStateEntity>)
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertCollections(collections: List<CollectionEntity>)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun upsertWorkCollections(memberships: List<WorkCollectionEntity>)

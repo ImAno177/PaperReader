@@ -128,15 +128,6 @@ internal class MutableProviderManager(
         }
     }
 
-    fun unregister(providerId: String, packageName: String? = null) {
-        synchronized(providerLock) {
-            val existing = providers[providerId] ?: return
-            if (packageName != null && existing.packageName != packageName) return
-            providers.remove(providerId)
-            publishInstalled()
-        }
-    }
-
     fun unregisterByOrigin(origin: ProviderOrigin) {
         synchronized(providerLock) {
             providers.entries.removeAll { it.value.origin == origin }

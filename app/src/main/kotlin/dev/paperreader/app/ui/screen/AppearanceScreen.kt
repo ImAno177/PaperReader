@@ -341,37 +341,8 @@ private fun ThemeChoiceCard(
     dark: Boolean,
     onClick: () -> Unit,
 ) {
-    val tokens = PaperTheme.tokens
-    val cardFill = if (selected) {
-        tokens.primaryContainer.copy(alpha = 0.24f).compositeOver(tokens.surface)
-    } else {
-        tokens.surface
-    }
-    PaperSurface(
-        modifier = Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-        containerColor = cardFill,
-    ) {
-        Row(
-            modifier = Modifier.heightIn(min = 52.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            RadioButton(
-                selected = selected,
-                onClick = null,
-                colors = RadioButtonDefaults.colors(
-                    selectedColor = tokens.ink,
-                    unselectedColor = tokens.inkMuted,
-                ),
-            )
-            Text(
-                themeName(preset),
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            ThemeSwatch(preset, dark)
-        }
+    ThemeChoiceRow(name = themeName(preset), selected = selected, onClick = onClick) {
+        ThemeSwatch(preset, dark)
     }
 }
 
@@ -382,8 +353,20 @@ private fun CommunityThemeChoiceCard(
     dark: Boolean,
     onClick: () -> Unit,
 ) {
-    val tokens = PaperTheme.tokens
     val preview = theme.tokens(dark)
+    ThemeChoiceRow(name = theme.displayName, selected = selected, onClick = onClick) {
+        ThemeSwatch(listOf(preview.canvas, preview.primary, preview.primaryContainer))
+    }
+}
+
+@Composable
+private fun ThemeChoiceRow(
+    name: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    swatch: @Composable () -> Unit,
+) {
+    val tokens = PaperTheme.tokens
     val cardFill = if (selected) {
         tokens.primaryContainer.copy(alpha = 0.24f).compositeOver(tokens.surface)
     } else {
@@ -408,13 +391,13 @@ private fun CommunityThemeChoiceCard(
                 ),
             )
             Text(
-                theme.displayName,
+                name,
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            ThemeSwatch(listOf(preview.canvas, preview.primary, preview.primaryContainer))
+            swatch()
         }
     }
 }

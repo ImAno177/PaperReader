@@ -121,3 +121,9 @@ fun PaperIdentityBlock(
         }
     }
 }
+
+@Composable
+fun paperAuthorSummary(authors: List<String>): String {
+    val shown = authors.take(2).joinToString().ifBlank { stringResource(R.string.unknown_authors) }
+    return if (authors.size > 2) stringResource(R.string.authors_and_more, shown, authors.size - 2) else shown
+}

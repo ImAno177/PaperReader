@@ -51,6 +51,7 @@ import dev.paperreader.app.ui.components.PaperSegmentedControl
 import dev.paperreader.app.ui.components.PaperStatePanel
 import dev.paperreader.app.ui.components.PaperSurface
 import dev.paperreader.app.ui.components.PaperTextButton
+import dev.paperreader.app.ui.components.paperAuthorSummary
 import dev.paperreader.app.ui.components.paperTopRule
 import dev.paperreader.app.ui.model.ManifestationUi
 import dev.paperreader.app.ui.model.PaperCollectionUi
@@ -349,15 +350,7 @@ private fun PaperDetailContent(
                     ?.takeUnless { it.type == IdentifierType.DOI }
                     ?.displayValue(),
                 title = paper.title,
-                authors = paper.authors.take(2).joinToString().ifBlank {
-                    stringResource(R.string.unknown_authors)
-                }.let { shown ->
-                    if (paper.authors.size > 2) {
-                        stringResource(R.string.authors_and_more, shown, paper.authors.size - 2)
-                    } else {
-                        shown
-                    }
-                },
+                authors = paperAuthorSummary(paper.authors),
                 doi = paper.identifiers.firstOrNull { it.type == IdentifierType.DOI }?.value,
             )
             if (assignedCollections.isNotEmpty()) {

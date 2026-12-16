@@ -32,3 +32,7 @@ google-services.json
 .DS_Store
 Thumbs.db
 *.swp
+
+# Personal Claude Code settings
+.claude/settings.local.json
+CLAUDE.local.md

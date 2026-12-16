@@ -4,6 +4,8 @@ import dev.paperreader.app.ui.state.LoadState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -67,7 +69,7 @@ class LibraryScreenTest {
         composeRule.onNodeWithText("Analytical Engine").assertExists()
         composeRule.onNodeWithText("Attention Is All You Need").assertDoesNotExist()
         composeRule.onNode(hasSetTextAction()).performTextInput(" missing")
-        composeRule.onNodeWithText("Clear search and filters").performClick()
+        composeRule.onNodeWithText("Reset filters").performClick()
         composeRule.onNodeWithText("Attention Is All You Need").assertExists()
     }
 
@@ -93,7 +95,9 @@ class LibraryScreenTest {
         }
 
         awaitText("Papers")
-        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(101)
+        composeRule.onNode(
+            hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange),
+        ).performScrollToIndex(101)
         composeRule.onNodeWithText("Paper 100").assertIsDisplayed()
         composeRule.runOnIdle { state = state.copy(query = "Paper 001") }
         awaitText("1 of 150")

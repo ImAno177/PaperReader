@@ -136,4 +136,5 @@ Identity, persistence, and migration rules are in
 - [`.claude/settings.json`](.claude/settings.json) runs
   [`.claude/hooks/guard_shell.py`](.claude/hooks/guard_shell.py) before each shell command. It blocks
   `git commit -a` and uninstalling or clearing `dev.paperreader.app`, which holds the user's library.
+  After changing the hook, run `python -I .claude/hooks/test_guard_shell.py`.
   Keep personal settings in the ignored `.claude/settings.local.json` and `CLAUDE.local.md`.

@@ -1,0 +1,100 @@
+import json
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+HOOK = Path(__file__).with_name("guard_shell.py")
+
+BLOCKED = (
+    "adb -s emulator-5554 uninstall dev.paperreader.app",
+    "adb uninstall -k dev.paperreader.app",
+    'adb uninstall "dev.paperreader.app"',
+    "adb uninstall dev.paperreader.''app",
+    "adb shell pm uninstall --user 0 dev.paperreader.app",
+    "adb shell 'pm uninstall dev.paperreader.app'",
+    'adb shell "pm clear dev.paperreader.app"',
+    'adb shell pm clear dev.paperreader."app"',
+    "adb shell pm clear dev.paperreader\\.app",
+    "adb shell cmd package clear dev.paperreader.app",
+    "pm clear --user current dev.paperreader.app",
+    "pm   clear\tdev.paperreader.app",
+    "sudo pm clear dev.paperreader.app",
+    "ls; adb uninstall dev.paperreader.app",
+    "git commit -a",
+    "git commit -am x",
+    "git commit -qam msg",
+    "git commit --all -m x",
+    'git commit "-am" x',
+    "git commit -m x '-a'",
+    'git commit -m "msg here" -a',
+    "git commit -S -a",
+    "git commit -m x -S --all",
+    '"git" commit -a',
+    "env git commit -a",
+    "git -C repo commit -a -m x",
+    "cd x && git commit -am y",
+    "git commit -a; Write-Host ok",
+    "git commit -a\n",
+    'sh -c "git commit -a"',
+    "C:/Program\\ Files/Git/bin/git.exe commit -a",
+)
+
+ALLOWED = (
+    "adb uninstall dev.paperreader.app.uitest",
+    "adb shell pm clear dev.paperreader.app.uitest",
+    "adb uninstall dev.paperreader.app.benchmark",
+    "adb install app.apk",
+    'git commit -m "fix -a flag"',
+    "git commit -m '-a'",
+    "git commit -F -a",
+    "git commit --message=-a",
+    "git commit -m x -- -a",
+    "git commit --amend",
+    "git commit -C HEAD",
+    "git add -A && git commit -m x",
+    "git log -a",
+    "echo commit -a",
+    'git commit -m "unbalanced',
+    "echo đọc 論文 && git commit -m 'thêm -a'",
+)
+
+RAW_ALLOWED = ("", "{", "[]", '"hello"', "null", '{"tool_input": "pm clear dev.paperreader.app"}',
+               '{"tool_input": {"command": 5}}', "{}")
+
+
+def run(data):
+    return subprocess.run([sys.executable, "-I", str(HOOK)], input=data.encode("utf-8"), capture_output=True)
+
+
+def command(text):
+    return json.dumps({"tool_input": {"command": text}}, ensure_ascii=False)
+
+
+class GuardShellTest(unittest.TestCase):
+    def test_blocks_destructive_commands(self):
+        for text in BLOCKED:
+            with self.subTest(text=text):
+                result = run(command(text))
+                self.assertEqual(2, result.returncode)
+                self.assertTrue(result.stderr.startswith(b"Blocked:"))
+
+    def test_allows_safe_commands(self):
+        for text in ALLOWED:
+            with self.subTest(text=text):
+                self.assertEqual(0, run(command(text)).returncode)
+
+    def test_ignores_payloads_without_a_command(self):
+        for data in RAW_ALLOWED:
+            with self.subTest(data=data):
+                self.assertEqual(0, run(data).returncode)
+
+    def test_inspects_list_commands(self):
+        self.assertEqual(2, run(json.dumps({"tool_input": {"command": ["git", "commit", "-a"]}})).returncode)
+
+    def test_large_command_without_keywords_is_fast(self):
+        self.assertEqual(0, run(command("echo " + "a" * 1_000_000)).returncode)
+
+
+if __name__ == "__main__":
+    unittest.main()

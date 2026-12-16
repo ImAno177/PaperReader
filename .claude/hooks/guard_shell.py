@@ -1,22 +1,14 @@
 import json
-import re
 import shlex
 import sys
 
-PACKAGE = r"dev\.paperreader\.app(?![.\w])"
-OPTIONS = r"(?:-{1,2}[\w-]+(?:\s+\w+)?\s+)*"
-PACKAGE_RULES = (
-    (
-        re.compile(r"\buninstall\s+" + OPTIONS + PACKAGE),
-        "Blocked: dev.paperreader.app holds the user's library. Use the .uitest package instead.",
-    ),
-    (
-        re.compile(r"\bpm\s+clear\s+" + OPTIONS + PACKAGE),
-        "Blocked: clearing dev.paperreader.app wipes the user's library. Use the .uitest package instead.",
-    ),
-)
+PACKAGE = "dev.paperreader.app"
+PACKAGE_ACTIONS = {
+    "uninstall": "Blocked: dev.paperreader.app holds the user's library. Use the .uitest package instead.",
+    "clear": "Blocked: clearing dev.paperreader.app wipes the user's library. Use the .uitest package instead.",
+}
 COMMIT_ALL = "Blocked: git commit -a stages external/ submodule pointers. Stage paths explicitly."
-SHORT_WITH_VALUE = set("mFCctS")
+SHORT_WITH_VALUE = set("mFCct")
 LONG_WITH_VALUE = {
     "--message", "--file", "--reuse-message", "--reedit-message", "--fixup", "--squash",
     "--author", "--date", "--template", "--cleanup", "--trailer", "--pathspec-from-file",
@@ -60,24 +52,37 @@ def commit_stages_all(arguments):
     return False
 
 
-def git_commit_all(command):
-    words = tokens(command)
-    segment_has_git = False
-    for index, word in enumerate(words):
+def segments(words):
+    current = []
+    for word in words:
         if is_separator(word):
-            segment_has_git = False
+            if current:
+                yield current
+            current = []
+        else:
+            if any(c.isspace() for c in word):
+                yield from segments(tokens(word))
+            current.append(word)
+    if current:
+        yield current
+
+
+def package_violation(words):
+    for segment in segments(words):
+        if PACKAGE in segment:
+            for action, message in PACKAGE_ACTIONS.items():
+                if action in segment:
+                    return message
+    return None
+
+
+def git_commit_all(words):
+    for segment in segments(words):
+        names = [word.replace("\\", "/").rsplit("/", 1)[-1].lower() for word in segment]
+        if "git" not in names and "git.exe" not in names or "commit" not in segment:
             continue
-        name = word.replace("\\", "/").rsplit("/", 1)[-1].lower()
-        if name in ("git", "git.exe"):
-            segment_has_git = True
-            continue
-        if segment_has_git and word == "commit":
-            end = index + 1
-            while end < len(words) and not is_separator(words[end]):
-                end += 1
-            if commit_stages_all(words[index + 1:end]):
-                return True
-            segment_has_git = False
+        if commit_stages_all(segment[segment.index("commit") + 1:]):
+            return True
     return False
 
 
@@ -99,12 +104,14 @@ def main():
     except ValueError:
         return 0
     command = command_text(payload)
-    unquoted = command.replace('"', " ").replace("'", " ")
-    for pattern, message in PACKAGE_RULES:
-        if pattern.search(unquoted):
-            print(message, file=sys.stderr)
-            return 2
-    if git_commit_all(command):
+    if "paperreader" not in command and "commit" not in command:
+        return 0
+    words = tokens(command)
+    message = package_violation(words)
+    if message:
+        print(message, file=sys.stderr)
+        return 2
+    if git_commit_all(words):
         print(COMMIT_ALL, file=sys.stderr)
         return 2
     return 0

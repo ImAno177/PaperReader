@@ -145,10 +145,16 @@ task then reports that no rules were generated.
 
 Without these files the release APK still carries the profiles that AndroidX libraries ship, so
 the app's own rules add Library, navigation, and detail code on top of them. On the low-end
-emulator (API 36, 2 cores, empty library), six alternating rounds of fresh install plus eight cold
-launches gave a median first launch of 337 ms with the app profile against 413 ms without it, and
-a median later launch of 348 ms against 383 ms. Library scroll frame times with 2,000 papers were
-unchanged at p90 18 ms and p99 19 ms.
+emulator (API 36, 2 cores, empty library), ten alternating rounds of fresh install plus eight cold
+launches, from two independent runs, gave these medians:
+
+| Build | First launch | First-launch range | Later launches |
+| --- | --- | --- | --- |
+| Without the app profile | 394 ms | 364 to 507 ms | 385 ms |
+| With the app profile | 351 ms | 313 to 375 ms | 356 ms |
+
+The first launch was faster with the app profile in all ten rounds. Library scroll frame times with
+2,000 papers were unchanged at p90 18 ms and p99 19 ms.
 
 ## Coverage
 

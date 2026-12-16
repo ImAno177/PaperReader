@@ -160,6 +160,22 @@ class ReadablePaperWebViewAndroidTest {
             assertEquals(1, rendered.get())
             scenario.onActivity { assertFalse(webView.get().settings.javaScriptEnabled) }
 
+            val layoutApplied = CountDownLatch(1)
+            scenario.onActivity {
+                val reader = webView.get()
+                reader.applyLayout(ReadablePaperLayout(ReadableTextSpacing.RELAXED, ReadableSideMargin.WIDE)) {
+                    assertTrue(it)
+                    assertFalse(reader.settings.javaScriptEnabled)
+                    reader.settings.javaScriptEnabled = true
+                    reader.evaluateJavascript(
+                        "getComputedStyle(document.documentElement).getPropertyValue('--reader-side-margin').trim()",
+                    ) { value ->
+                        reader.settings.javaScriptEnabled = false
+                        if (value == "\"28px\"") layoutApplied.countDown()
+                    }
+                }
+            }
+            assertTrue("Layout change timed out", layoutApplied.await(5, TimeUnit.SECONDS))
             val found = AtomicReference<Boolean>()
             val foundLatch = CountDownLatch(1)
             scenario.onActivity {
@@ -170,6 +186,19 @@ class ReadablePaperWebViewAndroidTest {
             }
             assertTrue("Highlight lookup timed out", foundLatch.await(5, TimeUnit.SECONDS))
             assertTrue(found.get())
+
+            val updated = CountDownLatch(1)
+            scenario.onActivity {
+                val reader = webView.get()
+                reader.applyLayout(ReadablePaperLayout()) { assertTrue(it) }
+                reader.applyAnnotations(emptyList())
+                reader.scrollToAnnotation("ann-device-test") { exists ->
+                    found.set(exists)
+                    updated.countDown()
+                }
+            }
+            assertTrue("Queued navigation timed out", updated.await(5, TimeUnit.SECONDS))
+            assertFalse(found.get())
             scenario.onActivity { assertFalse(webView.get().settings.javaScriptEnabled) }
         }
     }

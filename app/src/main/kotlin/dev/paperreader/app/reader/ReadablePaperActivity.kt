@@ -439,11 +439,8 @@ class ReadablePaperActivity : AppCompatActivity() {
         val scrollY = citationReturnScrollY
         val progression = citationReturnProgression
         if (scrollY == null && progression == null) return
-        if (scrollY != null) {
-            webView.scrollTo(0, scrollY)
-        } else {
-            webView.restoreProgression(checkNotNull(progression))
-        }
+        if (scrollY != null) webView.scrollTo(0, scrollY)
+        else webView.restoreProgression(checkNotNull(progression))
         clearCitationReturn(animate = true)
     }
 
@@ -483,11 +480,12 @@ class ReadablePaperActivity : AppCompatActivity() {
     private fun showReadingLayoutDialog() {
         if (!documentLoaded) return
         showReadablePaperLayoutDialog(readerLayout) { selected ->
-            val layoutChanged = selected.textSpacing != readerLayout.textSpacing ||
-                selected.sideMargin != readerLayout.sideMargin
+            if (selected == readerLayout) return@showReadablePaperLayoutDialog
+            val layoutChanged = selected.textSpacing != readerLayout.textSpacing || selected.sideMargin != readerLayout.sideMargin
             readerLayout = selected
             webView.settings.textZoom = readerLayout.textZoom
             ReadablePaperLayoutPreferences(this).save(selected)
+            citationReturnScrollY = null
             if (layoutChanged) {
                 webView.applyLayout(ReadablePaperLayout(selected.textSpacing, selected.sideMargin)) { applied ->
                     if (!applied && !isDestroyed) reloadReadableLayout()
@@ -497,7 +495,7 @@ class ReadablePaperActivity : AppCompatActivity() {
     }
 
     private fun reloadReadableLayout() {
-        val document = currentDocument ?: return
+        val document = currentDocument?.takeIf { documentLoaded && !isDestroyed } ?: return
         findController.hide(clearQuery = true)
         clearCitationReturn()
         pendingRestoreProgression = webView.currentProgression()

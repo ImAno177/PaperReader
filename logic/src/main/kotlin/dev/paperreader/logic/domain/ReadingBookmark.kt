@@ -43,7 +43,7 @@ fun readingBookmarkId(
     val identity = listOf(workId.value, manifestationId.value, canonicalSha, pageIndex.toString())
         .joinToString(IDENTITY_SEPARATOR)
     val digest = MessageDigest.getInstance("SHA-256").digest(identity.toByteArray(Charsets.UTF_8))
-    return ReadingBookmarkId(digest.joinToString("") { byte -> "%02x".format(Locale.ROOT, byte) })
+    return ReadingBookmarkId(digest.toHexString())
 }
 
 private const val IDENTITY_SEPARATOR = "\u001f"

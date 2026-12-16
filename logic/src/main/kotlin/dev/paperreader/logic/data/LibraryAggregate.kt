@@ -4,6 +4,14 @@ import androidx.room.Embedded
 import androidx.room.Junction
 import androidx.room.Relation
 
+data class WorkTitleRow(val id: String, val title: String)
+
+data class WorkIdentifiers(
+    val id: String,
+    @Relation(parentColumn = "id", entityColumn = "workId")
+    val identifiers: List<IdentifierEntity>,
+)
+
 data class LibraryPaperAggregate(
     @Embedded val work: WorkEntity,
     val annotationCount: Int,

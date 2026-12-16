@@ -7,6 +7,19 @@ current branch. Released sections correspond to Git tags.
 
 ### Changed
 
+- Switching between list and grid keeps the current paper in view. Clearing the last filter
+  returns to the unfiltered browsing position. Back closes library search.
+- Updates and the download queue load titles for their tasks. Markdown export reads metadata only
+  for annotated papers. Saved search refreshes batch lookups for incoming records.
+- The reader checks cached versions by their exact file keys and verifies the content again.
+  Startup cleanup leaves the last-read dates of cached papers unchanged.
+- The reader saves figures as they arrive. HTML export writes text and embedded figures in
+  batches, preserves spacing in code examples, and skips a second save for papers already offline.
+- Search reuses saved identifiers as provider results arrive. Reading progress and annotation changes
+  no longer trigger a full library load in Search.
+- Large libraries sort and filter in the background. When no papers match, one action clears the
+  query, reading status, and collection filters together.
+- The reader renders groups of highlights without repeatedly scanning the whole document.
 - The More tab and Settings hub use plain text rows with unframed section headings and no leading
   icons. The "Your workspace" summary card is removed. Descriptive lines such as "All preferences" and
   "Guides and issue tracker" are removed, and a row shows a supporting line only when it reports a
@@ -73,12 +86,9 @@ current branch. Released sections correspond to Git tags.
 - Added `checkRepoRules` to `hostLint`. It fails on `Utils` files, destructive Room migrations, lint
   baselines, analytics SDK dependencies, em dashes in Markdown, and broken relative Markdown links.
   `AGENTS.md`, `CONTRIBUTING.md`, and `docs/ARCHITECTURE.md` drop the prose these checks replace.
-
-### Build
-
-- Gradle 9.9.3, Android Gradle Plugin 9.5.3, KSP 2.3.14, kotlinx-serialization 1.13.0, and
-  Compose BOM 2026.11.01 (Compose UI 1.13.0, Material3 1.5.0). Modules compile against Android SDK
-  Platform 37.1, which Compose 1.13 requires; the target SDK is unchanged.
+- Gradle 9.9.4, Android Gradle Plugin 9.5.3, Kotlin 2.5.0, KSP 2.3.15, kotlinx-serialization 1.13.0,
+  and Compose BOM 2026.12.00. Modules compile against Android SDK Platform 37.1, which Compose 1.13
+  requires; the target SDK is unchanged.
 
 ## [0.2.1] - 2026-11-14
 

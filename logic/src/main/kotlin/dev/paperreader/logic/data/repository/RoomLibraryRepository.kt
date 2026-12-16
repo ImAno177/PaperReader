@@ -27,8 +27,10 @@ import dev.paperreader.logic.domain.repository.DeleteCollectionResult
 import dev.paperreader.logic.domain.repository.RemovePaperResult
 import dev.paperreader.logic.domain.repository.RenameCollectionResult
 import dev.paperreader.logic.domain.repository.SetPaperCollectionsResult
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import java.time.Clock
 
@@ -39,13 +41,32 @@ internal class RoomLibraryRepository(
     private val dao = database.libraryDao()
 
     override val library: Flow<List<dev.paperreader.logic.domain.LibraryPaper>> =
-        dao.observeLibrary().map { rows -> rows.map { it.toDomain() } }.distinctUntilChanged()
+        dao.observeLibrary()
+            .map { rows -> rows.map { it.toDomain() } }
+            .flowOn(Dispatchers.Default)
+            .distinctUntilChanged()
 
     override val collections: Flow<List<PaperCollection>> =
         dao.observeCollections().map { rows -> rows.map { it.toDomain() } }.distinctUntilChanged()
 
     override fun observePaper(workId: WorkId): Flow<dev.paperreader.logic.domain.LibraryPaper?> =
-        dao.observeLibraryPaper(workId.value).map { it?.toDomain() }.distinctUntilChanged()
+        dao.observeLibraryPaper(workId.value).distinctUntilChanged().map { it?.toDomain() }
+
+    override fun observeTaskTitles(): Flow<Map<WorkId, String>> =
+        dao.observeTaskTitles()
+            .map { rows -> rows.associate { WorkId(it.id) to it.title } }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
+
+    override fun observeWorkIdentifiers(): Flow<Map<WorkId, Set<PaperIdentifier>>> =
+        dao.observeWorkIdentifiers()
+            .map { rows ->
+                rows.associate { row ->
+                    WorkId(row.id) to row.identifiers.mapTo(linkedSetOf()) { it.toDomain() }
+                }
+            }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
 
     override fun observePaperCount(): Flow<Int> = dao.observeWorkCount().distinctUntilChanged()
 
@@ -63,11 +84,10 @@ internal class RoomLibraryRepository(
             val id = existingIds.singleOrNull()?.let(::WorkId) ?: stableWorkId(canonicalIdentifiers)
             val rows = remote.toEntities(id, now)
             val existing = dao.getWork(id.value)
-            val existingAuthors = dao.getAuthors(id.value)
             val existingIdentifiers = dao.getIdentifiers(id.value)
             val existingManifestations = dao.getManifestations(id.value)
             dao.upsertWork(mergeWork(existing, rows.work))
-            if (rows.authors.isNotEmpty() || existingAuthors.isEmpty()) {
+            if (rows.authors.isNotEmpty()) {
                 dao.deleteAuthors(id.value)
                 dao.upsertAuthors(rows.authors)
             }

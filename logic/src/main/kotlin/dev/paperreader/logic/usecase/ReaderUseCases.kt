@@ -13,6 +13,7 @@ import dev.paperreader.logic.reader.ReadablePaperLoader
 import dev.paperreader.logic.reader.ReadablePaperResult
 import dev.paperreader.logic.reader.ReadablePaperCacheReadiness
 import java.lang.ref.WeakReference
+import kotlinx.coroutines.CancellationException
 
 class LoadReadablePaper internal constructor(
     private val repository: LibraryRepository,
@@ -68,6 +69,20 @@ class GetReadablePaperCacheReadiness internal constructor(
     private val repository: LibraryRepository,
     private val loader: ReadablePaperLoader,
 ) {
+    suspend fun awaitAll(workId: WorkId): Map<ManifestationId, ReadablePaperCacheReadiness> {
+        val paper = repository.get(workId) ?: return emptyMap()
+        return paper.manifestations.associate { manifestation ->
+            val readiness = try {
+                loader.cacheReadiness(manifestation)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                ReadablePaperCacheReadiness.NOT_CACHED
+            }
+            manifestation.id to readiness
+        }
+    }
+
     suspend fun await(workId: WorkId, manifestationId: ManifestationId): ReadablePaperCacheReadiness {
         val paper = repository.get(workId) ?: return ReadablePaperCacheReadiness.NOT_CACHED
         val manifestation = paper.manifestations.firstOrNull { it.id == manifestationId }

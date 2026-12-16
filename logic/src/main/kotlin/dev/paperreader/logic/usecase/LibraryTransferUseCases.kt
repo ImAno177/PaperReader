@@ -61,15 +61,25 @@ class PreviewBibliographyImport(private val library: LibraryRepository) {
         }
         val entries = (parsed as BibliographyParseResult.Success).entries
         val papers = library.library.first()
+        val owners = mutableMapOf<String, MutableList<Int>>()
+        papers.forEachIndexed { index, paper ->
+            currentCoroutineContext().ensureActive()
+            for (key in IdentityResolver.exactKeys(paper.work.identifiers)) {
+                owners.getOrPut(key) { mutableListOf() }.add(index)
+            }
+        }
         val candidates = entries.mapIndexed { index, entry ->
+            currentCoroutineContext().ensureActive()
             val stableId = stableBibliographyRecordId(entry)
             val incoming = entry.identifiers + PaperIdentifier(
                 IdentifierType.PROVIDER,
                 stableId,
                 BIBLIOGRAPHY_IMPORT_PROVIDER,
             )
-            val matched = papers.filter { paper -> hasExactIdentity(paper, incoming) }
-                .mapTo(linkedSetOf()) { it.work.id }
+            val matched = IdentityResolver.exactKeys(incoming)
+                .flatMap { owners[it].orEmpty() }
+                .sorted()
+                .mapTo(linkedSetOf()) { papers[it].work.id }
             BibliographyImportCandidate(
                 index = index,
                 entry = entry,
@@ -169,12 +179,6 @@ class ImportBibliography(private val library: LibraryRepository) {
 }
 
 const val BIBLIOGRAPHY_IMPORT_PROVIDER = "bibliography-import"
-
-private fun hasExactIdentity(paper: LibraryPaper, identifiers: Set<PaperIdentifier>): Boolean {
-    val paperKeys = IdentityResolver.exactKeys(paper.work.identifiers)
-    val incomingKeys = IdentityResolver.exactKeys(identifiers)
-    return paperKeys.intersect(incomingKeys).isNotEmpty()
-}
 
 private fun PaperWork.toMetadataOnlyRemotePaper(): RemotePaper = RemotePaper(
     providerId = BIBLIOGRAPHY_IMPORT_PROVIDER,

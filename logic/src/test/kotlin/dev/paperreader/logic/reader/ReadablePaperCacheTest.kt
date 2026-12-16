@@ -25,16 +25,15 @@ class ReadablePaperCacheTest {
             contractVersion,
             rendererVersion,
         )
-        cache.write(
-            key,
-            record("inspect").copy(
-                sourceProvider = identity.providerId,
-                sourceRecordId = identity.providerRecordId,
-                sourceVersion = identity.sourceVersion,
-                readableContractVersion = contractVersion,
-                rendererContractVersion = rendererVersion,
-            ),
+        fun paper(label: String) = record(label).copy(
+            sourceProvider = identity.providerId,
+            sourceRecordId = identity.providerRecordId,
+            sourceVersion = identity.sourceVersion,
+            readableContractVersion = contractVersion,
+            rendererContractVersion = rendererVersion,
         )
+        val original = paper("inspect")
+        cache.write(key, original)
 
         val oldTimestamp = FileTime.fromMillis(1_000L)
         val body = directory.resolve("$key.body.html")
@@ -58,30 +57,95 @@ class ReadablePaperCacheTest {
         assertTrue(Files.exists(staleBodyPart))
         assertTrue(Files.exists(staleManifestPart))
 
-        val corruptIdentity = identity.copy(providerRecordId = "record-2")
-        val corruptKey = ReadablePaperCache.keyFor(
-            corruptIdentity.providerId,
-            corruptIdentity.providerRecordId,
-            corruptIdentity.sourceVersion,
-            contractVersion,
-            rendererVersion,
-        )
-        cache.write(
-            corruptKey,
-            record("corrupt").copy(
-                sourceProvider = corruptIdentity.providerId,
-                sourceRecordId = corruptIdentity.providerRecordId,
-                sourceVersion = corruptIdentity.sourceVersion,
-                readableContractVersion = contractVersion,
-                rendererContractVersion = rendererVersion,
-            ),
-        )
-        val corruptBody = directory.resolve("$corruptKey.body.html")
-        Files.write(corruptBody, "<article>tampered</article>".toByteArray())
+        assertEquals(original.documentSha256, cache.readForIdentity(identity, rendererVersion)?.paper?.documentSha256)
+        assertNull(cache.readForIdentity(identity, "other-renderer"))
+        val fields = Files.readAllLines(manifest)
+        Files.write(manifest, fields.filterNot { it.startsWith("source_record_id=") })
+        assertNull(cache.inspectForIdentity(identity, rendererVersion))
+        assertTrue(Files.exists(body))
+        Files.write(manifest, fields)
+        assertEquals(key, cache.inspectForIdentity(identity, rendererVersion)?.key)
 
-        assertNull(cache.inspectForIdentity(corruptIdentity, rendererVersion))
-        assertTrue(Files.exists(corruptBody))
-        assertTrue(Files.exists(directory.resolve("$corruptKey.manifest")))
+        val replacement = paper("replacement")
+        cache.write(key, replacement)
+        assertNull(cache.readForIdentity(identity, rendererVersion, original.documentSha256))
+        assertEquals(replacement.bodyHtml, cache.readForIdentity(identity, rendererVersion)?.paper?.bodyHtml)
+
+        write(body, "<article>tampered</article>")
+        assertNull(cache.inspectForIdentity(identity, rendererVersion))
+        assertTrue(Files.exists(body))
+        assertTrue(Files.exists(manifest))
+        assertNull(cache.readForIdentity(identity, rendererVersion))
+        assertFalse(Files.exists(body))
+        assertFalse(Files.exists(manifest))
+    }
+
+    @Test
+    fun `cold and reconciled lookups validate exact identities across contract changes`() {
+        val directory = Files.createTempDirectory("reader-contracts")
+        val cache = ReadablePaperCache(directory)
+        val renderer = READABLE_RENDERER_CONTRACT_VERSION
+        val first = ReadablePaperCacheIdentity("provider", "first", "v1")
+        val second = first.copy(providerRecordId = "second")
+        val third = first.copy(providerRecordId = "third")
+        fun store(target: ReadablePaperCache, identity: ReadablePaperCacheIdentity, contract: String): CachedReadablePaper {
+            val paper = record(identity.providerRecordId).copy(
+                sourceProvider = identity.providerId,
+                sourceRecordId = identity.providerRecordId,
+                sourceVersion = identity.sourceVersion,
+                readableContractVersion = contract,
+            )
+            val key = ReadablePaperCache.keyFor(
+                identity.providerId, identity.providerRecordId, identity.sourceVersion, contract, renderer,
+            )
+            target.write(key, paper)
+            return paper
+        }
+
+        val original = store(cache, first, "v1-html")
+        val other = store(cache, second, "v2-html")
+        val cold = ReadablePaperCache(directory)
+        assertEquals(original, cold.inspectForIdentity(first, renderer)?.paper)
+        assertEquals(other, cold.inspectForIdentity(second, renderer)?.paper)
+        assertNull(cold.inspectForIdentity(first.copy(providerId = "other"), renderer))
+        assertNull(cold.readForIdentity(first, renderer, other.documentSha256))
+        val firstKey = ReadablePaperCache.keyFor("provider", "first", "v1", "v1-html", renderer)
+        val bodyPath = directory.resolve("$firstKey.body.html")
+        val manifestPath = directory.resolve("$firstKey.manifest")
+        val lastRead = FileTime.fromMillis(456_000)
+        Files.setLastModifiedTime(bodyPath, lastRead)
+        Files.setLastModifiedTime(manifestPath, lastRead)
+        assertEquals(0, cache.reconcileIdentities(setOf(first, second)))
+        assertEquals(lastRead, Files.getLastModifiedTime(bodyPath))
+        assertEquals(lastRead, Files.getLastModifiedTime(manifestPath))
+        assertNull(cache.inspectForIdentity(third, renderer))
+        assertNull(cache.inspectForIdentity(first, "obsolete-renderer"))
+        val added = store(cache, third, "v3-html")
+        assertEquals(added, cache.inspectForIdentity(third, renderer)?.paper)
+        val fourth = first.copy(providerRecordId = "fourth")
+        val external = store(cold, fourth, "v4-html")
+        Files.setLastModifiedTime(directory, FileTime.fromMillis(123_000))
+        assertEquals(external, cache.readForIdentity(fourth, renderer)?.paper)
+        assertEquals(3, cache.reconcileIdentities(setOf(second)))
+        assertNull(cache.readForIdentity(first, renderer))
+        assertEquals(other, cache.readForIdentity(second, renderer)?.paper)
+    }
+
+    @Test
+    fun `incomplete contract snapshots never rule out later cache hits`() {
+        val directory = Files.createTempDirectory("reader-index")
+        val index = ReadableContractIndex(directory)
+        val before = index.lastChange()
+        Files.setLastModifiedTime(directory, FileTime.fromMillis(123_000))
+        index.record(setOf("original"), before)
+        assertNull(index.current())
+        val current = index.lastChange()
+        index.record(setOf("new"), current)
+        assertEquals(setOf("new"), index.current())
+        Files.setLastModifiedTime(directory, FileTime.fromMillis(456_000))
+        assertNull(index.current())
+        index.record(setOf("updated"), index.lastChange())
+        assertEquals(setOf("updated"), index.current())
     }
 
     @Test

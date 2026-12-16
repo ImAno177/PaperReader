@@ -4,18 +4,24 @@ import dev.paperreader.app.ui.state.LoadState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.paperreader.app.ui.model.PaperUi
 import dev.paperreader.app.ui.model.PaperCollectionUi
 import dev.paperreader.app.ui.model.LibraryLayout
+import dev.paperreader.app.ui.model.LibraryStatusFilter
 import dev.paperreader.app.ui.screen.LibraryUiState
 import dev.paperreader.app.ui.screen.LibraryAction
 import dev.paperreader.app.ui.screen.LibraryScreen
@@ -47,7 +53,10 @@ class LibraryScreenTest {
             PaperReaderTheme(PaperThemePreset.NEOBRUTALISM) {
                 LibraryScreen(
                     state = LibraryUiState(papers = LoadState.Ready(papers), query = query),
-                    onAction = { if (it is LibraryAction.SetQuery) query = it.query },
+                    onAction = {
+                        if (it is LibraryAction.SetQuery) query = it.query
+                        if (it == LibraryAction.ClearFilters) query = ""
+                    },
                     onOpenPaper = {},
                     onDiscover = {},
                 )
@@ -59,6 +68,49 @@ class LibraryScreenTest {
 
         composeRule.onNodeWithText("Analytical Engine").assertExists()
         composeRule.onNodeWithText("Attention Is All You Need").assertDoesNotExist()
+        composeRule.onNode(hasSetTextAction()).performTextInput(" missing")
+        composeRule.onNodeWithText("Reset filters").performClick()
+        composeRule.onNodeWithText("Attention Is All You Need").assertExists()
+    }
+
+    @Test
+    fun largeLibraryRestoresBrowsingPositionOnlyAfterLastFilterClears() {
+        val papers = List(150) { index ->
+            val title = "Paper " + index.toString().padStart(3, '0')
+            val status = if (index < 2) ReadingStatus.READING else ReadingStatus.UNREAD
+            paper(index.toString(), title, emptyList()).copy(status = status)
+        }
+        var state by mutableStateOf(
+            LibraryUiState(papers = LoadState.Ready(papers), collections = LoadState.Ready(emptyList())),
+        )
+        composeRule.setContent {
+            PaperReaderTheme(PaperThemePreset.NEOBRUTALISM) {
+                LibraryScreen(state = state, onAction = {}, onOpenPaper = {}, onDiscover = {})
+            }
+        }
+        fun awaitText(text: String) {
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+
+        awaitText("Papers")
+        composeRule.onNode(
+            hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange),
+        ).performScrollToIndex(101)
+        composeRule.onNodeWithText("Paper 100").assertIsDisplayed()
+        composeRule.runOnIdle { state = state.copy(query = "Paper 001") }
+        awaitText("1 of 150")
+        composeRule.runOnIdle { state = state.copy(query = "") }
+        composeRule.onNodeWithText("Paper 100").assertIsDisplayed()
+
+        composeRule.runOnIdle { state = state.copy(query = "Paper 001", statusFilter = LibraryStatusFilter.READING) }
+        awaitText("1 of 150")
+        composeRule.runOnIdle { state = state.copy(query = "") }
+        awaitText("2 of 150")
+        composeRule.onNodeWithText("Paper 000").assertIsDisplayed()
+        composeRule.runOnIdle { state = state.copy(statusFilter = LibraryStatusFilter.ALL) }
+        composeRule.onNodeWithText("Paper 100").assertIsDisplayed()
     }
 
     @Test

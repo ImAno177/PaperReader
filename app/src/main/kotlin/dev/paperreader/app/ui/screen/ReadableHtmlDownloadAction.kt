@@ -114,7 +114,7 @@ internal fun ReadableHtmlDownloadAction(
                 try {
                     when (val result = withContext(Dispatchers.IO) { onLoadReadablePaper(null) }) {
                         is ReadablePaperResult.Ready -> {
-                            offlineRetained = try {
+                            offlineRetained = result.document.keptForOffline || try {
                                 withContext(Dispatchers.IO) {
                                     (onLoadReadablePaper(result.document.documentSha256) as? ReadablePaperResult.Ready)
                                         ?.document

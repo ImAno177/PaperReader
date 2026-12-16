@@ -7,7 +7,7 @@ import dev.paperreader.app.ui.model.LibraryLayout
 import dev.paperreader.app.ui.model.LibrarySortOrder
 import dev.paperreader.app.ui.model.LibraryStatusFilter
 import dev.paperreader.app.ui.model.toPaperCollectionUi
-import dev.paperreader.app.ui.model.toPaperUi
+import dev.paperreader.app.ui.model.asLibraryState
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.state.toLoadStateFlow
 import dev.paperreader.logic.PaperReaderLogic
@@ -34,7 +34,7 @@ class LibraryViewModel(
 ) : ViewModel() {
     private val mutableFilters = MutableStateFlow(LibraryFilterState())
     val uiState: StateFlow<LibraryUiState> = combine(
-        logic.useCases.observeLibrary.subscribe().toLoadStateFlow { papers -> papers.map { it.toPaperUi() } },
+        logic.useCases.observeLibrary.subscribe().asLibraryState(viewModelScope),
         logic.useCases.observeCollections.subscribe().toLoadStateFlow { collections ->
             collections.map { it.toPaperCollectionUi() }
         },
@@ -70,6 +70,9 @@ class LibraryViewModel(
 
     fun onAction(action: LibraryAction) {
         when (action) {
+            LibraryAction.ClearFilters -> mutableFilters.update {
+                it.copy(query = "", statusFilter = LibraryStatusFilter.ALL, selectedCollectionId = null)
+            }
             is LibraryAction.SetLayout -> viewModelScope.launch { preferences.setLibraryLayout(action.layout) }
             is LibraryAction.SetQuery -> mutableFilters.update { it.copy(query = action.query) }
             is LibraryAction.SetStatusFilter -> mutableFilters.update { it.copy(statusFilter = action.filter) }

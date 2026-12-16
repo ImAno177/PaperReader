@@ -7,7 +7,7 @@ import dev.paperreader.app.ui.model.PaperCollectionUi
 import dev.paperreader.app.ui.model.PaperUi
 import dev.paperreader.app.ui.model.ReadingHistoryUi
 import dev.paperreader.app.ui.model.toPaperCollectionUi
-import dev.paperreader.app.ui.model.toPaperUi
+import dev.paperreader.app.ui.model.asLibraryState
 import dev.paperreader.app.ui.model.toReadingHistoryUi
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.state.toLoadStateFlow
@@ -32,7 +32,7 @@ class StatsViewModel(
     logic: PaperReaderLogic,
 ) : ViewModel() {
     val uiState: StateFlow<StatsUiState> = combine(
-        logic.useCases.observeLibrary.subscribe().toLoadStateFlow { papers -> papers.map { it.toPaperUi() } },
+        logic.useCases.observeLibrary.subscribe().asLibraryState(viewModelScope),
         logic.useCases.observeReadingHistory.subscribe().toLoadStateFlow { entries ->
             entries.map { it.toReadingHistoryUi() }
         },

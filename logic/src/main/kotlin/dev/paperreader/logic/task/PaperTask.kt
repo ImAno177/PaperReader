@@ -60,7 +60,7 @@ internal object TaskIdentity {
         val value = listOf(kind.name, workId?.value.orEmpty(), targetKey).joinToString("\n")
         val hash = MessageDigest.getInstance("SHA-256")
             .digest(value.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+            .toHexString()
         return TaskId("task-$hash")
     }
 }

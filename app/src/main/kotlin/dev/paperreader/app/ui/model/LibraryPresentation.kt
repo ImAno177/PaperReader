@@ -1,6 +1,29 @@
 package dev.paperreader.app.ui.model
 
+import dev.paperreader.app.ui.state.LoadState
+import dev.paperreader.app.ui.state.asLoadState
+import dev.paperreader.logic.domain.LibraryPaper
 import dev.paperreader.logic.domain.ReadingStatus
+import dev.paperreader.logic.domain.WorkId
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+
+internal fun Flow<Map<WorkId, String>>.asTaskTitlesState(scope: CoroutineScope): StateFlow<LoadState<List<PaperTitleUi>>> =
+    map { titles -> titles.map { (id, title) -> TaskPaperTitleUi(id.value, title) } }
+        .flowOn(Dispatchers.Default)
+        .asLoadState(scope) { it }
+
+internal fun Flow<List<LibraryPaper>>.asLibraryState(scope: CoroutineScope): StateFlow<LoadState<List<PaperUi>>> =
+    map { papers -> papers.map { it.toPaperUi() } }
+        .flowOn(Dispatchers.Default)
+        .asLoadState(scope) { it }
 
 enum class LibraryLayout(
     val storageKey: String,
@@ -29,43 +52,42 @@ enum class LibrarySortOrder {
     NEWEST_PUBLICATION,
 }
 
-fun List<PaperUi>.filterAndSortLibrary(
-    query: String,
-    statusFilter: LibraryStatusFilter,
-    sortOrder: LibrarySortOrder,
-    collectionId: Long? = null,
-): List<PaperUi> {
-    val needle = query.trim()
-    val filtered = asSequence()
-        .filter { paper ->
-            when (statusFilter) {
-                LibraryStatusFilter.ALL -> true
-                LibraryStatusFilter.ANNOTATED -> paper.annotationCount > 0
-                else -> paper.status == statusFilter.toReadingStatus()
-            }
-        }
-        .filter { paper -> collectionId == null || collectionId in paper.collectionIds }
-        .filter { paper ->
-            needle.isEmpty() || paper.matchesLibraryQuery(needle)
-        }
-        .toList()
-
+internal fun List<PaperUi>.sortedLibrary(sortOrder: LibrarySortOrder): List<PaperUi> {
     return when (sortOrder) {
-        LibrarySortOrder.RECENTLY_SAVED -> filtered.sortedWith(
+        LibrarySortOrder.RECENTLY_SAVED -> sortedWith(
             compareByDescending<PaperUi> { it.savedAt }
                 .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title },
         )
 
-        LibrarySortOrder.TITLE -> filtered.sortedWith(
+        LibrarySortOrder.TITLE -> sortedWith(
             compareBy<PaperUi, String>(String.CASE_INSENSITIVE_ORDER) { it.title }
                 .thenByDescending { it.savedAt },
         )
 
-        LibrarySortOrder.NEWEST_PUBLICATION -> filtered.sortedWith(
+        LibrarySortOrder.NEWEST_PUBLICATION -> sortedWith(
             compareByDescending<PaperUi> { it.publishedDate?.year ?: it.publicationYear }
                 .thenByDescending { it.publishedDate }
                 .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title },
         )
+    }
+}
+
+internal fun List<PaperUi>.filterLibrary(
+    query: String,
+    statusFilter: LibraryStatusFilter,
+    collectionId: Long? = null,
+    context: CoroutineContext = EmptyCoroutineContext,
+): List<PaperUi> {
+    val needle = query.trim()
+    if (needle.isEmpty() && statusFilter == LibraryStatusFilter.ALL && collectionId == null) return this
+
+    val status = statusFilter.toReadingStatus()
+    return filterIndexed { index, paper ->
+        if (index % 64 == 0) context.ensureActive()
+        (status == null || paper.status == status) &&
+            (statusFilter != LibraryStatusFilter.ANNOTATED || paper.annotationCount > 0) &&
+            (collectionId == null || collectionId in paper.collectionIds) &&
+            (needle.isEmpty() || paper.matchesLibraryQuery(needle))
     }
 }
 
@@ -86,4 +108,55 @@ private fun LibraryStatusFilter.toReadingStatus(): ReadingStatus? = when (this) 
     LibraryStatusFilter.READING -> ReadingStatus.READING
     LibraryStatusFilter.FINISHED -> ReadingStatus.FINISHED
     LibraryStatusFilter.ANNOTATED -> null
+}
+
+internal fun List<PaperUi>.statusCounts(): Map<LibraryStatusFilter, Int> {
+    var unread = 0
+    var reading = 0
+    var finished = 0
+    var annotated = 0
+    for (paper in this) {
+        when (paper.status) {
+            ReadingStatus.UNREAD -> unread++
+            ReadingStatus.READING -> reading++
+            ReadingStatus.FINISHED -> finished++
+        }
+        if (paper.annotationCount > 0) annotated++
+    }
+    return mapOf(
+        LibraryStatusFilter.ALL to size,
+        LibraryStatusFilter.UNREAD to unread,
+        LibraryStatusFilter.READING to reading,
+        LibraryStatusFilter.FINISHED to finished,
+        LibraryStatusFilter.ANNOTATED to annotated,
+    )
+}
+
+internal class LibraryResults private constructor(
+    private val sorted: List<PaperUi>,
+    private val query: String,
+    private val status: LibraryStatusFilter,
+    private val collectionId: Long?,
+    val visible: List<PaperUi>,
+) {
+    constructor(sorted: List<PaperUi>) : this(sorted, "", LibraryStatusFilter.ALL, null, sorted)
+
+    fun matches(text: String, filter: LibraryStatusFilter, collection: Long?): Boolean =
+        query == text.trim() && status == filter && collectionId == collection
+
+    fun filter(
+        text: String,
+        filter: LibraryStatusFilter,
+        collection: Long?,
+        context: CoroutineContext = EmptyCoroutineContext,
+    ): LibraryResults {
+        val needle = text.trim()
+        val candidates = if (filter == status && collection == collectionId && needle.startsWith(query)) {
+            visible
+        } else {
+            sorted
+        }
+        val matches = candidates.filterLibrary(needle, filter, collection, context)
+        return LibraryResults(sorted, needle, filter, collection, matches)
+    }
 }

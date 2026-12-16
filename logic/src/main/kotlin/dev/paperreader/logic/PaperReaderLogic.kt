@@ -64,7 +64,7 @@ class PaperReaderLogic private constructor(
     val extensionStores: ExtensionStoreRegistry,
     private val sourceExtensionCoordinator: SourceExtensionCoordinator,
     private val reconcileReadableArtifactStore: suspend () -> Unit,
-    private val openReadableAsset: (ReadablePaperDocument, String) -> ReadablePaperAssetContent?,
+    private val readablePaperLoader: PluginReadablePaperLoader,
     private val database: LibraryDatabase,
 ) : Closeable {
     suspend fun reconcileSourceExtensions() = sourceExtensionCoordinator.reconcile()
@@ -77,7 +77,10 @@ class PaperReaderLogic private constructor(
     fun openReadablePaperAsset(
         document: ReadablePaperDocument,
         assetId: String,
-    ): ReadablePaperAssetContent? = openReadableAsset(document, assetId)
+    ): ReadablePaperAssetContent? = readablePaperLoader.openAsset(document, assetId)
+
+    fun readReadablePaperAsset(document: ReadablePaperDocument, assetId: String): ByteArray? =
+        readablePaperLoader.readAssetBytes(document, assetId)
 
     fun setDisabledProviderIds(providerIds: Set<String>) = providers.setDisabledProviderIds(providerIds)
 
@@ -199,7 +202,7 @@ class PaperReaderLogic private constructor(
                     val manifestations = database.libraryDao().getAllManifestations().map { it.toDomain() }
                     readablePaperLoader.reconcileArtifacts(manifestations)
                 },
-                openReadableAsset = readablePaperLoader::openAsset,
+                readablePaperLoader = readablePaperLoader,
                 database = database,
             )
         }

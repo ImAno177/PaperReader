@@ -2,7 +2,6 @@ package dev.paperreader.logic.domain
 
 import java.security.MessageDigest
 import java.time.Instant
-import java.util.Locale
 
 enum class ReadingStatus {
     UNREAD,
@@ -90,7 +89,7 @@ fun annotationId(workId: WorkId, selection: AnnotationSelection): String {
         selection.quoteExact,
     ).joinToString("\u001f")
     val digest = MessageDigest.getInstance("SHA-256").digest(identity.toByteArray(Charsets.UTF_8))
-    return "ann-" + digest.joinToString("") { byte -> "%02x".format(Locale.ROOT, byte) }
+    return "ann-" + digest.toHexString()
 }
 
 const val MAX_ANNOTATION_NOTE_LENGTH = 4_000

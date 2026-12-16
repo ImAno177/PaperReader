@@ -3,6 +3,7 @@ package dev.paperreader.app.ui.model
 import dev.paperreader.logic.domain.IdentifierType
 import dev.paperreader.logic.domain.PaperIdentifier
 import dev.paperreader.logic.domain.ReadingStatus
+import dev.paperreader.logic.domain.WorkId
 import dev.paperreader.logic.provider.RemotePaper
 import dev.paperreader.logic.usecase.SearchResultCluster
 import java.time.Instant
@@ -36,10 +37,9 @@ class LibraryPresentationTest {
             savedAt = Instant.parse("2025-01-02T00:00:00Z"),
         )
 
-        val filtered = listOf(inCollection, outsideCollection).filterAndSortLibrary(
+        val filtered = listOf(inCollection, outsideCollection).filterLibrary(
             query = "",
             statusFilter = LibraryStatusFilter.ALL,
-            sortOrder = LibrarySortOrder.RECENTLY_SAVED,
             collectionId = 7L,
         )
 
@@ -82,7 +82,7 @@ class LibraryPresentationTest {
             id = "unread",
             title = "Attention Is All You Need",
             authors = listOf("Ashish Vaswani"),
-            subjects = listOf("Machine Learning"),
+            subjects = listOf("Machine Learning", "AI"),
             identifier = PaperIdentifier(IdentifierType.ARXIV, "1706.03762"),
             status = ReadingStatus.UNREAD,
         )
@@ -95,25 +95,40 @@ class LibraryPresentationTest {
             status = ReadingStatus.READING,
         )
 
-        val byAuthor = listOf(unread, reading).filterAndSortLibrary(
+        val byAuthor = listOf(unread, reading).filterLibrary(
             query = "lovelace",
             statusFilter = LibraryStatusFilter.ALL,
-            sortOrder = LibrarySortOrder.TITLE,
         )
-        val byIdentifier = listOf(unread, reading).filterAndSortLibrary(
+        val byIdentifier = listOf(unread, reading).filterLibrary(
             query = "1706.03762",
             statusFilter = LibraryStatusFilter.ALL,
-            sortOrder = LibrarySortOrder.TITLE,
         )
-        val byStatus = listOf(unread, reading).filterAndSortLibrary(
+        val byStatus = listOf(unread, reading).filterLibrary(
             query = "",
             statusFilter = LibraryStatusFilter.READING,
-            sortOrder = LibrarySortOrder.TITLE,
         )
 
+        val byPhrase = listOf(unread, reading).filterLibrary(
+            query = "  learning Ai  ",
+            statusFilter = LibraryStatusFilter.ALL,
+        )
+
+        assertEquals(listOf(unread), byPhrase)
         assertEquals(listOf("reading"), byAuthor.map(PaperUi::id))
         assertEquals(listOf("unread"), byIdentifier.map(PaperUi::id))
         assertEquals(listOf("reading"), byStatus.map(PaperUi::id))
+
+        val papers = listOf(unread, reading.copy(collectionIds = setOf(5L)))
+        var results = LibraryResults(papers)
+        for (text in listOf("le", "learning", "learning ai", "learning aids", "le", "ada", "DOI:10", "")) {
+            results = results.filter(text, LibraryStatusFilter.ALL, null)
+            assertEquals(papers.filterLibrary(text, LibraryStatusFilter.ALL), results.visible)
+        }
+        results = results.filter("", LibraryStatusFilter.READING, 5L)
+        assertEquals(listOf(papers.last()), results.visible)
+        results = results.filter("", LibraryStatusFilter.UNREAD, null)
+        assertEquals(listOf(unread), results.visible)
+        assertEquals(papers, results.filter("", LibraryStatusFilter.ALL, null).visible)
     }
 
     @Test
@@ -121,13 +136,17 @@ class LibraryPresentationTest {
         val plain = paper(id = "plain", title = "Plain")
         val annotated = paper(id = "annotated", title = "Annotated").copy(annotationCount = 2)
 
-        val filtered = listOf(plain, annotated).filterAndSortLibrary(
+        val filtered = listOf(plain, annotated).filterLibrary(
             query = "",
             statusFilter = LibraryStatusFilter.ANNOTATED,
-            sortOrder = LibrarySortOrder.TITLE,
         )
 
         assertEquals(listOf("annotated"), filtered.map(PaperUi::id))
+        val papers = listOf(plain, annotated, plain.copy(status = ReadingStatus.FINISHED))
+        val counts = papers.statusCounts()
+        LibraryStatusFilter.entries.forEach { filter ->
+            assertEquals(papers.filterLibrary("", filter).size, counts.getValue(filter))
+        }
     }
 
     @Test
@@ -147,27 +166,15 @@ class LibraryPresentationTest {
 
         assertEquals(
             listOf("a", "z"),
-            listOf(olderSave, newerSave).filterAndSortLibrary(
-                query = "",
-                statusFilter = LibraryStatusFilter.ALL,
-                sortOrder = LibrarySortOrder.RECENTLY_SAVED,
-            ).map(PaperUi::id),
+            listOf(olderSave, newerSave).sortedLibrary(LibrarySortOrder.RECENTLY_SAVED).map(PaperUi::id),
         )
         assertEquals(
             listOf("a", "z"),
-            listOf(olderSave, newerSave).filterAndSortLibrary(
-                query = "",
-                statusFilter = LibraryStatusFilter.ALL,
-                sortOrder = LibrarySortOrder.TITLE,
-            ).map(PaperUi::id),
+            listOf(olderSave, newerSave).sortedLibrary(LibrarySortOrder.TITLE).map(PaperUi::id),
         )
         assertEquals(
             listOf("z", "a"),
-            listOf(olderSave, newerSave).filterAndSortLibrary(
-                query = "",
-                statusFilter = LibraryStatusFilter.ALL,
-                sortOrder = LibrarySortOrder.NEWEST_PUBLICATION,
-            ).map(PaperUi::id),
+            listOf(olderSave, newerSave).sortedLibrary(LibrarySortOrder.NEWEST_PUBLICATION).map(PaperUi::id),
         )
     }
 
@@ -202,11 +209,7 @@ class LibraryPresentationTest {
             publicationYear = null,
         )
 
-        val sorted = listOf(undated, yearOnly2024, yearOnly2026, exact2025, exactNewest).filterAndSortLibrary(
-            query = "",
-            statusFilter = LibraryStatusFilter.ALL,
-            sortOrder = LibrarySortOrder.NEWEST_PUBLICATION,
-        )
+        val sorted = listOf(undated, yearOnly2024, yearOnly2026, exact2025, exactNewest).sortedLibrary(LibrarySortOrder.NEWEST_PUBLICATION)
 
         assertEquals(
             listOf("exact-2026", "year-2026", "exact-2025", "year-2024", "undated"),
@@ -232,10 +235,9 @@ class LibraryPresentationTest {
         )
         val library = listOf(attention, other)
 
-        fun queryIds(q: String): List<String> = library.filterAndSortLibrary(
+        fun queryIds(q: String): List<String> = library.filterLibrary(
             query = q,
             statusFilter = LibraryStatusFilter.ALL,
-            sortOrder = LibrarySortOrder.TITLE,
         ).map(PaperUi::id)
 
         assertEquals(listOf("attention"), queryIds("attention"))
@@ -247,26 +249,20 @@ class LibraryPresentationTest {
     }
 
     @Test
-    fun `exact key index handles empty fast paths and matches persistedSavedWorkIds`() {
+    fun `saved paper index matches versioned results and handles empty inputs`() {
         val arxivId = PaperIdentifier(IdentifierType.ARXIV, "2401.12345")
-        val savedPaper = paper(id = "work-1", title = "Indexed Paper", identifier = arxivId)
         val matchingResult = SearchResultCluster(
             listOf(RemotePaper("arxiv", "2401.12345v2", "Indexed Paper", identifiers = setOf(arxivId))),
         ).toSearchPaperUi()
         val unsavedResult = SearchResultCluster(
             listOf(RemotePaper("arxiv", "9999.00001", "Other Paper")),
         ).toSearchPaperUi()
-        val library = listOf(savedPaper)
         val results = listOf(matchingResult, unsavedResult)
+        val index = SavedPaperIndex(mapOf(WorkId("work-1") to setOf(arxivId)))
 
-        assertEquals(emptyMap<String, String>(), persistedSavedWorkIds(emptyList(), library))
-        assertEquals(emptyMap<String, String>(), persistedSavedWorkIds(results, emptyList()))
-        assertEquals(emptyMap<String, String>(), persistedSavedWorkIdsFromIndex(emptyList(), emptyMap()))
-
-        val index = buildLibraryExactKeyIndex(library)
-        val fromIndex = persistedSavedWorkIdsFromIndex(results, index)
-        assertEquals(persistedSavedWorkIds(results, library), fromIndex)
-        assertTrue(fromIndex[matchingResult.key] == "work-1")
+        assertEquals(emptyMap<String, String>(), index.savedWorkIdsFor(emptyList()))
+        assertEquals(emptyMap<String, String>(), SavedPaperIndex(emptyMap()).savedWorkIdsFor(results))
+        assertEquals(mapOf(matchingResult.key to "work-1"), index.savedWorkIdsFor(results))
     }
 
     private fun paper(

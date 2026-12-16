@@ -27,8 +27,10 @@ import dev.paperreader.logic.provider.RemotePaper
 import java.security.MessageDigest
 import java.time.Clock
 import java.time.Instant
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
 internal class RoomSavedSearchRepository(
@@ -40,6 +42,7 @@ internal class RoomSavedSearchRepository(
 
     override val feeds: Flow<List<SavedSearchFeed>> = dao.observeFeeds()
         .map { rows -> rows.map(SavedSearchAggregate::toDomain) }
+        .flowOn(Dispatchers.Default)
         .distinctUntilChanged()
 
     override suspend fun get(id: SavedSearchId): SavedSearchFeed? = dao.getFeed(id.value)?.toDomain()
@@ -106,17 +109,19 @@ internal class RoomSavedSearchRepository(
             }
             val prepared = records.distinctBy(RemotePaper::providerRecordId).map { record ->
                 val payload = SavedSearchRecordCodec.encode(record)
-                PreparedRecord(record, payload, SavedSearchRecordCodec.fingerprint(payload))
+                PreparedRecord(record, payload, SavedSearchRecordCodec.fingerprint(payload), exactAliases(record))
             }
+            val existingHits = prepared.map { it.record.providerRecordId }
+                .chunked(LOOKUP_BATCH_SIZE)
+                .flatMap { dao.getHitSnapshots(id.value, normalizedProviderId, it) }
+                .associateBy { it.providerRecordId }
+            val workIds = lookupWorkIds(prepared)
             val establishesBaseline = source.lastSuccessAtEpochMillis == null
             var newlyUnread = 0
             val rows = prepared.map { incoming ->
                 val record = incoming.record
-                val existing = dao.getHitByProviderIdentity(
-                    id.value,
-                    normalizedProviderId,
-                    record.providerRecordId,
-                )
+                val existing = existingHits[record.providerRecordId]
+                val matchedWorkId = incoming.aliases.flatMap { workIds[it].orEmpty() }.distinct().singleOrNull()
                 val unread = when {
                     establishesBaseline -> existing?.unread ?: false
                     existing == null -> true
@@ -131,7 +136,7 @@ internal class RoomSavedSearchRepository(
                     providerRecordId = record.providerRecordId,
                     fingerprint = incoming.fingerprint,
                     recordPayload = incoming.payload,
-                    linkedWorkId = findExactWorkId(record) ?: existing?.linkedWorkId,
+                    linkedWorkId = matchedWorkId ?: existing?.linkedWorkId,
                     providerUpdatedAtEpochMillis = record.updatedAt?.toEpochMilli(),
                     firstSeenAtEpochMillis = existing?.firstSeenAtEpochMillis ?: checkedAt.toEpochMilli(),
                     lastSeenAtEpochMillis = checkedAt.toEpochMilli(),
@@ -182,24 +187,37 @@ internal class RoomSavedSearchRepository(
     override suspend fun linkHit(id: SavedSearchHitId, workId: WorkId): Boolean =
         dao.linkHit(id.value, workId.value) == 1
 
-    private suspend fun findExactWorkId(record: RemotePaper): String? {
+    private fun exactAliases(record: RemotePaper): List<AliasKey> {
         val providerIdentifier = PaperIdentifier(IdentifierType.PROVIDER, record.providerRecordId, record.providerId)
-        val matches = (record.identifiers + providerIdentifier).mapNotNull { identifier ->
-            runCatching { IdentifierNormalizer.canonical(identifier) }.getOrNull()?.let { canonical ->
-                libraryDao.findWorkId(canonical.type.name, canonical.value, canonical.authority.orEmpty())
+        return (record.identifiers + providerIdentifier).mapNotNull { identifier ->
+            runCatching { IdentifierNormalizer.canonical(identifier) }.getOrNull()?.toAliasKey()
+        }
+    }
+
+    private suspend fun lookupWorkIds(records: List<PreparedRecord>): Map<AliasKey, Set<String>> {
+        val groups = records.flatMap { it.aliases }.distinct().groupBy { it.type to it.authority }
+        val workIds = mutableMapOf<AliasKey, MutableSet<String>>()
+        for ((scope, aliases) in groups) {
+            val (type, authority) = scope
+            for (values in aliases.map { it.value }.chunked(LOOKUP_BATCH_SIZE)) {
+                for (row in libraryDao.findIdentifiers(type, authority, values)) {
+                    workIds.getOrPut(AliasKey(type, row.value, authority)) { mutableSetOf() }.add(row.workId)
+                }
             }
-        }.distinct()
-        return matches.singleOrNull()
+        }
+        return workIds
     }
 
     private data class PreparedRecord(
         val record: RemotePaper,
         val payload: String,
         val fingerprint: String,
+        val aliases: List<AliasKey>,
     )
 
     private companion object {
         val PROVIDER_ID_PATTERN = Regex("[a-z0-9][a-z0-9._-]*")
+        const val LOOKUP_BATCH_SIZE = 900
         const val MAX_HITS_PER_SOURCE = 200
     }
 }
@@ -259,7 +277,7 @@ internal fun stableHitId(searchId: SavedSearchId, providerId: String, providerRe
     val key = "${searchId.value}|$providerId|$providerRecordId"
     return "ssh-" + MessageDigest.getInstance("SHA-256")
         .digest(key.toByteArray(Charsets.UTF_8))
-        .joinToString("") { "%02x".format(it) }
+        .toHexString()
 }
 
 internal fun stableSavedSearchId(queryText: String, providerIds: List<String>): SavedSearchId {
@@ -267,6 +285,6 @@ internal fun stableSavedSearchId(queryText: String, providerIds: List<String>): 
     return SavedSearchId(
         "ss-" + MessageDigest.getInstance("SHA-256")
             .digest(key.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) },
+            .toHexString(),
     )
 }

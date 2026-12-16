@@ -214,8 +214,9 @@ version, and license remain explicit. Bibliography jumps provide a native return
 table-of-contents controls remain reachable without scrolling to the top.
 
 Readable HTML load publishes one verified app-private body plus its asset group, which is retained
-before the optional export flow. Export reads the validated asset streams one at a time and inlines
-them into a separate shareable document through Android's storage picker; retention is cache-only and never
+before the optional export flow. Export reads one verified asset at a time, writes bounded UTF-8
+text ranges and Base64 data through a 64 KiB buffer, and counts the encoded bytes against the 64 MiB
+output limit. The storage picker owns the separate shareable file. Retention is cache-only and never
 refetches while satisfying that request. Retained entries have a separate 120 MiB body quota and the
 asset cache has its own bounded quota; ordinary LRU pruning skips retained groups. When a quota or
 app-private storage is unavailable, the external file stays saved and the UI reports that no offline
@@ -223,6 +224,12 @@ app copy was kept. A successful Room removal triggers non-cancellable, best-effo
 cleanup; rejected removals leave artifacts untouched. Startup reconciliation removes orphan groups.
 Read always validates and opens the app-private body and asset streams; it never trusts the mutable
 exported copy.
+
+The reader derives candidate file keys from the source identity, readable contract and renderer.
+A complete scan records the observed contract versions only if the cache directory stayed unchanged.
+Writes invalidate that index. If the directory changes, a lookup can discover versions while scanning
+manifests and stop as soon as the exact requested entry passes validation. Startup cleanup and
+readiness checks preserve the last-read times used for eviction.
 
 While the save picker is open, saved UI state contains only the expected document SHA-256. After
 screen recreation, export reloads that exact cache entry through the existing logic facade and

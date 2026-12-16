@@ -4,8 +4,8 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.paperreader.app.download.DownloadWorkScheduler
-import dev.paperreader.app.ui.model.PaperUi
-import dev.paperreader.app.ui.model.toPaperUi
+import dev.paperreader.app.ui.model.PaperTitleUi
+import dev.paperreader.app.ui.model.asTaskTitlesState
 import dev.paperreader.app.ui.state.DownloadActionUiState
 import dev.paperreader.app.ui.state.DownloadTaskActionController
 import dev.paperreader.app.ui.state.LoadState
@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.stateIn
 @Immutable
 data class DownloadQueueUiState(
     val tasks: LoadState<List<PaperTask>> = LoadState.Loading,
-    val library: LoadState<List<PaperUi>> = LoadState.Loading,
+    val library: LoadState<List<PaperTitleUi>> = LoadState.Loading,
     val actions: DownloadActionUiState = DownloadActionUiState(),
 )
 
@@ -41,7 +41,7 @@ class DownloadQueueViewModel(
     )
     val uiState: StateFlow<DownloadQueueUiState> = combine(
         logic.tasks.tasks.toLoadStateFlow { it },
-        logic.useCases.observeLibrary.subscribe().toLoadStateFlow { papers -> papers.map { it.toPaperUi() } },
+        logic.useCases.observeLibrary.subscribeTaskTitles().asTaskTitlesState(viewModelScope),
         taskActionController.state,
     ) { tasks, library, actions ->
         DownloadQueueUiState(

@@ -237,6 +237,7 @@ class InteroperabilityTest {
         val preview = PreviewBibliographyImport(repository).preview(BibliographyFormat.BIBTEX, input)
 
         assertEquals(BibliographyImportDisposition.AMBIGUOUS, preview.candidates.single().disposition)
+        assertEquals(listOf(WorkId("work-doi"), WorkId("work-arxiv")), preview.candidates.single().matchedWorkIds.toList())
         val report = ImportBibliography(repository).import(preview)
 
         assertEquals(BibliographyImportOutcome.SKIPPED_AMBIGUOUS, report.records.single().outcome)

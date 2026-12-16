@@ -73,7 +73,7 @@ internal fun WorkEntity.toDomain(
     updatedAt = Instant.ofEpochMilli(updatedAtEpochMillis),
 )
 
-private fun IdentifierEntity.toDomain() = PaperIdentifier(
+internal fun IdentifierEntity.toDomain() = PaperIdentifier(
     type = IdentifierType.valueOf(type),
     value = value,
     authority = authority.takeIf(String::isNotEmpty),

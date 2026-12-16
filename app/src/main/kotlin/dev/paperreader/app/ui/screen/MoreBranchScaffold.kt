@@ -27,7 +27,7 @@ import dev.paperreader.app.ui.theme.PaperTheme
 @Composable
 internal fun MoreBranchScaffold(
     title: String,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     content: LazyListScope.() -> Unit,
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -38,11 +38,13 @@ internal fun MoreBranchScaffold(
                 modifier = Modifier.paperScrolledHeaderRule(scrollBehavior),
                 title = { PaperAppBarTitle(title) },
                 navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                        PaperIcon(
-                            PaperIconKey.BACK,
-                            contentDescription = stringResource(R.string.back),
-                        )
+                    onBack?.let { back ->
+                        IconButton(onClick = back, modifier = Modifier.size(48.dp)) {
+                            PaperIcon(
+                                PaperIconKey.BACK,
+                                contentDescription = stringResource(R.string.back),
+                            )
+                        }
                     }
                 },
                 scrollBehavior = scrollBehavior,

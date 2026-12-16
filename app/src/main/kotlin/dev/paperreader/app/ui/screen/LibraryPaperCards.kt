@@ -30,6 +30,7 @@ import dev.paperreader.app.ui.components.PaperPrimaryButton
 import dev.paperreader.app.ui.components.PaperProgress
 import dev.paperreader.app.ui.components.PaperSurface
 import dev.paperreader.app.ui.components.StatusBadge
+import dev.paperreader.app.ui.components.paperAuthorSummary
 import dev.paperreader.app.ui.model.PaperUi
 import dev.paperreader.app.ui.model.displayProviderName
 import dev.paperreader.app.ui.model.displayValue
@@ -64,15 +65,8 @@ internal fun LibraryListPaperCard(
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(4.dp))
-            val authorText = paper.authors.take(2).joinToString().ifBlank {
-                stringResource(R.string.unknown_authors)
-            }
             Text(
-                text = if (paper.authors.size > 2) {
-                    stringResource(R.string.authors_and_more, authorText, paper.authors.size - 2)
-                } else {
-                    authorText
-                },
+                text = paperAuthorSummary(paper.authors),
                 style = MaterialTheme.typography.bodyMedium,
                 color = PaperTheme.tokens.inkMuted,
                 maxLines = 2,

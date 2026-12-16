@@ -2,30 +2,22 @@ package dev.paperreader.app.ui.screen
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -33,14 +25,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.paperreader.app.R
 import dev.paperreader.app.ui.SavedSearchActionUiState
-import dev.paperreader.app.ui.components.PaperAppBarTitle
 import dev.paperreader.app.ui.components.PaperLabel
 import dev.paperreader.app.ui.components.PaperPrimaryButton
 import dev.paperreader.app.ui.components.PaperSecondaryButton
@@ -106,179 +96,151 @@ fun UpdatesScreen(
             ?.value
             ?.firstOrNull { it.search.id.value == pendingDeleteSearch }
     }
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            TopAppBar(
-                modifier = Modifier.paperScrolledHeaderRule(scrollBehavior),
-                title = { PaperAppBarTitle(stringResource(screenTitleRes)) },
-                navigationIcon = {
-                    onBack?.let { back ->
-                        IconButton(onClick = back, modifier = Modifier.size(48.dp)) {
-                            PaperIcon(
-                                PaperIconKey.BACK,
-                                contentDescription = stringResource(R.string.back),
-                            )
-                        }
-                    }
-                },
-                scrollBehavior = scrollBehavior,
-                colors = topBarColors(),
-            )
-        },
-        containerColor = PaperTheme.tokens.canvas,
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (showSavedSearches) {
-                item(contentType = "section-header") {
-                    PaperSectionHeader(title = stringResource(R.string.saved_searches_title))
-                }
-                when (savedSearches) {
-                LoadState.Loading -> item(contentType = "state-panel") {
+    MoreBranchScaffold(title = stringResource(screenTitleRes), onBack = onBack) {
+        if (showSavedSearches) {
+            item(contentType = "section-header") {
+                PaperSectionHeader(title = stringResource(R.string.saved_searches_title))
+            }
+            when (savedSearches) {
+            LoadState.Loading -> item(contentType = "state-panel") {
+                PaperStatePanel(
+                    title = stringResource(R.string.saved_searches_loading),
+                    loading = true,
+                    compact = true,
+                )
+            }
+
+            LoadState.Failed -> item(contentType = "state-panel") {
+                PaperStatePanel(
+                    title = stringResource(R.string.saved_searches_load_failed),
+                    body = stringResource(R.string.data_error_body),
+                    icon = PaperIconKey.ERROR,
+                    compact = true,
+                )
+            }
+
+            is LoadState.Ready -> if (savedSearches.value.isEmpty()) {
+                item(contentType = "state-panel") {
                     PaperStatePanel(
-                        title = stringResource(R.string.saved_searches_loading),
-                        loading = true,
+                        title = stringResource(R.string.saved_searches_empty_title),
+                        body = stringResource(R.string.saved_searches_empty_body),
+                        icon = PaperIconKey.BOOKMARK_ADD,
                         compact = true,
+                        actionLabel = onOpenSearch?.let { stringResource(R.string.search_papers) },
+                        onAction = onOpenSearch,
                     )
                 }
-
-                LoadState.Failed -> item(contentType = "state-panel") {
-                    PaperStatePanel(
-                        title = stringResource(R.string.saved_searches_load_failed),
-                        body = stringResource(R.string.data_error_body),
-                        icon = PaperIconKey.ERROR,
-                        compact = true,
-                    )
-                }
-
-                is LoadState.Ready -> if (savedSearches.value.isEmpty()) {
-                    item(contentType = "state-panel") {
-                        PaperStatePanel(
-                            title = stringResource(R.string.saved_searches_empty_title),
-                            body = stringResource(R.string.saved_searches_empty_body),
-                            icon = PaperIconKey.BOOKMARK_ADD,
-                            compact = true,
-                            actionLabel = onOpenSearch?.let { stringResource(R.string.search_papers) },
-                            onAction = onOpenSearch,
+            } else {
+                savedSearches.value.forEach { feed ->
+                    item(
+                        key = "saved-search-${feed.search.id.value}",
+                        contentType = "saved-search-header",
+                    ) {
+                        SavedSearchHeader(
+                            feed = feed,
+                            providerDisplayNames = providerDisplayNames,
+                            refreshing = feed.search.id.value in savedSearchActions.refreshingSearchIds,
+                            deleting = feed.search.id.value in savedSearchActions.deletingSearchIds,
+                            actionFailed = feed.search.id.value in savedSearchActions.failedSearchActionIds,
+                            onRefresh = { onRefreshSearch(feed.search.id.value) },
+                            onDelete = { pendingDeleteSearch = feed.search.id.value },
+                            dateFormat = dateFormat,
+                            relativeTimeEnabled = relativeTimeEnabled,
                         )
                     }
-                } else {
-                    savedSearches.value.forEach { feed ->
+                    if (feed.hits.isEmpty()) {
                         item(
-                            key = "saved-search-${feed.search.id.value}",
-                            contentType = "saved-search-header",
+                            key = "saved-search-empty-${feed.search.id.value}",
+                            contentType = "state-panel",
                         ) {
-                            SavedSearchHeader(
-                                feed = feed,
-                                providerDisplayNames = providerDisplayNames,
-                                refreshing = feed.search.id.value in savedSearchActions.refreshingSearchIds,
-                                deleting = feed.search.id.value in savedSearchActions.deletingSearchIds,
-                                actionFailed = feed.search.id.value in savedSearchActions.failedSearchActionIds,
-                                onRefresh = { onRefreshSearch(feed.search.id.value) },
-                                onDelete = { pendingDeleteSearch = feed.search.id.value },
+                            PaperStatePanel(
+                                title = stringResource(
+                                    if (feed.search.lastCheckedAt == null) {
+                                        R.string.saved_search_not_checked_title
+                                    } else {
+                                        R.string.saved_search_no_results_title
+                                    },
+                                ),
+                                body = stringResource(
+                                    if (feed.search.lastCheckedAt == null) {
+                                        R.string.saved_search_not_checked_body
+                                    } else {
+                                        R.string.saved_search_no_results_body
+                                    },
+                                ),
+                                icon = PaperIconKey.SEARCH,
+                                compact = true,
+                            )
+                        }
+                    } else {
+                        items(
+                            items = feed.hits,
+                            key = { "saved-hit-${it.id.value}" },
+                            contentType = { "saved-search-hit" },
+                        ) { hit ->
+                            SavedSearchHitRow(
+                                hit = hit,
+                                saving = hit.id.value in savedSearchActions.savingHitIds,
+                                actionFailed = hit.id.value in savedSearchActions.failedHitActionIds,
+                                savedWorkId = savedSearchActions.savedHitWorkIds[hit.id.value],
+                                onOpenPaper = onOpenPaper,
+                                onSave = { onSaveHit(hit.id.value) },
+                                onMarkRead = { onMarkHitRead(hit.id.value) },
                                 dateFormat = dateFormat,
                                 relativeTimeEnabled = relativeTimeEnabled,
                             )
                         }
-                        if (feed.hits.isEmpty()) {
-                            item(
-                                key = "saved-search-empty-${feed.search.id.value}",
-                                contentType = "state-panel",
-                            ) {
-                                PaperStatePanel(
-                                    title = stringResource(
-                                        if (feed.search.lastCheckedAt == null) {
-                                            R.string.saved_search_not_checked_title
-                                        } else {
-                                            R.string.saved_search_no_results_title
-                                        },
-                                    ),
-                                    body = stringResource(
-                                        if (feed.search.lastCheckedAt == null) {
-                                            R.string.saved_search_not_checked_body
-                                        } else {
-                                            R.string.saved_search_no_results_body
-                                        },
-                                    ),
-                                    icon = PaperIconKey.SEARCH,
-                                    compact = true,
-                                )
-                            }
-                        } else {
-                            items(
-                                items = feed.hits,
-                                key = { "saved-hit-${it.id.value}" },
-                                contentType = { "saved-search-hit" },
-                            ) { hit ->
-                                SavedSearchHitRow(
-                                    hit = hit,
-                                    saving = hit.id.value in savedSearchActions.savingHitIds,
-                                    actionFailed = hit.id.value in savedSearchActions.failedHitActionIds,
-                                    savedWorkId = savedSearchActions.savedHitWorkIds[hit.id.value],
-                                    onOpenPaper = onOpenPaper,
-                                    onSave = { onSaveHit(hit.id.value) },
-                                    onMarkRead = { onMarkHitRead(hit.id.value) },
-                                    dateFormat = dateFormat,
-                                    relativeTimeEnabled = relativeTimeEnabled,
-                                )
-                            }
-                        }
                     }
                 }
-                }
             }
-            item(contentType = "section-header") {
-                PaperSectionHeader(title = stringResource(R.string.download_queue_title))
             }
-            when (tasks) {
-                LoadState.Loading -> item(contentType = "state-panel") {
+        }
+        item(contentType = "section-header") {
+            PaperSectionHeader(title = stringResource(R.string.download_queue_title))
+        }
+        when (tasks) {
+            LoadState.Loading -> item(contentType = "state-panel") {
+                PaperStatePanel(
+                    title = stringResource(screenTitleRes),
+                    loading = true,
+                    compact = true,
+                )
+            }
+
+            LoadState.Failed -> item(contentType = "state-panel") {
+                PaperStatePanel(
+                    title = stringResource(R.string.data_error_title),
+                    body = stringResource(R.string.data_error_body),
+                    icon = PaperIconKey.ERROR,
+                    compact = true,
+                )
+            }
+
+            is LoadState.Ready -> if (tasks.value.isEmpty()) {
+                item(contentType = "state-panel") {
                     PaperStatePanel(
-                        title = stringResource(screenTitleRes),
-                        loading = true,
+                        title = stringResource(R.string.download_queue_empty_title),
+                        icon = PaperIconKey.SYNC,
                         compact = true,
                     )
                 }
-
-                LoadState.Failed -> item(contentType = "state-panel") {
-                    PaperStatePanel(
-                        title = stringResource(R.string.data_error_title),
-                        body = stringResource(R.string.data_error_body),
-                        icon = PaperIconKey.ERROR,
-                        compact = true,
+            } else {
+                items(
+                    items = tasks.value,
+                    key = { it.id.value },
+                    contentType = { "download-task" },
+                ) { task ->
+                    val workId = task.workId?.value
+                    DownloadTaskRow(
+                        task = task,
+                        paperTitle = workId?.let(paperTitles::get),
+                        acting = task.id.value in actions.actingTaskIds,
+                        actionFailed = task.id.value in actions.failedTaskIds,
+                        onClick = workId?.let { id -> { onOpenPaper(id) } },
+                        onCancel = { onCancel(task.id.value) },
+                        onRetry = { onRetry(task.id.value) },
+                        onRemove = { onRemove(task.id.value) },
                     )
-                }
-
-                is LoadState.Ready -> if (tasks.value.isEmpty()) {
-                    item(contentType = "state-panel") {
-                        PaperStatePanel(
-                            title = stringResource(R.string.download_queue_empty_title),
-                            icon = PaperIconKey.SYNC,
-                            compact = true,
-                        )
-                    }
-                } else {
-                    items(
-                        items = tasks.value,
-                        key = { it.id.value },
-                        contentType = { "download-task" },
-                    ) { task ->
-                        val workId = task.workId?.value
-                        DownloadTaskRow(
-                            task = task,
-                            paperTitle = workId?.let(paperTitles::get),
-                            acting = task.id.value in actions.actingTaskIds,
-                            actionFailed = task.id.value in actions.failedTaskIds,
-                            onClick = workId?.let { id -> { onOpenPaper(id) } },
-                            onCancel = { onCancel(task.id.value) },
-                            onRetry = { onRetry(task.id.value) },
-                            onRemove = { onRemove(task.id.value) },
-                        )
-                    }
                 }
             }
         }

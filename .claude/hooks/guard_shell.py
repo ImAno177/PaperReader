@@ -1,28 +1,27 @@
 import json
-import re
 import sys
 
-PACKAGE = re.compile(r"dev\.paperreader\.app(?![.\w])")
-PACKAGE_ACTION = re.compile(r"\b(uninstall|clear)\b")
+PACKAGE = "dev.paperreader.app"
 PACKAGE_MESSAGES = {
     "uninstall": "Blocked: dev.paperreader.app holds the user's library. Use the .uitest package instead.",
     "clear": "Blocked: clearing dev.paperreader.app wipes the user's library. Use the .uitest package instead.",
 }
 COMMIT_ALL = "Blocked: git commit -a stages external/ submodule pointers. Stage paths explicitly."
-SMART_QUOTES = str.maketrans({"\u201c": '"', "\u201d": '"', "\u201e": '"', "\u2018": "'", "\u2019": "'", "\u201a": "'"})
-SEPARATORS = ";&|()`\n"
+SMART_QUOTES = str.maketrans({
+    "\u201c": '"', "\u201d": '"', "\u201e": '"', "\u201f": '"',
+    "\u2018": "'", "\u2019": "'", "\u201a": "'", "\u201b": "'",
+})
+SEPARATORS = ";&|()\n"
 SEPARATOR = object()
 DOUBLE_QUOTE_ESCAPES = '"\\$`'
+WRAPPERS = {"env", "sudo", "su", "time", "nohup", "command", "exec", "xargs"}
+SHELLS = {"sh", "bash", "zsh", "dash", "pwsh", "powershell", "cmd"}
+DEVICE_TOOLS = {"adb", "pm", "cmd"}
 SHORT_WITH_VALUE = set("mFCct")
 LONG_WITH_VALUE = {
     "--message", "--file", "--reuse-message", "--reedit-message", "--fixup", "--squash",
     "--author", "--date", "--template", "--cleanup", "--trailer", "--pathspec-from-file",
 }
-
-
-def shell_flattened(command):
-    joined = re.sub(r"[\\`]\r?\n", "", command)
-    return re.sub(r"[\"'\\`$]", "", joined)
 
 
 def words(command):
@@ -31,30 +30,45 @@ def words(command):
     started = False
     quote = None
     index = 0
-    while index < len(command):
+    length = len(command)
+    while index < length:
         char = command[index]
-        if quote:
-            if char == quote:
+        following = command[index + 1:index + 2]
+        if quote == "'":
+            if char == "'":
                 quote = None
-            elif char == "\\" and quote == '"' and command[index + 1:index + 2] in tuple(DOUBLE_QUOTE_ESCAPES):
-                index += 1
-                current.append(command[index])
             else:
                 current.append(char)
+        elif quote == '"':
+            if char == '"':
+                quote = None
+            elif char == "\\" and following in ("\n", "\r"):
+                index += 2 if command[index + 1:index + 3] == "\r\n" else 1
+            elif char == "\\" and following and following in DOUBLE_QUOTE_ESCAPES:
+                index += 1
+                current.append(following)
+            else:
+                current.append(char)
+        elif char == "$" and following in ("'", '"'):
+            pass
         elif char in "'\"":
             quote = char
             started = True
-        elif char == "\\" and index + 1 < len(command):
+        elif char in "\\`" and following in ("\n", "\r"):
+            index += 2 if command[index + 1:index + 3] == "\r\n" else 1
+        elif char == "\\" and following:
             index += 1
-            if command[index] not in "\r\n":
-                current.append(command[index])
-                started = True
-        elif char in SEPARATORS or char.isspace():
+            current.append(following)
+            started = True
+        elif char == "`" and (current or started) and following:
+            index += 1
+            current.append(following)
+        elif char == "`" or char in SEPARATORS or char.isspace():
             if current or started:
                 result.append("".join(current))
             current = []
             started = False
-            if char in SEPARATORS:
+            if not char.isspace() or char == "\n":
                 result.append(SEPARATOR)
         else:
             current.append(char)
@@ -65,19 +79,37 @@ def words(command):
     return result
 
 
-def segments(tokens):
+def segments(command):
     current = []
-    for token in tokens:
+    for token in words(command):
         if token is SEPARATOR:
             if current:
                 yield current
             current = []
-            continue
-        if any(c.isspace() or c in SEPARATORS for c in token):
-            yield from segments(words(token))
-        current.append(token)
+        else:
+            current.append(token)
     if current:
         yield current
+
+
+def program(word):
+    name = word.replace("\\", "/").rsplit("/", 1)[-1].lower()
+    return name[:-4] if name.endswith(".exe") else name
+
+
+def command_start(segment):
+    index = 0
+    while index < len(segment) and (program(segment[index]) in WRAPPERS or "=" in segment[index]):
+        index += 1
+    return segment[index:]
+
+
+def nested_commands(segment):
+    start = command_start(segment)
+    if start and program(start[0]) in SHELLS:
+        for word in start[1:]:
+            if any(c.isspace() for c in word):
+                yield word
 
 
 def commit_stages_all(arguments):
@@ -104,21 +136,28 @@ def commit_stages_all(arguments):
     return False
 
 
-def git_commit_all(command):
-    for segment in segments(words(command)):
-        names = [token.replace("\\", "/").rsplit("/", 1)[-1].lower() for token in segment]
-        if ("git" in names or "git.exe" in names) and "commit" in segment:
-            if commit_stages_all(segment[segment.index("commit") + 1:]):
-                return True
-    return False
-
-
-def package_violation(command):
-    flattened = shell_flattened(command)
-    if not PACKAGE.search(flattened):
+def violation(command, depth=0):
+    if depth > 3:
         return None
-    action = PACKAGE_ACTION.search(flattened)
-    return PACKAGE_MESSAGES[action.group(1)] if action else None
+    for segment in segments(command):
+        start = command_start(segment)
+        if not start:
+            continue
+        name = program(start[0])
+        if name == "git" and "commit" in start:
+            if commit_stages_all(start[start.index("commit") + 1:]):
+                return COMMIT_ALL
+        if name in DEVICE_TOOLS:
+            flat = [part for word in start for part in (words(word) if any(c.isspace() for c in word) else [word])]
+            if PACKAGE in flat:
+                for action, message in PACKAGE_MESSAGES.items():
+                    if action in flat:
+                        return message
+        for nested in nested_commands(segment):
+            message = violation(nested, depth + 1)
+            if message:
+                return message
+    return None
 
 
 def command_text(payload):
@@ -138,10 +177,7 @@ def main():
         payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
     except (ValueError, RecursionError):
         return 0
-    command = command_text(payload)
-    message = package_violation(command)
-    if message is None and "commit" in shell_flattened(command) and git_commit_all(command):
-        message = COMMIT_ALL
+    message = violation(command_text(payload))
     if message:
         print(message, file=sys.stderr)
         return 2

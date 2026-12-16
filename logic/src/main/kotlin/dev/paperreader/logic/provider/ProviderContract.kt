@@ -12,7 +12,6 @@ data class ProviderDescriptor(
     val id: String,
     val displayName: String,
     val minimumRequestIntervalMillis: Long,
-    val requiresApiKey: Boolean = false,
     val roles: Set<ProviderRole> = setOf(ProviderRole.CONTENT_SOURCE),
     val capabilities: Set<ProviderCapability> = setOf(ProviderCapability.DISCOVERY),
     val identifierLookupTypes: Set<IdentifierType> = IdentifierType.entries.toSet(),

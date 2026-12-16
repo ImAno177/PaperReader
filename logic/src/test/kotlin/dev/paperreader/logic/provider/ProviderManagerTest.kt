@@ -3,7 +3,6 @@ package dev.paperreader.logic.provider
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,9 +24,6 @@ class ProviderManagerTest {
         assertEquals("org.example.new", manager.state.value.available.single().packageName)
         assertEquals("Signer mismatch", manager.state.value.untrusted.single().reason)
         assertEquals("org.example.old", manager.state.value.orphaned.single().packageName)
-
-        manager.unregister("community", "org.example.provider")
-        assertNull(manager.get("community"))
     }
 
     @Test

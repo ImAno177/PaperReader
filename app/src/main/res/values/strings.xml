@@ -86,9 +86,7 @@
     <string name="saving_paper">Saving</string>
     <string name="open_saved_paper">Open</string>
     <string name="save_failed">Could not save this paper. Try again.</string>
-    <string name="search_preview_abstract">Abstract</string>
     <string name="search_preview_open">View details for %1$s</string>
-    <string name="search_preview_identifiers">Identifiers</string>
     <string name="search_preview_versions">Available versions</string>
     <string name="search_preview_subjects">Subjects</string>
     <string name="search_preview_no_abstract">Abstract unavailable.</string>
@@ -179,7 +177,6 @@
     <string name="more_personalize_section">Personalize</string>
     <string name="more_reading_section">Reading</string>
     <string name="more_data_section">Data and sources</string>
-    <string name="more_insights_section">Insights</string>
     <string name="more_about_section">App</string>
     <string name="stats_title">Stats</string>
     <string name="settings_title">Settings</string>
@@ -269,7 +266,6 @@
     <string name="sources_settings_summary">Providers and trusted stores</string>
     <string name="reader_layout_settings_title">Reading layout</string>
     <string name="reader_layout_settings_summary">For mobile papers</string>
-    <string name="reader_text_size_setting">Text size</string>
     <string name="reader_text_spacing_setting">Line spacing</string>
     <string name="reader_side_margin_setting">Side margins</string>
     <string name="reader_text_zoom_value">%1$d%%</string>
@@ -373,7 +369,6 @@
     <string name="provider_block_reason">Reason: %1$s</string>
     <string name="provider_signer">Signer SHA-256: %1$s</string>
     <string name="show_details">Details</string>
-    <string name="hide_details">Hide</string>
     <string name="show_provider_details_accessibility">Show details for %1$s</string>
     <string name="hide_provider_details_accessibility">Hide details for %1$s</string>
     <string name="provider_package">Package: %1$s</string>
@@ -432,7 +427,6 @@
     <string name="open_pdf_source">Open PDF source</string>
     <string name="read_mobile_version">Read</string>
     <string name="library_read_paper">Read</string>
-    <string name="mobile_reading_available">Mobile reading available</string>
     <string name="readable_reader_loading">Preparing mobile paper</string>
     <string name="readable_reader_failed_title">Mobile version unavailable</string>
     <string name="readable_reader_paper_missing">This paper is no longer in your library.</string>
@@ -545,7 +539,6 @@
     <string name="download_failed_http">The source rejected the download (HTTP %1$s).</string>
     <string name="download_failed_retry_exhausted">The source remained unavailable after several attempts. Try again later.</string>
     <string name="delete">Delete</string>
-    <string name="license_unknown">License not supplied</string>
     <string name="license_available_in_mobile_source">License shown in verified mobile source</string>
     <string name="version_label">Version %1$s</string>
     <string name="manifestation_preprint">Preprint</string>

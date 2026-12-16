@@ -76,6 +76,9 @@ current branch. Released sections correspond to Git tags.
   `ReaderDocumentLoader`), unused `ProviderHttpClient`, dead cache URL cleanup methods, dead UI
   helpers (`StyleDecoration`, `CollectionsAction`, `moreAttentionDestination`), unused UI tooling
   and Espresso test dependencies, and 16 superseded emulator/release screenshots.
+- Seven unused Room DAO queries, the unused plugin trust contract and its test, unused
+  `paperBottomRule`, `NeoBlue`, `ProviderDescriptor.requiresApiKey`, `ProviderManager.unregister`,
+  two test-only helpers, seven unused strings, and a duplicate HTML escape helper.
 
 ### Build
 

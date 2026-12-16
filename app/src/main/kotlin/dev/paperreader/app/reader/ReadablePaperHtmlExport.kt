@@ -208,7 +208,7 @@ private fun StringBuilder.appendMeta(name: String, value: String) {
     append("\">\n          ")
 }
 
-private fun escapeHtml(value: String): String = buildString(value.length) {
+internal fun escapeHtml(value: String): String = buildString(value.length) {
     value.forEach { character ->
         when (character) {
             '&' -> append("&amp;")

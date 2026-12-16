@@ -126,6 +126,36 @@ Android API 36 also logs the framework warning for a malformed single-stream `AC
 the production decoder accepts a single `Uri`, an `ArrayList`, or `ClipData` and handles the flow.
 The warning does not affect the green suite, and no GitHub-only test was added.
 
+## Baseline Profile
+
+The release APK ships the Baseline and Startup Profiles in
+`app/src/release/generated/baselineProfiles`, and `profileinstaller` installs them on sideloaded
+builds. Regenerate them after a change to startup, Library, navigation, or detail code:
+
+```powershell
+$env:ANDROID_SERIAL = 'emulator-5558'
+.\gradlew.bat :app:generateReleaseBaselineProfile
+```
+
+Use an emulator or device on API 33 or later that does not hold the user's library. The generator
+installs `dev.paperreader.app.benchmark`, imports a synthetic 300-paper BibTeX file through the
+picker, scrolls Library, visits each tab, and opens a paper. On Windows, run it from a short path
+(for example a `subst` drive), because `adb pull` fails on output paths over 260 characters and the
+task then reports that no rules were generated.
+
+Without these files the release APK still carries the profiles that AndroidX libraries ship, so
+the app's own rules add Library, navigation, and detail code on top of them. On the low-end
+emulator (API 36, 2 cores, empty library), ten alternating rounds of fresh install plus eight cold
+launches, from two independent runs, gave these medians:
+
+| Build | First launch | First-launch range | Later launches |
+| --- | --- | --- | --- |
+| Without the app profile | 394 ms | 364 to 507 ms | 385 ms |
+| With the app profile | 351 ms | 313 to 375 ms | 356 ms |
+
+The first launch was faster with the app profile in all ten rounds. Library scroll frame times with
+2,000 papers were unchanged at p90 18 ms and p99 19 ms.
+
 ## Coverage
 
 Generate deterministic JVM coverage, or run connected tests and enforce merged coverage:

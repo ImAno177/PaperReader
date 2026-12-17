@@ -23,9 +23,11 @@ import dev.paperreader.logic.provider.SearchSort
 import java.util.concurrent.CancellationException
 import dev.paperreader.logic.usecase.FederatedPaperSearch
 import dev.paperreader.logic.usecase.FederatedSearchEvent
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -235,6 +237,16 @@ class CommunitySourceProviderTest {
         assertTrue("$failure", failure is ProviderException.Unavailable)
         assertTrue(events.any { it is FederatedSearchEvent.ProviderFailed })
         assertEquals(FederatedSearchEvent.Finished(0, 1), events.last())
+    }
+
+    @Test
+    fun `a caller timeout around a source request stays a cancellation`() = runTest {
+        val outer = runCatching {
+            withTimeout(1_000) { withSourceRequestTimeout(35_000) { awaitCancellation() } }
+        }.exceptionOrNull()
+
+        assertTrue("$outer", outer is TimeoutCancellationException)
+        assertNull(withSourceRequestTimeout(1_000) { null })
     }
 
     @Test

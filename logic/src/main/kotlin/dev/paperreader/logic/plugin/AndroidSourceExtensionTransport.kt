@@ -36,10 +36,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class TrustedSourceExtension(
     val packageName: String,
@@ -440,11 +439,10 @@ internal class SourceExtensionProtocolException(
     val trustIssue: ProviderTrustIssue? = null,
 ) : Exception(message, cause)
 
-internal suspend fun <T> withSourceRequestTimeout(timeoutMillis: Long, block: suspend CoroutineScope.() -> T): T =
-    try {
-        withTimeout(timeoutMillis, block)
-    } catch (timeout: TimeoutCancellationException) {
-        throw SourceExtensionProtocolException("Source request timed out", timeout)
-    }
+internal suspend fun <T> withSourceRequestTimeout(timeoutMillis: Long, block: suspend CoroutineScope.() -> T): T {
+    val completed = withTimeoutOrNull(timeoutMillis) { Result.success(block()) }
+        ?: throw SourceExtensionProtocolException("Source request timed out")
+    return completed.getOrThrow()
+}
 
 private fun String.hexToByteArray(): ByteArray = chunked(2).map { it.toInt(16).toByte() }.toByteArray()

@@ -14,6 +14,10 @@ WORD_BREAKS = re.compile(r"[\s;&|(){}<>$,]+")
 GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env"}
 SHORT_WITH_VALUE = set("mFCctuS")
 BOUNDARY = "\x00"
+FOLLOWING_COMMANDS = {
+    "ls", "grep", "rg", "tee", "head", "tail", "cat", "echo", "printf", "gh", "npx", "node", "python",
+    "python3", "gradlew", "adb", "cd", "pwd", "wc", "sort", "find", "sed", "awk", "sleep", "true",
+}
 
 
 def program(word):
@@ -52,8 +56,11 @@ def commits_all(words):
         if position >= len(words) or words[position] != "commit":
             continue
         position += 1
-        while position < len(words) and words[position] != BOUNDARY and program(words[position]) != "git":
-            if stages_all(words[position]):
+        while position < len(words) and program(words[position]) != "git":
+            if words[position] == BOUNDARY and position + 1 < len(words):
+                if program(words[position + 1]) in FOLLOWING_COMMANDS:
+                    break
+            elif stages_all(words[position]):
                 return True
             position += 1
     return False
@@ -88,7 +95,7 @@ def words_of(text):
 
 
 def violation(command):
-    joined = mark_boundaries(CONTINUATION.sub("", command))
+    joined = mark_boundaries(CONTINUATION.sub("", command.replace(BOUNDARY, "")))
     unquoted = QUOTES.sub("", joined)
     spaced = QUOTES.sub(" ", joined)
     readings = (
@@ -119,7 +126,7 @@ def command_text(payload):
 
 def main():
     try:
-        payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
+        payload = json.loads(sys.stdin.buffer.read().decode("utf-8-sig", "replace"))
     except (ValueError, RecursionError):
         return 0
     message = violation(command_text(payload))

@@ -33,7 +33,9 @@ import java.net.URI
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -102,6 +104,12 @@ internal class AndroidSourceExtensionTransport(
 ) : SourceExtensionTransport {
     private val applicationContext = context.applicationContext
     private val component = ComponentName(trustedRelease.packageName, trustedRelease.serviceClassName)
+    private val bindings = IdleBindingCache<BoundSourceService>(
+        idleMillis = BINDING_IDLE_MILLIS,
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        isUsable = { it.service.asBinder().isBinderAlive },
+        close = BoundSourceService::close,
+    )
 
     init {
         require(descriptor == trustedRelease.descriptor())
@@ -128,25 +136,11 @@ internal class AndroidSourceExtensionTransport(
 
     override suspend fun getReadableDocument(request: SourceGetReadableDocumentRequest): RemoteReadableDocument =
         withTimeout(timeoutMillis) {
-            withContext(Dispatchers.IO) { verifyInstalledPackage() }
-            val bound = bind()
-            try {
-                withContext(Dispatchers.IO) {
-                    requireMatchingDescriptor(bound.service)
-                    awaitReadableResponse(request, bound.service)
-                }
-            } finally {
-                bound.close()
-            }
+            withVerifiedService { service -> awaitReadableResponse(request, service) }
         }
 
     suspend fun verifyRemoteDescriptor() = withTimeout(timeoutMillis) {
-        val bound = bind()
-        try {
-            withContext(Dispatchers.IO) { requireMatchingDescriptor(bound.service) }
-        } finally {
-            bound.close()
-        }
+        withVerifiedService { }
     }
 
     private suspend fun <T> execute(
@@ -154,16 +148,25 @@ internal class AndroidSourceExtensionTransport(
         decode: (Bundle) -> T,
         invoke: (IPaperSourceService, IPaperSourceCallback) -> Unit,
     ): T = withTimeout(timeoutMillis) {
+        withVerifiedService { service -> awaitResponse(requestId, service, decode, invoke) }
+    }
+
+    private suspend fun <T> withVerifiedService(block: suspend (IPaperSourceService) -> T): T {
         withContext(Dispatchers.IO) { verifyInstalledPackage() }
+        return bindings.use(open = ::bindVerified) { bound ->
+            withContext(Dispatchers.IO) { block(bound.service) }
+        }
+    }
+
+    private suspend fun bindVerified(): BoundSourceService {
         val bound = bind()
         try {
-            withContext(Dispatchers.IO) {
-                requireMatchingDescriptor(bound.service)
-                awaitResponse(requestId, bound.service, decode, invoke)
-            }
-        } finally {
+            withContext(Dispatchers.IO) { requireMatchingDescriptor(bound.service) }
+        } catch (error: Throwable) {
             bound.close()
+            throw error
         }
+        return bound
     }
 
     private fun requireMatchingDescriptor(service: IPaperSourceService) {
@@ -330,48 +333,30 @@ internal class AndroidSourceExtensionTransport(
     }
 
     private suspend fun bind(): BoundSourceService = suspendCancellableCoroutine { continuation ->
-        val closed = AtomicBoolean(false)
-        val settled = AtomicBoolean(false)
         lateinit var connection: ServiceConnection
-        fun closeConnection() {
-            if (closed.compareAndSet(false, true)) {
-                runCatching { applicationContext.unbindService(connection) }
-            }
-        }
-        fun resumeFailure(error: Throwable) {
-            closeConnection()
-            if (settled.compareAndSet(false, true) && continuation.isActive) {
-                continuation.resumeWithException(error)
-            }
-        }
+        val state = SourceConnectionState<BoundSourceService>(
+            unbind = { applicationContext.unbindService(connection) },
+            onLost = bindings::invalidate,
+            settle = { result ->
+                continuation.isActive.also { active ->
+                    if (active) continuation.resumeWith(result)
+                }
+            },
+        )
         connection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName, binder: IBinder) {
-                val service = IPaperSourceService.Stub.asInterface(binder)
-                if (service == null) {
-                    resumeFailure(SourceExtensionProtocolException("Invalid source binder"))
-                    return
-                }
-                if (settled.compareAndSet(false, true) && continuation.isActive) {
-                    continuation.resume(BoundSourceService(service, ::closeConnection))
-                } else {
-                    closeConnection()
-                }
+                state.connected(IPaperSourceService.Stub.asInterface(binder)?.let { BoundSourceService(it, state::close) })
             }
 
-            override fun onServiceDisconnected(name: ComponentName) = Unit
+            override fun onServiceDisconnected(name: ComponentName) = state.disconnected()
 
-            override fun onBindingDied(name: ComponentName) {
-                resumeFailure(SourceExtensionProtocolException("Source binding died"))
-            }
+            override fun onBindingDied(name: ComponentName) = state.died()
 
             override fun onNullBinding(name: ComponentName) {
-                resumeFailure(SourceExtensionProtocolException("Source returned a null binding"))
+                state.fail(SourceExtensionProtocolException("Source returned a null binding"))
             }
         }
-        continuation.invokeOnCancellation {
-            settled.set(true)
-            closeConnection()
-        }
+        continuation.invokeOnCancellation { state.cancel() }
         val intent = Intent(PaperExtensionContract.SOURCE_SERVICE_ACTION).setComponent(component)
         val bindFlags = Context.BIND_AUTO_CREATE or if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             Context.BIND_INCLUDE_CAPABILITIES
@@ -382,7 +367,7 @@ internal class AndroidSourceExtensionTransport(
             applicationContext.bindService(intent, connection, bindFlags)
         }.getOrDefault(false)
         if (!didBind) {
-            resumeFailure(SourceExtensionProtocolException("Unable to bind source extension"))
+            state.fail(SourceExtensionProtocolException("Unable to bind source extension"))
         }
     }
 
@@ -426,6 +411,7 @@ internal class AndroidSourceExtensionTransport(
 }
 
 private const val DEFAULT_REQUEST_TIMEOUT_MILLIS = 35_000L
+private const val BINDING_IDLE_MILLIS = 30_000L
 
 internal class InstalledSourceVersionOutOfRangeException(
     val installedVersionCode: Long,

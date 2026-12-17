@@ -101,6 +101,10 @@ Identity, persistence, and migration rules are in
   SDKs, em dashes in Markdown, and broken relative Markdown links.
 - Toolchain (JDK 21, Android SDK Platform 37.1, Build-Tools 36.1.0, bytecode target 17) and the gate
   command: [`docs/TESTING.md`](docs/TESTING.md#local-gate).
+- While iterating, run only the affected module or class, then the full gate before a pull request:
+  `.\gradlew.bat :app:testDebugUnitTest --tests 'dev.paperreader.app.ui.model.LibraryPresentationTest'`,
+  `.\gradlew.bat :logic:testDebugUnitTest`, or one connected class with
+  `-Pandroid.testInstrumentationRunnerArguments.class=<class>` on `:app:connectedDebugAndroidTest`.
 - Test authoring rules, including extending the nearest existing test and keeping one-off tests out:
   [`docs/TESTING.md`](docs/TESTING.md#test-case-policy).
 - Never weaken `LogicBoundaryTest`. Boundary checks: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#verification).
@@ -127,5 +131,17 @@ Identity, persistence, and migration rules are in
 - Neobrutalism colors: source and contrast targets are in
   [`docs/SPEC.md`](docs/SPEC.md#information-architecture). Verify light and dark on the emulator.
 - Windows checkouts commonly use `core.autocrlf=true`. Generated files must still be written with LF,
-  as [`.gitattributes`](.gitattributes) requires. Never use `git commit -a`, which would stage
-  `external/` submodule pointers; stage paths explicitly.
+  as [`.gitattributes`](.gitattributes) requires. Stage paths explicitly, because `git commit -a`
+  would stage `external/` submodule pointers.
+- [`.claude/settings.json`](.claude/settings.json) runs
+  [`.claude/hooks/guard_shell.py`](.claude/hooks/guard_shell.py) before each shell command. It blocks
+  `git commit -a` and uninstalling or clearing `dev.paperreader.app`, which holds the user's library.
+  It matches the command text with quotes and backslashes removed, so it also catches these
+  commands inside `$(...)`, backticks, heredocs, and nested shells. The `-a` check ends at the next
+  `git`, or at an unquoted `;`, `&&`, `|`, or newline followed by a common tool such as `ls`, `grep`,
+  or `gh`. It can block a command that only mentions a blocked one, such as a commit message
+  containing `-a`; reword or split that command. A name or flag that the shell
+  builds at run time, for example through a variable, `xargs`, or `$'\x..'` escapes, passes it.
+  After changing the hook, run
+  `python -I .claude/hooks/test_guard_shell.py`.
+  Keep personal settings in the ignored `.claude/settings.local.json` and `CLAUDE.local.md`.

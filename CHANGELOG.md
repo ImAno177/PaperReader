@@ -86,6 +86,8 @@ current branch. Released sections correspond to Git tags.
 
 ### Build
 
+- `CLAUDE.md` imports `AGENTS.md`, and `.claude/settings.json` runs a shell guard hook that blocks
+  `git commit -a` and uninstalling or clearing `dev.paperreader.app`.
 - Added `checkMaxFileLines` to `hostLint` enforcing the 600-line ceiling on production Kotlin
   files.
 - Enabled Robolectric 4.18.1 native-graphics Compose UI unit testing in `:app` (`cloud` JVM render

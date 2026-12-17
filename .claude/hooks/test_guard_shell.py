@@ -1,0 +1,265 @@
+import json
+import subprocess
+import sys
+import time
+import unittest
+from pathlib import Path
+
+HOOK = Path(__file__).with_name("guard_shell.py")
+
+BLOCKED = (
+    'git commit -m "$(echo "a;b")" -a',
+    'git commit -m "fix: $(echo "a && b")" -a',
+    'git commit -m "`"fix; x`"" -a',
+    'git commit -m "a`"; b" -a',
+    'git commit -m \u201cx; y\u201d -a',
+    'git commit -m \u2018fix; x\u2019 -a',
+    'git commit -m "$(Write-Output "a;b")" -a',
+    "git commit -m $'it\\'s; ok' -a",
+    'git commit -m x \x00 -a',
+    'git comm\\it -a',
+    'git \\commit -a',
+    'git commit \\-a',
+    'git commit -\\a',
+    'git commit -m x -\\-all',
+    'git -C "a b" commit -a',
+    'git -c "user.name=A B" commit -a',
+    'git -C My\\ Repo commit -a',
+    'git -C "C:\\Program Files\\repo" commit -a',
+    'a\\db uninstall dev.paperreader.app',
+    'adb uninst\\all dev.paperreader.app',
+    'adb shell pm c\\lear dev.paperreader.app',
+    'git commit -m "x; y" -a',
+    "git commit -m 'a && b' -a",
+    'git comm""it -a',
+    'git comm`it -a',
+    'adb -s emulator-5554 uninstall dev.paperreader.app',
+    'adb uninstall -k dev.paperreader.app',
+    'adb uninstall "dev.paperreader.app"',
+    "adb uninstall dev.paperreader.''app",
+    'adb shell pm uninstall --user 0 dev.paperreader.app',
+    "adb shell 'pm uninstall dev.paperreader.app'",
+    'adb shell "pm clear dev.paperreader.app"',
+    'adb shell pm clear dev.paperreader."app"',
+    'adb shell pm clear dev.paperreader\\.app',
+    'adb shell cmd package clear dev.paperreader.app',
+    'pm clear --user current dev.paperreader.app',
+    'pm   clear\tdev.paperreader.app',
+    'sudo pm clear dev.paperreader.app',
+    'ls; adb uninstall dev.paperreader.app',
+    'git commit -a',
+    'git commit -am x',
+    'git commit -qam msg',
+    'git commit --all -m x',
+    'git commit "-am" x',
+    "git commit -m x '-a'",
+    'git commit -m "msg here" -a',
+    'git commit -S -a',
+    'git commit -m x -S --all',
+    '"git" commit -a',
+    'env git commit -a',
+    'git -C repo commit -a -m x',
+    'cd x && git commit -am y',
+    'git commit -a; Write-Host ok',
+    'git commit -a\n',
+    'sh -c "git commit -a"',
+    'C:/Program\\ Files/Git/bin/git.exe commit -a',
+    'adb shell "pm clear" dev.paperreader.app',
+    "adb uninstall $'dev.paperreader.app'",
+    'adb uninstall dev.paper""reader.app',
+    'adb uninstall dev.paperreader`.app',
+    'adb uninstall dev.paper\\\nreader.app',
+    "adb uninstall dev.paperreader.app; echo don't",
+    'echo `git commit -a`',
+    'git commit -m "" -a',
+    "git commit -F '' --all",
+    'git commit -m ";" -a',
+    'git commit \\\n-a',
+    '& "C:\\Program Files\\Git\\bin\\git.exe" commit -a',
+    'git commit -m x `\n-a',
+    'git commit -m x `\r\n-a',
+    "git commit $'-a'",
+    'git commit $"-a"',
+    'git commit -m x "\\\n-a"',
+    "bash -c 'adb uninstall dev.paperreader.app'",
+    'if true; then git commit -a; fi',
+    '{ git commit -a; }',
+    'for f in x; do git commit -a; done',
+    'sh -c "if true; then git commit -a; fi"',
+    'cmd /c git commit -a',
+    'powershell -Command git commit -a',
+    'C:\\Git\\cmd\\git.exe commit -a',
+    '& C:\\Git\\cmd\\git.exe commit -a',
+    'adb shell "sh -c \'pm clear dev.paperreader.app\'"',
+    'timeout 60 git commit -a',
+    'env -i git commit -a',
+    '! git commit -a',
+    'cat <<< hello\ngit commit -a',
+    'cat <<<"hello"\ngit commit -a',
+    "echo 'a << b'\ngit commit -a",
+    'echo "1 << n"\ngit commit -a',
+    'echo $((1<<n))\ngit commit -a',
+    "bash <<'EOF'\ngit commit -a\nEOF",
+    'sh <<EOF\ngit commit -a\nEOF',
+    "adb shell <<'EOF'\npm clear dev.paperreader.app\nEOF",
+    'powershell -ExecutionPolicy Bypass -Command git commit -a',
+    "pwsh -NoProfile -Command 'git commit -a'",
+    'cat <<EOF; git commit -a\nbody\nEOF',
+    'bash <<EOF && echo ok\nadb uninstall dev.paperreader.app\nEOF',
+    'bash <<EOF; echo ok\ngit commit -a\nEOF',
+    'sh <<EOF | tee log\nadb uninstall dev.paperreader.app\nEOF',
+    'bash <<A <<B\nbody a\nA\ngit commit -a\nB',
+    'cat <<A; bash <<B\nbody a\nA\ngit commit -a\nB',
+    "# don't\ngit commit -a",
+    "echo start\n# it's fine\nadb uninstall dev.paperreader.app",
+    '# compare a << b\ngit commit -a',
+    'adb uninstall dev.paperreader.app>/dev/null',
+    'adb shell pm clear dev.paperreader.app>log',
+    'git commit -m "$(cat <<\'EOF\'\nfix: the 5" display\nEOF\n)"\ngit commit -a -m "x"',
+    "git commit -m 'Don\u2019t fix' -a",
+    'echo $(git commit -a)',
+    'echo "$(git commit -a)"',
+    'echo "$(adb shell pm uninstall dev.paperreader.app)"',
+    'echo "`git commit -a`"',
+    'cat <<EOF\n$(git commit -a)\nEOF',
+    'git commit -F - <<EOF\n`git commit -a`\nEOF',
+    'echo $(( $(git commit -a) ))',
+    'git commit -m $(cat msg) -a',
+    'git commit -m "$(cat msg)" -a',
+    'echo $(case a in a) git commit -a;; esac)',
+    'git commit -m msg`echo` -a',
+    'echo a`git commit -a`b',
+    'echo `echo $(git commit -a)`',
+    'powershell "git commit -a"',
+    'powershell -NoProfile git commit -a',
+    'sh -c \'sh -c "sh -c \\"sh -c \\\\\\"sh -c git commit -a\\\\\\"\\""\'',
+    'git status && git commit --all',
+    'adb uninstall dev.paperreader.app>/dev/null',
+)
+
+POWERSHELL_BLOCKED = (
+    'adb uninstall \u201cdev.paperreader.app\u201d',
+    'adb uninstall dev.paperreader.\u2018app\u2019',
+    'git commit \u201c-a\u201d',
+    'git commit \u201b-a\u201b',
+)
+
+MENTIONS_BLOCKED = (
+    'git commit -m "fix -a flag"',
+    "git commit -m '-a'",
+    'git commit -F -a',
+    'git commit -m x -- -a',
+    "echo \u0111\u1ecdc \u8ad6\u6587 && git commit -m 'th\xeam -a'",
+    'git commit -m "a; -a"',
+    'git commit -m "add -a option" && git push',
+    'gh pr create --title t --body "uses git commit -a"',
+    'git commit -m "fix: stop git commit -a in hooks"',
+    "cat <<'EOF' > notes.md\nNever run git commit -a here.\nEOF",
+    'rg "clear" app/src && adb shell monkey -p dev.paperreader.app 1',
+    "cat > n.md <<'EOF'\n```bash\ngit commit -a\n```\nEOF",
+    'cat > n.md <<EOF\nadb uninstall dev.paperreader.app\nEOF\ngit status',
+    "git commit -F - <<'EOF'\nfix: never git commit -a\nEOF",
+    "cat <<EOF > notes.md\nbash -c 'git commit -a'\nEOF",
+    'echo ok # git commit -a',
+    'git commit -m "$(cat <<\'EOF\'\nfix: never git commit -a\nEOF\n)"',
+    "cat <<'EOF'\n$(git commit -a)\nEOF",
+)
+
+ALLOWED = (
+    'git commit -m "x" && ls -la',
+    'git commit -m "x"; ls -la',
+    'git commit -m "x" && grep -a pattern file',
+    'git commit -m "fix" && gh pr create -t t -a @me',
+    'git commit -m x | tee -a log',
+    'adb uninstall dev.paperreader.app.uitest',
+    'adb shell pm clear dev.paperreader.app.uitest',
+    'adb uninstall dev.paperreader.app.benchmark',
+    'adb install app.apk',
+    'git commit --message=-a',
+    'git commit --amend',
+    'git commit -C HEAD',
+    'git add -A && git commit -m x',
+    'git log -a',
+    'echo commit -a',
+    'git commit -m "unbalanced',
+    '& "C:\\Program Files\\Git\\bin\\git.exe" commit -m x',
+    'git commit -m "fix: clear dev.paperreader.app cache"',
+    'gh pr create --body "do not uninstall dev.paperreader.app"',
+    'adb -s emulator-5558 install app.apk',
+    'git branch -a',
+    'git commit -m "$(cat msg)"',
+    'adb shell pm list packages dev.paperreader.app',
+    'adb logcat -d',
+    "sh -c 'git log -a'",
+    'bash scripts/check.sh -a',
+    "git commit -m 'Don\u2019t fix'",
+    'git status 2>&1 | tail -3',
+    'git log --grep commit --all',
+    'git -C repo log -a',
+    'git log --grep commit --all',
+    'git commit -uall -m x',
+    'git commit -ma',
+    'echo $($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($(',
+)
+
+BOM_BLOCKED = b"\xef\xbb\xbf" + json.dumps({"tool_input": {"command": "git commit -a"}}).encode()
+
+RAW_ALLOWED = ("", "{", "[]", '"hello"', "null", '{"tool_input": "pm clear dev.paperreader.app"}',
+               '{"tool_input": {"command": 5}}', "{}", "[" * 100_000)
+
+
+def run(data):
+    return subprocess.run([sys.executable, "-I", str(HOOK)], input=data.encode("utf-8"), capture_output=True)
+
+
+def command(text, tool="Bash"):
+    return json.dumps({"tool_name": tool, "tool_input": {"command": text}}, ensure_ascii=False)
+
+
+class GuardShellTest(unittest.TestCase):
+    def test_blocks_destructive_commands(self):
+        for text in BLOCKED:
+            with self.subTest(text=text):
+                result = run(command(text))
+                self.assertEqual(2, result.returncode)
+                self.assertTrue(result.stderr.startswith(b"Blocked:"))
+
+    def test_blocks_powershell_curly_quotes(self):
+        for text in POWERSHELL_BLOCKED:
+            with self.subTest(text=text):
+                self.assertEqual(2, run(command(text, "PowerShell")).returncode)
+
+    def test_blocks_commands_that_only_mention_a_blocked_command(self):
+        for text in MENTIONS_BLOCKED:
+            with self.subTest(text=text):
+                self.assertEqual(2, run(command(text)).returncode)
+
+    def test_allows_safe_commands(self):
+        for text in ALLOWED:
+            with self.subTest(text=text):
+                self.assertEqual(0, run(command(text)).returncode)
+
+    def test_ignores_payloads_without_a_command(self):
+        for data in RAW_ALLOWED:
+            with self.subTest(data=data):
+                self.assertEqual(0, run(data).returncode)
+
+    def test_reads_payloads_with_a_byte_order_mark(self):
+        result = subprocess.run([sys.executable, "-I", str(HOOK)], input=BOM_BLOCKED, capture_output=True)
+        self.assertEqual(2, result.returncode)
+
+    def test_inspects_list_commands(self):
+        self.assertEqual(2, run(json.dumps({"tool_input": {"command": ["git", "commit", "-a"]}})).returncode)
+
+    def test_large_commands_finish_quickly(self):
+        shapes = ("echo " + "a" * 1_000_000, "git commit " + "a" * 1_000_000, "git commit " * 90_000,
+                  "git -C " * 150_000, "git -C x " * 100_000, "'" * 1_000_000, "\\" * 1_000_000)
+        for text in shapes:
+            with self.subTest(size=len(text)):
+                started = time.monotonic()
+                run(command(text))
+                self.assertLess(time.monotonic() - started, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

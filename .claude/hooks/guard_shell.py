@@ -13,6 +13,7 @@ QUOTES = re.compile("[\"'`‘’‚‛“”„‟]")
 WORD_BREAKS = re.compile(r"[\s;&|(){}<>$,]+")
 GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env"}
 SHORT_WITH_VALUE = set("mFCctuS")
+BOUNDARY = "\x00"
 
 
 def program(word):
@@ -38,26 +39,63 @@ def commits_all(words):
         if program(word) != "git":
             continue
         position = index + 1
-        while position < len(words) and words[position].startswith("-"):
-            position += 2 if words[position] in GIT_OPTIONS_WITH_VALUE else 1
+        expecting_value = False
+        while position < len(words) and words[position] != BOUNDARY:
+            current = words[position]
+            if current == "commit" or program(current) == "git":
+                break
+            if current.startswith("-"):
+                expecting_value = current in GIT_OPTIONS_WITH_VALUE
+            elif not expecting_value:
+                break
+            position += 1
         if position >= len(words) or words[position] != "commit":
             continue
-        for argument in words[position + 1:]:
-            if program(argument) == "git":
-                break
-            if stages_all(argument):
+        position += 1
+        while position < len(words) and words[position] != BOUNDARY and program(words[position]) != "git":
+            if stages_all(words[position]):
                 return True
+            position += 1
     return False
 
 
+def mark_boundaries(command):
+    marked = []
+    quote = None
+    index = 0
+    while index < len(command):
+        char = command[index]
+        if char == "\\" and quote != "'" and index + 1 < len(command):
+            marked.append(command[index:index + 2])
+            index += 2
+            continue
+        if quote:
+            if char == quote:
+                quote = None
+        elif char in "'\"":
+            quote = char
+        elif char in ";|\n" or command.startswith("&&", index):
+            marked.append(" " + BOUNDARY + " ")
+            index += 2 if command.startswith("&&", index) else 1
+            continue
+        marked.append(char)
+        index += 1
+    return "".join(marked)
+
+
 def words_of(text):
-    return [word for word in WORD_BREAKS.split(text.replace("\\", "/")) if word]
+    return [word for word in WORD_BREAKS.split(text) if word]
 
 
 def violation(command):
-    joined = CONTINUATION.sub("", command)
+    joined = mark_boundaries(CONTINUATION.sub("", command))
     unquoted = QUOTES.sub("", joined)
-    readings = (words_of(unquoted), words_of(QUOTES.sub(" ", joined)))
+    spaced = QUOTES.sub(" ", joined)
+    readings = (
+        words_of(unquoted.replace("\\", "")),
+        words_of(spaced.replace("\\", "")),
+        words_of(spaced.replace("\\", "/")),
+    )
     if any(commits_all(words) for words in readings):
         return COMMIT_MESSAGE + REWORD
     if PACKAGE.search(unquoted.replace("\\", "")):

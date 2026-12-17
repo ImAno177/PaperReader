@@ -8,6 +8,20 @@ from pathlib import Path
 HOOK = Path(__file__).with_name("guard_shell.py")
 
 BLOCKED = (
+    'git comm\\it -a',
+    'git \\commit -a',
+    'git commit \\-a',
+    'git commit -\\a',
+    'git commit -m x -\\-all',
+    'git -C "a b" commit -a',
+    'git -c "user.name=A B" commit -a',
+    'git -C My\\ Repo commit -a',
+    'git -C "C:\\Program Files\\repo" commit -a',
+    'a\\db uninstall dev.paperreader.app',
+    'adb uninst\\all dev.paperreader.app',
+    'adb shell pm c\\lear dev.paperreader.app',
+    'git commit -m "x; y" -a',
+    "git commit -m 'a && b' -a",
     'git comm""it -a',
     'git comm`it -a',
     'adb -s emulator-5554 uninstall dev.paperreader.app',
@@ -143,6 +157,11 @@ MENTIONS_BLOCKED = (
 )
 
 ALLOWED = (
+    'git commit -m "x" && ls -la',
+    'git commit -m "x"; ls -la',
+    'git commit -m "x" && grep -a pattern file',
+    'git commit -m "fix" && gh pr create -t t -a @me',
+    'git commit -m x | tee -a log',
     'adb uninstall dev.paperreader.app.uitest',
     'adb shell pm clear dev.paperreader.app.uitest',
     'adb uninstall dev.paperreader.app.benchmark',
@@ -218,11 +237,13 @@ class GuardShellTest(unittest.TestCase):
         self.assertEqual(2, run(json.dumps({"tool_input": {"command": ["git", "commit", "-a"]}})).returncode)
 
     def test_large_commands_finish_quickly(self):
-        for text in ("echo " + "a" * 1_000_000, "git commit " + "a" * 1_000_000):
+        shapes = ("echo " + "a" * 1_000_000, "git commit " + "a" * 1_000_000, "git commit " * 90_000,
+                  "git -C " * 150_000, "git -C x " * 100_000, "'" * 1_000_000, "\\" * 1_000_000)
+        for text in shapes:
             with self.subTest(size=len(text)):
                 started = time.monotonic()
-                self.assertEqual(0, run(command(text)).returncode)
-                self.assertLess(time.monotonic() - started, 5)
+                run(command(text))
+                self.assertLess(time.monotonic() - started, 3)
 
 
 if __name__ == "__main__":

@@ -21,6 +21,10 @@ import dev.paperreader.logic.provider.ProviderRole
 import dev.paperreader.logic.provider.ProviderCapability
 import dev.paperreader.logic.provider.SearchSort
 import java.util.concurrent.CancellationException
+import dev.paperreader.logic.usecase.FederatedPaperSearch
+import dev.paperreader.logic.usecase.FederatedSearchEvent
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -220,6 +224,20 @@ class CommunitySourceProviderTest {
     }
 
     @Test
+    fun `a source request timeout fails the provider instead of cancelling the search`() = runTest {
+        val provider = CommunitySourceProvider(
+            FakeTransport(searchBlock = { withSourceRequestTimeout(1_000) { awaitCancellation() } }),
+        )
+
+        val failure = runCatching { provider.search(PaperSearchQuery("query")) }.exceptionOrNull()
+        val events = FederatedPaperSearch(listOf(provider)).search(PaperSearchQuery("query")).toList()
+
+        assertTrue("$failure", failure is ProviderException.Unavailable)
+        assertTrue(events.any { it is FederatedSearchEvent.ProviderFailed })
+        assertEquals(FederatedSearchEvent.Finished(0, 1), events.last())
+    }
+
+    @Test
     fun `accepts date-only updatedAt and rejects malformed updatedAt as invalid response`() = runTest {
         val dateOnlyPaper = CommunitySourceProvider(
             FakeTransport(SourceSearchPage("request", listOf(record().copy(updatedAt = "2025-01-08")))),
@@ -266,8 +284,10 @@ class CommunitySourceProviderTest {
             displayName = "Sample source",
         ),
         private val searchThrowable: Throwable? = null,
+        private val searchBlock: (suspend () -> SourceSearchPage)? = null,
     ) : SourceExtensionTransport {
         override suspend fun search(request: SourceSearchRequest): SourceSearchPage {
+            searchBlock?.let { return it() }
             searchThrowable?.let { throw it }
             searchFailure?.let { throw SourceExtensionRequestException(it) }
             return requireNotNull(page)

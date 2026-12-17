@@ -61,6 +61,10 @@ current branch. Released sections correspond to Git tags.
 
 ### Fixed
 
+- A source extension request that times out now reports the source as unavailable. It was treated
+  as a cancelled request, so the search ended with "No papers found" after about 35 seconds. In a run
+  of 100 real paper titles against a rate-limited arXiv, 15 searches for papers that arXiv does have
+  ended this way.
 - The Search field uses a URI keyboard without autocorrect or automatic capitals, so the keyboard
   no longer changes a title, DOI, or arXiv identifier before it is sent. With Gboard, "Pretraining"
   had been submitted as "Pre-training" and "Image Recognition" as "Image Recognitiono", and those

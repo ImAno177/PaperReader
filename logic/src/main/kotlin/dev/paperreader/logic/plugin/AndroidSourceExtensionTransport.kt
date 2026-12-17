@@ -36,6 +36,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -135,11 +136,11 @@ internal class AndroidSourceExtensionTransport(
         }.record
 
     override suspend fun getReadableDocument(request: SourceGetReadableDocumentRequest): RemoteReadableDocument =
-        withTimeout(timeoutMillis) {
+        withSourceRequestTimeout(timeoutMillis) {
             withVerifiedService { service -> awaitReadableResponse(request, service) }
         }
 
-    suspend fun verifyRemoteDescriptor() = withTimeout(timeoutMillis) {
+    suspend fun verifyRemoteDescriptor() = withSourceRequestTimeout(timeoutMillis) {
         withVerifiedService { }
     }
 
@@ -147,7 +148,7 @@ internal class AndroidSourceExtensionTransport(
         requestId: String,
         decode: (Bundle) -> T,
         invoke: (IPaperSourceService, IPaperSourceCallback) -> Unit,
-    ): T = withTimeout(timeoutMillis) {
+    ): T = withSourceRequestTimeout(timeoutMillis) {
         withVerifiedService { service -> awaitResponse(requestId, service, decode, invoke) }
     }
 
@@ -438,5 +439,12 @@ internal class SourceExtensionProtocolException(
     cause: Throwable? = null,
     val trustIssue: ProviderTrustIssue? = null,
 ) : Exception(message, cause)
+
+internal suspend fun <T> withSourceRequestTimeout(timeoutMillis: Long, block: suspend CoroutineScope.() -> T): T =
+    try {
+        withTimeout(timeoutMillis, block)
+    } catch (timeout: TimeoutCancellationException) {
+        throw SourceExtensionProtocolException("Source request timed out", timeout)
+    }
 
 private fun String.hexToByteArray(): ByteArray = chunked(2).map { it.toInt(16).toByte() }.toByteArray()

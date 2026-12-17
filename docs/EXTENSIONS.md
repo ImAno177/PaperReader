@@ -163,8 +163,10 @@ Before binding, PaperReader verifies the exact package and exported service, ver
 certificate SHA-256, API metadata, extension kind, descriptor, and separate UID. Services also verify
 the PaperReader package and signing certificate on every Binder entry point.
 
-The host uses explicit Binder intents, bounded parcels and file descriptors, request timeouts,
-cancellation propagation, and strict decoders. It never sends an extension its Room database,
+The host verifies the installed package before every request and checks the descriptor once per
+binding. It keeps a verified binding for 30 seconds after the last request and binds again when the
+binder dies or the service disconnects. The host uses explicit Binder intents, bounded parcels and
+file descriptors, request timeouts, cancellation propagation, and strict decoders. It never sends an extension its Room database,
 private-storage root, arbitrary host path, global credential, or unrestricted intent.
 
 The host never loads third-party DEX, JAR, or JavaScript. Source and theme packages cannot corrupt

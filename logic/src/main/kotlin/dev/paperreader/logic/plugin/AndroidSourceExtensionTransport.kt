@@ -333,56 +333,30 @@ internal class AndroidSourceExtensionTransport(
     }
 
     private suspend fun bind(): BoundSourceService = suspendCancellableCoroutine { continuation ->
-        val closed = AtomicBoolean(false)
-        val settled = AtomicBoolean(false)
         lateinit var connection: ServiceConnection
-        var connected: BoundSourceService? = null
-        fun lose() {
-            connected?.let(bindings::invalidate)
-        }
-        fun closeConnection() {
-            if (closed.compareAndSet(false, true)) {
-                runCatching { applicationContext.unbindService(connection) }
-            }
-        }
-        fun resumeFailure(error: Throwable) {
-            closeConnection()
-            if (settled.compareAndSet(false, true) && continuation.isActive) {
-                continuation.resumeWithException(error)
-            }
-        }
+        val state = SourceConnectionState<BoundSourceService>(
+            unbind = { applicationContext.unbindService(connection) },
+            onLost = bindings::invalidate,
+            settle = { result ->
+                continuation.isActive.also { active ->
+                    if (active) continuation.resumeWith(result)
+                }
+            },
+        )
         connection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName, binder: IBinder) {
-                val service = IPaperSourceService.Stub.asInterface(binder)
-                if (service == null) {
-                    resumeFailure(SourceExtensionProtocolException("Invalid source binder"))
-                    return
-                }
-                if (settled.compareAndSet(false, true) && continuation.isActive) {
-                    val bound = BoundSourceService(service, ::closeConnection)
-                    connected = bound
-                    continuation.resume(bound)
-                } else {
-                    lose()
-                    closeConnection()
-                }
+                state.connected(IPaperSourceService.Stub.asInterface(binder)?.let { BoundSourceService(it, state::close) })
             }
 
-            override fun onServiceDisconnected(name: ComponentName) = lose()
+            override fun onServiceDisconnected(name: ComponentName) = state.disconnected()
 
-            override fun onBindingDied(name: ComponentName) {
-                lose()
-                resumeFailure(SourceExtensionProtocolException("Source binding died"))
-            }
+            override fun onBindingDied(name: ComponentName) = state.died()
 
             override fun onNullBinding(name: ComponentName) {
-                resumeFailure(SourceExtensionProtocolException("Source returned a null binding"))
+                state.fail(SourceExtensionProtocolException("Source returned a null binding"))
             }
         }
-        continuation.invokeOnCancellation {
-            settled.set(true)
-            closeConnection()
-        }
+        continuation.invokeOnCancellation { state.cancel() }
         val intent = Intent(PaperExtensionContract.SOURCE_SERVICE_ACTION).setComponent(component)
         val bindFlags = Context.BIND_AUTO_CREATE or if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             Context.BIND_INCLUDE_CAPABILITIES
@@ -393,7 +367,7 @@ internal class AndroidSourceExtensionTransport(
             applicationContext.bindService(intent, connection, bindFlags)
         }.getOrDefault(false)
         if (!didBind) {
-            resumeFailure(SourceExtensionProtocolException("Unable to bind source extension"))
+            state.fail(SourceExtensionProtocolException("Unable to bind source extension"))
         }
     }
 

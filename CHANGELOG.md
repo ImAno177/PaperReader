@@ -61,6 +61,10 @@ current branch. Released sections correspond to Git tags.
 
 ### Fixed
 
+- The Search field uses a URI keyboard without autocorrect or automatic capitals, so the keyboard
+  no longer changes a title, DOI, or arXiv identifier before it is sent. With Gboard, "Pretraining"
+  had been submitted as "Pre-training" and "Image Recognition" as "Image Recognitiono", and those
+  searches found no papers.
 - The readable reader's Highlight action appears in the text selection toolbar, so the Highlights
   empty state's instruction to choose Highlight from the text menu is accurate. It was previously
   hidden in the toolbar's overflow menu.

@@ -38,7 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class TrustedSourceExtension(
     val packageName: String,
@@ -135,11 +135,11 @@ internal class AndroidSourceExtensionTransport(
         }.record
 
     override suspend fun getReadableDocument(request: SourceGetReadableDocumentRequest): RemoteReadableDocument =
-        withTimeout(timeoutMillis) {
+        withSourceRequestTimeout(timeoutMillis) {
             withVerifiedService { service -> awaitReadableResponse(request, service) }
         }
 
-    suspend fun verifyRemoteDescriptor() = withTimeout(timeoutMillis) {
+    suspend fun verifyRemoteDescriptor() = withSourceRequestTimeout(timeoutMillis) {
         withVerifiedService { }
     }
 
@@ -147,7 +147,7 @@ internal class AndroidSourceExtensionTransport(
         requestId: String,
         decode: (Bundle) -> T,
         invoke: (IPaperSourceService, IPaperSourceCallback) -> Unit,
-    ): T = withTimeout(timeoutMillis) {
+    ): T = withSourceRequestTimeout(timeoutMillis) {
         withVerifiedService { service -> awaitResponse(requestId, service, decode, invoke) }
     }
 
@@ -438,5 +438,11 @@ internal class SourceExtensionProtocolException(
     cause: Throwable? = null,
     val trustIssue: ProviderTrustIssue? = null,
 ) : Exception(message, cause)
+
+internal suspend fun <T> withSourceRequestTimeout(timeoutMillis: Long, block: suspend CoroutineScope.() -> T): T {
+    val completed = withTimeoutOrNull(timeoutMillis) { Result.success(block()) }
+        ?: throw SourceExtensionProtocolException("Source request timed out")
+    return completed.getOrThrow()
+}
 
 private fun String.hexToByteArray(): ByteArray = chunked(2).map { it.toInt(16).toByte() }.toByteArray()

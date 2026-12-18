@@ -24,6 +24,9 @@ interface SavedSearchDao {
     @Query("SELECT * FROM saved_search_sources ORDER BY searchId, providerId")
     suspend fun getAllSources(): List<SavedSearchSourceEntity>
 
+    @Query("SELECT * FROM saved_search_sources WHERE retryAfterEpochMillis IS NOT NULL")
+    suspend fun getRateLimitedSources(): List<SavedSearchSourceEntity>
+
     @Query("SELECT * FROM saved_search_hits ORDER BY searchId, providerId, providerRecordId")
     suspend fun getAllHits(): List<SavedSearchHitEntity>
 

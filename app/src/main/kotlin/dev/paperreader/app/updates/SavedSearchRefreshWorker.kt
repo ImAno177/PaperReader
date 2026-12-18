@@ -5,8 +5,12 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import dev.paperreader.app.PaperReaderApplication
+import dev.paperreader.logic.usecase.RefreshAllSavedSearchesResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+
+internal fun RefreshAllSavedSearchesResult.shouldRetry(enabled: Boolean, attempt: Int): Boolean =
+    enabled && attempt == 0 && allAttemptsTransientlyFailed
 
 class SavedSearchRefreshWorker(
     appContext: Context,
@@ -21,6 +25,7 @@ class SavedSearchRefreshWorker(
             }
             val summary = app.logic.useCases.refreshAllSavedSearches.await()
             val stillEnabled = app.preferences.automaticSavedSearchRefreshEnabled.first()
+            if (summary.shouldRetry(stillEnabled, runAttemptCount)) return Result.retry()
             val notificationPosted = if (stillEnabled && summary.newlyUnread > 0) {
                 app.savedSearchNotificationPublisher.publish(summary.newlyUnread)
             } else {

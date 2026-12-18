@@ -17,6 +17,7 @@ import dev.paperreader.logic.provider.SearchSort
 import java.time.Clock
 import java.time.Instant
 import java.util.concurrent.CancellationException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -43,6 +44,7 @@ sealed interface RefreshSavedSearchResult {
         val succeededProviders: Int,
         val failedProviders: Int,
         val newlyUnread: Int,
+        val transientFailures: Int = 0,
     ) : RefreshSavedSearchResult
 
     data object NotFound : RefreshSavedSearchResult
@@ -55,12 +57,34 @@ class RefreshSavedSearch(
 ) {
     private val lastCheckEpochMillis = AtomicLong(Long.MIN_VALUE)
 
+    private val deadlines = ConcurrentHashMap<String, Instant>()
+
     suspend fun await(id: SavedSearchId): RefreshSavedSearchResult {
+        loadRetryDeadlines()
+        return refresh(id)
+    }
+
+    internal suspend fun loadRetryDeadlines() {
+        val now = clock.instant()
+        deadlines.forEach { (provider, deadline) ->
+            if (deadline <= now) deadlines.remove(provider, deadline)
+        }
+        repository.getRetryDeadlines().forEach { (provider, deadline) ->
+            if (deadline > now) deadlines.merge(provider, deadline, ::maxOf)
+        }
+    }
+
+    internal suspend fun refresh(id: SavedSearchId): RefreshSavedSearchResult {
         val search = repository.getSearch(id) ?: return RefreshSavedSearchResult.NotFound
         val checkedAt = nextCheckedAt(search.lastCheckedAt)
         val outcomes = supervisorScope {
             search.sources.map { source ->
                 async {
+                    val deadline = maxOf(
+                        deadlines[source.providerId] ?: Instant.MIN,
+                        source.failure?.retryAfter ?: Instant.MIN,
+                    )
+                    if (clock.instant() < deadline) return@async ProviderRefreshOutcome.Deferred
                     refreshProvider(
                         id = id,
                         queryText = search.queryText,
@@ -73,6 +97,7 @@ class RefreshSavedSearch(
         return RefreshSavedSearchResult.Completed(
             succeededProviders = outcomes.count { it is ProviderRefreshOutcome.Succeeded },
             failedProviders = outcomes.count { it is ProviderRefreshOutcome.Failed },
+            transientFailures = outcomes.count { it == ProviderRefreshOutcome.Failed.TRANSIENT },
             newlyUnread = outcomes.sumOf { (it as? ProviderRefreshOutcome.Succeeded)?.newlyUnread ?: 0 },
         )
     }
@@ -91,15 +116,20 @@ class RefreshSavedSearch(
                 SavedSearchFailure(SavedSearchFailureKind.UNAVAILABLE),
                 checkedAt,
             )
-            return ProviderRefreshOutcome.Failed
+            return ProviderRefreshOutcome.Failed.PERMANENT
         }
         val page = try {
             provider.search(PaperSearchQuery(queryText, limit = REFRESH_LIMIT, sort = SearchSort.NEWEST))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: ProviderException) {
-            repository.recordFailure(id, providerId, error.toSavedSearchFailure(checkedAt), checkedAt)
-            return ProviderRefreshOutcome.Failed
+            val failure = error.toSavedSearchFailure(clock.instant())
+            failure.retryAfter?.let { deadlines.merge(providerId, it, ::maxOf) }
+            repository.recordFailure(id, providerId, failure, checkedAt)
+            return when (error) {
+                is ProviderException.InvalidResponse -> ProviderRefreshOutcome.Failed.PERMANENT
+                is ProviderException.RateLimited, is ProviderException.Unavailable -> ProviderRefreshOutcome.Failed.TRANSIENT
+            }
         } catch (error: Exception) {
             repository.recordFailure(
                 id,
@@ -107,7 +137,7 @@ class RefreshSavedSearch(
                 SavedSearchFailure(SavedSearchFailureKind.UNAVAILABLE),
                 checkedAt,
             )
-            return ProviderRefreshOutcome.Failed
+            return ProviderRefreshOutcome.Failed.PERMANENT
         }
         val newlyUnread = try {
             repository.recordSuccess(id, providerId, page.items, checkedAt)
@@ -120,14 +150,15 @@ class RefreshSavedSearch(
                 SavedSearchFailure(SavedSearchFailureKind.INVALID_RESPONSE),
                 checkedAt,
             )
-            return ProviderRefreshOutcome.Failed
+            return ProviderRefreshOutcome.Failed.PERMANENT
         }
         return ProviderRefreshOutcome.Succeeded(newlyUnread)
     }
 
     private sealed interface ProviderRefreshOutcome {
         data class Succeeded(val newlyUnread: Int) : ProviderRefreshOutcome
-        data object Failed : ProviderRefreshOutcome
+        data object Deferred : ProviderRefreshOutcome
+        enum class Failed : ProviderRefreshOutcome { TRANSIENT, PERMANENT }
     }
 
     private fun nextCheckedAt(persistedLastCheckedAt: Instant?): Instant {
@@ -150,6 +181,7 @@ data class RefreshAllSavedSearchesResult(
     val succeededProviders: Int,
     val failedProviders: Int,
     val newlyUnread: Int,
+    val allAttemptsTransientlyFailed: Boolean = false,
 )
 
 class RefreshAllSavedSearches(
@@ -161,12 +193,15 @@ class RefreshAllSavedSearches(
         var succeededProviders = 0
         var failedProviders = 0
         var newlyUnread = 0
+        var transientFailures = 0
+        refreshSavedSearch.loadRetryDeadlines()
         repository.getSearchIds().forEach { id ->
-            when (val result = refreshSavedSearch.await(id)) {
+            when (val result = refreshSavedSearch.refresh(id)) {
                 is RefreshSavedSearchResult.Completed -> {
                     refreshedSearches += 1
                     succeededProviders += result.succeededProviders
                     failedProviders += result.failedProviders
+                    transientFailures += result.transientFailures
                     newlyUnread += result.newlyUnread
                 }
 
@@ -178,6 +213,8 @@ class RefreshAllSavedSearches(
             succeededProviders = succeededProviders,
             failedProviders = failedProviders,
             newlyUnread = newlyUnread,
+            allAttemptsTransientlyFailed = succeededProviders == 0 && failedProviders > 0 &&
+                transientFailures == failedProviders,
         )
     }
 }
@@ -211,10 +248,10 @@ class SaveSavedSearchHit(
     }
 }
 
-private fun ProviderException.toSavedSearchFailure(checkedAt: Instant): SavedSearchFailure = when (this) {
+private fun ProviderException.toSavedSearchFailure(receivedAt: Instant): SavedSearchFailure = when (this) {
     is ProviderException.RateLimited -> SavedSearchFailure(
         kind = SavedSearchFailureKind.RATE_LIMITED,
-        retryAfter = retryAfterMillis?.let(checkedAt::plusMillis),
+        retryAfter = retryAfterMillis?.let(receivedAt::plusMillis),
     )
 
     is ProviderException.InvalidResponse -> SavedSearchFailure(SavedSearchFailureKind.INVALID_RESPONSE)

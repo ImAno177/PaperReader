@@ -45,6 +45,10 @@ internal class RoomSavedSearchRepository(
         .flowOn(Dispatchers.Default)
         .distinctUntilChanged()
 
+    override suspend fun getRetryDeadlines(): Map<String, Instant> = dao.getRateLimitedSources()
+        .groupBy(SavedSearchSourceEntity::providerId)
+        .mapValues { (_, rows) -> Instant.ofEpochMilli(rows.maxOf { checkNotNull(it.retryAfterEpochMillis) }) }
+
     override suspend fun getSearchIds(): List<SavedSearchId> = dao.getSearchIds().map(::SavedSearchId)
 
     override suspend fun getSearch(id: SavedSearchId): SavedSearch? =

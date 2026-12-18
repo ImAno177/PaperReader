@@ -1,13 +1,20 @@
 package dev.paperreader.logic.network
 
+import java.io.IOException
 import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.attribute.FileTime
 import java.security.MessageDigest
+import java.time.Duration
+import java.time.Instant
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
 import org.junit.Rule
@@ -177,5 +184,286 @@ class PdfDownloaderTest {
         assertThrows(IllegalArgumentException::class.java) {
             PdfDownloader(OkHttpClient(), "PaperReader/Test", null, 0)
         }
+    }
+
+    @Test
+    fun resumesInterruptedDownloadWithRangeAndIfRange() = runTest {
+        val server = MockWebServer()
+        val bytes = resumablePdf()
+        server.enqueue(truncatedResponse(bytes, RESUME_CUT_BYTES, "\"v1\""))
+        server.enqueue(partialResponse(bytes, RESUME_CUT_BYTES, "\"v1\""))
+        server.start()
+        try {
+            val downloader = resumableDownloader()
+            val directory = temporaryFolder.newFolder("resume").toPath()
+            val url = server.url("/paper.pdf").toString()
+            interruptedDownload(downloader, url, directory)
+            assertTrue(directory.fileNames().any { it.endsWith(".resume") })
+
+            val progress = mutableListOf<Double>()
+            val output = downloader.download(url, directory, progress::add)
+
+            assertEquals(sha256Hex(bytes), output.sha256)
+            assertEquals(bytes.size.toLong(), output.byteLength)
+            assertEquals(bytes.toList(), Files.readAllBytes(output.path).toList())
+            assertEquals(listOf("${sha256Hex(bytes)}.pdf"), directory.fileNames())
+            assertTrue(progress.first() >= 0.5)
+            server.takeRequest()
+            val resumed = server.takeRequest()
+            assertEquals("bytes=$RESUME_CUT_BYTES-", resumed.headers["Range"])
+            assertEquals("\"v1\"", resumed.headers["If-Range"])
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun restartsCleanlyWhenServerAnswersRangeRequestWithFullBody() = runTest {
+        val server = MockWebServer()
+        val bytes = resumablePdf()
+        server.enqueue(truncatedResponse(bytes, RESUME_CUT_BYTES, "\"v1\""))
+        server.enqueue(fullResponse(bytes, "\"v2\""))
+        server.start()
+        try {
+            val downloader = resumableDownloader()
+            val directory = temporaryFolder.newFolder("full-body").toPath()
+            val url = server.url("/paper.pdf").toString()
+            interruptedDownload(downloader, url, directory)
+
+            val output = downloader.download(url, directory)
+
+            assertEquals(sha256Hex(bytes), output.sha256)
+            assertEquals(bytes.toList(), Files.readAllBytes(output.path).toList())
+            server.takeRequest()
+            assertEquals("bytes=$RESUME_CUT_BYTES-", server.takeRequest().headers["Range"])
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun restartsWhenContentRangeDoesNotStartAtResumePoint() = runTest {
+        val server = MockWebServer()
+        val bytes = resumablePdf()
+        server.enqueue(truncatedResponse(bytes, RESUME_CUT_BYTES, "\"v1\""))
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(206)
+                .setHeader("Content-Range", "bytes 0-${bytes.size - 1}/${bytes.size}")
+                .setHeader("ETag", "\"v1\"")
+                .setBody(okio.Buffer().write(bytes)),
+        )
+        server.enqueue(fullResponse(bytes, "\"v1\""))
+        server.start()
+        try {
+            val downloader = resumableDownloader()
+            val directory = temporaryFolder.newFolder("mismatch").toPath()
+            val url = server.url("/paper.pdf").toString()
+            interruptedDownload(downloader, url, directory)
+
+            val output = downloader.download(url, directory)
+
+            assertEquals(sha256Hex(bytes), output.sha256)
+            assertEquals(bytes.toList(), Files.readAllBytes(output.path).toList())
+            server.takeRequest()
+            assertEquals("bytes=$RESUME_CUT_BYTES-", server.takeRequest().headers["Range"])
+            assertNull(server.takeRequest().headers["Range"])
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun restartsWhenResumedResponseCarriesAnotherValidator() = runTest {
+        val server = MockWebServer()
+        val original = resumablePdf()
+        val changed = resumablePdf().also { it[100] = 7 }
+        server.enqueue(truncatedResponse(original, RESUME_CUT_BYTES, "\"v1\""))
+        server.enqueue(partialResponse(changed, RESUME_CUT_BYTES, "\"v2\""))
+        server.enqueue(fullResponse(changed, "\"v2\""))
+        server.start()
+        try {
+            val downloader = resumableDownloader()
+            val directory = temporaryFolder.newFolder("changed").toPath()
+            val url = server.url("/paper.pdf").toString()
+            interruptedDownload(downloader, url, directory)
+
+            val output = downloader.download(url, directory)
+
+            assertEquals(sha256Hex(changed), output.sha256)
+            assertEquals(changed.toList(), Files.readAllBytes(output.path).toList())
+            server.takeRequest()
+            assertEquals("bytes=$RESUME_CUT_BYTES-", server.takeRequest().headers["Range"])
+            assertNull(server.takeRequest().headers["Range"])
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun retriesWithoutRangeWhenResumePointIsNotSatisfiable() = runTest {
+        val server = MockWebServer()
+        val bytes = resumablePdf()
+        server.enqueue(truncatedResponse(bytes, RESUME_CUT_BYTES, "\"v1\""))
+        server.enqueue(MockResponse().setResponseCode(416))
+        server.enqueue(fullResponse(bytes, "\"v1\""))
+        server.start()
+        try {
+            val downloader = resumableDownloader()
+            val directory = temporaryFolder.newFolder("unsatisfiable").toPath()
+            val url = server.url("/paper.pdf").toString()
+            interruptedDownload(downloader, url, directory)
+
+            val output = downloader.download(url, directory)
+
+            assertEquals(sha256Hex(bytes), output.sha256)
+            assertEquals(bytes.toList(), Files.readAllBytes(output.path).toList())
+            server.takeRequest()
+            server.takeRequest()
+            assertNull(server.takeRequest().headers["Range"])
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun neverResumesWithoutValidator() = runTest {
+        val server = MockWebServer()
+        val bytes = resumablePdf()
+        server.enqueue(truncatedResponse(bytes, RESUME_CUT_BYTES, null))
+        server.enqueue(fullResponse(bytes, null))
+        server.start()
+        try {
+            val downloader = resumableDownloader()
+            val directory = temporaryFolder.newFolder("no-validator").toPath()
+            val url = server.url("/paper.pdf").toString()
+            interruptedDownload(downloader, url, directory)
+            assertTrue(directory.fileNames().isEmpty())
+
+            val output = downloader.download(url, directory)
+
+            assertEquals(sha256Hex(bytes), output.sha256)
+            server.takeRequest()
+            val fresh = server.takeRequest()
+            assertNull(fresh.headers["Range"])
+            assertNull(fresh.headers["If-Range"])
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun rejectsResumedResponseLargerThanMaximumBytes() = runTest {
+        val server = MockWebServer()
+        val bytes = resumablePdf()
+        server.enqueue(truncatedResponse(bytes, RESUME_CUT_BYTES, "\"v1\""))
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(206)
+                .setHeader("Content-Range", "bytes $RESUME_CUT_BYTES-${bytes.size - 1}/${bytes.size * 2}")
+                .setHeader("ETag", "\"v1\"")
+                .setBody(okio.Buffer().write(bytes, RESUME_CUT_BYTES, bytes.size - RESUME_CUT_BYTES)),
+        )
+        server.start()
+        try {
+            val downloader = resumableDownloader(maximumBytes = bytes.size.toLong())
+            val directory = temporaryFolder.newFolder("too-large").toPath()
+            val url = server.url("/paper.pdf").toString()
+            interruptedDownload(downloader, url, directory)
+
+            val error = runCatching { downloader.download(url, directory) }.exceptionOrNull()
+
+            assertTrue(error is PdfDownloadException.TooLarge)
+            assertTrue(directory.fileNames().isEmpty())
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun removesPartialWhenRestartedBodyIsNotPdf() = runTest {
+        val server = MockWebServer()
+        val bytes = resumablePdf()
+        server.enqueue(truncatedResponse(bytes, RESUME_CUT_BYTES, "\"v1\""))
+        server.enqueue(MockResponse().setBody("<html>not a PDF</html>").setHeader("ETag", "\"v2\""))
+        server.start()
+        try {
+            val downloader = resumableDownloader()
+            val directory = temporaryFolder.newFolder("resume-invalid").toPath()
+            val url = server.url("/paper.pdf").toString()
+            interruptedDownload(downloader, url, directory)
+
+            val error = runCatching { downloader.download(url, directory) }.exceptionOrNull()
+
+            assertTrue(error is PdfDownloadException.InvalidPdf)
+            assertTrue(directory.fileNames().isEmpty())
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun removesPartialsOlderThanSevenDaysWhenDownloadStarts() = runTest {
+        val server = MockWebServer()
+        server.enqueue(fullResponse(resumablePdf(), null))
+        server.start()
+        try {
+            val directory = temporaryFolder.newFolder("stale").toPath()
+            val stale = directory.resolve(".paper-download-stale.part")
+            val recent = directory.resolve(".paper-download-recent.part")
+            Files.write(stale, byteArrayOf(1, 2, 3))
+            Files.write(recent, byteArrayOf(1, 2, 3))
+            Files.setLastModifiedTime(stale, FileTime.from(Instant.now().minus(Duration.ofDays(8))))
+
+            resumableDownloader().download(server.url("/paper.pdf").toString(), directory)
+
+            assertFalse(Files.exists(stale))
+            assertTrue(Files.exists(recent))
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    private fun resumableDownloader(maximumBytes: Long = 8_192) = PdfDownloader(
+        OkHttpClient.Builder().retryOnConnectionFailure(false).build(),
+        "PaperReader/Test",
+        null,
+        maximumBytes,
+    )
+
+    private suspend fun interruptedDownload(downloader: PdfDownloader, url: String, directory: Path) {
+        val error = runCatching { downloader.download(url, directory) }.exceptionOrNull()
+        assertTrue(error is IOException)
+    }
+
+    private fun resumablePdf(): ByteArray = "%PDF-1.7\n".toByteArray(Charsets.US_ASCII) +
+        ByteArray(4_000) { (it % 251).toByte() }
+
+    private fun fullResponse(bytes: ByteArray, validator: String?): MockResponse = MockResponse()
+        .setBody(okio.Buffer().write(bytes))
+        .apply { validator?.let { setHeader("ETag", it) } }
+
+    private fun truncatedResponse(bytes: ByteArray, cut: Int, validator: String?): MockResponse = MockResponse()
+        .setBody(okio.Buffer().write(bytes, 0, cut))
+        .setHeader("Content-Length", bytes.size.toString())
+        .setSocketPolicy(SocketPolicy.DISCONNECT_AT_END)
+        .apply { validator?.let { setHeader("ETag", it) } }
+
+    private fun partialResponse(bytes: ByteArray, from: Int, validator: String?): MockResponse = MockResponse()
+        .setResponseCode(206)
+        .setHeader("Content-Range", "bytes $from-${bytes.size - 1}/${bytes.size}")
+        .setBody(okio.Buffer().write(bytes, from, bytes.size - from))
+        .apply { validator?.let { setHeader("ETag", it) } }
+
+    private fun sha256Hex(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256")
+        .digest(bytes)
+        .joinToString("") { "%02x".format(it) }
+
+    private fun Path.fileNames(): List<String> = Files.list(this).use { files ->
+        files.iterator().asSequence().map { it.fileName.toString() }.sorted().toList()
+    }
+
+    private companion object {
+        const val RESUME_CUT_BYTES = 2_000
     }
 }

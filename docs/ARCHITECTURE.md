@@ -282,7 +282,7 @@ inside logic, and app code that bypasses the public facade.
 - Production-grade isolated TeX and PDF reflow extraction beyond the verified arXiv HTML path.
 - OCR and cross-revision annotation re-anchoring. Markdown note export is implemented.
 - Publisher signing-key rotation and a public extension review/moderation process.
-- Automatic backup/sync, resumable downloads, and user-selectable storage locations.
+- Automatic backup/sync and user-selectable storage locations.
 
 Deferred behavior must remain explicit in UI and typed failures; the app never invents paper text,
 licenses, successful installs, or provider data.

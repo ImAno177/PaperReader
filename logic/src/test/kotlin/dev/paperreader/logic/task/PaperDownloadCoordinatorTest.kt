@@ -362,6 +362,23 @@ class PaperDownloadCoordinatorTest {
     }
 
     @Test
+    fun cancellingDownloadDiscardsItsPartialFiles() = runTest {
+        val fixture = fixture("https://example.org/paper.pdf")
+        val download = (fixture.coordinator.requestDownload(WORK_ID, MANIFESTATION_ID)
+            as DownloadRequestResult.Enqueued).task
+        val directory = temporaryFolder.root.toPath()
+            .resolve("papers")
+            .resolve(sha256(MANIFESTATION_ID.value.toByteArray(Charsets.UTF_8)))
+        Files.createDirectories(directory)
+        val partial = directory.resolve(".paper-download-partial.part")
+        Files.write(partial, byteArrayOf(1, 2, 3))
+
+        assertTrue(fixture.coordinator.cancelDownload(download.id) is CancelTaskResult.Cancelled)
+
+        assertFalse(Files.exists(partial))
+    }
+
+    @Test
     fun executeFailsClosedForMissingAndMalformedTasks() = runTest {
         val fixture = fixture("https://example.org/paper.pdf")
 

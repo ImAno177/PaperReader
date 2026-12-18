@@ -5,13 +5,18 @@ import dev.paperreader.logic.storage.toLowerHex
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardOpenOption
 import java.security.MessageDigest
+import java.time.Duration
+import java.time.Instant
+import java.util.concurrent.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 
 data class DownloadedPdf(
     val path: Path,
@@ -45,67 +50,211 @@ internal class PdfDownloader(
         onProgress: suspend (Double) -> Unit = {},
     ): DownloadedPdf = withContext(Dispatchers.IO) {
         Files.createDirectories(destinationDirectory)
-        val temporary = Files.createTempFile(destinationDirectory, ".paper-download-", ".part")
+        deleteStalePartials(destinationDirectory)
+        val transfer = Transfer(url, destinationDirectory)
         try {
-            val request = Request.Builder()
-                .url(url)
-                .header("Accept", "application/pdf")
-                .header("User-Agent", userAgent)
-                .apply { if (!contactEmail.isNullOrBlank()) header("From", contactEmail) }
-                .build()
-            client.newCall(request).awaitResponse().use { response ->
-                when {
-                    response.code == 429 -> throw PdfDownloadException.RetryableHttp(
-                        statusCode = response.code,
-                        retryAfterMillis = response.header("Retry-After")?.let(::parseRetryAfter),
-                    )
+            val resumeFrom = transfer.resumableOffset(maximumBytes)
+            val downloaded = fetch(transfer, resumeFrom, onProgress)
+                ?: checkNotNull(fetch(transfer, 0L, onProgress))
+            Files.deleteIfExists(transfer.sidecar)
+            downloaded
+        } catch (error: Throwable) {
+            transfer.keepOrDiscard(error)
+            throw error
+        }
+    }
 
-                    response.code in setOf(408, 425) || response.code in 500..599 -> {
-                        throw PdfDownloadException.RetryableHttp(response.code, null)
-                    }
+    suspend fun discardPartialDownloads(directory: Path): Unit = withContext(Dispatchers.IO) {
+        if (!Files.isDirectory(directory)) return@withContext
+        Files.list(directory).use { entries ->
+            entries.filter { it.fileName.toString().startsWith(PARTIAL_PREFIX) }
+                .forEach { entry -> runCatching { Files.deleteIfExists(entry) } }
+        }
+    }
 
-                    !response.isSuccessful -> throw PdfDownloadException.Http(response.code)
+    private suspend fun fetch(
+        transfer: Transfer,
+        offset: Long,
+        onProgress: suspend (Double) -> Unit,
+    ): DownloadedPdf? {
+        val request = Request.Builder()
+            .url(transfer.url)
+            .header("Accept", "application/pdf")
+            .header("User-Agent", userAgent)
+            .apply {
+                if (!contactEmail.isNullOrBlank()) header("From", contactEmail)
+                if (offset > 0) {
+                    header("Range", "bytes=$offset-")
+                    header("If-Range", checkNotNull(transfer.validator))
+                }
+            }
+            .build()
+        return client.newCall(request).awaitResponse().use { response ->
+            when {
+                response.code == 429 -> throw PdfDownloadException.RetryableHttp(
+                    statusCode = response.code,
+                    retryAfterMillis = response.header("Retry-After")?.let(::parseRetryAfter),
+                )
+
+                response.code in setOf(408, 425) || response.code in 500..599 -> {
+                    throw PdfDownloadException.RetryableHttp(response.code, null)
                 }
 
-                val body = response.body
-                val expectedLength = body.contentLength()
-                if (expectedLength > maximumBytes) throw PdfDownloadException.TooLarge(maximumBytes)
+                offset > 0 && response.code == 416 -> return@use null
+                !response.isSuccessful -> throw PdfDownloadException.Http(response.code)
+            }
 
-                val digest = MessageDigest.getInstance("SHA-256")
-                var total = 0L
-                var lastProgress = 0.0
-                body.byteStream().use { input ->
-                    Files.newOutputStream(temporary).buffered().use { output ->
-                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                        while (true) {
-                            currentCoroutineContext().ensureActive()
-                            val read = input.read(buffer)
-                            if (read < 0) break
-                            total += read
-                            if (total > maximumBytes) throw PdfDownloadException.TooLarge(maximumBytes)
-                            output.write(buffer, 0, read)
-                            digest.update(buffer, 0, read)
-                            if (expectedLength > 0) {
-                                val progress = (total.toDouble() / expectedLength).coerceIn(0.0, 0.99)
-                                if (progress - lastProgress >= 0.01) {
-                                    lastProgress = progress
-                                    onProgress(progress)
-                                }
+            val range = if (response.code == 206) response.contentRange() else null
+            val start = when {
+                response.code != 206 -> 0L
+                offset == 0L -> throw PdfDownloadException.Http(response.code)
+                range == null || range.start != offset || response.validator() != transfer.validator -> return@use null
+                else -> offset
+            }
+
+            val body = response.body
+            val contentLength = body.contentLength()
+            val rangeTotal = range?.total
+            val expectedTotal = when {
+                start == 0L -> contentLength.takeIf { it >= 0 }
+                rangeTotal != null -> rangeTotal
+                contentLength >= 0 -> start + contentLength
+                else -> null
+            }
+            if (expectedTotal != null && expectedTotal > maximumBytes) {
+                throw PdfDownloadException.TooLarge(maximumBytes)
+            }
+
+            transfer.validator = response.validator()
+
+            val digest = MessageDigest.getInstance("SHA-256")
+            if (start > 0) digest.updateFromFile(transfer.partial, start)
+            var total = start
+            var lastProgress = 0.0
+            body.byteStream().use { input ->
+                openPartial(transfer.partial, append = start > 0).buffered().use { output ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        total += read
+                        if (total > maximumBytes) throw PdfDownloadException.TooLarge(maximumBytes)
+                        output.write(buffer, 0, read)
+                        digest.update(buffer, 0, read)
+                        if (expectedTotal != null && expectedTotal > 0) {
+                            val progress = (total.toDouble() / expectedTotal).coerceIn(0.0, 0.99)
+                            if (progress - lastProgress >= 0.01) {
+                                lastProgress = progress
+                                onProgress(progress)
                             }
                         }
                     }
                 }
-                if (total <= 0 || !temporary.hasPdfMagic()) throw PdfDownloadException.InvalidPdf()
-
-                val sha256 = digest.digest().toLowerHex()
-                val destination = destinationDirectory.resolve("$sha256.pdf")
-                moveAtomically(temporary, destination)
-                DownloadedPdf(destination, sha256, total)
             }
-        } finally {
-            Files.deleteIfExists(temporary)
+            if (total <= 0 || !transfer.partial.hasPdfMagic()) throw PdfDownloadException.InvalidPdf()
+
+            val sha256 = digest.digest().toLowerHex()
+            val destination = transfer.directory.resolve("$sha256.pdf")
+            moveAtomically(transfer.partial, destination)
+            DownloadedPdf(destination, sha256, total)
         }
     }
+}
+
+private const val PARTIAL_PREFIX = ".paper-download-"
+private val STALE_PARTIAL_AGE: Duration = Duration.ofDays(7)
+private val CONTENT_RANGE = Regex("""bytes (\d+)-\d+/(\d+|\*)""")
+
+private class Transfer(val url: String, val directory: Path) {
+    private val stem = PARTIAL_PREFIX + MessageDigest.getInstance("SHA-256")
+        .digest(url.toByteArray(Charsets.UTF_8))
+        .toLowerHex()
+    val partial: Path = directory.resolve("$stem.part")
+    val sidecar: Path = directory.resolve("$stem.resume")
+    var validator: String? = null
+}
+
+private fun Transfer.resumableOffset(maximumBytes: Long): Long {
+    val size = if (Files.isRegularFile(partial)) Files.size(partial) else 0L
+    val storedValidator = runCatching { String(Files.readAllBytes(sidecar), Charsets.UTF_8).split('\n') }
+        .getOrNull()
+        ?.takeIf { lines -> lines.size >= 2 && lines[0] == url }
+        ?.get(1)
+        ?.takeIf(String::isNotBlank)
+    if (storedValidator == null || size !in 1..maximumBytes) {
+        discard()
+        return 0L
+    }
+    validator = storedValidator
+    return size
+}
+
+private fun Transfer.keepOrDiscard(error: Throwable) {
+    val keep = when (error) {
+        is PdfDownloadException.RetryableHttp -> true
+        is PdfDownloadException -> false
+        is CancellationException, is IOException -> true
+        else -> false
+    }
+    runCatching { if (keep) retain() else discard() }
+}
+
+private fun Transfer.retain() {
+    val current = validator
+    if (current == null || !Files.isRegularFile(partial) || Files.size(partial) == 0L) {
+        discard()
+        return
+    }
+    Files.write(sidecar, "$url\n$current\n".toByteArray(Charsets.UTF_8))
+}
+
+private fun Transfer.discard() {
+    Files.deleteIfExists(partial)
+    Files.deleteIfExists(sidecar)
+}
+
+private fun deleteStalePartials(directory: Path) {
+    val cutoff = Instant.now().minus(STALE_PARTIAL_AGE)
+    Files.list(directory).use { entries ->
+        entries.filter { entry ->
+            entry.fileName.toString().startsWith(PARTIAL_PREFIX) &&
+                runCatching { Files.getLastModifiedTime(entry).toInstant().isBefore(cutoff) }.getOrDefault(false)
+        }.forEach { entry -> runCatching { Files.deleteIfExists(entry) } }
+    }
+}
+
+private fun openPartial(path: Path, append: Boolean) = if (append) {
+    Files.newOutputStream(path, StandardOpenOption.WRITE, StandardOpenOption.APPEND)
+} else {
+    Files.newOutputStream(path, StandardOpenOption.WRITE, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING)
+}
+
+private fun MessageDigest.updateFromFile(path: Path, length: Long) {
+    Files.newInputStream(path).buffered().use { input ->
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var remaining = length
+        while (remaining > 0) {
+            val read = input.read(buffer, 0, minOf(remaining, buffer.size.toLong()).toInt())
+            if (read < 0) throw IOException("Partial download is shorter than its recorded length")
+            update(buffer, 0, read)
+            remaining -= read
+        }
+    }
+}
+
+private fun Response.validator(): String? {
+    val etag = header("ETag")
+    if (etag != null && etag.startsWith("\"")) return etag
+    return header("Last-Modified")?.takeIf(String::isNotBlank)
+}
+
+private data class ContentRange(val start: Long, val total: Long?)
+
+private fun Response.contentRange(): ContentRange? {
+    val match = CONTENT_RANGE.matchEntire(header("Content-Range").orEmpty().trim()) ?: return null
+    val start = match.groupValues[1].toLongOrNull() ?: return null
+    return ContentRange(start, match.groupValues[2].toLongOrNull())
 }
 
 private fun Path.hasPdfMagic(): Boolean {

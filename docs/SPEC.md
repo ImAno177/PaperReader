@@ -329,6 +329,12 @@ The provider repository must publish:
   notifies only for newly unread results.
 - Downloads and extraction are persisted tasks. Cancellation wins commit races and cannot be
   overwritten by late completion.
+- An interrupted PDF download resumes from the bytes already received when the server returns the
+  same strong ETag or Last-Modified validator, using `Range` with `If-Range`. Any other response
+  restarts the download, and a download without a validator never resumes. Partial files are
+  removed on success, on user cancellation, and when the response is invalid, too large, or a
+  non-retryable HTTP error. Partial files older than seven days are removed when a download starts
+  in the same directory.
 - Metadata backup is bounded, versioned, validated, and excludes credentials, caches, extension APKs,
   and filesystem paths. Restore requires preview and confirmation.
 - Full library backup adds streamed, hash-verified PDFs to metadata. Restore validates the entire

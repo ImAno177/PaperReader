@@ -1,8 +1,6 @@
 package dev.paperreader.app.ui.model
 
-import dev.paperreader.logic.domain.ReadingStatus
-import dev.paperreader.logic.task.PaperTask
-import dev.paperreader.logic.task.TaskState
+import dev.paperreader.logic.domain.LibraryStats
 import java.time.Duration
 
 data class PaperStatsSnapshot(
@@ -19,24 +17,16 @@ data class PaperStatsSnapshot(
     val savedSearchCount: Int,
 )
 
-internal fun List<PaperTask>.pendingCount(): Int = count { it.state == TaskState.QUEUED || it.state == TaskState.RUNNING }
-
-fun buildStatsSnapshot(
-    library: List<PaperUi>,
-    history: List<ReadingHistoryUi>,
-    collectionCount: Int,
-    tasks: List<PaperTask>,
-    savedSearchCount: Int,
-): PaperStatsSnapshot = PaperStatsSnapshot(
-    libraryCount = library.size,
-    readingCount = library.count { it.status == ReadingStatus.READING },
-    finishedCount = library.count { it.status == ReadingStatus.FINISHED },
-    unreadCount = library.count { it.status == ReadingStatus.UNREAD },
-    localDocumentCount = library.sumOf { paper -> paper.manifestations.count { it.localCopy != null } },
-    annotationCount = library.sumOf(PaperUi::annotationCount),
-    collectionCount = collectionCount,
-    historyEntryCount = history.size,
-    totalReadDuration = history.fold(Duration.ZERO) { total, entry -> total.plus(entry.totalReadDuration) },
-    pendingTaskCount = tasks.pendingCount(),
-    savedSearchCount = savedSearchCount,
+fun buildStatsSnapshot(stats: LibraryStats): PaperStatsSnapshot = PaperStatsSnapshot(
+    libraryCount = stats.paperCount,
+    readingCount = stats.readingCount,
+    finishedCount = stats.finishedCount,
+    unreadCount = stats.unreadCount,
+    localDocumentCount = stats.localDocumentCount,
+    annotationCount = stats.annotationCount,
+    collectionCount = stats.collectionCount,
+    historyEntryCount = stats.historyEntryCount,
+    totalReadDuration = stats.totalReadDuration,
+    pendingTaskCount = stats.pendingTaskCount,
+    savedSearchCount = stats.savedSearchCount,
 )

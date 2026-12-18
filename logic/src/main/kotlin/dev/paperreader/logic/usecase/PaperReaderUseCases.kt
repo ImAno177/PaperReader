@@ -4,7 +4,9 @@ import dev.paperreader.logic.domain.Annotation
 import dev.paperreader.logic.domain.AnnotationSelection
 import dev.paperreader.logic.domain.PaperManifestation
 import dev.paperreader.logic.domain.WorkId
+import dev.paperreader.logic.domain.LibraryStats
 import dev.paperreader.logic.domain.repository.LibraryRepository
+import dev.paperreader.logic.domain.repository.LibraryStatsRepository
 import dev.paperreader.logic.domain.repository.AnnotationRepository
 import dev.paperreader.logic.domain.repository.RemoveAnnotationResult
 import dev.paperreader.logic.domain.repository.SaveAnnotationResult
@@ -25,11 +27,13 @@ import dev.paperreader.logic.reader.ReadablePaperFailure
 import dev.paperreader.logic.reader.ReadablePaperLoader
 import dev.paperreader.logic.reader.ReadablePaperResult
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import java.time.Instant
 
 data class PaperReaderUseCases(
     val observeLibrary: ObserveLibrary,
     val observeCollections: ObserveCollections,
+    val observeLibraryStats: ObserveLibraryStats,
     val savePaper: SavePaper,
     val saveSearchResult: SaveSearchResult,
     val getPaper: GetPaper,
@@ -90,12 +94,14 @@ internal fun paperReaderUseCases(
     annotationRepository: AnnotationRepository = UnavailableAnnotationRepository,
     removeReadableArtifacts: suspend (PaperManifestation) -> Unit = {},
     annotationSnapshot: suspend () -> List<dev.paperreader.logic.interop.AnnotatedPaperSnapshot> = { emptyList() },
+    libraryStatsRepository: LibraryStatsRepository = UnavailableLibraryStatsRepository,
 ) : PaperReaderUseCases {
     val refreshSavedSearch = RefreshSavedSearch(savedSearchRepository, providerManager)
     val savedPaperEnricher = ReadableManifestationResolver(providerManager)
     return PaperReaderUseCases(
     observeLibrary = ObserveLibrary(repository),
     observeCollections = ObserveCollections(repository),
+    observeLibraryStats = ObserveLibraryStats(libraryStatsRepository),
     savePaper = SavePaper(repository, savedPaperEnricher),
     saveSearchResult = SaveSearchResult(repository, savedPaperEnricher),
     getPaper = GetPaper(repository),
@@ -155,6 +161,10 @@ private object UnavailableAnnotationRepository : AnnotationRepository {
         UpdateAnnotationNoteResult.NotFound
 
     override suspend fun remove(id: String): RemoveAnnotationResult = RemoveAnnotationResult.NotFound
+}
+
+private object UnavailableLibraryStatsRepository : LibraryStatsRepository {
+    override fun observeStats(): Flow<LibraryStats> = flow { error("Library statistics are not configured") }
 }
 
 private object UnavailableLocalPdfImportRepository : LocalPdfImportRepository {

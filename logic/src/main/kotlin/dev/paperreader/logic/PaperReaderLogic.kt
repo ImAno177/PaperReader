@@ -16,6 +16,7 @@ import dev.paperreader.logic.data.repository.RoomReadingBookmarkRepository
 import dev.paperreader.logic.data.repository.RoomAnnotationRepository
 import dev.paperreader.logic.data.repository.RoomMetadataBackupRepository
 import dev.paperreader.logic.data.repository.RoomLocalPdfImportRepository
+import dev.paperreader.logic.data.repository.RoomLibraryStatsRepository
 import dev.paperreader.logic.data.repository.RoomSavedSearchRepository
 import dev.paperreader.logic.local.AndroidLocalPdfSourceResolver
 import dev.paperreader.logic.domain.LOCAL_PDF_SOURCE_ID
@@ -191,6 +192,7 @@ class PaperReaderLogic private constructor(
                     annotations,
                     removeReadableArtifacts = readablePaperLoader::removeArtifacts,
                     annotationSnapshot = annotations::snapshotForMarkdown,
+                    libraryStatsRepository = RoomLibraryStatsRepository(database),
                 ),
                 providers = providers,
                 tasks = tasks,

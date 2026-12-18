@@ -26,6 +26,7 @@ import androidx.room.RoomDatabase
 )
 abstract class LibraryDatabase : RoomDatabase() {
     internal abstract fun libraryDao(): LibraryDao
+    internal abstract fun libraryStatsDao(): LibraryStatsDao
     internal abstract fun taskDao(): TaskDao
     internal abstract fun readingHistoryDao(): ReadingHistoryDao
     internal abstract fun readingBookmarkDao(): ReadingBookmarkDao

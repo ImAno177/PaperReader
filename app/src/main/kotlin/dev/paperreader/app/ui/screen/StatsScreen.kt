@@ -21,7 +21,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -34,53 +33,19 @@ import dev.paperreader.app.ui.components.PaperAppBarTitle
 import dev.paperreader.app.ui.components.PaperProgress
 import dev.paperreader.app.ui.components.PaperStatePanel
 import dev.paperreader.app.ui.components.PaperSurface
-import dev.paperreader.app.ui.model.PaperCollectionUi
 import dev.paperreader.app.ui.model.PaperStatsSnapshot
-import dev.paperreader.app.ui.model.pendingCount
-import dev.paperreader.app.ui.model.PaperUi
-import dev.paperreader.app.ui.model.ReadingHistoryUi
-import dev.paperreader.app.ui.model.buildStatsSnapshot
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
 import dev.paperreader.app.ui.theme.PaperTheme
 import dev.paperreader.app.ui.theme.primaryForeground
-import dev.paperreader.logic.domain.SavedSearchFeed
-import dev.paperreader.logic.task.PaperTask
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StatsScreen(
-    library: LoadState<List<PaperUi>>,
-    history: LoadState<List<ReadingHistoryUi>>,
-    collections: LoadState<List<PaperCollectionUi>>,
-    tasks: LoadState<List<PaperTask>>,
-    savedSearches: LoadState<List<SavedSearchFeed>>,
+    stats: LoadState<PaperStatsSnapshot>,
     onBack: () -> Unit,
 ) {
-    val failed = library is LoadState.Failed ||
-        history is LoadState.Failed ||
-        collections is LoadState.Failed ||
-        tasks is LoadState.Failed ||
-        savedSearches is LoadState.Failed
-    val loading = library is LoadState.Loading ||
-        history is LoadState.Loading ||
-        collections is LoadState.Loading ||
-        tasks is LoadState.Loading ||
-        savedSearches is LoadState.Loading
-    val snapshot = remember(library, history, collections, tasks, savedSearches) {
-        if (!failed && !loading) {
-            buildStatsSnapshot(
-                library = (library as LoadState.Ready).value,
-                history = (history as LoadState.Ready).value,
-                collectionCount = (collections as LoadState.Ready).value.size,
-                tasks = (tasks as LoadState.Ready).value,
-                savedSearchCount = (savedSearches as LoadState.Ready).value.size,
-            )
-        } else {
-            null
-        }
-    }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     Scaffold(
@@ -100,19 +65,19 @@ fun StatsScreen(
         },
         containerColor = PaperTheme.tokens.canvas,
     ) { padding ->
-        when {
-            loading -> PaperStatePanel(
+        when (stats) {
+            LoadState.Loading -> PaperStatePanel(
                 title = stringResource(R.string.stats_loading),
                 loading = true,
                 modifier = Modifier.fillMaxSize().padding(padding),
             )
-            failed -> PaperStatePanel(
+            LoadState.Failed -> PaperStatePanel(
                 title = stringResource(R.string.stats_unavailable),
                 body = stringResource(R.string.data_error_body),
                 icon = PaperIconKey.ERROR,
                 modifier = Modifier.fillMaxSize().padding(padding),
             )
-            snapshot != null -> StatsContent(snapshot, padding)
+            is LoadState.Ready -> StatsContent(stats.value, padding)
         }
     }
 }

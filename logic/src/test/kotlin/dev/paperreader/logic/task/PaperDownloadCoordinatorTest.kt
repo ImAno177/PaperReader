@@ -506,6 +506,15 @@ class PaperDownloadCoordinatorTest {
             )
             assertEquals(artifact, fixture.files.get(MANIFESTATION_ID))
             assertEquals(TaskState.SUCCEEDED, fixture.tasks.get(task.id)?.state)
+
+            fixture.tasks.removeTerminal(task.id)
+            val queued = fixture.tasks.enqueue(TaskKind.DOWNLOAD, WORK_ID, MANIFESTATION_ID.value)
+            assertEquals(
+                DownloadExecutionResult.Retry("IO", null),
+                fixture.coordinator.execute(queued.id),
+            )
+            assertEquals(TaskState.QUEUED, fixture.tasks.get(queued.id)?.state)
+            assertEquals(artifact, fixture.files.get(MANIFESTATION_ID))
         }
 
         assertTrue(Files.readAllBytes(path).contentEquals(bytes))

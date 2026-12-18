@@ -187,6 +187,9 @@ class PaperDownloadCoordinator internal constructor(
         } catch (_: DownloadRequestException.PdfUnavailable) {
             return failPermanently(running, FAILURE_PDF_UNAVAILABLE)
         }
+        if (checkLocalPaper(manifestationId) is LocalPaperCheck.Unreadable) {
+            return retryOrFail(running, FAILURE_IO, null)
+        }
 
         return try {
             val destination = paperDirectory(manifestationId)

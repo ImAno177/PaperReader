@@ -1,5 +1,6 @@
 package dev.paperreader.logic.domain.repository
 
+import dev.paperreader.logic.domain.SavedSearch
 import dev.paperreader.logic.domain.SavedSearchFeed
 import dev.paperreader.logic.domain.SavedSearchFailure
 import dev.paperreader.logic.domain.SavedSearchHit
@@ -25,7 +26,9 @@ sealed interface DeleteSavedSearchResult {
 interface SavedSearchRepository {
     val feeds: Flow<List<SavedSearchFeed>>
 
-    suspend fun get(id: SavedSearchId): SavedSearchFeed?
+    suspend fun getSearchIds(): List<SavedSearchId>
+
+    suspend fun getSearch(id: SavedSearchId): SavedSearch?
 
     suspend fun getHit(id: SavedSearchHitId): SavedSearchHit?
 

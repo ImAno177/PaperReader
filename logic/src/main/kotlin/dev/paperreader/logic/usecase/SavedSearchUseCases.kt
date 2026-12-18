@@ -21,7 +21,6 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.supervisorScope
 
 class ObserveSavedSearches(private val repository: SavedSearchRepository) {
@@ -57,14 +56,14 @@ class RefreshSavedSearch(
     private val lastCheckEpochMillis = AtomicLong(Long.MIN_VALUE)
 
     suspend fun await(id: SavedSearchId): RefreshSavedSearchResult {
-        val feed = repository.get(id) ?: return RefreshSavedSearchResult.NotFound
-        val checkedAt = nextCheckedAt(feed.search.lastCheckedAt)
+        val search = repository.getSearch(id) ?: return RefreshSavedSearchResult.NotFound
+        val checkedAt = nextCheckedAt(search.lastCheckedAt)
         val outcomes = supervisorScope {
-            feed.search.sources.map { source ->
+            search.sources.map { source ->
                 async {
                     refreshProvider(
                         id = id,
-                        queryText = feed.search.queryText,
+                        queryText = search.queryText,
                         providerId = source.providerId,
                         checkedAt = checkedAt,
                     )
@@ -162,8 +161,8 @@ class RefreshAllSavedSearches(
         var succeededProviders = 0
         var failedProviders = 0
         var newlyUnread = 0
-        repository.feeds.first().forEach { feed ->
-            when (val result = refreshSavedSearch.await(feed.search.id)) {
+        repository.getSearchIds().forEach { id ->
+            when (val result = refreshSavedSearch.await(id)) {
                 is RefreshSavedSearchResult.Completed -> {
                     refreshedSearches += 1
                     succeededProviders += result.succeededProviders

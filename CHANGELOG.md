@@ -13,6 +13,8 @@ current branch. Released sections correspond to Git tags.
 
 ### Changed
 
+- Saved searches refresh without loading the full result history. A damaged snapshot no longer
+  blocks updates to every search. Rechecking an unchanged citation count keeps read papers read.
 - Source extensions keep a verified binding for 30 seconds after a request, so a search no longer
   binds the service and rechecks its descriptor each time. The installed package is still verified
   before every request. On a low-end API 36 emulator this removed 17 to 305 ms of binding work from

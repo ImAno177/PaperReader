@@ -45,7 +45,10 @@ internal class RoomSavedSearchRepository(
         .flowOn(Dispatchers.Default)
         .distinctUntilChanged()
 
-    override suspend fun get(id: SavedSearchId): SavedSearchFeed? = dao.getFeed(id.value)?.toDomain()
+    override suspend fun getSearchIds(): List<SavedSearchId> = dao.getSearchIds().map(::SavedSearchId)
+
+    override suspend fun getSearch(id: SavedSearchId): SavedSearch? =
+        dao.getSearch(id.value)?.let { it.search.toDomain(it.sources) }
 
     override suspend fun getHit(id: SavedSearchHitId): SavedSearchHit? = dao.getHit(id.value)?.toDomain()
 
@@ -117,6 +120,16 @@ internal class RoomSavedSearchRepository(
                 .associateBy { it.providerRecordId }
             val workIds = lookupWorkIds(prepared)
             val establishesBaseline = source.lastSuccessAtEpochMillis == null
+            val rechecked = prepared.mapNotNull { incoming ->
+                val existing = existingHits[incoming.record.providerRecordId] ?: return@mapNotNull null
+                if (!establishesBaseline && !existing.unread && incoming.record.citationMetrics != null &&
+                    existing.fingerprint != incoming.fingerprint
+                ) {
+                    existing.id
+                } else {
+                    null
+                }
+            }.chunked(LOOKUP_BATCH_SIZE).flatMap { dao.getHitsByIds(it) }.associateBy { it.id }
             var newlyUnread = 0
             val rows = prepared.map { incoming ->
                 val record = incoming.record
@@ -125,8 +138,11 @@ internal class RoomSavedSearchRepository(
                 val unread = when {
                     establishesBaseline -> existing?.unread ?: false
                     existing == null -> true
-                    existing.fingerprint != incoming.fingerprint -> true
-                    else -> existing.unread
+                    existing.unread -> true
+                    existing.fingerprint == incoming.fingerprint -> false
+                    else -> rechecked[existing.id]?.let { previous ->
+                        SavedSearchRecordCodec.onlyCitationCheckTimeChanged(previous, record)
+                    } != true
                 }
                 if (unread && existing?.unread != true) newlyUnread += 1
                 SavedSearchHitEntity(
@@ -222,16 +238,16 @@ internal class RoomSavedSearchRepository(
     }
 }
 
+private fun SavedSearchEntity.toDomain(sources: List<SavedSearchSourceEntity>) = SavedSearch(
+    id = SavedSearchId(id),
+    queryText = queryText,
+    sources = sources.sortedBy(SavedSearchSourceEntity::providerId).map(SavedSearchSourceEntity::toDomain),
+    createdAt = Instant.ofEpochMilli(createdAtEpochMillis),
+)
+
 private fun SavedSearchAggregate.toDomain(): SavedSearchFeed {
-    val id = SavedSearchId(search.id)
-    val sourceRows = sources.sortedBy(SavedSearchSourceEntity::providerId)
     return SavedSearchFeed(
-        search = SavedSearch(
-            id = id,
-            queryText = search.queryText,
-            sources = sourceRows.map(SavedSearchSourceEntity::toDomain),
-            createdAt = Instant.ofEpochMilli(search.createdAtEpochMillis),
-        ),
+        search = search.toDomain(sources),
         hits = hits.map(SavedSearchHitEntity::toDomain).sortedWith(
             compareByDescending<SavedSearchHit> { it.unread }
                 .thenByDescending { it.paper.updatedAt ?: it.firstSeenAt }

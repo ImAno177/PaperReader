@@ -12,6 +12,7 @@ import dev.paperreader.logic.domain.SavedSearchFailure
 import dev.paperreader.logic.domain.SavedSearchFailureKind
 import dev.paperreader.logic.domain.repository.CreateSavedSearchResult
 import dev.paperreader.logic.domain.repository.DeleteSavedSearchResult
+import dev.paperreader.logic.provider.CitationMetrics
 import dev.paperreader.logic.provider.RemotePaper
 import java.time.Clock
 import java.time.Instant
@@ -58,7 +59,13 @@ class RoomSavedSearchRepositoryAndroidTest {
         val initial = record("2401.00001v1", "Initial title", Instant.parse("2026-08-10T00:00:00Z"))
 
         assertEquals(0, repository.recordSuccess(searchId, "arxiv", listOf(initial), CHECK_ONE))
-        assertFalse(repository.feeds.first().single().hits.single().unread)
+        val baseline = repository.feeds.first().single()
+        assertFalse(baseline.hits.single().unread)
+        val dao = database.savedSearchDao()
+        dao.upsertHits(listOf(dao.getAllHits().single().copy(recordPayload = "invalid")))
+        assertEquals(listOf(searchId), repository.getSearchIds())
+        assertEquals(baseline.search, repository.getSearch(searchId))
+        assertTrue(runCatching { repository.getHit(baseline.hits.single().id) }.isFailure)
         assertEquals(0, repository.recordSuccess(searchId, "arxiv", listOf(initial), CHECK_TWO))
         assertEquals(1, repository.feeds.first().single().hits.size)
 
@@ -69,6 +76,24 @@ class RoomSavedSearchRepositoryAndroidTest {
         assertEquals("Provider-corrected title", changedHit.paper.title)
         assertTrue(repository.markHitRead(changedHit.id))
         assertFalse(repository.feeds.first().single().hits.single().unread)
+    }
+
+    @Test
+    fun checkingTheSameCitationCountAgainKeepsReadStatusAndUpdatesTheSnapshot() = runBlocking {
+        val searchId = (repository.create("citations", setOf("arxiv")) as CreateSavedSearchResult.Created).searchId
+        val metrics = CitationMetrics(12, "semanticscholar", CHECK_ONE)
+        val paper = record("2401.00001v1", "Title", CHECK_ONE).copy(citationMetrics = metrics)
+        repository.recordSuccess(searchId, "arxiv", listOf(paper), CHECK_ONE)
+
+        val checked = paper.copy(citationMetrics = metrics.copy(observedAt = CHECK_TWO))
+        assertEquals(0, repository.recordSuccess(searchId, "arxiv", listOf(checked), CHECK_TWO))
+        val hit = repository.feeds.first().single().hits.single()
+        assertFalse(hit.unread)
+        assertEquals(checked.citationMetrics, hit.paper.citationMetrics)
+
+        val changed = paper.copy(citationMetrics = metrics.copy(count = 13, observedAt = CHECK_THREE))
+        assertEquals(1, repository.recordSuccess(searchId, "arxiv", listOf(changed), CHECK_THREE))
+        assertTrue(repository.feeds.first().single().hits.single().unread)
     }
 
     @Test

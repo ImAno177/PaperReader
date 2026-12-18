@@ -105,7 +105,11 @@ class PaperDownloadCoordinator internal constructor(
     suspend fun cancelDownload(taskId: TaskId): CancelTaskResult {
         val task = tasks.get(taskId) ?: return CancelTaskResult.NotFound
         if (task.kind != TaskKind.DOWNLOAD) return CancelTaskResult.NotFound
-        return tasks.cancel(taskId)
+        val result = tasks.cancel(taskId)
+        if (result is CancelTaskResult.Cancelled) {
+            downloader.discardPartialDownloads(paperDirectory(ManifestationId(task.targetKey)))
+        }
+        return result
     }
 
     suspend fun retryDownload(taskId: TaskId): RetryDownloadResult {
@@ -174,8 +178,7 @@ class PaperDownloadCoordinator internal constructor(
         }
 
         return try {
-            val destination = papersRoot.resolve(stableHash(manifestationId.value)).normalize()
-            check(destination.startsWith(papersRoot))
+            val destination = paperDirectory(manifestationId)
             val previous = localFiles.get(manifestationId)
             var progressTask = running
             val downloaded = downloader.download(
@@ -309,6 +312,12 @@ class PaperDownloadCoordinator internal constructor(
     ): DownloadExecutionResult.Failed {
         tasks.transition(running.id, TaskState.FAILED, failureCode)
         return DownloadExecutionResult.Failed(failureCode)
+    }
+
+    private fun paperDirectory(manifestationId: ManifestationId): Path {
+        val destination = papersRoot.resolve(stableHash(manifestationId.value)).normalize()
+        check(destination.startsWith(papersRoot))
+        return destination
     }
 
     private fun resolveStoredPath(storagePath: String): Path {

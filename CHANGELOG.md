@@ -5,6 +5,12 @@ current branch. Released sections correspond to Git tags.
 
 ## [Unreleased]
 
+### Added
+
+- Interrupted PDF downloads resume from the bytes already received when the server returns the same
+  strong ETag or Last-Modified validator. Other responses restart the download. Integrity checks,
+  the size limit, and the PDF signature check still apply to the complete file.
+
 ### Changed
 
 - Source extensions keep a verified binding for 30 seconds after a request, so a search no longer

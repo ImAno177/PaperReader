@@ -66,6 +66,8 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.paperreader.app.R
 import dev.paperreader.app.ui.components.PaperAppBarTitle
@@ -330,7 +332,12 @@ private fun LibraryControls(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focusRequester),
                 singleLine = true,
                 label = { Text(stringResource(R.string.library_search_label)) },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.None,
+                    autoCorrectEnabled = false,
+                    keyboardType = KeyboardType.Uri,
+                    imeAction = ImeAction.Done,
+                ),
                 keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                 leadingIcon = { PaperIcon(PaperIconKey.SEARCH, contentDescription = null) },
                 trailingIcon = {

@@ -61,6 +61,8 @@ current branch. Released sections correspond to Git tags.
 
 ### Fixed
 
+- The Library "Search saved papers" field no longer lets the keyboard autocorrect or capitalize the
+  query, matching the Search screen.
 - A source extension request that times out now reports the source as unavailable. It was treated
   as a cancelled request, so the search ended with "No papers found" after about 35 seconds. In a run
   of 100 real paper titles against a rate-limited arXiv, 15 searches for papers that arXiv does have

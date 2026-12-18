@@ -61,6 +61,10 @@ current branch. Released sections correspond to Git tags.
 
 ### Fixed
 
+- Cold start reconciles installed extensions once, after the catalog refresh, instead of twice. The
+  reader cache cleanup that checks every stored paper runs once the main thread is idle after launch,
+  so it no longer competes with the first frames. Cached papers are still validated when opened, so a
+  tampered cached body is not shown.
 - A source extension request that times out now reports the source as unavailable. It was treated
   as a cancelled request, so the search ended with "No papers found" after about 35 seconds. In a run
   of 100 real paper titles against a rate-limited arXiv, 15 searches for papers that arXiv does have

@@ -1,6 +1,7 @@
 package dev.paperreader.app
 
 import android.app.Application
+import android.os.Looper
 import android.webkit.WebView
 import dev.paperreader.app.search.GOOGLE_SEARCH_DATA_SUFFIX
 import dev.paperreader.app.download.DownloadWorkScheduler
@@ -84,9 +85,11 @@ class PaperReaderApplication : Application() {
             savedSearchRefreshScheduler.reconcile()
         }
         applicationIoScope.launch {
-            reconcileInstalledExtensions()
-            logic.reconcileReadableArtifacts()
             refreshExtensionCatalogs()
+        }
+        Looper.myQueue().addIdleHandler {
+            applicationIoScope.launch { logic.reconcileReadableArtifacts() }
+            false
         }
     }
 }

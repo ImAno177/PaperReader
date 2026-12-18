@@ -108,7 +108,7 @@ internal class PdfDownloader(
             val start = when {
                 response.code != 206 -> 0L
                 offset == 0L -> throw PdfDownloadException.Http(response.code)
-                range == null || range.start != offset -> return@use null
+                range == null || range.start != offset || response.validator() != transfer.validator -> return@use null
                 else -> offset
             }
 
@@ -125,8 +125,7 @@ internal class PdfDownloader(
                 throw PdfDownloadException.TooLarge(maximumBytes)
             }
 
-            val responseValidator = response.validator()
-            transfer.validator = if (start > 0) responseValidator ?: transfer.validator else responseValidator
+            transfer.validator = response.validator()
 
             val digest = MessageDigest.getInstance("SHA-256")
             if (start > 0) digest.updateFromFile(transfer.partial, start)

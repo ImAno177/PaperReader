@@ -274,6 +274,33 @@ class PdfDownloaderTest {
     }
 
     @Test
+    fun restartsWhenResumedResponseCarriesAnotherValidator() = runTest {
+        val server = MockWebServer()
+        val original = resumablePdf()
+        val changed = resumablePdf().also { it[100] = 7 }
+        server.enqueue(truncatedResponse(original, RESUME_CUT_BYTES, "\"v1\""))
+        server.enqueue(partialResponse(changed, RESUME_CUT_BYTES, "\"v2\""))
+        server.enqueue(fullResponse(changed, "\"v2\""))
+        server.start()
+        try {
+            val downloader = resumableDownloader()
+            val directory = temporaryFolder.newFolder("changed").toPath()
+            val url = server.url("/paper.pdf").toString()
+            interruptedDownload(downloader, url, directory)
+
+            val output = downloader.download(url, directory)
+
+            assertEquals(sha256Hex(changed), output.sha256)
+            assertEquals(changed.toList(), Files.readAllBytes(output.path).toList())
+            server.takeRequest()
+            assertEquals("bytes=$RESUME_CUT_BYTES-", server.takeRequest().headers["Range"])
+            assertNull(server.takeRequest().headers["Range"])
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
     fun retriesWithoutRangeWhenResumePointIsNotSatisfiable() = runTest {
         val server = MockWebServer()
         val bytes = resumablePdf()

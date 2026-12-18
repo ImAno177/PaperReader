@@ -61,6 +61,8 @@ current branch. Released sections correspond to Git tags.
 
 ### Fixed
 
+- The Library "Search saved papers" field no longer lets the keyboard autocorrect or capitalize the
+  query, matching the Search screen.
 - Cold start reconciles installed extensions once, before the catalog refresh, and the refresh
   reconciles again only when the store's trusted source or theme records changed. The reader cache
   cleanup that checks every stored paper runs once the main thread is idle after launch, so it no

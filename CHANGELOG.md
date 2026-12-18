@@ -61,11 +61,17 @@ current branch. Released sections correspond to Git tags.
 
 ### Fixed
 
+- The Library "Search saved papers" field no longer lets the keyboard autocorrect or capitalize the
+  query, matching the Search screen.
+- Cold start reconciles installed extensions once, before the catalog refresh, and the refresh
+  reconciles again only when the store's trusted source or theme records changed. The reader cache
+  cleanup that checks every stored paper runs once the main thread is idle after launch, so it no
+  longer competes with the first frames. Cached papers are still validated when opened, so a
+  tampered cached body is not shown.
 - The Stats screen counts papers, reading states, local copies, highlights, reading history,
   collections, pending tasks, and saved searches in the database. It no longer loads every saved
   paper and every saved-search hit to show the same figures, so opening Stats no longer decodes the
   whole library. A malformed stored saved-search hit no longer makes the Stats figures unavailable.
-
 - A source extension request that times out now reports the source as unavailable. It was treated
   as a cancelled request, so the search ended with "No papers found" after about 35 seconds. In a run
   of 100 real paper titles against a rate-limited arXiv, 15 searches for papers that arXiv does have

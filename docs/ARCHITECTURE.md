@@ -222,7 +222,9 @@ refetches while satisfying that request. Retained entries have a separate 120 Mi
 asset cache has its own bounded quota; ordinary LRU pruning skips retained groups. When a quota or
 app-private storage is unavailable, the external file stays saved and the UI reports that no offline
 app copy was kept. A successful Room removal triggers non-cancellable, best-effort body and asset
-cleanup; rejected removals leave artifacts untouched. Startup reconciliation removes orphan groups.
+cleanup; rejected removals leave artifacts untouched. A reconciliation pass that runs after launch,
+not during it, removes orphan groups and invalid entries. Reads validate artifacts independently of
+that pass.
 Read always validates and opens the app-private body and asset streams; it never trusts the mutable
 exported copy.
 

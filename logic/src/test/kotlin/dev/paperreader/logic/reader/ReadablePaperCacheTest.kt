@@ -173,7 +173,7 @@ class ReadablePaperCacheTest {
     }
 
     @Test
-    fun `read deletes malformed header missing fields and invalid body hash`() {
+    fun `read and identity open delete malformed headers, missing fields, and tampered bodies`() {
         val directory = Files.createTempDirectory("paper-cache-corrupt")
         val cache = ReadablePaperCache(directory)
         val key = "b".repeat(64)
@@ -204,6 +204,28 @@ class ReadablePaperCacheTest {
         assertNull(cache.read(key))
         assertFalse(Files.exists(body))
         assertFalse(Files.exists(manifest))
+
+        val identity = ReadablePaperCacheIdentity("provider", "tampered", "v1")
+        val paper = record("tampered").copy(
+            sourceProvider = identity.providerId,
+            sourceRecordId = identity.providerRecordId,
+            sourceVersion = identity.sourceVersion,
+            readableContractVersion = "v1-html",
+        )
+        val tamperedKey = ReadablePaperCache.keyFor(
+            identity.providerId,
+            identity.providerRecordId,
+            identity.sourceVersion,
+            "v1-html",
+            READABLE_RENDERER_CONTRACT_VERSION,
+        )
+        cache.write(tamperedKey, paper)
+        val tamperedBody = directory.resolve("$tamperedKey.body.html")
+        val tamperedManifest = directory.resolve("$tamperedKey.manifest")
+        write(tamperedBody, "<article>changed</article>")
+        assertNull(ReadablePaperCache(directory).readForIdentity(identity, READABLE_RENDERER_CONTRACT_VERSION))
+        assertFalse(Files.exists(tamperedBody))
+        assertFalse(Files.exists(tamperedManifest))
     }
 
     @Test

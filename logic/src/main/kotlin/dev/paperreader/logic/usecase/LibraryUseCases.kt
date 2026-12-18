@@ -1,6 +1,8 @@
 package dev.paperreader.logic.usecase
 
 import dev.paperreader.logic.domain.LibraryPaper
+import dev.paperreader.logic.domain.LibraryStats
+import dev.paperreader.logic.domain.repository.LibraryStatsRepository
 import dev.paperreader.logic.domain.CollectionId
 import dev.paperreader.logic.domain.PaperCollection
 import dev.paperreader.logic.domain.PaperIdentifier
@@ -28,6 +30,10 @@ class ObserveLibrary(private val repository: LibraryRepository) {
     fun subscribeIdentifiers(): Flow<Map<WorkId, Set<PaperIdentifier>>> = repository.observeWorkIdentifiers()
 
     fun subscribeCount(): Flow<Int> = repository.observePaperCount()
+}
+
+class ObserveLibraryStats(private val repository: LibraryStatsRepository) {
+    fun subscribe(): Flow<LibraryStats> = repository.observeStats()
 }
 
 class ObserveCollections(private val repository: LibraryRepository) {

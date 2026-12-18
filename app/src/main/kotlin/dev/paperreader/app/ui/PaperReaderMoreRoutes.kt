@@ -231,11 +231,7 @@ internal fun NavGraphBuilder.registerMoreRoutes(
         )
         val statsState by statsViewModel.uiState.collectAsStateWithLifecycle()
         StatsScreen(
-            library = statsState.library,
-            history = statsState.history,
-            collections = statsState.collections,
-            tasks = statsState.tasks,
-            savedSearches = statsState.savedSearches,
+            stats = statsState,
             onBack = navController::popBackStack,
         )
     }

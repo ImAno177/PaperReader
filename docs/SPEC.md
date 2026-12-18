@@ -335,6 +335,10 @@ The provider repository must publish:
   removed on success, on user cancellation, and when the response is invalid, too large, or a
   non-retryable HTTP error. Partial files older than seven days are removed when a download starts
   in the same directory.
+- A downloaded PDF is removed only when it is missing or its size or SHA-256 no longer matches. If
+  the file cannot be read, for example because another process holds a lock on it, the file and its
+  record are kept, the PDF does not open, and a new download is not started until the file can be
+  checked.
 - Metadata backup is bounded, versioned, validated, and excludes credentials, caches, extension APKs,
   and filesystem paths. Restore requires preview and confirmation.
 - Full library backup adds streamed, hash-verified PDFs to metadata. Restore validates the entire

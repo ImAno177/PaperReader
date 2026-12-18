@@ -11,6 +11,7 @@ import dev.paperreader.logic.network.PdfDownloader
 import java.io.IOException
 import java.net.URI
 import java.nio.file.Files
+import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.nio.file.Paths
 import java.security.MessageDigest
@@ -87,7 +88,11 @@ class PaperDownloadCoordinator internal constructor(
         manifestationId: ManifestationId,
     ): DownloadRequestResult {
         requireManifestation(workId, manifestationId)
-        downloadedPaper(manifestationId)?.let { return DownloadRequestResult.AlreadyDownloaded(it) }
+        when (val local = checkLocalPaper(manifestationId)) {
+            is LocalPaperCheck.Verified -> return DownloadRequestResult.AlreadyDownloaded(local.paper)
+            is LocalPaperCheck.Unreadable -> throw local.error
+            LocalPaperCheck.Absent -> Unit
+        }
 
         var task = tasks.find(TaskKind.DOWNLOAD, workId, manifestationId.value)
         if (task?.state == TaskState.SUCCEEDED) {
@@ -120,9 +125,13 @@ class PaperDownloadCoordinator internal constructor(
             return RetryDownloadResult.NotRetryable(task)
         }
         val manifestationId = ManifestationId(task.targetKey)
-        downloadedPaper(manifestationId)?.let { paper ->
-            tasks.remove(taskId)
-            return RetryDownloadResult.AlreadyDownloaded(paper)
+        when (val local = checkLocalPaper(manifestationId)) {
+            is LocalPaperCheck.Verified -> {
+                tasks.remove(taskId)
+                return RetryDownloadResult.AlreadyDownloaded(local.paper)
+            }
+            is LocalPaperCheck.Unreadable -> throw local.error
+            LocalPaperCheck.Absent -> Unit
         }
         if (task.state !in setOf(TaskState.FAILED, TaskState.CANCELLED)) {
             return RetryDownloadResult.NotRetryable(task)
@@ -149,8 +158,10 @@ class PaperDownloadCoordinator internal constructor(
         }
 
         if (task.state == TaskState.SUCCEEDED) {
-            downloadedPaper(ManifestationId(task.targetKey))?.let {
-                return DownloadExecutionResult.Succeeded(it)
+            when (val local = checkLocalPaper(ManifestationId(task.targetKey))) {
+                is LocalPaperCheck.Verified -> return DownloadExecutionResult.Succeeded(local.paper)
+                is LocalPaperCheck.Unreadable -> return DownloadExecutionResult.Retry(FAILURE_IO, null)
+                LocalPaperCheck.Absent -> Unit
             }
             tasks.removeTerminal(task.id)
             task = tasks.enqueue(TaskKind.DOWNLOAD, task.workId, task.targetKey)
@@ -246,21 +257,35 @@ class PaperDownloadCoordinator internal constructor(
         }
     }
 
-    suspend fun downloadedPaper(manifestationId: ManifestationId): DownloadedPaper? = withContext(Dispatchers.IO) {
-        val artifact = localFiles.get(manifestationId) ?: return@withContext null
-        val path = resolveStoredPath(artifact.storagePath)
-        val isCurrentArtifact = runCatching {
-            Files.isRegularFile(path) &&
-                Files.size(path) == artifact.byteLength &&
-                fileSha256(path).equals(artifact.sha256, ignoreCase = true)
-        }.getOrDefault(false)
-        if (!isCurrentArtifact) {
-            localFiles.remove(manifestationId)
-            runCatching { Files.deleteIfExists(path) }
-            return@withContext null
+    suspend fun downloadedPaper(manifestationId: ManifestationId): DownloadedPaper? =
+        (checkLocalPaper(manifestationId) as? LocalPaperCheck.Verified)?.paper
+
+    private suspend fun checkLocalPaper(manifestationId: ManifestationId): LocalPaperCheck =
+        withContext(Dispatchers.IO) {
+            val artifact = localFiles.get(manifestationId) ?: return@withContext LocalPaperCheck.Absent
+            val path = resolveStoredPath(artifact.storagePath)
+            val matches = try {
+                when {
+                    Files.notExists(path) -> false
+                    !Files.exists(path) -> throw IOException("Cannot tell whether the stored PDF exists")
+                    !Files.isRegularFile(path) -> false
+                    else -> Files.size(path) == artifact.byteLength &&
+                        fileSha256(path).equals(artifact.sha256, ignoreCase = true)
+                }
+            } catch (_: NoSuchFileException) {
+                false
+            } catch (error: IOException) {
+                return@withContext LocalPaperCheck.Unreadable(error)
+            } catch (error: SecurityException) {
+                return@withContext LocalPaperCheck.Unreadable(IOException(error))
+            }
+            if (!matches) {
+                localFiles.remove(manifestationId)
+                runCatching { Files.deleteIfExists(path) }
+                return@withContext LocalPaperCheck.Absent
+            }
+            LocalPaperCheck.Verified(toDownloadedPaper(artifact, path))
         }
-        toDownloadedPaper(artifact, path)
-    }
 
     suspend fun deleteDownload(
         workId: WorkId,
@@ -358,6 +383,12 @@ class PaperDownloadCoordinator internal constructor(
         if (previousPath != normalizedDownload) {
             withContext(Dispatchers.IO) { Files.deleteIfExists(normalizedDownload) }
         }
+    }
+
+    private sealed interface LocalPaperCheck {
+        data class Verified(val paper: DownloadedPaper) : LocalPaperCheck
+        data class Unreadable(val error: IOException) : LocalPaperCheck
+        data object Absent : LocalPaperCheck
     }
 
     companion object {

@@ -22,7 +22,11 @@ import dev.paperreader.logic.provider.RemotePaper
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import java.io.IOException
+import java.nio.channels.FileChannel
 import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardOpenOption
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
@@ -37,6 +41,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -470,6 +475,65 @@ class PaperDownloadCoordinatorTest {
     }
 
     @Test
+    fun unreadableStoredPdfIsKeptAndNotReplaced() = runTest {
+        val fixture = fixture("https://example.org/paper.pdf")
+        val bytes = "%PDF-1.7\nexisting".toByteArray()
+        val path = temporaryFolder.root.toPath().resolve("papers/existing.pdf")
+        Files.createDirectories(path.parent)
+        Files.write(path, bytes)
+        val artifact = LocalPaperArtifact(
+            id = "existing",
+            manifestationId = MANIFESTATION_ID,
+            storagePath = "papers/existing.pdf",
+            sha256 = sha256(bytes),
+            byteLength = bytes.size.toLong(),
+            mimeType = "application/pdf",
+            updatedAt = NOW,
+        )
+        fixture.files.put(artifact)
+        val task = fixture.tasks.enqueue(TaskKind.DOWNLOAD, WORK_ID, MANIFESTATION_ID.value)
+        fixture.tasks.transition(task.id, TaskState.RUNNING)
+        fixture.tasks.transition(task.id, TaskState.SUCCEEDED)
+
+        withUnreadableFile(path) {
+            assertNull(fixture.coordinator.downloadedPaper(MANIFESTATION_ID))
+            assertThrows(IOException::class.java) {
+                kotlinx.coroutines.test.runTest { fixture.coordinator.requestDownload(WORK_ID, MANIFESTATION_ID) }
+            }
+            assertEquals(
+                DownloadExecutionResult.Retry("IO", null),
+                fixture.coordinator.execute(task.id),
+            )
+            assertEquals(artifact, fixture.files.get(MANIFESTATION_ID))
+            assertEquals(TaskState.SUCCEEDED, fixture.tasks.get(task.id)?.state)
+        }
+
+        assertTrue(Files.readAllBytes(path).contentEquals(bytes))
+        assertEquals(sha256(bytes), fixture.coordinator.downloadedPaper(MANIFESTATION_ID)?.sha256)
+    }
+
+    @Test
+    fun missingStoredPdfIsForgottenAndDownloadedAgain() = runTest {
+        val fixture = fixture("https://example.org/paper.pdf")
+        fixture.files.put(
+            LocalPaperArtifact(
+                id = "gone",
+                manifestationId = MANIFESTATION_ID,
+                storagePath = "papers/gone.pdf",
+                sha256 = "a".repeat(64),
+                byteLength = 10,
+                mimeType = "application/pdf",
+                updatedAt = NOW,
+            ),
+        )
+
+        val result = fixture.coordinator.requestDownload(WORK_ID, MANIFESTATION_ID)
+
+        assertTrue(result is DownloadRequestResult.Enqueued)
+        assertNull(fixture.files.get(MANIFESTATION_ID))
+    }
+
+    @Test
     fun requestDownloadRepairsTerminalSuccessThatLostItsArtifact() = runTest {
         val fixture = fixture("https://example.org/paper.pdf")
         val task = fixture.tasks.enqueue(TaskKind.DOWNLOAD, WORK_ID, MANIFESTATION_ID.value)
@@ -555,6 +619,30 @@ class PaperDownloadCoordinatorTest {
         } finally {
             server.shutdown()
         }
+    }
+
+    private suspend fun withUnreadableFile(path: Path, block: suspend () -> Unit) {
+        val channel = FileChannel.open(path, StandardOpenOption.READ, StandardOpenOption.WRITE)
+        val lock = channel.lock()
+        var revoked = false
+        try {
+            if (isReadable(path)) {
+                revoked = path.toFile().setReadable(false, false)
+            }
+            assumeTrue("This platform cannot make a file unreadable", !isReadable(path))
+            block()
+        } finally {
+            if (revoked) path.toFile().setReadable(true, false)
+            lock.release()
+            channel.close()
+        }
+    }
+
+    private fun isReadable(path: Path): Boolean = try {
+        Files.newInputStream(path).use { it.read() }
+        true
+    } catch (_: IOException) {
+        false
     }
 
     private fun fixture(pdfUrl: String): Fixture {

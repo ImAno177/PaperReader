@@ -85,6 +85,7 @@ class PaperReaderApplication : Application() {
             savedSearchRefreshScheduler.reconcile()
         }
         applicationIoScope.launch {
+            reconcileInstalledExtensions()
             refreshExtensionCatalogs()
         }
         Looper.myQueue().addIdleHandler {

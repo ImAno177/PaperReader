@@ -62,8 +62,9 @@ current branch. Released sections correspond to Git tags.
 ### Fixed
 
 - Cold start reconciles installed extensions once, before the catalog refresh, and the refresh
-  reconciles again only when the store's trusted extension records changed. The reader cache cleanup that checks every stored paper runs once the main thread is idle after launch,
-  so it no longer competes with the first frames. Cached papers are still validated when opened, so a
+  reconciles again only when the store's trusted source or theme records changed. The reader cache
+  cleanup that checks every stored paper runs once the main thread is idle after launch, so it no
+  longer competes with the first frames. Cached papers are still validated when opened, so a
   tampered cached body is not shown.
 - A source extension request that times out now reports the source as unavailable. It was treated
   as a cancelled request, so the search ended with "No papers found" after about 35 seconds. In a run

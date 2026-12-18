@@ -65,8 +65,11 @@ class SourceExtensionUpdateWorker(
     }
 }
 
+private fun PaperReaderApplication.trustedStoreRecords() =
+    extensionStoreRegistry.trustedSourceExtensions() to extensionStoreRegistry.trustedThemeReleases()
+
 internal suspend fun PaperReaderApplication.refreshExtensionCatalogs(): Boolean {
-    val trustedBeforeRefresh = extensionStoreRegistry.trustedSourceExtensions()
+    val trustedBeforeRefresh = trustedStoreRecords()
     var successful = try {
         extensionStoreRegistry.ensurePinned(
             indexUrl = BuildConfig.OFFICIAL_SOURCE_STORE_URL,
@@ -81,7 +84,7 @@ internal suspend fun PaperReaderApplication.refreshExtensionCatalogs(): Boolean 
         false
     }
     successful = extensionStoreRegistry.refreshAll(setOf(BuildConfig.OFFICIAL_SOURCE_STORE_ID)) && successful
-    if (extensionStoreRegistry.trustedSourceExtensions() != trustedBeforeRefresh) reconcileInstalledExtensions()
+    if (trustedStoreRecords() != trustedBeforeRefresh) reconcileInstalledExtensions()
     val sourceUpdates = logic.providers.state.value.available
         .filter { it.installedVersionCode != null && it.apkSha256 != null && it.apkSizeBytes != null }
         .map { ExtensionUpdateCandidate(it.packageName, it.versionCode) }

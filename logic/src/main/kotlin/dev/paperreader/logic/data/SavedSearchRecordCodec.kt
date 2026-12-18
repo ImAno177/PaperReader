@@ -35,6 +35,21 @@ internal object SavedSearchRecordCodec {
         return json.decodeFromString<Snapshot>(payload).toRemotePaper().also(::requireBounded)
     }
 
+    fun onlyCitationCheckTimeChanged(previous: SavedSearchHitEntity, incoming: RemotePaper): Boolean {
+        val metrics = incoming.citationMetrics ?: return false
+        val payload = previous.recordPayload
+        if (payload.toByteArray(Charsets.UTF_8).size > MAX_PAYLOAD_BYTES || fingerprint(payload) != previous.fingerprint) return false
+        val snapshot = try {
+            json.decodeFromString<Snapshot>(payload)
+        } catch (_: IllegalArgumentException) {
+            return false
+        }
+        val oldMetrics = snapshot.citationMetrics ?: return false
+        return snapshot.copy(
+            citationMetrics = oldMetrics.copy(observedAtEpochMillis = metrics.observedAt.toEpochMilli()),
+        ) == Snapshot.from(incoming)
+    }
+
     fun fingerprint(payload: String): String = MessageDigest.getInstance("SHA-256")
         .digest(payload.toByteArray(Charsets.UTF_8))
         .toHexString()

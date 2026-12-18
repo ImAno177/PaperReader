@@ -31,15 +31,21 @@ interface SavedSearchDao {
     @Query("SELECT * FROM saved_searches ORDER BY createdAtEpochMillis DESC, id")
     fun observeFeeds(): Flow<List<SavedSearchAggregate>>
 
+    @Query("SELECT id FROM saved_searches ORDER BY createdAtEpochMillis DESC, id")
+    suspend fun getSearchIds(): List<String>
+
     @Transaction
     @Query("SELECT * FROM saved_searches WHERE id = :id LIMIT 1")
-    suspend fun getFeed(id: String): SavedSearchAggregate?
+    suspend fun getSearch(id: String): SavedSearchWithSources?
 
     @Query("SELECT * FROM saved_search_sources WHERE searchId = :searchId AND providerId = :providerId LIMIT 1")
     suspend fun getSource(searchId: String, providerId: String): SavedSearchSourceEntity?
 
     @Query("SELECT * FROM saved_search_hits WHERE id = :id LIMIT 1")
     suspend fun getHit(id: String): SavedSearchHitEntity?
+
+    @Query("SELECT * FROM saved_search_hits WHERE id IN (:ids)")
+    suspend fun getHitsByIds(ids: List<String>): List<SavedSearchHitEntity>
 
     @Query(
         """

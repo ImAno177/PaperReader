@@ -45,6 +45,12 @@ data class ManifestationWithFiles(
     val files: List<FileEntity>,
 )
 
+data class SavedSearchWithSources(
+    @Embedded val search: SavedSearchEntity,
+    @Relation(parentColumn = "id", entityColumn = "searchId")
+    val sources: List<SavedSearchSourceEntity>,
+)
+
 data class SavedSearchAggregate(
     @Embedded val search: SavedSearchEntity,
     @Relation(parentColumn = "id", entityColumn = "searchId")

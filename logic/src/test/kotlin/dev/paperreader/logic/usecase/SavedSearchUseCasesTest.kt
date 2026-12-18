@@ -268,14 +268,16 @@ class SavedSearchUseCasesTest {
         initialFeeds: List<SavedSearchFeed> = listOfNotNull(feed),
         private val availableFeeds: Map<SavedSearchId, SavedSearchFeed> = initialFeeds.associateBy { it.search.id },
     ) : SavedSearchRepository {
-        override val feeds: Flow<List<SavedSearchFeed>> = MutableStateFlow(initialFeeds)
+        override val feeds: Flow<List<SavedSearchFeed>> get() = error("Refresh must not load hits")
+        private val searchIds = initialFeeds.map { it.search.id }
         val failures = mutableListOf<FailureRecord>()
         val successes = mutableListOf<SuccessRecord>()
         var invalidRecordSuccess = false
         var failLink = false
         var linked = false
 
-        override suspend fun get(id: SavedSearchId): SavedSearchFeed? = availableFeeds[id]
+        override suspend fun getSearchIds() = searchIds
+        override suspend fun getSearch(id: SavedSearchId) = availableFeeds[id]?.search
         override suspend fun getHit(id: SavedSearchHitId): SavedSearchHit? = hit?.takeIf { it.id == id }
         override suspend fun create(queryText: String, providerIds: Set<String>) =
             CreateSavedSearchResult.Created(SEARCH_ID)

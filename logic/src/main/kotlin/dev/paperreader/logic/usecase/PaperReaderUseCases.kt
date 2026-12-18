@@ -190,7 +190,8 @@ private object UnavailableSavedSearchRepository : SavedSearchRepository {
     override val feeds: Flow<List<dev.paperreader.logic.domain.SavedSearchFeed>> =
         kotlinx.coroutines.flow.flowOf(emptyList())
 
-    override suspend fun get(id: dev.paperreader.logic.domain.SavedSearchId) = null
+    override suspend fun getSearchIds() = emptyList<dev.paperreader.logic.domain.SavedSearchId>()
+    override suspend fun getSearch(id: dev.paperreader.logic.domain.SavedSearchId) = null
     override suspend fun getHit(id: dev.paperreader.logic.domain.SavedSearchHitId) = null
     override suspend fun create(
         queryText: String,

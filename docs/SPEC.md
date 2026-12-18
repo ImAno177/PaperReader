@@ -325,6 +325,8 @@ The provider repository must publish:
 - Saving a search result is explicit; opening a preview does not write Room.
 - Collections are many-to-many and deleting a collection never deletes papers.
 - Saved searches persist the exact provider snapshot and isolate per-provider failures.
+  Refresh reads search settings separately from stored results. A change to the citation
+  observation time alone updates the snapshot without marking the result unread.
 - Background saved-search refresh is opt-in, network-constrained, sequential across searches, and
   notifies only for newly unread results.
 - Downloads and extraction are persisted tasks. Cancellation wins commit races and cannot be

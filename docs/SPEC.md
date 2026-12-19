@@ -182,7 +182,7 @@ metadata.
 
 ### Network policy
 
-Use official HTTPS APIs, with an honest User-Agent and a contact where required. Bound request time,
+Treat all remote content as hostile. Use official HTTPS APIs, with an honest User-Agent and a contact where required. Bound request time,
 body size, concurrency, redirects, and retries. Model offline, rate-limited, unavailable, and invalid
 responses as typed outcomes. Respect `Retry-After`. Never retry a cancellation, and never create a
 request storm.
@@ -412,7 +412,8 @@ A release candidate is not product-ready until all of these pass:
 - Public repositories, CI, Dependabot, LICENSE and NOTICE, README screenshots, a tagged APK release, and
   reproducible handoff notes.
 
-A stub, mock provider, unchecked APK, placeholder reader, or passing screenshot alone does not
+Document known limitations and surface them honestly in the UI. A stub, mock provider, unchecked
+APK, placeholder reader, or passing screenshot alone does not
 satisfy this contract. Report vulnerabilities through [`SECURITY.md`](../SECURITY.md); attributions are
 in [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md).
 

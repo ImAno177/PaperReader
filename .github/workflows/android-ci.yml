@@ -2,6 +2,8 @@ name: Android CI
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "17 2 * * 1"
   workflow_call:
     inputs:
       release-gate:
@@ -13,6 +15,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: android-ci-${{ github.ref }}-${{ inputs.release-gate && 'release' || 'gate' }}
+  cancel-in-progress: true
+
 jobs:
   gate:
     name: Test, lint, and build
@@ -22,6 +28,20 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+
+      - name: Detect documentation-only changes
+        id: scope
+        if: ${{ !inputs.release-gate && github.ref != 'refs/heads/main' }}
+        shell: bash
+        run: |
+          changed="$(git diff --name-only "$(git merge-base origin/main HEAD)" HEAD)"
+          code="$(printf '%s\n' "$changed" | grep -Ev '^([^/]+\.md|docs/.*|\.github/[^/]+\.md|\.github/ISSUE_TEMPLATE/.*|LICENSE.*|\.markdownlint-cli2\.jsonc)$' || true)"
+          if [ -n "$changed" ] && [ -z "$code" ]; then
+            echo "docs-only=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Only documentation changed, so only the repository rules run."
+          fi
 
       - name: Set up Android build
         uses: ./.github/actions/setup-android
@@ -30,7 +50,12 @@ jobs:
 
       - name: Run host gate
         id: host_gate
-        run: ./gradlew hostUnitTest hostLint :app:assembleDebug --stacktrace
+        run: |
+          if [ "${{ steps.scope.outputs.docs-only }}" = "true" ]; then
+            ./gradlew checkRepoRules --stacktrace
+          else
+            ./gradlew hostUnitTest hostLint :app:assembleDebug --stacktrace
+          fi
 
       - name: Upload verification reports on failure
         if: failure() && steps.host_gate.outcome == 'failure'
@@ -46,6 +71,7 @@ jobs:
 
   documentation:
     name: Markdown and workflows
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
 

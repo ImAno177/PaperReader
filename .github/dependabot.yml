@@ -13,8 +13,6 @@ updates:
     rebase-strategy: "auto"
     labels:
       - "dependencies"
-    reviewers:
-      - "ImAno177"
     assignees:
       - "ImAno177"
     commit-message:
@@ -42,8 +40,6 @@ updates:
     rebase-strategy: "auto"
     labels:
       - "dependencies"
-    reviewers:
-      - "ImAno177"
     assignees:
       - "ImAno177"
     commit-message:

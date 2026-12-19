@@ -397,6 +397,63 @@ class SavedSearchUpdatesScreenTest {
     }
 
     @Test
+    fun unreadFilterShowsCaughtUpAfterTheLastUnreadHitAndShowAllRestoresResults() {
+        val readHit = feed().hits.single().copy(
+            id = SavedSearchHitId("saved-search-hit-read"),
+            paper = feed().hits.single().paper.copy(providerRecordId = "2401.00002v1", title = "An already read result"),
+            fingerprint = "b".repeat(64),
+            unread = false,
+        )
+        val failingFeed = feed().copy(
+            search = feed().search.copy(
+                sources = listOf(
+                    SavedSearchSource(
+                        providerId = "arxiv",
+                        lastCheckedAt = NOW,
+                        lastSuccessAt = Instant.EPOCH,
+                        failure = SavedSearchFailure(SavedSearchFailureKind.UNAVAILABLE),
+                    ),
+                ),
+            ),
+            hits = feed().hits + readHit,
+        )
+        var feeds by mutableStateOf(listOf(failingFeed))
+        composeRule.setContent {
+            PaperReaderTheme(PaperThemePreset.NEOBRUTALISM) {
+                UpdatesScreen(
+                    tasks = LoadState.Ready(emptyList()),
+                    providers = providerState(),
+                    savedSearches = LoadState.Ready(feeds),
+                    onMarkHitRead = { id ->
+                        feeds = feeds.map { feed ->
+                            feed.copy(hits = feed.hits.map { if (it.id.value == id) it.copy(unread = false) else it })
+                        }
+                    },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Unread (1)").performClick()
+        composeRule.onNodeWithText("A real saved-search result").assertExists()
+        composeRule.onNodeWithText("An already read result").assertDoesNotExist()
+        composeRule.onNodeWithText("graph learning").assertExists()
+        composeRule.onNodeWithText("arXiv is unavailable.").assertExists()
+
+        composeRule.onNodeWithText("Mark read").performClick()
+        composeRule.onNodeWithText("Unread (0)").assertExists()
+        composeRule.onNodeWithText("You're all caught up").assertExists()
+        composeRule.onNodeWithText("A real saved-search result").assertDoesNotExist()
+        composeRule.onNodeWithText("graph learning").assertExists()
+        composeRule.onNodeWithText("arXiv is unavailable.").assertExists()
+
+        composeRule.onNodeWithText("Show all").performClick()
+        composeRule.onNodeWithText("You're all caught up").assertDoesNotExist()
+        composeRule.onNodeWithText("A real saved-search result").assertExists()
+        composeRule.onNodeWithText("An already read result").assertExists()
+        composeRule.onNodeWithText("arXiv is unavailable.").assertExists()
+    }
+
+    @Test
     fun emptyUpdateSectionsRemainCompactEnoughToScanTogether() {
         var searchOpened = false
         composeRule.setContent {

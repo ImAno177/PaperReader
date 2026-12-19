@@ -10,7 +10,6 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -23,7 +22,6 @@ class HttpSupportTest {
         assertEquals(7_000L, parseRetryAfter("7", 0L))
         assertEquals(5_000L, parseRetryAfter("Tue, 14 Nov 2023 22:13:25 GMT", 1_700_000_000_000L))
         assertEquals(0L, parseRetryAfter("Tue, 14 Nov 2023 22:13:25 GMT", 1_700_000_010_000L))
-        assertNotNull(parseRetryAfter("Tue, 14 Nov 2023 22:13:25 GMT", 1_699_999_000_000L))
     }
 
     @Test

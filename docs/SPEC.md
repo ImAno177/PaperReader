@@ -342,8 +342,8 @@ The provider repository must publish:
   strong ETag or Last-Modified validator. The request uses `Range` with `If-Range`. Any other response
   restarts the download. A download without a validator never resumes.
 - Partial files are removed on success, on user cancellation, and when the response is invalid, too
-  large, or a non-retryable HTTP error. Starting a download also removes partial files older than seven
-  days in the same directory.
+  large, or a non-retryable HTTP error. Starting any download also removes partial files older than seven
+  days from every paper directory, including those of removed papers and failed downloads.
 - A downloaded PDF is removed only when it is missing or its size or SHA-256 no longer matches. If the
   file cannot be read, for example because another process holds a lock, the file and its record stay.
   The PDF does not open, and no new download starts until the file is checked. The app reports that the

@@ -35,7 +35,6 @@ class LibraryMappersTest {
         assertEquals(setOf("cs.AI", "stat.ML"), rows.work.subjects.split("\u001f").toSet())
         assertTrue(rows.identifiers.any { it.type == "ARXIV" && it.value == "1234.5678" })
         assertTrue(rows.identifiers.any { it.type == "PROVIDER" && it.authority == "arxiv" })
-        assertEquals(1, rows.manifestations.size)
         assertEquals("PREPRINT", rows.manifestations.single().type)
     }
 

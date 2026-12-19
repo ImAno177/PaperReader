@@ -99,6 +99,27 @@ class SavedSearchUseCasesTest {
     }
 
     @Test
+    fun `a fresh refresh respects another search's persisted provider deadline`() = runTest {
+        val deadline = Instant.parse("2026-08-12T12:00:00Z")
+        val repository = FakeSavedSearchRepository(
+            feed(sources = listOf(SavedSearchSource("arxiv"))),
+            retryDeadlines = mapOf("arxiv" to deadline),
+        )
+        val provider = RecordingProvider("arxiv") { ProviderPage(emptyList()) }
+        val providers = MutableProviderManager(listOf(provider))
+        val early = RefreshSavedSearch(repository, providers, Clock.fixed(deadline.minusSeconds(1), ZoneOffset.UTC))
+        val result = RefreshAllSavedSearches(repository, early).await()
+        assertEquals(null, provider.query)
+        assertEquals(0, result.failedProviders)
+        assertFalse(result.allAttemptsTransientlyFailed)
+        assertTrue(repository.failures.isEmpty())
+        assertTrue(repository.successes.isEmpty())
+
+        RefreshSavedSearch(repository, providers, Clock.fixed(deadline, ZoneOffset.UTC)).await(SEARCH_ID)
+        assertEquals("graph learning", provider.query?.text)
+    }
+
+    @Test
     fun `refresh cancellation is never persisted as a provider failure`() = runTest {
         val repository = FakeSavedSearchRepository(
             feed().copy(search = feed().search.copy(sources = listOf(SavedSearchSource("arxiv")))),
@@ -348,6 +369,7 @@ class SavedSearchUseCasesTest {
         feed: SavedSearchFeed? = null,
         private val hit: SavedSearchHit? = null,
         initialFeeds: List<SavedSearchFeed> = listOfNotNull(feed),
+        private val retryDeadlines: Map<String, Instant> = emptyMap(),
         private val availableFeeds: Map<SavedSearchId, SavedSearchFeed> = initialFeeds.associateBy { it.search.id },
     ) : SavedSearchRepository {
         override val feeds: Flow<List<SavedSearchFeed>> get() = error("Refresh must not load hits")
@@ -358,7 +380,7 @@ class SavedSearchUseCasesTest {
         var failLink = false
         var linked = false
 
-        override suspend fun getRetryDeadlines() = emptyMap<String, Instant>()
+        override suspend fun getRetryDeadlines() = retryDeadlines
         override suspend fun getSearchIds() = searchIds
         override suspend fun getSearch(id: SavedSearchId) = availableFeeds[id]?.search
         override suspend fun getHit(id: SavedSearchHitId): SavedSearchHit? = hit?.takeIf { it.id == id }

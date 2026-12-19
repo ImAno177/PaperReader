@@ -17,6 +17,10 @@ updates:
       - "ImAno177"
     commit-message:
       prefix: "deps"
+    ignore:
+      # CodeQL 2.27 extracts Kotlin only below 2.4.30. Raise this bound when CodeQL supports newer Kotlin.
+      - dependency-name: "org.jetbrains.kotlin*"
+        versions: [">= 2.4.30"]
     groups:
       gradle-minor-and-patch:
         applies-to: "version-updates"

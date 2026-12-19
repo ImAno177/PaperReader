@@ -225,13 +225,16 @@ class LibraryPresentationTest {
             authors = listOf("Ashish Vaswani", "Noam Shazeer"),
             subjects = listOf("Machine Learning", "Natural Language Processing"),
             identifier = PaperIdentifier(IdentifierType.ARXIV, "1706.03762"),
-        )
+            publishedDate = LocalDate.of(2017, 6, 12),
+        ).copy(abstractText = "We propose a new network architecture.")
         val other = paper(
             id = "other",
             title = "Deep Residual Learning",
             authors = listOf("Kaiming He"),
             subjects = listOf("Computer Vision"),
             identifier = PaperIdentifier(IdentifierType.DOI, "10.1109/cvpr.2016.90"),
+            publishedDate = null,
+            publicationYear = 2015,
         )
         val library = listOf(attention, other)
 
@@ -245,6 +248,10 @@ class LibraryPresentationTest {
         assertEquals(listOf("attention"), queryIds("Vaswani Noam"))
         assertEquals(listOf("attention"), queryIds("Language"))
         assertEquals(listOf("other"), queryIds("cvpr.2016"))
+        assertEquals(listOf("attention"), queryIds("  NETWORK architecture  "))
+        assertEquals(listOf("attention"), queryIds("2017"))
+        assertEquals(listOf("other"), queryIds("2015"))
+        assertEquals(emptyList<String>(), queryIds("2026"))
         assertEquals(emptyList<String>(), queryIds("unmatched-query"))
     }
 
@@ -263,6 +270,19 @@ class LibraryPresentationTest {
         assertEquals(emptyMap<String, String>(), index.savedWorkIdsFor(emptyList()))
         assertEquals(emptyMap<String, String>(), SavedPaperIndex(emptyMap()).savedWorkIdsFor(results))
         assertEquals(mapOf(matchingResult.key to "work-1"), index.savedWorkIdsFor(results))
+    }
+
+    @Test
+    fun citationUsesOnlyAvailableBibliographicFields() {
+        val paper = paper("1", "Example", publishedDate = null)
+        assertEquals("Example", paper.citationText())
+        val cited = paper.copy(
+            authors = listOf("A. Li", "B. Tran"),
+            publicationYear = 2020,
+            primaryIdentifier = PaperIdentifier(IdentifierType.DOI, "10.1000/example"),
+            abstractText = "Excluded from the citation",
+        )
+        assertEquals("A. Li, B. Tran (2020). Example doi:10.1000/example", cited.citationText())
     }
 
     private fun paper(

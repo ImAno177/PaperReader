@@ -96,6 +96,9 @@ private fun PaperUi.matchesLibraryQuery(query: String): Boolean {
     if (authors.any { it.contains(query, ignoreCase = true) }) return true
     if (subjects.any { it.contains(query, ignoreCase = true) }) return true
     if (identifiers.any { it.displayValue().contains(query, ignoreCase = true) }) return true
+    val year = publishedDate?.year ?: publicationYear
+    if (year != null && year.toString().contains(query)) return true
+    if (abstractText?.contains(query, ignoreCase = true) == true) return true
     if (query.none(Char::isWhitespace)) return false
     return authors.joinToString(" ").contains(query, ignoreCase = true) ||
         subjects.joinToString(" ").contains(query, ignoreCase = true) ||

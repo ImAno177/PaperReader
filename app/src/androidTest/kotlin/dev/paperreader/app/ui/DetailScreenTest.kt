@@ -71,6 +71,17 @@ class DetailScreenTest {
         }
 
         composeRule.onNodeWithContentDescription("More actions").performClick()
+        composeRule.onNodeWithText("Share citation").assertExists()
+        composeRule.onNodeWithText("Copy citation").performClick()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        composeRule.runOnIdle {
+            val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+            org.junit.Assert.assertEquals(
+                "Ashish Vaswani (2017). Attention Is All You Need arXiv:1706.03762",
+                clipboard?.primaryClip?.getItemAt(0)?.text?.toString(),
+            )
+        }
+        composeRule.onNodeWithContentDescription("More actions").performClick()
         composeRule.onNodeWithText("Remove from library").performClick()
         composeRule.onNodeWithText("Remove this paper?").assertExists()
         composeRule.onNodeWithText("Remove").performClick()

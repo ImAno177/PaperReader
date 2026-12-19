@@ -301,6 +301,9 @@ The provider repository must publish:
 ## Library, updates, and backup
 
 - Saving a search result is explicit. Opening a preview does not write to Room.
+- Library search matches titles, authors, subjects, identifiers, abstracts, and publication years.
+- Paper details can copy or share a plain-text citation with available authors, publication year,
+  title, and primary identifier. Sharing opens the Android chooser without attaching files or notes.
 - Collections are many-to-many. Deleting a collection never deletes papers.
 - Saved searches persist the exact provider snapshot and isolate per-provider failures. Refresh reads
   search settings separately from stored results. A citation observation time change alone updates the

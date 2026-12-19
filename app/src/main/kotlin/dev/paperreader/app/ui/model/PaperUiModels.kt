@@ -278,6 +278,14 @@ fun ReadingHistoryEntry.toReadingHistoryUi() = ReadingHistoryUi(
     progression = progression.toFloat().coerceIn(0f, 1f),
 )
 
+internal fun PaperUi.citationText(): String = buildString {
+    val names = authors.filter { it.isNotBlank() }.joinToString(", ") { it.trim() }
+    if (names.isNotEmpty()) append(names).append(' ')
+    (publishedDate?.year ?: publicationYear)?.let { append("($it). ") }
+    append(title.trim())
+    primaryIdentifier?.let { append(' ').append(it.displayValue()) }
+}
+
 fun PaperIdentifier.displayValue(): String = when (type) {
     IdentifierType.DOI -> "doi:$value"
     IdentifierType.ARXIV -> "arXiv:$value"

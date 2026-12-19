@@ -109,8 +109,9 @@ fun LibraryScreen(
     var sortMenuExpanded by remember { mutableStateOf(false) }
     val papers = (state.papers as? LoadState.Ready)?.value.orEmpty()
     val visiblePapers = visibleLibraryPapers(papers, state)
-    val browsingList = rememberLazyListState()
-    val browsingGrid = rememberLazyGridState()
+    val (browsingList, browsingGrid) = key(state.sortOrder) {
+        rememberLazyListState() to rememberLazyGridState()
+    }
     val filtered = state.query.isNotBlank() || state.statusFilter != LibraryStatusFilter.ALL ||
         state.selectedCollectionId != null
     val (listState, gridState) = if (filtered) {

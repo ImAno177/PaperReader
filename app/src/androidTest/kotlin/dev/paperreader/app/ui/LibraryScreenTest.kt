@@ -21,6 +21,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.paperreader.app.ui.model.PaperUi
 import dev.paperreader.app.ui.model.PaperCollectionUi
 import dev.paperreader.app.ui.model.LibraryLayout
+import dev.paperreader.app.ui.model.LibrarySortOrder
 import dev.paperreader.app.ui.model.LibraryStatusFilter
 import dev.paperreader.app.ui.screen.LibraryUiState
 import dev.paperreader.app.ui.screen.LibraryAction
@@ -111,6 +112,46 @@ class LibraryScreenTest {
         composeRule.onNodeWithText("Paper 000").assertIsDisplayed()
         composeRule.runOnIdle { state = state.copy(statusFilter = LibraryStatusFilter.ALL) }
         composeRule.onNodeWithText("Paper 100").assertIsDisplayed()
+    }
+
+    @Test
+    fun changingSortShowsTheNewFirstPaperInListAndGrid() {
+        val papers = List(150) { index ->
+            val title = "Paper " + index.toString().padStart(3, '0')
+            paper(index.toString(), title, emptyList()).copy(savedAt = Instant.ofEpochSecond(index.toLong()))
+        }
+        var state by mutableStateOf(
+            LibraryUiState(
+                papers = LoadState.Ready(papers),
+                collections = LoadState.Ready(emptyList()),
+                sortOrder = LibrarySortOrder.RECENTLY_SAVED,
+            ),
+        )
+        composeRule.setContent {
+            PaperReaderTheme(PaperThemePreset.NEOBRUTALISM) {
+                LibraryScreen(state = state, onAction = {}, onOpenPaper = {}, onDiscover = {})
+            }
+        }
+        val scrollable = hasScrollToIndexAction() and
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+        fun awaitDisplayed(text: String) {
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithText(text).assertIsDisplayed()
+        }
+
+        awaitDisplayed("Paper 149")
+        composeRule.onNode(scrollable).performScrollToIndex(101)
+        composeRule.onNodeWithText("Paper 000").assertDoesNotExist()
+        composeRule.runOnIdle { state = state.copy(sortOrder = LibrarySortOrder.TITLE) }
+        awaitDisplayed("Paper 000")
+
+        composeRule.runOnIdle { state = state.copy(layout = LibraryLayout.GRID) }
+        composeRule.onNode(scrollable).performScrollToIndex(101)
+        composeRule.onNodeWithText("Paper 149").assertDoesNotExist()
+        composeRule.runOnIdle { state = state.copy(sortOrder = LibrarySortOrder.RECENTLY_SAVED) }
+        awaitDisplayed("Paper 149")
     }
 
     @Test

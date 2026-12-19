@@ -206,7 +206,13 @@ gh workflow run security.yml --ref <branch>
 ```
 
 A dispatched run checks out the branch head. Follow it with `gh run watch` or the Actions page, and
-dispatch again after each push that needs CI evidence.
+dispatch again after each push that needs CI evidence. A newer run on the same branch cancels the
+older one.
+
+On a branch other than `main`, the gate compares the branch with `main`. When only top-level
+Markdown, `docs/`, `.github/*.md`, issue templates, the license, or the Markdown lint configuration
+changed, it runs `checkRepoRules` instead of the unit tests, lint, and build. Runs on `main`, the
+weekly run, and the release gate always run the full gate.
 
 `android-ci.yml` is the everyday gate. `security.yml` holds the slower security and supply-chain
 checks. Run it before merging a dependency, permission, network, or extension-trust change. The
@@ -289,8 +295,8 @@ baseline into a false-green security waiver. Repository configuration suppresses
 
 Only main runs of `android-ci.yml` write Gradle's enhanced cache. Runs on other branches and the
 release gate read it without writing. CodeQL and the release job are read-only consumers too.
-Because runs are on demand, the cache can age out after GitHub's seven-day idle limit, and the next
-run then rebuilds from empty. Successful writes run Gradle's built-in cleanup. GitHub evicts
+A weekly scheduled run on `main` (Monday 02:17 UTC) runs the gate so the cache is written before
+GitHub's seven-day idle limit removes it. Successful writes run Gradle's built-in cleanup. GitHub evicts
 least-recently-used entries at the repository quota.
 
 ## Test-case policy

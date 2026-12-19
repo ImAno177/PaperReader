@@ -97,6 +97,9 @@ accessible accent.
 - Grid cards wrap full titles, omit authors, and use one compact state row with no reserved empty rows.
 - List cards show at most two authors and a compact remainder count. Reading-status filters show counts.
 - The Downloaded filter shows papers with a stored local PDF, so they can be read offline.
+- While browsing the whole library with two or more papers, a Continue reading card above the list
+  resumes the most recently read paper that is in progress and not finished. Searching or filtering
+  hides it.
 - The Recently read sort orders papers by their last reading-state change. Papers never opened and
   still unread come last, newest saved first.
 - When no saved paper matches, one action clears the query, status, and collection filters. The sort

@@ -159,6 +159,23 @@ class LibraryPresentationTest {
     }
 
     @Test
+    fun `continue reading picks the latest unfinished paper in progress`() {
+        val older = paper(id = "older", title = "Older", status = ReadingStatus.READING)
+            .copy(progress = 0.4f, lastReadAt = Instant.parse("2026-02-01T00:00:00Z"))
+        val latest = paper(id = "latest", title = "Latest", status = ReadingStatus.READING)
+            .copy(progress = 0.2f, lastReadAt = Instant.parse("2026-02-03T00:00:00Z"))
+        val finished = paper(id = "finished", title = "Finished", status = ReadingStatus.FINISHED)
+            .copy(progress = 0.5f, lastReadAt = Instant.parse("2026-02-09T00:00:00Z"))
+        val atEnd = paper(id = "end", title = "End", status = ReadingStatus.READING)
+            .copy(progress = 1f, lastReadAt = Instant.parse("2026-02-08T00:00:00Z"))
+        val unstarted = paper(id = "new", title = "New", status = ReadingStatus.READING)
+            .copy(lastReadAt = Instant.parse("2026-02-07T00:00:00Z"))
+
+        assertEquals("latest", listOf(older, latest, finished, atEnd, unstarted).continueReadingCandidate()?.id)
+        assertEquals(null, listOf(finished, atEnd, unstarted).continueReadingCandidate())
+    }
+
+    @Test
     fun `recently read puts the latest reading first and never-read papers last`() {
         val neverRead = paper(id = "never", title = "Never", savedAt = Instant.parse("2026-03-01T00:00:00Z"))
         val readEarlier = paper(id = "earlier", title = "Earlier").copy(lastReadAt = Instant.parse("2026-02-01T00:00:00Z"))

@@ -1,6 +1,7 @@
 package dev.paperreader.app.ui.screen
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.paperreader.app.R
+import dev.paperreader.app.ui.components.PaperLabel
 import dev.paperreader.app.ui.components.PaperMetaRow
 import dev.paperreader.app.ui.components.PaperProgress
 import dev.paperreader.app.ui.components.PaperSurface
@@ -141,6 +143,35 @@ internal fun LibraryGridPaperCard(
                 Box(Modifier.weight(1f)) { LibraryGridStateBadge(paper) }
                 LibraryInfoButton(onOpen)
             }
+        }
+    }
+}
+
+@Composable
+internal fun ContinueReadingCard(paper: PaperUi, onRead: () -> Unit) {
+    PaperSurface(contentPadding = PaddingValues(0.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = stringResource(R.string.library_continue_reading),
+                    onClick = onRead,
+                )
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+        ) {
+            PaperLabel(stringResource(R.string.library_continue_reading), color = PaperTheme.tokens.secondary)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = paper.title,
+                style = MaterialTheme.typography.titleLarge,
+                fontFamily = PaperTheme.tokens.titleFont,
+                color = PaperTheme.tokens.ink,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(12.dp))
+            PaperProgress(paper.progress, showPercentage = true)
         }
     }
 }

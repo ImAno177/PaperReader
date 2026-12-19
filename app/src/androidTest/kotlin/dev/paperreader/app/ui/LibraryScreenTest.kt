@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.longClick
@@ -242,6 +243,28 @@ class LibraryScreenTest {
         }
 
         composeRule.onNodeWithText(title).assertExists()
+    }
+
+    @Test
+    fun continueReadingResumesTheLatestPaperAndHidesWhileFiltering() {
+        val inProgress = paper("reading", "Reading paper", emptyList()).copy(
+            status = ReadingStatus.READING,
+            progress = 0.3f,
+            lastReadAt = Instant.parse("2026-02-03T00:00:00Z"),
+        )
+        val papers = listOf(paper("other", "Other paper", emptyList()), inProgress)
+        var state by mutableStateOf(LibraryUiState(papers = LoadState.Ready(papers)))
+        val read = mutableListOf<String>()
+        composeRule.setContent {
+            PaperReaderTheme(PaperThemePreset.NEOBRUTALISM) {
+                LibraryScreen(state = state, onAction = {}, onOpenPaper = {}, onDiscover = {}, onReadPaper = { read += it.id })
+            }
+        }
+
+        composeRule.onNodeWithText("Continue reading").assertIsDisplayed().performClick()
+        composeRule.runOnIdle { assertEquals(listOf("reading"), read) }
+        composeRule.runOnIdle { state = state.copy(query = "Other") }
+        composeRule.onAllNodesWithText("Continue reading").assertCountEquals(0)
     }
 
     @Test

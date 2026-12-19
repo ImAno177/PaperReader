@@ -83,6 +83,7 @@ import dev.paperreader.app.ui.model.LibraryStatusFilter
 import dev.paperreader.app.ui.model.LibraryResults
 import dev.paperreader.app.ui.model.PaperCollectionUi
 import dev.paperreader.app.ui.model.PaperUi
+import dev.paperreader.app.ui.model.continueReadingCandidate
 import dev.paperreader.app.ui.model.filterLibrary
 import dev.paperreader.app.ui.model.statusCounts
 import dev.paperreader.app.ui.model.sortedLibrary
@@ -109,6 +110,10 @@ fun LibraryScreen(
     var sortMenuExpanded by remember { mutableStateOf(false) }
     val papers = (state.papers as? LoadState.Ready)?.value.orEmpty()
     val visiblePapers = visibleLibraryPapers(papers, state)
+    val continuePaper = remember(papers, state.query, state.statusFilter, state.selectedCollectionId) {
+        val browsing = state.query.isBlank() && state.statusFilter == LibraryStatusFilter.ALL && state.selectedCollectionId == null
+        papers.takeIf { browsing && it.size > 1 }?.continueReadingCandidate()
+    }
     val (browsingList, browsingGrid) = key(state.sortOrder) {
         rememberLazyListState() to rememberLazyGridState()
     }
@@ -280,6 +285,7 @@ fun LibraryScreen(
                             onOpenPaper = onOpenPaper,
                             onReadPaper = onReadPaper,
                             totalCount = papers.size,
+                            continuePaper = continuePaper,
                         )
                     } else {
                         LibraryList(
@@ -289,6 +295,7 @@ fun LibraryScreen(
                             onOpenPaper = onOpenPaper,
                             onReadPaper = onReadPaper,
                             totalCount = papers.size,
+                            continuePaper = continuePaper,
                         )
                     }
                 }
@@ -482,6 +489,7 @@ private fun LibraryList(
     onOpenPaper: (String) -> Unit,
     onReadPaper: (PaperUi) -> Unit,
     totalCount: Int,
+    continuePaper: PaperUi?,
 ) {
     LazyColumn(
         state = scroll,
@@ -489,6 +497,9 @@ private fun LibraryList(
         contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        continuePaper?.let { paper ->
+            item(contentType = "continue-reading") { ContinueReadingCard(paper) { onReadPaper(paper) } }
+        }
         item(contentType = "section-header") {
             PaperSectionHeader(
                 title = stringResource(R.string.library_section_papers),
@@ -517,6 +528,7 @@ private fun LibraryGrid(
     onOpenPaper: (String) -> Unit,
     onReadPaper: (PaperUi) -> Unit,
     totalCount: Int,
+    continuePaper: PaperUi?,
 ) {
     LazyVerticalGrid(
         state = scroll,
@@ -526,6 +538,11 @@ private fun LibraryGrid(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        continuePaper?.let { paper ->
+            item(span = { GridItemSpan(maxLineSpan) }, contentType = "continue-reading") {
+                ContinueReadingCard(paper) { onReadPaper(paper) }
+            }
+        }
         item(span = { GridItemSpan(maxLineSpan) }, contentType = "section-header") {
             PaperSectionHeader(
                 title = stringResource(R.string.library_section_papers),

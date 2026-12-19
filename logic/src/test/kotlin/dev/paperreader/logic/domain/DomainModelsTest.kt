@@ -115,7 +115,6 @@ class DomainModelsTest {
         val feed = SavedSearchFeed(search, listOf(hit))
         assertEquals(now, search.lastCheckedAt)
         assertEquals(1, feed.unreadCount)
-        assertTrue(hit.unread)
         assertEquals("paper", normalizeSavedSearchQuery("  paper  "))
         assertEquals(null, normalizeSavedSearchQuery(" "))
         assertFalse(normalizeSavedSearchQuery("x".repeat(MAX_SAVED_SEARCH_QUERY_LENGTH + 1)) != null)

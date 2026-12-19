@@ -30,7 +30,6 @@ class TaskCoordinatorTest {
         val second = coordinator.enqueue(TaskKind.DOWNLOAD, WorkId("w-1"), "manifestation-1")
 
         assertEquals(first.id, second.id)
-        assertEquals(1, repository.values.size)
         assertEquals(1, coordinator.tasks.first().size)
     }
 
@@ -47,31 +46,6 @@ class TaskCoordinatorTest {
         assertEquals(1, running.attempt)
         assertEquals(0.5, halfway.progress, 0.0)
         assertEquals(1.0, complete.progress, 0.0)
-    }
-
-    @Test
-    fun `progress cannot move backwards`() = runTest {
-        val task = coordinator.enqueue(TaskKind.EXTRACTION, null, "pdf-sha")
-        coordinator.transition(task.id, TaskState.RUNNING)
-        coordinator.updateProgress(task.id, 0.6)
-
-        var rejected = false
-        try {
-            coordinator.updateProgress(task.id, 0.4)
-        } catch (_: IllegalArgumentException) {
-            rejected = true
-        }
-        assertEquals(true, rejected)
-    }
-
-    @Test
-    fun `only terminal tasks can be removed for a clean redownload`() = runTest {
-        val task = coordinator.enqueue(TaskKind.DOWNLOAD, WorkId("w-1"), "pdf")
-        coordinator.transition(task.id, TaskState.RUNNING)
-        coordinator.transition(task.id, TaskState.SUCCEEDED)
-
-        assertEquals(true, coordinator.removeTerminal(task.id))
-        assertEquals(null, coordinator.get(task.id))
     }
 
     @Test
@@ -156,6 +130,8 @@ class TaskCoordinatorTest {
         assertTrue(coordinator.cancel(succeeded.id) is CancelTaskResult.AlreadyTerminal)
         assertTrue(coordinator.retry(succeeded.id) is RetryTaskResult.NotRetryable)
         assertTrue(coordinator.removeTerminal(succeeded.id))
+        assertEquals(null, coordinator.get(succeeded.id))
+
         val active = coordinator.enqueue(TaskKind.DOWNLOAD, null, "active")
         assertThrows(IllegalStateException::class.java) {
             runBlocking { coordinator.removeTerminal(active.id) }
@@ -177,6 +153,10 @@ class TaskCoordinatorTest {
         coordinator.transition(task.id, TaskState.RUNNING)
         assertThrows(IllegalArgumentException::class.java) {
             runBlocking { coordinator.updateProgress(task.id, 1.1) }
+        }
+        coordinator.updateProgress(task.id, 0.6)
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { coordinator.updateProgress(task.id, 0.4) }
         }
         assertEquals(task.id, coordinator.find(TaskKind.DOWNLOAD, null, "validation")?.id)
     }
@@ -209,7 +189,7 @@ class TaskCoordinatorTest {
     }
 
     private class FakeTaskRepository : PaperTaskRepository {
-        val values = linkedMapOf<TaskId, PaperTask>()
+        private val values = linkedMapOf<TaskId, PaperTask>()
         var beforeUpdate: suspend (PaperTask) -> Unit = {}
         private val flow = MutableStateFlow<List<PaperTask>>(emptyList())
         override val tasks: Flow<List<PaperTask>> = flow

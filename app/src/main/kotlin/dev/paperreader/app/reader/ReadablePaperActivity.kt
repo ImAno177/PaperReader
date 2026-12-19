@@ -440,11 +440,9 @@ class ReadablePaperActivity : AppCompatActivity() {
     }
 
     private fun jumpWithReturn(scroll: ((Boolean) -> Unit) -> Unit, onResult: (Boolean) -> Unit = {}) {
-        val hadOrigin = returnPoint.beginJump(webView.scrollY, webView.currentProgression())
-        showCitationReturn()
+        val origin = returnPoint.capture(webView.scrollY, webView.currentProgression())
         scroll { found ->
-            returnPoint.finishJump(found, hadOrigin)
-            if (!returnPoint.active) citationReturnButton.hideReadableCitationReturn(false)
+            if (found && !isDestroyed && returnPoint.jumpSucceeded(origin)) showCitationReturn()
             onResult(found)
         }
     }

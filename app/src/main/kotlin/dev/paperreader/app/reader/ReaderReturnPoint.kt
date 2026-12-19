@@ -5,25 +5,39 @@ internal sealed interface ReaderReturnTarget {
     data class Progression(val value: Double) : ReaderReturnTarget
 }
 
+internal class ReaderJumpOrigin internal constructor(
+    val scrollY: Int,
+    val progression: Double,
+    val documentEpoch: Int,
+    val layoutEpoch: Int,
+)
+
 internal class ReaderReturnPoint {
     private var scrollY: Int? = null
+    private var documentEpoch = 0
+    private var layoutEpoch = 0
     var progression: Double? = null
         private set
 
     val active: Boolean get() = scrollY != null || progression != null
 
-    fun beginJump(currentScrollY: Int, currentProgression: Double): Boolean {
-        val hadOrigin = active
-        if (!hadOrigin) remember(currentScrollY, currentProgression)
-        return hadOrigin
-    }
+    fun capture(currentScrollY: Int, currentProgression: Double) =
+        ReaderJumpOrigin(currentScrollY, currentProgression, documentEpoch, layoutEpoch)
 
-    fun finishJump(found: Boolean, hadOrigin: Boolean) {
-        if (!found && !hadOrigin) clear()
+    fun jumpSucceeded(origin: ReaderJumpOrigin): Boolean {
+        if (origin.documentEpoch != documentEpoch) return active
+        if (!active) {
+            scrollY = origin.scrollY.takeIf { origin.layoutEpoch == layoutEpoch }
+            progression = origin.progression
+        }
+        return active
     }
 
     fun rememberIfAbsent(currentScrollY: Int, currentProgression: Double) {
-        if (progression == null) remember(currentScrollY, currentProgression)
+        if (progression == null) {
+            scrollY = currentScrollY
+            progression = currentProgression
+        }
     }
 
     fun restore(savedProgression: Double) {
@@ -32,23 +46,21 @@ internal class ReaderReturnPoint {
     }
 
     fun forgetScrollOffset() {
+        layoutEpoch += 1
         scrollY = null
     }
 
     fun take(): ReaderReturnTarget? {
         val target = scrollY?.let(ReaderReturnTarget::ScrollY)
             ?: progression?.let(ReaderReturnTarget::Progression)
-        clear()
+        scrollY = null
+        progression = null
         return target
     }
 
     fun clear() {
+        documentEpoch += 1
         scrollY = null
         progression = null
-    }
-
-    private fun remember(currentScrollY: Int, currentProgression: Double) {
-        scrollY = currentScrollY
-        progression = currentProgression
     }
 }

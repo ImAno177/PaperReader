@@ -11,34 +11,43 @@ class ReaderReturnPointTest {
     fun `a chain of jumps returns to where reading was before the first jump`() {
         val point = ReaderReturnPoint()
 
-        val firstHadOrigin = point.beginJump(currentScrollY = 1200, currentProgression = 0.30)
-        point.finishJump(found = true, hadOrigin = firstHadOrigin)
-        val secondHadOrigin = point.beginJump(currentScrollY = 5400, currentProgression = 0.80)
-        point.finishJump(found = true, hadOrigin = secondHadOrigin)
+        assertTrue(point.jumpSucceeded(point.capture(currentScrollY = 1200, currentProgression = 0.30)))
+        assertTrue(point.jumpSucceeded(point.capture(currentScrollY = 5400, currentProgression = 0.80)))
 
-        assertFalse(firstHadOrigin)
-        assertTrue(secondHadOrigin)
         assertEquals(ReaderReturnTarget.ScrollY(1200), point.take())
         assertFalse(point.active)
         assertNull(point.take())
     }
 
     @Test
-    fun `a first jump that misses its target leaves no return point`() {
+    fun `a jump is not a return point until the reader confirms it`() {
         val point = ReaderReturnPoint()
 
-        point.finishJump(found = false, hadOrigin = point.beginJump(1200, 0.30))
+        point.capture(1200, 0.30)
 
         assertFalse(point.active)
         assertNull(point.take())
     }
 
     @Test
-    fun `a later jump that misses keeps the original return point`() {
+    fun `a superseded first jump leaves no return point and the next confirmed jump records its own origin`() {
         val point = ReaderReturnPoint()
-        point.finishJump(found = true, hadOrigin = point.beginJump(1200, 0.30))
 
-        point.finishJump(found = false, hadOrigin = point.beginJump(5400, 0.80))
+        point.capture(1200, 0.30)
+        val replacement = point.capture(1250, 0.31)
+
+        assertFalse(point.active)
+        assertTrue(point.jumpSucceeded(replacement))
+        assertEquals(ReaderReturnTarget.ScrollY(1250), point.take())
+    }
+
+    @Test
+    fun `a superseded or missed later jump keeps the earlier confirmed origin`() {
+        val point = ReaderReturnPoint()
+        point.jumpSucceeded(point.capture(1200, 0.30))
+
+        point.capture(5400, 0.80)
+        point.jumpSucceeded(point.capture(7000, 0.90))
 
         assertEquals(ReaderReturnTarget.ScrollY(1200), point.take())
     }
@@ -46,12 +55,34 @@ class ReaderReturnPointTest {
     @Test
     fun `a layout change falls back to the saved progression`() {
         val point = ReaderReturnPoint()
-        point.finishJump(found = true, hadOrigin = point.beginJump(1200, 0.30))
+        point.jumpSucceeded(point.capture(1200, 0.30))
 
         point.forgetScrollOffset()
 
         assertTrue(point.active)
         assertEquals(ReaderReturnTarget.Progression(0.30), point.take())
+    }
+
+    @Test
+    fun `a jump confirmed after a layout change keeps only the progression it captured`() {
+        val point = ReaderReturnPoint()
+        val origin = point.capture(1200, 0.30)
+
+        point.forgetScrollOffset()
+
+        assertTrue(point.jumpSucceeded(origin))
+        assertEquals(ReaderReturnTarget.Progression(0.30), point.take())
+    }
+
+    @Test
+    fun `a jump confirmed after the document reloads is ignored`() {
+        val point = ReaderReturnPoint()
+        val origin = point.capture(1200, 0.30)
+
+        point.clear()
+
+        assertFalse(point.jumpSucceeded(origin))
+        assertNull(point.take())
     }
 
     @Test

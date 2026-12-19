@@ -300,8 +300,7 @@ artifacts without fetching, retaining, deleting, or refreshing their least-recen
 
 Store signing, the pinned official store, APK verification, and process isolation are defined in
 [Signed stores](EXTENSIONS.md#signed-stores) and
-[Trust and data boundary](EXTENSIONS.md#trust-and-data-boundary). The host boundary is described in
-[Architecture](ARCHITECTURE.md#extension-trust-and-updates).
+[Trust and data boundary](EXTENSIONS.md#trust-and-data-boundary).
 
 ### Update lifecycle
 
@@ -415,6 +414,10 @@ never invents paper text, licenses, successful installs, or provider data.
   source-map contract.
 - Provider API keys, if later supported. They would use Android-protected storage and never enter
   backups.
+- Isolated TeX conversion and PDF reflow extraction beyond the verified arXiv HTML path.
+- OCR and cross-revision annotation re-anchoring.
+- Publisher signing-key rotation and a public extension review and moderation process.
+- Automatic backup or sync, and user-selectable storage locations.
 
 ## Primary references
 

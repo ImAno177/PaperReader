@@ -8,7 +8,7 @@ a stub as a production feature.
 - [`README.md`](README.md) - features, screenshots, and build instructions.
 - [`CHANGELOG.md`](CHANGELOG.md) - released and unreleased changes.
 - [`docs/SPEC.md`](docs/SPEC.md) - current product behavior, domain rules, provider roles, and deferred scope.
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) - module ownership, boundaries, extension lifecycle, and verification gate.
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) - module ownership and boundaries.
 - [`docs/EXTENSIONS.md`](docs/EXTENSIONS.md) - source/theme SDK, signed-store schema, trust checks, and runtime limits.
 - [`docs/WORKSPACE.md`](docs/WORKSPACE.md) - pinned checkouts and local verification of related repositories.
 - [`docs/TESTING.md`](docs/TESTING.md) - local and connected test commands, coverage scope, CI artifacts, and release checks.

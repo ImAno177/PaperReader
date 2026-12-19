@@ -17,7 +17,8 @@ current branch. Released sections correspond to Git tags.
   temporarily. Searches that use the same provider respect its shared retry deadline.
 - Saved searches refresh without loading the full result history. A damaged snapshot no longer
   blocks updates to every search. Rechecking an unchanged citation count keeps read papers read.
-- Backup preview and restore read local search results only for searches in the archive.
+- Backup preview and restore read local search results and annotations only for IDs in the
+  archive. Author checks use paper IDs without loading author names.
 - Source extensions keep a verified binding for 30 seconds after a request, so a search no longer
   binds the service and rechecks its descriptor each time. The installed package is still verified
   before every request. On a low-end API 36 emulator this removed 17 to 305 ms of binding work from

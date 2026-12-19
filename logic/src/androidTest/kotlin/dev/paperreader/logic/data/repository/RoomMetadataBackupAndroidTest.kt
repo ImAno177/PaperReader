@@ -225,6 +225,7 @@ class RoomMetadataBackupAndroidTest {
 
         assertEquals(1, dao.getAllWorks().size)
         assertEquals("legacy-local-work", dao.getAllWorks().single().id)
+        assertEquals("Ada Lovelace", dao.getAuthors("legacy-local-work").single().displayName)
         assertEquals(identifierCountAfterFirstRestore, dao.getAllIdentifiers().size)
         assertTrue(dao.getAllIdentifiers().any { it.value == SOURCE_DOI })
     }
@@ -236,7 +237,9 @@ class RoomMetadataBackupAndroidTest {
         val archive = export(sourceDb)
         val targetDb = newDatabase()
         val targetLibrary = RoomLibraryRepository(targetDb, FIXED_CLOCK)
-        targetLibrary.save(paper(manifestations = emptyList()))
+        val existing = targetLibrary.save(
+            paper(manifestations = emptyList()).copy(authors = listOf(PaperAuthor("Local author"))),
+        )
         val otherWork = targetLibrary.save(
             paper(
                 providerId = "other",
@@ -252,7 +255,8 @@ class RoomMetadataBackupAndroidTest {
             quote = "Local quote",
             note = "Never replace this",
         )
-        targetDb.libraryDao().upsertAnnotations(listOf(localAnnotation))
+        val unrelated = localAnnotation.copy(id = "local-only", note = "Private local note")
+        targetDb.libraryDao().upsertAnnotations(listOf(localAnnotation, unrelated))
         val repository = repository(targetDb)
 
         val preview = repository.preview(archive.archiveBytes) as MetadataRestorePreviewResult.Ready
@@ -263,6 +267,8 @@ class RoomMetadataBackupAndroidTest {
         assertEquals(0, result.appliedAnnotations)
         assertEquals(1, result.skippedRecords)
         assertEquals(localAnnotation, targetDb.libraryDao().getAnnotation("shared-annotation"))
+        assertEquals(unrelated, targetDb.libraryDao().getAnnotation(unrelated.id))
+        assertEquals("Local author", targetDb.libraryDao().getAuthors(existing.value).single().displayName)
     }
 
     @Test

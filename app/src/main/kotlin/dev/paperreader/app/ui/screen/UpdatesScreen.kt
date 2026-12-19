@@ -47,6 +47,8 @@ import dev.paperreader.app.ui.model.toEnglishRelativeTime
 import dev.paperreader.app.ui.state.DownloadActionUiState
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.theme.PaperIcon
+import dev.paperreader.app.ui.components.PaperSegmentOption
+import dev.paperreader.app.ui.components.PaperSegmentedControl
 import dev.paperreader.app.ui.theme.PaperIconKey
 import dev.paperreader.app.ui.theme.PaperTheme
 import dev.paperreader.app.ui.theme.primaryForeground
@@ -96,6 +98,7 @@ fun UpdatesScreen(
             ?.value
             ?.firstOrNull { it.search.id.value == pendingDeleteSearch }
     }
+    var hitFilter by rememberSaveable { mutableStateOf(UpdatesHitFilter.ALL) }
     MoreBranchScaffold(title = stringResource(screenTitleRes), onBack = onBack) {
         if (showSavedSearches) {
             item(contentType = "section-header") {
@@ -131,7 +134,34 @@ fun UpdatesScreen(
                     )
                 }
             } else {
+                val totalUnread = savedSearches.value.sumOf { it.unreadCount }
+                item(contentType = "updates-filter") {
+                    PaperSegmentedControl(
+                        options = listOf(
+                            PaperSegmentOption(UpdatesHitFilter.ALL, stringResource(R.string.updates_filter_all)),
+                            PaperSegmentOption(
+                                UpdatesHitFilter.UNREAD,
+                                stringResource(R.string.updates_filter_unread, totalUnread),
+                            ),
+                        ),
+                        selected = hitFilter,
+                        onSelect = { hitFilter = it },
+                    )
+                }
+                if (hitFilter == UpdatesHitFilter.UNREAD && totalUnread == 0) {
+                    item(contentType = "state-panel") {
+                        PaperStatePanel(
+                            title = stringResource(R.string.updates_caught_up_title),
+                            body = stringResource(R.string.updates_caught_up_body),
+                            icon = PaperIconKey.DONE,
+                            compact = true,
+                            actionLabel = stringResource(R.string.updates_show_all),
+                            onAction = { hitFilter = UpdatesHitFilter.ALL },
+                        )
+                    }
+                }
                 savedSearches.value.forEach { feed ->
+                    val visibleHits = visibleSavedSearchHits(feed.hits, hitFilter)
                     item(
                         key = "saved-search-${feed.search.id.value}",
                         contentType = "saved-search-header",
@@ -174,7 +204,7 @@ fun UpdatesScreen(
                         }
                     } else {
                         items(
-                            items = feed.hits,
+                            items = visibleHits,
                             key = { "saved-hit-${it.id.value}" },
                             contentType = { "saved-search-hit" },
                         ) { hit ->
@@ -495,3 +525,11 @@ private fun java.time.Instant.toPaperTimestamp(
 } else {
     toEnglishDisplayDateTime(dateFormat)
 }
+
+internal enum class UpdatesHitFilter { ALL, UNREAD }
+
+internal fun visibleSavedSearchHits(hits: List<SavedSearchHit>, filter: UpdatesHitFilter): List<SavedSearchHit> =
+    when (filter) {
+        UpdatesHitFilter.ALL -> hits
+        UpdatesHitFilter.UNREAD -> hits.filter(SavedSearchHit::unread)
+    }

@@ -1,6 +1,10 @@
 package dev.paperreader.app.ui.screen
 
+import dev.paperreader.logic.domain.SavedSearchHit
+import dev.paperreader.logic.domain.SavedSearchHitId
+import dev.paperreader.logic.domain.SavedSearchId
 import dev.paperreader.logic.domain.WorkId
+import dev.paperreader.logic.provider.RemotePaper
 import dev.paperreader.logic.task.PaperTask
 import dev.paperreader.logic.task.TaskId
 import dev.paperreader.logic.task.TaskKind
@@ -32,6 +36,28 @@ class UpdatesPresentationTest {
             downloadTaskActions(task(TaskState.QUEUED, TaskKind.EXTRACTION)),
         )
     }
+
+    @Test
+    fun `unread filter keeps only unread hits in their original order`() {
+        val hits = listOf(hit("a", unread = true), hit("b", unread = false), hit("c", unread = true))
+
+        assertEquals(hits, visibleSavedSearchHits(hits, UpdatesHitFilter.ALL))
+        assertEquals(listOf("a", "c"), visibleSavedSearchHits(hits, UpdatesHitFilter.UNREAD).map { it.id.value })
+        assertEquals(
+            emptyList<SavedSearchHit>(),
+            visibleSavedSearchHits(listOf(hit("d", unread = false)), UpdatesHitFilter.UNREAD),
+        )
+    }
+
+    private fun hit(id: String, unread: Boolean) = SavedSearchHit(
+        id = SavedSearchHitId(id),
+        searchId = SavedSearchId("search-1"),
+        paper = RemotePaper(providerId = "arxiv", providerRecordId = id, title = "Paper $id"),
+        fingerprint = "a".repeat(64),
+        firstSeenAt = NOW,
+        lastSeenAt = NOW,
+        unread = unread,
+    )
 
     private fun actions(state: TaskState) = downloadTaskActions(task(state, TaskKind.DOWNLOAD))
 

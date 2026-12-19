@@ -298,6 +298,7 @@ class SavedSearchUpdatesScreenTest {
         composeRule.onNodeWithText("arXiv · searching").assertIsDisplayed()
         filters.performScrollToNode(hasText("Semantic Scholar · 2"))
         composeRule.onNodeWithText("Semantic Scholar · 2").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Semantic Scholar · 2").assertIsDisplayed().assertIsSelected()
         composeRule.onNodeWithContentDescription("Clear source filter").assertIsDisplayed().performClick()
         composeRule.onNodeWithText("All sources").assertIsDisplayed().assertIsSelected()
         composeRule.onNodeWithContentDescription("Clear source filter").assertDoesNotExist()

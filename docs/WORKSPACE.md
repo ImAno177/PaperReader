@@ -25,8 +25,8 @@ remote head or add provider modules to the host's `settings.gradle.kts`.
 
 ## Verify Android compatibility
 
-Use the JDK and SDK versions in the [host testing guide](TESTING.md). These commands run JVM
-tests, debug lint, and debug assembly in all three extension repositories against this checkout's
+With the JDK and SDK from the [host testing guide](TESTING.md#local-gate), these commands run JVM
+tests, debug lint, and debug assembly in the three extension repositories against this checkout's
 SDK:
 
 ```bash
@@ -39,10 +39,9 @@ On Windows PowerShell:
 .\tools\verify-extensions.ps1
 ```
 
-It does not install APKs or use release signing keys. Default extension builds have no trusted host
-certificate configured. For a runnable debug pair, follow the exact certificate setup in
-[local host development](EXTENSIONS.md#local-host-development); the host and extension must both
-verify the other package's actual certificate.
+The scripts do not install APKs or use release signing keys, and default extension builds trust no
+host certificate. For a runnable debug pair, follow
+[local host development](EXTENSIONS.md#local-host-development).
 
-The site keeps its own package manager and deployment workflow; see its checked-out README for
-local commands. Host Markdown lint excludes `external/` because each Git repository owns its docs.
+The site has its own package manager and deployment workflow in its README. Host Markdown lint
+excludes `external/`, because each repository owns its docs.

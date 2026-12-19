@@ -40,6 +40,7 @@ internal data class ReadablePaperToolbarActions(
     val navigateBack: () -> Unit,
     val search: () -> Unit,
     val showContents: () -> Unit,
+    val showFigures: () -> Unit,
     val annotateSelection: () -> Unit,
     val showAnnotations: () -> Unit,
     val changeLayout: () -> Unit,
@@ -178,6 +179,7 @@ internal fun configureReadablePaperToolbar(
         when (item.itemId) {
             R.id.action_search_readable -> actions.search()
             R.id.action_readable_contents -> actions.showContents()
+            R.id.action_readable_figures -> actions.showFigures()
             R.id.action_annotate_selection -> actions.annotateSelection()
             R.id.action_readable_annotations -> actions.showAnnotations()
             R.id.action_reading_layout -> actions.changeLayout()
@@ -225,6 +227,7 @@ internal fun setReadablePaperActionsEnabled(
     toolbar.menu.findItem(R.id.action_search_readable).isEnabled = document
     toolbar.menu.findItem(R.id.action_readable_contents).isEnabled = document && contents
     toolbar.menu.findItem(R.id.action_previous_section).isEnabled = document && contents
+    toolbar.menu.findItem(R.id.action_readable_figures).isEnabled = document
     toolbar.menu.findItem(R.id.action_next_section).isEnabled = document && contents
     toolbar.menu.findItem(R.id.action_annotate_selection).isEnabled = document
     toolbar.menu.findItem(R.id.action_readable_annotations).isEnabled = document

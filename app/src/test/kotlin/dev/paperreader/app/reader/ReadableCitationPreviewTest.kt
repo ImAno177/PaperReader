@@ -19,6 +19,7 @@ class ReadableCitationPreviewTest {
 
         assertTrue(script.contains("document.getElementById('bib.bib12')"))
         assertTrue(script.contains("textContent"))
+        assertTrue(script.contains("querySelectorAll('annotation, annotation-xml')"))
         assertFalse(script.contains("innerHTML"))
     }
 

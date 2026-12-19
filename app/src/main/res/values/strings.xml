@@ -445,6 +445,8 @@
     <string name="readable_reader_invalid">Document failed safety checks. Try the PDF.</string>
     <string name="readable_reader_open_original">Open original PDF</string>
     <string name="readable_reader_open_source">Open official arXiv HTML</string>
+    <string name="readable_reader_figures">Figures and tables</string>
+    <string name="readable_reader_figures_empty">This paper has no captioned figures or tables</string>
     <string name="readable_reader_previous_section">Previous section</string>
     <string name="readable_reader_citation_title">Reference</string>
     <string name="readable_reader_citation_go">Go to reference</string>

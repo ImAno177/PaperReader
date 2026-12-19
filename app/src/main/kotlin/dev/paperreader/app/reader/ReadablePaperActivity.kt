@@ -220,6 +220,7 @@ class ReadablePaperActivity : AppCompatActivity() {
                 showContents = {
                     if (documentLoaded) showReadablePaperContents(currentDocument?.sections.orEmpty(), ::navigateToSection)
                 },
+                showFigures = ::showFigureList,
                 annotateSelection = annotationController::captureSelection,
                 showAnnotations = annotationController::showAnnotations,
                 changeLayout = ::showReadingLayoutDialog,
@@ -290,6 +291,17 @@ class ReadablePaperActivity : AppCompatActivity() {
             openSafeReaderExternalUri(uri.toString())
         }
         return true
+    }
+
+    private fun showFigureList() {
+        if (!documentLoaded) return
+        webView.listFigures { entries ->
+            if (isDestroyed) return@listFigures
+            showReadableFigureList(entries) { entry ->
+                findController.hide(clearQuery = true)
+                jumpWithReturn({ onResult -> webView.scrollToDocumentAnchor(entry.anchor, onResult) })
+            }
+        }
     }
 
     private fun previewCitation(anchor: String) {

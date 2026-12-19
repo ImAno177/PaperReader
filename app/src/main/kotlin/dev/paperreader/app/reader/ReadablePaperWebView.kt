@@ -107,6 +107,12 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
         }
     }
 
+    fun listFigures(onResult: (List<ReadableFigureEntry>) -> Unit) {
+        runAppOwnedCommand(readableFigureListScript()) { result ->
+            onResult(readableFigureEntriesFromScriptResult(result))
+        }
+    }
+
     fun readCitation(anchor: String, onResult: (String?) -> Unit) {
         runAppOwnedCommand(readableCitationTextScript(anchor)) { result ->
             onResult(readableCitationTextFromScriptResult(result))

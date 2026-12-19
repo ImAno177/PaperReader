@@ -248,6 +248,9 @@ The layout must provide:
 
 - Responsive single-column typography and reversible 85 to 200% text size.
 - A native table of contents and a find bar, reachable without scrolling to the top.
+- Figures and tables in the overflow menu lists every captioned top-level figure and table by its
+  caption, read as plain text without MathML annotations. Choosing one is a jump with "Back to
+  reading".
 - Previous section and Next section in the overflow menu step through the table of contents from the
   section at the top of the screen. A step is a jump, so "Back to reading" returns to where the
   steps started.

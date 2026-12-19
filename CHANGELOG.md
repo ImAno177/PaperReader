@@ -7,6 +7,7 @@ current branch. Released sections correspond to Git tags.
 
 ### Added
 
+- The mobile reader lists a paper's figures and tables by caption and jumps to the one you pick.
 - Tapping a citation in the mobile reader previews the reference without leaving your place.
 - The mobile reader can step to the previous or next section from its menu.
 - History search filters reading history entries by title, with a clear action and a no-match state.

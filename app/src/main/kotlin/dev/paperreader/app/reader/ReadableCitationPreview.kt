@@ -12,9 +12,10 @@ internal fun readableCitationTextScript(anchor: String): String {
     require(isBibliographyAnchor(anchor))
     return """
         (() => {
+          $READABLE_TEXT_FUNCTION
           const entry = document.getElementById('$anchor');
           if (!entry) return null;
-          const text = (entry.textContent || '').replace(/\s+/g, ' ').trim();
+          const text = readableText(entry);
           return text ? text.slice(0, $MAX_CITATION_PREVIEW_CHARS) : null;
         })()
     """.trimIndent()
@@ -40,3 +41,10 @@ internal fun showReadableCitationPreview(activity: Activity, text: String, onGoT
 }
 
 private const val MAX_CITATION_PREVIEW_CHARS = 1500
+
+internal const val READABLE_TEXT_FUNCTION = """const readableText = element => {
+        if (!element) return '';
+        const copy = element.cloneNode(true);
+        copy.querySelectorAll('annotation, annotation-xml').forEach(node => node.remove());
+        return (copy.textContent || '').replace(/\s+/g, ' ').trim();
+      };"""

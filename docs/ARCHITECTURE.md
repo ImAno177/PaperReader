@@ -16,7 +16,7 @@ The host contains no provider implementation. Official and community providers a
 packages under separate UIDs, and they reach the host only through the versioned `:extension-api`
 contract. Official providers live in
 [`ImAno177/PaperReader-sources`](https://github.com/ImAno177/PaperReader-sources). The
-[workspace](WORKSPACE.md) pins related repositories under `external/`. The host build includes none of
+[workspace](EXTENSIONS.md#workspace-checkouts) pins related repositories under `external/`. The host build includes none of
 their modules, and extension builds consume `:extension-api` through composite substitution.
 
 ## Module ownership
@@ -85,7 +85,7 @@ Identity rules are in [SPEC.md](SPEC.md#identity-rules). Persistence adds these 
 
 `logic/interop` owns the bounded BibTeX and RIS codecs and Markdown rendering. Use cases parse and
 render off the main thread; the app owns file pickers, preview, confirmation, and progress. Formats and
-limits are in [LIBRARY_TRANSFER.md](LIBRARY_TRANSFER.md).
+limits are in [SPEC.md](SPEC.md#library-transfer).
 
 `logic.archives` exposes prepared export and restore tokens. `RoomLibraryArchiveRepository` runs one
 archive operation at a time, takes transactional metadata snapshots, and stages ZIPs in private

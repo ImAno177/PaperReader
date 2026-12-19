@@ -347,13 +347,69 @@ The provider repository must publish:
   file cannot be read, for example because another process holds a lock, the file and its record stay.
   The PDF does not open, and no new download starts until the file is checked. The app reports that the
   PDF could not be opened, not that it is missing.
-- Metadata backup is bounded, versioned, and validated. It excludes credentials, caches, extension APKs,
-  and filesystem paths. Restore requires a preview and confirmation.
-- Full library backup, BibTeX and RIS exchange, and Markdown notes are defined in
-  [Library transfer](LIBRARY_TRANSFER.md), which covers formats, previews, identifier-based merging,
-  skipped ambiguous records, and size limits.
+- Metadata backup is bounded, versioned, and validated. Formats and limits are in
+  [Library transfer](#library-transfer).
 - Local PDF import copies and validates content into app-private staging before confirmation. Staging
   survives process recreation.
+
+### Library transfer
+
+More > Backup holds these formats. Every import shows a preview and changes the library only after
+confirmation.
+
+#### Backup formats
+
+Metadata backup holds library metadata, collections, reading state, bookmarks, and annotations, and
+its existing format stays supported. It excludes PDFs, readable HTML caches, extension APKs,
+credentials, and local filesystem paths.
+
+Full library backup contains `library.json`, `metadata.backup`, and generated `documents/*.pdf`
+entries. PDFs are streamed and checked against their recorded byte length and SHA-256. Restore
+validates the entire archive before showing a preview, then commits metadata and PDF references in
+one database transaction. Existing local PDFs are kept even when the incoming hash differs. A stored
+path whose file no longer exists is repaired from the backup; a path whose existence cannot be
+determined is kept. Annotations keep their exact hash and anchors and work only with the matching
+document. Readable HTML and its assets are excluded and may need to be fetched again.
+
+Full backups allow at most 1,000 PDFs, 200 MiB per PDF, 512 KiB of manifest data, 10 MiB of metadata,
+and 2 GiB each of compressed and expanded archive data. Retained staging ZIPs share a 4 GiB quota;
+one active extraction can additionally require up to 2 GiB. A staged restore expires after 24 hours
+and survives process recreation. Keep enough app-private storage free for this staging.
+
+Android's document picker selects the destination. A failed write may leave an incomplete file,
+because the app cannot replace a document provider's file atomically; remove it before retrying.
+Backup archives are not encrypted.
+
+#### Bibliographies
+
+BibTeX and RIS exchange titles, authors, canonical DOI/arXiv/PMID/PMCID identifiers, abstracts,
+publication dates, and safe HTTP(S) source links. Imports and exports are bounded to 8 MiB and
+20,000 records. These are metadata exchanges; they do not transfer PDFs or annotations.
+
+The supported BibTeX subset uses literal field values. It does not execute TeX or expand macros,
+string concatenation, or external resources. Malformed, conflicting, oversized, or unsupported input
+fails before import. RIS supports repeated authors, multiline abstracts, and consistent alternate
+title/date fields. Unknown fields are not preserved by a round trip.
+
+Exact canonical aliases determine matches. Similar titles never cause an automatic merge; records
+whose aliases refer to multiple existing works are skipped. Records without scholarly identifiers
+receive a stable local import identity, so importing the same record again does not create a copy.
+Imports recheck identity at confirmation and process records individually; a failure after partial
+progress reports that state and can be retried.
+
+Full publication dates and year-only values are preserved. A month without a day is reduced to its
+known year with a preview warning because the domain does not store month-only dates. No missing
+date component is invented.
+
+#### Notes
+
+Markdown export includes annotated papers, note text, exact quotes, canonical identifiers, document
+SHA-256, block/offset anchors, page numbers when known, and surrounding quote context. Text is escaped
+as literal blocks. It is a read-only export, not a note-import or cross-revision re-anchoring format.
+
+The BibTeX subset follows the [BibTeX documentation](https://mirror.math.princeton.edu/pub/CTAN/biblio/bibtex/base/btxdoc.pdf)
+only where stated above. ZIP extraction uses bounded generated paths in a private empty directory, per
+[Android's ZIP path traversal guidance](https://developer.android.com/privacy-and-security/risks/zip-path-traversal).
 
 ## Accessibility and UX acceptance
 

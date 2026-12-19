@@ -12,14 +12,51 @@ under a different Linux UID.
 | Source | Search, exact lookup, metadata, and paper manifestations | Signed APK, bounded Binder calls, and Android `PackageInstaller` confirmation |
 | Theme | Declarative palettes, typography, shapes, decorations, and semantic icons | Validation and host-owned rendering |
 
-Provider implementations live outside the app repository:
+### Workspace checkouts
 
-- [PaperReader-sources](https://github.com/ImAno177/PaperReader-sources): the official Semantic
-  Scholar, Crossref, arXiv, and Europe PMC source APKs and the signed registry.
-- [PaperReader source extension sample](https://github.com/ImAno177/PaperReader-source-sample): an
-  exact-DOI Crossref example.
-- [PaperReader theme extension sample](https://github.com/ImAno177/PaperReader-theme-sample): a
-  declarative light and dark theme with a complete semantic icon set.
+The workspace pins related repositories as Git submodules under `external/` without combining their
+Android modules, Git histories, or release permissions. Host-only builds do not need them. From an
+existing checkout:
+
+```powershell
+git submodule update --init --recursive
+git submodule status
+```
+
+| Checkout | Repository and purpose |
+| --- | --- |
+| `external/sources` | [Official sources](https://github.com/ImAno177/PaperReader-sources), the official Semantic Scholar, Crossref, arXiv, and Europe PMC source APKs and the signed registry |
+| `external/source-sample` | [Source sample](https://github.com/ImAno177/PaperReader-source-sample), an exact-DOI Crossref source example |
+| `external/theme-sample` | [Theme sample](https://github.com/ImAno177/PaperReader-theme-sample), a declarative light and dark theme with a complete semantic icon set |
+| `external/site` | [Product site](https://github.com/ImAno177/paperreader-site), the public website and user guides |
+
+Use each repository's own instructions and checks. Commit and push a related repository's changes
+there first, then update its gitlink in PaperReader. Do not advance every submodule to an unreviewed
+remote head or add provider modules to the host's `settings.gradle.kts`.
+
+### Verify Android compatibility
+
+With the JDK and SDK from the [host testing guide](TESTING.md#local-gate), these commands run JVM
+tests, debug lint, and debug assembly in the three extension repositories against this checkout's
+SDK:
+
+```bash
+./tools/verify-extensions.sh
+```
+
+On Windows PowerShell:
+
+```powershell
+.\tools\verify-extensions.ps1
+```
+
+The scripts do not install APKs or use release signing keys, and default extension builds trust no
+host certificate. The host and each extension verify the other package's actual certificate
+([trust boundary](#trust-and-data-boundary)). For a runnable debug pair, follow
+[local host development](#local-host-development).
+
+The site has its own package manager and deployment workflow in its README. Host Markdown lint
+excludes `external/`, because each repository owns its docs.
 
 ## Build against the local API
 

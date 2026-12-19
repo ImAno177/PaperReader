@@ -77,7 +77,7 @@ host and source pair were not verified. Live search used the documented local ce
 configuration with the API 2 arXiv source. This is not evidence that the public signed API 2 store
 has been released.
 
-The [extension workspace gate](WORKSPACE.md#verify-android-compatibility) passed JVM tests, debug
+The [extension workspace gate](EXTENSIONS.md#verify-android-compatibility) passed JVM tests, debug
 lint, and debug assembly in the three pinned Android extension repositories. Markdown lint and
 GitHub Actions syntax validation also passed.
 

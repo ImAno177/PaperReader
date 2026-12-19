@@ -66,7 +66,7 @@ jobs:
       - name: Upload MobSF SARIF
         if: always()
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
         with:
           sarif_file: mobsfscan.sarif
           category: mobsfscan
@@ -89,7 +89,7 @@ jobs:
         uses: ./.github/actions/setup-android
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
         with:
           languages: java-kotlin
           build-mode: manual
@@ -105,7 +105,7 @@ jobs:
           --stacktrace
 
       - name: Analyze with CodeQL
-        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
         with:
           category: /language:java-kotlin
 

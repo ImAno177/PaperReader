@@ -1,5 +1,12 @@
 package dev.paperreader.app.ui
 
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.performTextInput
 import dev.paperreader.app.ui.state.LoadState
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -51,6 +58,32 @@ class HistoryScreenTest {
 
         composeRule.onNodeWithText("Remove").performClick()
         composeRule.runOnIdle { assertEquals(WORK_ID, removedId) }
+    }
+
+    @Test
+    fun removingTheLastEntryWhileSearchingClosesSearchAndReleasesBack() {
+        var history by mutableStateOf<LoadState<List<ReadingHistoryUi>>>(LoadState.Ready(listOf(historyEntry())))
+        var outerBacks = 0
+        lateinit var dispatcher: OnBackPressedDispatcher
+        composeRule.setContent {
+            dispatcher = requireNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
+            BackHandler { outerBacks++ }
+            PaperReaderTheme(PaperThemePreset.NEOBRUTALISM) {
+                HistoryScreen(state = history, onOpenPaper = {}, onRemove = {})
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Search reading history").performClick()
+        composeRule.onNodeWithText("Search by title").performTextInput("attention")
+        composeRule.runOnIdle { history = LoadState.Ready(emptyList()) }
+        composeRule.runOnIdle { dispatcher.onBackPressed() }
+        composeRule.runOnIdle { assertEquals(1, outerBacks) }
+
+        composeRule.runOnIdle { history = LoadState.Ready(listOf(historyEntry())) }
+        composeRule.onNodeWithText("Search by title").assertDoesNotExist()
+        composeRule.onNodeWithText(PAPER_TITLE).assertExists()
+        composeRule.runOnIdle { dispatcher.onBackPressed() }
+        composeRule.runOnIdle { assertEquals(2, outerBacks) }
     }
 
     private fun historyEntry() = ReadingHistoryUi(

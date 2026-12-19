@@ -7,6 +7,8 @@ current branch. Released sections correspond to Git tags.
 
 ### Added
 
+- History search filters reading history entries by title, with a clear action and a no-match state.
+  Removing the last entry closes the search.
 - Reading settings can keep the screen on while a mobile paper or PDF is open. The setting is
   off by default and applies the next time a reader comes to the foreground.
 - Interrupted PDF downloads resume from the bytes already received when the server returns the same

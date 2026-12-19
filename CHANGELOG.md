@@ -15,6 +15,9 @@ current branch. Released sections correspond to Git tags.
 
 ### Changed
 
+- Changing the Library sort order shows the new first paper. Before, the unfiltered list and grid
+  kept the old scroll index and showed an unrelated paper from the middle. Clearing a search still
+  returns to the earlier browsing position.
 - Automatic saved searches retry once after at least 30 minutes when all requests fail
   temporarily. Searches that use the same provider respect its shared retry deadline.
 - Saved searches refresh without loading the full result history. A damaged snapshot no longer

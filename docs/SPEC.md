@@ -96,6 +96,7 @@ accessible accent.
   long press also opens Paper details. History and Updates open saved papers the same way.
 - Grid cards wrap full titles, omit authors, and use one compact state row with no reserved empty rows.
 - List cards show at most two authors and a compact remainder count. Reading-status filters show counts.
+- The Downloaded filter shows papers with a stored local PDF, so they can be read offline.
 - When no saved paper matches, one action clears the query, status, and collection filters. The sort
   order and layout stay unchanged.
 - Back closes library search.

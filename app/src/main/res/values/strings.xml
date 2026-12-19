@@ -28,6 +28,7 @@
     <string name="sort_newest_publication">Newest first</string>
     <string name="filter_all">All</string>
     <string name="filter_annotated">Annotated</string>
+    <string name="filter_downloaded">Downloaded</string>
     <plurals name="paper_highlight_count">
         <item quantity="one">%1$d highlight</item>
         <item quantity="other">%1$d highlights</item>

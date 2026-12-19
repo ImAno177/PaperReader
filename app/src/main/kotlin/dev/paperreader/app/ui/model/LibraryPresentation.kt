@@ -44,6 +44,7 @@ enum class LibraryStatusFilter {
     READING,
     FINISHED,
     ANNOTATED,
+    DOWNLOADED,
 }
 
 enum class LibrarySortOrder {
@@ -86,6 +87,7 @@ internal fun List<PaperUi>.filterLibrary(
         if (index % 64 == 0) context.ensureActive()
         (status == null || paper.status == status) &&
             (statusFilter != LibraryStatusFilter.ANNOTATED || paper.annotationCount > 0) &&
+            (statusFilter != LibraryStatusFilter.DOWNLOADED || paper.isDownloaded()) &&
             (collectionId == null || collectionId in paper.collectionIds) &&
             (needle.isEmpty() || paper.matchesLibraryQuery(needle))
     }
@@ -111,13 +113,17 @@ private fun LibraryStatusFilter.toReadingStatus(): ReadingStatus? = when (this) 
     LibraryStatusFilter.READING -> ReadingStatus.READING
     LibraryStatusFilter.FINISHED -> ReadingStatus.FINISHED
     LibraryStatusFilter.ANNOTATED -> null
+    LibraryStatusFilter.DOWNLOADED -> null
 }
+
+private fun PaperUi.isDownloaded(): Boolean = manifestations.any { it.localCopy != null }
 
 internal fun List<PaperUi>.statusCounts(): Map<LibraryStatusFilter, Int> {
     var unread = 0
     var reading = 0
     var finished = 0
     var annotated = 0
+    var downloaded = 0
     for (paper in this) {
         when (paper.status) {
             ReadingStatus.UNREAD -> unread++
@@ -125,6 +131,7 @@ internal fun List<PaperUi>.statusCounts(): Map<LibraryStatusFilter, Int> {
             ReadingStatus.FINISHED -> finished++
         }
         if (paper.annotationCount > 0) annotated++
+        if (paper.isDownloaded()) downloaded++
     }
     return mapOf(
         LibraryStatusFilter.ALL to size,
@@ -132,6 +139,7 @@ internal fun List<PaperUi>.statusCounts(): Map<LibraryStatusFilter, Int> {
         LibraryStatusFilter.READING to reading,
         LibraryStatusFilter.FINISHED to finished,
         LibraryStatusFilter.ANNOTATED to annotated,
+        LibraryStatusFilter.DOWNLOADED to downloaded,
     )
 }
 

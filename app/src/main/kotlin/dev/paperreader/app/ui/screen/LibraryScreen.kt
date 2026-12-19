@@ -574,5 +574,6 @@ private fun libraryStatusFilterLabel(filter: LibraryStatusFilter): String = stri
         LibraryStatusFilter.READING -> R.string.status_reading
         LibraryStatusFilter.FINISHED -> R.string.status_finished
         LibraryStatusFilter.ANNOTATED -> R.string.filter_annotated
+        LibraryStatusFilter.DOWNLOADED -> R.string.filter_downloaded
     },
 )

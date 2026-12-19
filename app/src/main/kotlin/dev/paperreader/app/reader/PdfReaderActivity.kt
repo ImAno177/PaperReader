@@ -147,6 +147,7 @@ class PdfReaderActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        applyReaderKeepScreenOn()
         readerResumed = true
         if (documentLoaded) startReaderSession()
     }

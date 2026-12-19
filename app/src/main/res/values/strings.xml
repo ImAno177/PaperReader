@@ -64,6 +64,7 @@
     <string name="search_failed_title">Sources unavailable</string>
     <string name="search_failed_body">Check your connection, then retry.</string>
     <string name="search_provider_unreachable">Couldn’t reach %1$s.</string>
+    <string name="search_clear_filter">Clear source filter</string>
     <string name="search_filter_all">All sources</string>
     <string name="search_filter_has_results">Has results</string>
     <string name="search_provider_searching">%1$s · searching</string>

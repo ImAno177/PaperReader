@@ -50,7 +50,7 @@ internal class PdfDownloader(
         onProgress: suspend (Double) -> Unit = {},
     ): DownloadedPdf = withContext(Dispatchers.IO) {
         Files.createDirectories(destinationDirectory)
-        deleteStalePartials(destinationDirectory)
+        deleteStalePartials(destinationDirectory.toAbsolutePath().parent ?: destinationDirectory)
         val transfer = Transfer(url, destinationDirectory)
         try {
             val resumeFrom = transfer.resumableOffset(maximumBytes)
@@ -214,13 +214,19 @@ private fun Transfer.discard() {
     Files.deleteIfExists(sidecar)
 }
 
-private fun deleteStalePartials(directory: Path) {
+private fun deleteStalePartials(root: Path) {
     val cutoff = Instant.now().minus(STALE_PARTIAL_AGE)
-    Files.list(directory).use { entries ->
-        entries.filter { entry ->
-            entry.fileName.toString().startsWith(PARTIAL_PREFIX) &&
-                runCatching { Files.getLastModifiedTime(entry).toInstant().isBefore(cutoff) }.getOrDefault(false)
-        }.forEach { entry -> runCatching { Files.deleteIfExists(entry) } }
+    Files.list(root).use { directories ->
+        directories.filter(Files::isDirectory).forEach { directory ->
+            runCatching {
+                Files.list(directory).use { entries ->
+                    entries.filter { entry ->
+                        entry.fileName.toString().startsWith(PARTIAL_PREFIX) &&
+                            Files.getLastModifiedTime(entry).toInstant().isBefore(cutoff)
+                    }.forEach { entry -> Files.deleteIfExists(entry) }
+                }
+            }
+        }
     }
 }
 

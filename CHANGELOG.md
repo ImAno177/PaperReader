@@ -73,6 +73,9 @@ current branch. Released sections correspond to Git tags.
 
 ### Fixed
 
+- Partial PDF downloads older than seven days were removed only when the same paper was
+  downloaded again, so a download that failed for good or a removed paper could leave up to 200 MB
+  behind. Any download now removes stale partial files from every paper directory.
 - Saving or restoring an existing paper preserves its local bookmarks, collection memberships
   and links to saved search results.
 - A downloaded PDF that could not be read for a moment was treated as corrupt and deleted, and a

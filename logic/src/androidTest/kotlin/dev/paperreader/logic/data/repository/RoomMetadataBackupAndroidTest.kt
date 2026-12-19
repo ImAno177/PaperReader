@@ -86,6 +86,29 @@ class RoomMetadataBackupAndroidTest {
             ),
         )
         targetDb.taskDao().insertTask(task("target-task", targetWork.value))
+        val localSearches = RoomSavedSearchRepository(targetDb, FIXED_CLOCK)
+        val localId = (localSearches.create("local only", setOf("fixture")) as CreateSavedSearchResult.Created).searchId
+        localSearches.recordSuccess(localId, "fixture", listOf(paper()), Instant.ofEpochMilli(FIXED_TIME))
+        val localHit = targetDb.savedSearchDao().getAllHits().single()
+        assertEquals(targetWork.value, localHit.linkedWorkId)
+        val localCollection = targetDb.libraryDao().insertCollection(
+            CollectionEntity(name = "Local", sortOrder = 0, createdAtEpochMillis = FIXED_TIME, updatedAtEpochMillis = FIXED_TIME),
+        )
+        val membership = WorkCollectionEntity(targetWork.value, localCollection)
+        targetDb.libraryDao().upsertWorkCollections(listOf(membership))
+        val localBookmark = ReadingBookmarkEntity(
+            workId = targetWork.value,
+            manifestationId = TARGET_MANIFESTATION_ID,
+            documentSha256 = DOCUMENT_SHA,
+            pageIndex = 5,
+            id = readingBookmarkId(targetWork, ManifestationId(TARGET_MANIFESTATION_ID), DOCUMENT_SHA, 5).value,
+            createdAtEpochMillis = FIXED_TIME,
+        )
+        targetDb.readingBookmarkDao().upsertAll(listOf(localBookmark))
+        targetLibrary.save(paper(manifestations = emptyList()))
+        assertEquals(listOf(membership), targetDb.libraryDao().getAllWorkCollections())
+        assertEquals(listOf(localBookmark), targetDb.readingBookmarkDao().getAll())
+        assertEquals(localHit, targetDb.savedSearchDao().getHit(localHit.id))
         val repository = repository(targetDb)
 
         val preview = repository.preview(archive.archiveBytes) as MetadataRestorePreviewResult.Ready
@@ -98,7 +121,7 @@ class RoomMetadataBackupAndroidTest {
         assertEquals(1, preview.preview.summary.savedSearchHits)
 
         val first = repository.restore(archive.archiveBytes) as MetadataRestoreResult.Applied
-        val firstSavedHit = targetDb.savedSearchDao().getAllHits().single()
+        val firstSavedHit = targetDb.savedSearchDao().getAllHits().single { it.searchId != localId.value }
         targetDb.savedSearchDao().upsertHits(listOf(firstSavedHit.copy(unread = true)))
         val second = repository.restore(archive.archiveBytes) as MetadataRestoreResult.Applied
 
@@ -108,13 +131,18 @@ class RoomMetadataBackupAndroidTest {
         assertEquals(0, first.skippedRecords)
         assertEquals(first.preview, second.preview)
         assertEquals(1, targetDb.libraryDao().getAllWorks().size)
-        assertEquals(1, targetDb.libraryDao().getAllCollections().size)
-        assertEquals(1, targetDb.libraryDao().getAllWorkCollections().size)
+        assertEquals(2, targetDb.libraryDao().getAllCollections().size)
+        val memberships = targetDb.libraryDao().getAllWorkCollections()
+        assertEquals(2, memberships.size)
+        assertTrue(membership in memberships)
         val state = targetDb.libraryDao().getAllReadingStates().single()
         assertEquals(TARGET_MANIFESTATION_ID, state.manifestationId)
         assertEquals(DOCUMENT_SHA, state.documentSha256)
         assertEquals(1, targetDb.libraryDao().getAllReadingHistory().size)
-        val bookmark = targetDb.readingBookmarkDao().getAll().single()
+        val bookmarks = targetDb.readingBookmarkDao().getAll()
+        assertTrue(localBookmark in bookmarks)
+        val bookmark = bookmarks.single { it.pageIndex == 2 }
+        assertEquals(2, bookmarks.size)
         assertEquals(TARGET_MANIFESTATION_ID, bookmark.manifestationId)
         assertEquals(DOCUMENT_SHA, bookmark.documentSha256)
         assertEquals(1, targetDb.libraryDao().getAllAnnotations().size)
@@ -128,9 +156,10 @@ class RoomMetadataBackupAndroidTest {
         assertEquals("https://local.example/newer.pdf", mergedManifestation.pdfUrl)
         assertEquals("CC-BY-4.0", mergedManifestation.license)
         assertEquals(NEWER_TIME, mergedManifestation.updatedAtEpochMillis)
-        assertEquals(1, targetDb.savedSearchDao().getAllSearches().size)
-        assertEquals(listOf("fixture"), targetDb.savedSearchDao().getAllSources().map { it.providerId })
-        val restoredHit = targetDb.savedSearchDao().getAllHits().single()
+        assertEquals(2, targetDb.savedSearchDao().getAllSearches().size)
+        assertEquals(listOf("fixture", "fixture"), targetDb.savedSearchDao().getAllSources().map { it.providerId })
+        assertEquals(localHit, targetDb.savedSearchDao().getHit(localHit.id))
+        val restoredHit = targetDb.savedSearchDao().getAllHits().single { it.searchId != localId.value }
         assertEquals(targetWork.value, restoredHit.linkedWorkId)
         assertTrue(restoredHit.unread)
     }

@@ -309,15 +309,19 @@ internal class RoomMetadataBackupRepository(
             }
         }
 
-        val localSavedSearches = savedSearchDao.getAllSearches().associateBy(SavedSearchEntity::id)
-        val localSavedSearchSources = savedSearchDao.getAllSources().groupBy(SavedSearchSourceEntity::searchId)
-        val localSavedSearchHits = savedSearchDao.getAllHits().groupBy(SavedSearchHitEntity::searchId)
+        val incomingSearches = proto.savedSearches.map { source ->
+            stableSavedSearchId(source.queryText, source.sources.map(BackupSavedSearchSourceProto::providerId)) to source
+        }
+        val localFeeds = incomingSearches.map { it.first.value }
+            .chunked(SEARCH_LOOKUP_BATCH_SIZE)
+            .flatMap { savedSearchDao.getFeedsByIds(it) }
+            .associateBy { it.search.id }
         var skippedSavedSearchRecords = 0
-        val savedSearchPlans = proto.savedSearches.mapNotNull { source ->
+        val savedSearchPlans = incomingSearches.mapNotNull { (searchId, source) ->
             val providerIds = source.sources.map(BackupSavedSearchSourceProto::providerId)
-            val searchId = stableSavedSearchId(source.queryText, providerIds)
-            val existing = localSavedSearches[searchId.value]
-            val existingSources = localSavedSearchSources[searchId.value].orEmpty()
+            val localFeed = localFeeds[searchId.value]
+            val existing = localFeed?.search
+            val existingSources = localFeed?.sources.orEmpty()
             if (
                 existing != null &&
                 (existing.queryText != source.queryText ||
@@ -344,7 +348,7 @@ internal class RoomMetadataBackupRepository(
                 )
             }
 
-            val existingHits = localSavedSearchHits[searchId.value].orEmpty().associateBy { hit ->
+            val existingHits = localFeed?.hits.orEmpty().associateBy { hit ->
                 SavedSearchHitKey(hit.providerId, hit.providerRecordId)
             }
             val incomingHits = source.hits.associate { hit ->
@@ -536,6 +540,7 @@ internal class RoomMetadataBackupRepository(
     }
 
     private companion object {
+        const val SEARCH_LOOKUP_BATCH_SIZE = 900
         const val MAX_SAVED_SEARCH_HITS_PER_SOURCE = 200
     }
 

@@ -194,6 +194,23 @@ class RoomSavedSearchRepositoryAndroidTest {
     }
 
     @Test
+    fun providerCooldownUsesTheLatestDeadlineAcrossSearches() = runBlocking {
+        val first = (repository.create("first", setOf("arxiv")) as CreateSavedSearchResult.Created).searchId
+        val second = (repository.create("second", setOf("arxiv")) as CreateSavedSearchResult.Created).searchId
+        repository.recordFailure(
+            first, "arxiv", SavedSearchFailure(SavedSearchFailureKind.RATE_LIMITED, CHECK_THREE), CHECK_ONE,
+        )
+        repository.recordFailure(
+            second, "arxiv", SavedSearchFailure(SavedSearchFailureKind.RATE_LIMITED, CHECK_TWO), CHECK_ONE,
+        )
+        assertEquals(mapOf("arxiv" to CHECK_THREE), repository.getRetryDeadlines())
+        repository.delete(first)
+        assertEquals(mapOf("arxiv" to CHECK_TWO), repository.getRetryDeadlines())
+        repository.recordSuccess(second, "arxiv", emptyList(), CHECK_THREE)
+        assertTrue(repository.getRetryDeadlines().isEmpty())
+    }
+
+    @Test
     fun olderOrEqualRefreshOutcomeCannotOverwriteNewerProviderState() = runBlocking {
         val searchId = (repository.create("ordered refresh", setOf("arxiv")) as CreateSavedSearchResult.Created)
             .searchId

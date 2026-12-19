@@ -13,6 +13,8 @@ current branch. Released sections correspond to Git tags.
 
 ### Changed
 
+- Automatic saved searches retry once after at least 30 minutes when all requests fail
+  temporarily. Searches that use the same provider respect its shared retry deadline.
 - Saved searches refresh without loading the full result history. A damaged snapshot no longer
   blocks updates to every search. Rechecking an unchanged citation count keeps read papers read.
 - Source extensions keep a verified binding for 30 seconds after a request, so a search no longer

@@ -34,6 +34,8 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.concurrent.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
@@ -61,7 +63,7 @@ class SavedSearchUseCasesTest {
 
         val result = useCase.await(SEARCH_ID)
 
-        assertEquals(RefreshSavedSearchResult.Completed(1, 1, 2), result)
+        assertEquals(RefreshSavedSearchResult.Completed(1, 1, 2, transientFailures = 1), result)
         assertEquals(SearchSort.NEWEST, successful.query?.sort)
         assertEquals(20, successful.query?.limit)
         assertEquals("graph learning", successful.query?.text)
@@ -72,6 +74,49 @@ class SavedSearchUseCasesTest {
             ),
             repository.failures.single().failure,
         )
+    }
+
+    @Test
+    fun `refresh waits for the stored retry deadline even when the checkpoint is ahead`() = runTest {
+        val deadline = Instant.parse("2026-08-12T10:00:30Z")
+        val source = SavedSearchSource(
+            "arxiv",
+            lastCheckedAt = deadline.plusSeconds(60),
+            failure = SavedSearchFailure(SavedSearchFailureKind.RATE_LIMITED, deadline),
+        )
+        val repository = FakeSavedSearchRepository(feed(sources = listOf(source)))
+        val provider = RecordingProvider("arxiv") { ProviderPage(emptyList()) }
+        val providers = MutableProviderManager(listOf(provider))
+        val early = RefreshSavedSearch(repository, providers, Clock.fixed(deadline.minusMillis(1), ZoneOffset.UTC))
+        early.await(SEARCH_ID)
+        assertEquals(null, provider.query)
+        assertTrue(repository.failures.isEmpty())
+        assertTrue(repository.successes.isEmpty())
+
+        RefreshSavedSearch(repository, providers, Clock.fixed(deadline, ZoneOffset.UTC)).await(SEARCH_ID)
+        assertEquals("graph learning", provider.query?.text)
+        assertEquals(1, repository.successes.size)
+    }
+
+    @Test
+    fun `a fresh refresh respects another search's persisted provider deadline`() = runTest {
+        val deadline = Instant.parse("2026-08-12T12:00:00Z")
+        val repository = FakeSavedSearchRepository(
+            feed(sources = listOf(SavedSearchSource("arxiv"))),
+            retryDeadlines = mapOf("arxiv" to deadline),
+        )
+        val provider = RecordingProvider("arxiv") { ProviderPage(emptyList()) }
+        val providers = MutableProviderManager(listOf(provider))
+        val early = RefreshSavedSearch(repository, providers, Clock.fixed(deadline.minusSeconds(1), ZoneOffset.UTC))
+        val result = RefreshAllSavedSearches(repository, early).await()
+        assertEquals(null, provider.query)
+        assertEquals(0, result.failedProviders)
+        assertFalse(result.allAttemptsTransientlyFailed)
+        assertTrue(repository.failures.isEmpty())
+        assertTrue(repository.successes.isEmpty())
+
+        RefreshSavedSearch(repository, providers, Clock.fixed(deadline, ZoneOffset.UTC)).await(SEARCH_ID)
+        assertEquals("graph learning", provider.query?.text)
     }
 
     @Test
@@ -196,6 +241,64 @@ class SavedSearchUseCasesTest {
     }
 
     @Test
+    fun `background refresh shares rate limits and retries only a complete temporary outage`() = runTest {
+        val first = feed(sources = listOf(SavedSearchSource("arxiv")))
+        val second = feed(SavedSearchId("second"), "another query", listOf(SavedSearchSource("arxiv")))
+        val repository = FakeSavedSearchRepository(initialFeeds = listOf(first, second))
+        val now = Instant.parse("2026-08-12T10:00:00Z")
+        suspend fun refresh(error: ProviderException): RefreshAllSavedSearchesResult {
+            val provider = RecordingProvider("arxiv") { throw error }
+            val single = RefreshSavedSearch(
+                repository,
+                MutableProviderManager(listOf(provider)),
+                Clock.fixed(now, ZoneOffset.UTC),
+            )
+            return RefreshAllSavedSearches(repository, single).await()
+        }
+
+        val limited = refresh(ProviderException.RateLimited(7_200_000))
+        assertTrue(limited.allAttemptsTransientlyFailed)
+        assertEquals(1, limited.failedProviders)
+        assertEquals(now.plusSeconds(7200), repository.failures.single().failure.retryAfter)
+        assertTrue(refresh(ProviderException.Unavailable()).allAttemptsTransientlyFailed)
+        assertFalse(refresh(ProviderException.InvalidResponse()).allAttemptsTransientlyFailed)
+    }
+
+    @Test
+    fun `manual rate limit applies before the next background query on the same provider`() = runTest {
+        val first = feed(sources = listOf(SavedSearchSource("slow")))
+        val manual = feed(SavedSearchId("manual"), "manual query", listOf(SavedSearchSource("arxiv")))
+        val last = feed(SavedSearchId("last"), "last query", listOf(SavedSearchSource("arxiv")))
+        val repository = FakeSavedSearchRepository(
+            initialFeeds = listOf(first, last),
+            availableFeeds = listOf(first, manual, last).associateBy { it.search.id },
+        )
+        val started = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        val slow = RecordingProvider("slow") {
+            started.complete(Unit)
+            resume.await()
+            ProviderPage(emptyList())
+        }
+        var requests = 0
+        val limited = RecordingProvider("arxiv") {
+            requests++
+            throw ProviderException.RateLimited(7_200_000)
+        }
+        val single = RefreshSavedSearch(repository, MutableProviderManager(listOf(slow, limited)))
+        val background = async { RefreshAllSavedSearches(repository, single).await() }
+        started.await()
+        single.await(manual.search.id)
+        resume.complete(Unit)
+        val summary = background.await()
+
+        assertEquals(1, requests)
+        assertEquals(1, summary.succeededProviders)
+        assertEquals(0, summary.failedProviders)
+        assertFalse(summary.allAttemptsTransientlyFailed)
+    }
+
+    @Test
     fun `background refresh checks saved searches sequentially and aggregates only completed work`() = runTest {
         val first = feed(
             id = SEARCH_ID,
@@ -266,6 +369,7 @@ class SavedSearchUseCasesTest {
         feed: SavedSearchFeed? = null,
         private val hit: SavedSearchHit? = null,
         initialFeeds: List<SavedSearchFeed> = listOfNotNull(feed),
+        private val retryDeadlines: Map<String, Instant> = emptyMap(),
         private val availableFeeds: Map<SavedSearchId, SavedSearchFeed> = initialFeeds.associateBy { it.search.id },
     ) : SavedSearchRepository {
         override val feeds: Flow<List<SavedSearchFeed>> get() = error("Refresh must not load hits")
@@ -276,6 +380,7 @@ class SavedSearchUseCasesTest {
         var failLink = false
         var linked = false
 
+        override suspend fun getRetryDeadlines() = retryDeadlines
         override suspend fun getSearchIds() = searchIds
         override suspend fun getSearch(id: SavedSearchId) = availableFeeds[id]?.search
         override suspend fun getHit(id: SavedSearchHitId): SavedSearchHit? = hit?.takeIf { it.id == id }

@@ -26,6 +26,8 @@ sealed interface DeleteSavedSearchResult {
 interface SavedSearchRepository {
     val feeds: Flow<List<SavedSearchFeed>>
 
+    suspend fun getRetryDeadlines(): Map<String, Instant>
+
     suspend fun getSearchIds(): List<SavedSearchId>
 
     suspend fun getSearch(id: SavedSearchId): SavedSearch?

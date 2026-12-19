@@ -328,7 +328,11 @@ The provider repository must publish:
   Refresh reads search settings separately from stored results. A change to the citation
   observation time alone updates the snapshot without marking the result unread.
 - Background saved-search refresh is opt-in, network-constrained, sequential across searches, and
-  notifies only for newly unread results.
+  notifies only for newly unread results. If every attempted provider request fails with a
+  rate limit or temporary unavailability, WorkManager schedules one retry after at least
+  30 minutes while updates remain enabled. Manual and automatic refreshes skip a provider
+  until its latest saved retry deadline across searches. Skipped requests do not change
+  stored results or count as attempts.
 - Downloads and extraction are persisted tasks. Cancellation wins commit races and cannot be
   overwritten by late completion.
 - An interrupted PDF download resumes from the bytes already received when the server returns the

@@ -18,7 +18,8 @@ current branch. Released sections correspond to Git tags.
 - Saved searches refresh without loading the full result history. A damaged snapshot no longer
   blocks updates to every search. Rechecking an unchanged citation count keeps read papers read.
 - Backup preview and restore read local search results and annotations only for IDs in the
-  archive. Author checks use paper IDs without loading author names.
+  archive. Reading progress, history, and bookmark lookups cover only the papers referenced
+  by each section. Author checks use paper IDs without loading author names.
 - Source extensions keep a verified binding for 30 seconds after a request, so a search no longer
   binds the service and rechecks its descriptor each time. The installed package is still verified
   before every request. On a low-end API 36 emulator this removed 17 to 305 ms of binding work from
@@ -73,6 +74,9 @@ current branch. Released sections correspond to Git tags.
 
 ### Fixed
 
+- Partial PDF downloads older than seven days were removed only when the same paper was
+  downloaded again, so a download that failed for good or a removed paper could leave up to 200 MB
+  behind. Any download now removes stale partial files from every paper directory.
 - Saving or restoring an existing paper preserves its local bookmarks, collection memberships
   and links to saved search results.
 - A downloaded PDF that could not be read for a moment was treated as corrupt and deleted, and a

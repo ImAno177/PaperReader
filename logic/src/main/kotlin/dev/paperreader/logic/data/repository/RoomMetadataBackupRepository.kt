@@ -218,7 +218,12 @@ internal class RoomMetadataBackupRepository(
         }.toMap()
 
         val memberships = proto.memberships.filter { it.workSourceId in workBySource }
-        val existingStates = dao.getAllReadingStates().associateBy(ReadingStateEntity::workId)
+        fun targetWorkId(sourceId: String) = workBySource[sourceId]?.targetId?.value
+
+        val existingStates = proto.readingStates.mapNotNull { targetWorkId(it.workSourceId) }
+            .distinct().chunked(RESTORE_LOOKUP_BATCH_SIZE)
+            .flatMap { dao.getReadingStatesByWorkIds(it) }
+            .associateBy(ReadingStateEntity::workId)
         val readingStates = proto.readingStates.mapNotNull { state ->
             val work = workBySource[state.workSourceId] ?: return@mapNotNull null
             val targetId = checkNotNull(work.targetId)
@@ -242,7 +247,10 @@ internal class RoomMetadataBackupRepository(
             }
         }
 
-        val existingHistory = dao.getAllReadingHistory().associateBy(ReadingHistoryEntity::workId)
+        val existingHistory = proto.histories.mapNotNull { targetWorkId(it.workSourceId) }
+            .distinct().chunked(RESTORE_LOOKUP_BATCH_SIZE)
+            .flatMap { dao.getReadingHistoryByWorkIds(it) }
+            .associateBy(ReadingHistoryEntity::workId)
         val histories = proto.histories.mapNotNull { history ->
             val work = workBySource[history.workSourceId] ?: return@mapNotNull null
             val workId = checkNotNull(work.targetId).value
@@ -258,14 +266,17 @@ internal class RoomMetadataBackupRepository(
             )
         }
 
-        val existingBookmarks = bookmarkDao.getAll().associateBy { bookmark ->
-            BookmarkKey(
-                bookmark.workId,
-                bookmark.manifestationId,
-                bookmark.documentSha256.lowercase(Locale.ROOT),
-                bookmark.pageIndex,
-            )
-        }
+        val existingBookmarks = proto.bookmarks.mapNotNull { targetWorkId(it.workSourceId) }
+            .distinct().chunked(RESTORE_LOOKUP_BATCH_SIZE)
+            .flatMap { bookmarkDao.getByWorkIds(it) }
+            .associateBy { bookmark ->
+                BookmarkKey(
+                    bookmark.workId,
+                    bookmark.manifestationId,
+                    bookmark.documentSha256.lowercase(Locale.ROOT),
+                    bookmark.pageIndex,
+                )
+            }
         val bookmarks = proto.bookmarks.mapNotNull { bookmark ->
             val work = workBySource[bookmark.workSourceId] ?: return@mapNotNull null
             val workId = checkNotNull(work.targetId)

@@ -1,19 +1,19 @@
 # PaperReader contributor instructions
 
-These rules apply to the whole repository. Prefer the smallest complete vertical slice, preserve
-existing user work, and never present a stub as a production feature.
+Across this repository, ship the smallest complete change, preserve user work, and never present
+a stub as a production feature.
 
 ## Documentation index
 
-- [`README.md`](README.md) - product summary, current feature list, screenshots, and build entry point.
-- [`CHANGELOG.md`](CHANGELOG.md) - released changes and the current unreleased delta.
+- [`README.md`](README.md) - features, screenshots, and build instructions.
+- [`CHANGELOG.md`](CHANGELOG.md) - released and unreleased changes.
 - [`docs/SPEC.md`](docs/SPEC.md) - current product behavior, domain rules, provider roles, and deferred scope.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) - module ownership, boundaries, extension lifecycle, and verification gate.
 - [`docs/EXTENSIONS.md`](docs/EXTENSIONS.md) - source/theme SDK, signed-store schema, trust checks, and runtime limits.
 - [`docs/WORKSPACE.md`](docs/WORKSPACE.md) - pinned checkouts and local verification of related repositories.
 - [`docs/TESTING.md`](docs/TESTING.md) - local and connected test commands, coverage scope, CI artifacts, and release checks.
 - [`docs/LIBRARY_TRANSFER.md`](docs/LIBRARY_TRANSFER.md) - backup, bibliography, and notes formats and limits.
-- [`CONTRIBUTING.md`](CONTRIBUTING.md) - branch, pull-request, required-check, and contribution workflow.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md#development-workflow) - branch names, commit and PR types, one concern per branch, checks, and PR contents.
 - [`SECURITY.md`](SECURITY.md) - private vulnerability reporting and security-sensitive areas.
 - [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) - dependency, icon, and content-license attributions.
 
@@ -23,23 +23,20 @@ Update the relevant document when a decision changes.
 
 ## Markdown documentation rules
 
-- Write repository documentation in clear English. Keep UI copy in the resource files, not in prose
-  documents.
-- Use one H1 per file, sentence case for section headings, and a blank line around headings, lists,
-  tables, and code fences. Keep paragraphs short enough to scan on GitHub.
-- Start each document with its purpose and status. Describe implemented behavior as present tense;
-  put planned, deferred, experimental, and removed behavior in clearly named sections.
-- Do not describe mocks, screenshots, prototypes, or roadmap items as shipped features. Use explicit
-  labels such as `Implemented`, `Planned`, `Deferred`, and `Deprecated` when status could be unclear.
-- Use relative links for files in this repository and give every linked document one short description.
-  Keep external links stable, remove tracking parameters, and never paste tool citation tokens.
-- Prefer concrete names, versions, commands, file paths, and test evidence over broad claims. Avoid
-  promotional filler, unexplained acronyms, and placeholder text.
-- Keep tables for compact comparisons. Use paragraphs for reasoning and lists for genuinely parallel
-  items. Do not duplicate the same contract across multiple documents; link to its source of truth.
-- CHANGELOG entry format: [`CONTRIBUTING.md`](CONTRIBUTING.md#development-workflow).
-- Before opening a pull request, run the Markdown gate in [`docs/TESTING.md`](docs/TESTING.md), check
-  code examples, and remove stale claims.
+- Write clear English. Keep UI copy in resource files.
+- Use one H1, sentence case headings, short paragraphs, and blank lines around headings, lists,
+  tables, and code fences.
+- Open with purpose and status. Use present tense for shipped behavior. Label planned, deferred,
+  experimental, removed, or deprecated work separately. Label unclear status explicitly.
+  Never present mockups, screenshots, prototypes, or roadmap items as shipped features.
+- Give each linked document a short description. Use relative repository links and stable external
+  links without tracking parameters. Omit tool citation tokens.
+- Give concrete names, versions, commands, paths, and test evidence. Avoid promotional copy,
+  unexplained acronyms, and placeholders.
+- Use tables for compact comparisons, prose for reasoning, and lists for parallel items.
+  Link to each contract instead of duplicating it.
+- Follow the [changelog format](CONTRIBUTING.md#development-workflow). Before opening a PR,
+  check examples, remove stale claims, and run the [Markdown gate](docs/TESTING.md).
 
 ## Project boundary
 
@@ -61,13 +58,8 @@ Update the relevant document when a decision changes.
 - Keep screen interfaces stable and state-driven. Navigation and Compose tests call the same root
   screen interface; do not add test-only seams.
 - Mirror ownership in tests: presentation logic in `app/src/test`, Android semantics/geometry in
-  `app/src/androidTest`, IPC/trust in `logic`, external provider parsers in the source repository, and
-  persistence in `logic`.
-
-## Git workflow
-
-Branch names, commit and pull-request types, and one-concern branches follow
-[`CONTRIBUTING.md`](CONTRIBUTING.md#development-workflow).
+  `app/src/androidTest`, IPC, trust, and persistence in `logic`, and external provider parsers
+  in the source repository.
 
 ## Domain and persistence
 
@@ -112,12 +104,11 @@ Identity, persistence, and migration rules are in
   and license review. Do not add speculative modules.
 - Preserve coroutine cancellation; do not block the main thread with database, network, parsing,
   hashing, or Binder work.
-- Connected-test runs: report the exact device/API and actions, per [`docs/TESTING.md`](docs/TESTING.md#local-gate).
-  Pull-request contents: [`CONTRIBUTING.md`](CONTRIBUTING.md#development-workflow).
 
 ## Local device and environment
 
-- Connected tests and emulator reuse: see [`docs/TESTING.md`](docs/TESTING.md#local-gate).
+- Follow the [connected test and emulator reuse rules](docs/TESTING.md#local-gate). Report the exact
+  device, API level, and actions.
 - Debug arXiv source: install `:app:installDebug` with the `paperReaderDevSource*` values listed in
   [`docs/EXTENSIONS.md`](docs/EXTENSIONS.md#local-host-development). Set
   `paperReaderDevSourceSignerSha256` to the debug certificate SHA-256, which

@@ -65,7 +65,7 @@ fun PaperReaderApp(
     openExtensionsRequestId: Long?,
     onOpenExtensionsConsumed: (Long) -> Unit,
 ) {
-    val themeKey by preferences.themeKey.collectAsStateWithLifecycle(PaperThemePreset.NEOBRUTALISM.storageKey)
+    val themeKey by preferences.themeKey.collectAsStateWithLifecycle(PaperThemePreset.WARM_PAPER.storageKey)
     val themeMode by preferences.themeMode.collectAsStateWithLifecycle(PaperThemeMode.SYSTEM)
     val themeCatalog by themeExtensionManager.catalog.collectAsStateWithLifecycle()
     val preset = PaperThemePreset.fromStorageKey(themeKey)

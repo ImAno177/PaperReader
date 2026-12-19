@@ -6,6 +6,7 @@ import dev.paperreader.app.ui.theme.PaperThemeMode
 import dev.paperreader.app.ui.theme.PaperThemePreset
 
 internal fun readerThemeStyle(preset: PaperThemePreset): Int = when (preset) {
+    PaperThemePreset.WARM_PAPER -> R.style.Theme_PaperReader_PdfReader_WarmPaper
     PaperThemePreset.NEOBRUTALISM -> R.style.Theme_PaperReader_PdfReader_Neobrutalism
     else -> R.style.Theme_PaperReader_PdfReader
 }

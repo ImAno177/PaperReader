@@ -24,7 +24,7 @@ Providers install separately. A provider is unavailable until its signed extensi
 | Paper files | Per-version PDF download and readable HTML export from Paper Detail. After export, the exact verified artifact that Read uses is retained when possible. |
 | Original documents | Bounded PDF download; in-app PDF reader with search, page navigation, progress, and bookmarks. |
 | Extensions | Separate source and theme APKs over versioned AIDL; signed stores; package verification; user-confirmed PackageInstaller flows; update, orphaned, and untrusted states; community discovery. |
-| Appearance and access | English UI; Neobrutalism preset; five built-in color themes; complete community themes; System, Light, and Dark mode; adaptive navigation; 48 dp semantic touch targets. |
+| Appearance and access | English UI; Warm paper default preset; Neobrutalism preset; five built-in color themes; complete community themes; System, Light, and Dark mode; adaptive navigation; 48 dp semantic touch targets. |
 | Privacy and safety | Local-first metadata and reading state; no analytics or advertising SDK; bounded network access; sanitized remote HTML; provenance and license retention; exact-document annotation anchors. |
 
 ## Information architecture
@@ -52,6 +52,22 @@ and no leading icon.
 ### Visual preset
 
 Appearance controls the visual preset and System, Light, or Dark mode independently.
+
+Warm paper is the default preset. Its neutrals are warm and low in chroma, so color belongs to
+content: a paper's research field tints its label, its reading progress, and the selected section.
+
+- Neutrals are defined in OKLCH and converted to sRGB by `ui/theme/Oklch.kt`. Light paper is
+  `oklch(97.5% .012 85)` with ink `oklch(26% .02 55)`; dark paper is `oklch(20.5% .012 60)` with ink
+  `oklch(94% .01 85)`.
+- Selected chips and the primary action use an ink fill with paper-colored text. Raised surfaces,
+  not outlines, separate controls from the page.
+- Corners are 14 dp. Screens use 24 dp side margins and 32 dp between sections.
+- Paper titles use Fraunces. Interface text uses Figtree.
+- `ui/model/ResearchField.kt` maps arXiv categories and subject names to ten research fields, each
+  with one hue. A paper without a known subject has no field color; the app never guesses one.
+- Each field hue yields a container, its text, a progress track, and a label, all checked for 4.5:1
+  contrast in both modes by `OklchTest`.
+- The reader uses the `reader_warm_*` color resources, checked by `PaperThemeContrastTest`.
 
 The built-in Neobrutalism preset is a flat, warm paper variant modeled on the color roles of the
 [codex-resets.com](https://codex-resets.com/) palette. It has no offset shadows.

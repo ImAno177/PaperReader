@@ -27,6 +27,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.paperreader.app.ui.theme.PaperTheme
+import dev.paperreader.app.ui.theme.controlBorder
+import dev.paperreader.app.ui.theme.controlFill
+import dev.paperreader.app.ui.theme.onSelectedFill
+import dev.paperreader.app.ui.theme.selectedFill
 
 @Composable
 fun PaperFilterChip(
@@ -38,11 +42,11 @@ fun PaperFilterChip(
 ) {
     val tokens = PaperTheme.tokens
     val containerColor by animateColorAsState(
-        targetValue = if (selected) tokens.primaryContainer else tokens.surface,
+        targetValue = if (selected) tokens.selectedFill else tokens.controlFill,
         animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
         label = "paper filter chip fill",
     )
-    val contentColor = if (selected) tokens.onPrimaryContainer else tokens.ink
+    val contentColor = if (selected) tokens.onSelectedFill else tokens.ink
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
@@ -53,7 +57,7 @@ fun PaperFilterChip(
             shape = RoundedCornerShape(tokens.cornerRadius),
             color = containerColor,
             contentColor = contentColor,
-            border = BorderStroke(tokens.borderWidth.coerceAtLeast(1.dp), tokens.border),
+            border = tokens.controlBorder(),
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
         ) {

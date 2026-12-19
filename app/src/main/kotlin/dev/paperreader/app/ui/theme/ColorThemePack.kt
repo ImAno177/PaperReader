@@ -49,7 +49,8 @@ internal fun colorThemeTokens(preset: PaperThemePreset, dark: Boolean): PaperThe
             secondaryContainer = Color(0xFFFEF3C7),
             surfaceMuted = Color(0xFFFFFAF5),
         )
-        PaperThemePreset.NEOBRUTALISM -> error("Neobrutalism uses its original token pack")
+        PaperThemePreset.NEOBRUTALISM, PaperThemePreset.WARM_PAPER ->
+            error("$preset uses its own token pack")
     }
     val light = PaperThemeTokens(
         canvas = Color(0xFFFFFDF8),

@@ -355,6 +355,7 @@
         <item quantity="one">%1$d new or changed result is waiting in Updates.</item>
         <item quantity="other">%1$d new or changed results are waiting in Updates.</item>
     </plurals>
+    <string name="theme_warm_paper">Warm paper</string>
     <string name="theme_neobrutalism">Neobrutalism</string>
     <string name="theme_ocean">Ocean</string>
     <string name="theme_forest">Forest</string>
@@ -782,4 +783,14 @@
         <item quantity="one">%1$d year-and-month date will be stored as year only; the month is omitted.</item>
         <item quantity="other">%1$d year-and-month dates will be stored as year only; their months are omitted.</item>
     </plurals>
+    <string name="field_language">Language</string>
+    <string name="field_economics">Economics</string>
+    <string name="field_life_sciences">Life sciences</string>
+    <string name="field_learning">Learning</string>
+    <string name="field_robotics">Robotics</string>
+    <string name="field_physics">Physics</string>
+    <string name="field_vision">Vision</string>
+    <string name="field_mathematics">Mathematics</string>
+    <string name="field_statistics">Statistics</string>
+    <string name="field_computing">Computing</string>
 </resources>

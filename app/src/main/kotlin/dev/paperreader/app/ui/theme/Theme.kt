@@ -1,5 +1,6 @@
 package dev.paperreader.app.ui.theme
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -16,12 +17,14 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
 
 enum class PaperThemePreset(
     val storageKey: String,
 ) {
+    WARM_PAPER("warm-paper"),
     NEOBRUTALISM("neobrutalism"),
     OCEAN("ocean"),
     FOREST("forest"),
@@ -32,7 +35,7 @@ enum class PaperThemePreset(
 
     companion object {
         fun fromStorageKey(value: String?): PaperThemePreset =
-            entries.firstOrNull { it.storageKey == value } ?: NEOBRUTALISM
+            entries.firstOrNull { it.storageKey == value } ?: WARM_PAPER
     }
 }
 
@@ -91,9 +94,11 @@ data class PaperThemeTokens(
     val bodyFont: FontFamily,
     val labelFont: FontFamily,
     val decoration: PaperDecoration,
+    val divider: Color = border,
 )
 
 internal fun paperThemeTokens(preset: PaperThemePreset, dark: Boolean): PaperThemeTokens = when (preset) {
+    PaperThemePreset.WARM_PAPER -> warmPaperThemeTokens(dark)
     PaperThemePreset.NEOBRUTALISM -> neobrutalismThemeTokens(dark)
     else -> colorThemeTokens(preset, dark)
 }
@@ -173,6 +178,21 @@ internal fun PaperThemeTokens.materialScheme(dark: Boolean): ColorScheme = if (d
         inversePrimary = primary,
     )
 }
+
+val PaperThemeTokens.outlined: Boolean get() = borderWidth > 0.dp
+
+fun PaperThemeTokens.controlBorder(color: Color = border): BorderStroke? =
+    if (outlined) BorderStroke(borderWidth.coerceAtLeast(1.dp), color) else null
+
+val PaperThemeTokens.controlFill: Color get() = if (outlined) surface else surfaceMuted
+
+val PaperThemeTokens.selectedFill: Color get() = if (outlined) primaryContainer else primary
+
+val PaperThemeTokens.onSelectedFill: Color get() = if (outlined) onPrimaryContainer else onPrimary
+
+val PaperThemeTokens.ruleWidth: Dp get() = if (outlined) borderWidth else 1.dp
+
+val PaperThemeTokens.ruleColor: Color get() = if (outlined) border else divider
 
 val PaperThemeTokens.primaryForeground: Color get() = readableAccent(primary)
 
@@ -324,7 +344,8 @@ fun PaperReaderTheme(
     val colorScheme = remember(tokens, darkTheme) { tokens.materialScheme(darkTheme) }
     val typography = remember(tokens, communityTheme, preset) {
         tokens.materialTypography(
-            editorialScale = communityTheme == null && preset == PaperThemePreset.NEOBRUTALISM,
+            editorialScale = communityTheme == null &&
+                (preset == PaperThemePreset.NEOBRUTALISM || preset == PaperThemePreset.WARM_PAPER),
         )
     }
     val shapes = remember(tokens) { tokens.materialShapes() }

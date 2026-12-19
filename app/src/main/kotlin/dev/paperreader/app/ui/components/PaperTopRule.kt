@@ -6,11 +6,13 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import dev.paperreader.app.ui.theme.PaperTheme
+import dev.paperreader.app.ui.theme.ruleColor
+import dev.paperreader.app.ui.theme.ruleWidth
 
 @Composable
 fun Modifier.paperTopRule(): Modifier {
-    val color = PaperTheme.tokens.border
-    val width = PaperTheme.tokens.borderWidth
+    val color = PaperTheme.tokens.ruleColor
+    val width = PaperTheme.tokens.ruleWidth
     return drawWithContent {
         drawContent()
         val stroke = width.toPx()
@@ -20,8 +22,8 @@ fun Modifier.paperTopRule(): Modifier {
 
 @Composable
 fun Modifier.paperEndRule(): Modifier {
-    val color = PaperTheme.tokens.border
-    val width = PaperTheme.tokens.borderWidth
+    val color = PaperTheme.tokens.ruleColor
+    val width = PaperTheme.tokens.ruleWidth
     return drawWithContent {
         drawContent()
         val stroke = width.toPx()

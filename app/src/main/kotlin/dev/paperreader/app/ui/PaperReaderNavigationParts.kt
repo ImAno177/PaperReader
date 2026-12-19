@@ -64,6 +64,7 @@ import dev.paperreader.app.ui.model.PaperDateFormat
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
 import dev.paperreader.app.ui.theme.PaperTheme
+import dev.paperreader.app.ui.theme.outlined
 import dev.paperreader.app.ui.theme.PaperThemeMode
 import dev.paperreader.app.ui.theme.PaperThemePreset
 import dev.paperreader.logic.plugin.VerifiedExtensionRelease
@@ -311,7 +312,7 @@ private fun PaperDestinationItem(
     val tokens = PaperTheme.tokens
     val hideVisibleLabel = LocalDensity.current.fontScale >= 1.35f
     val borderWidth by animateDpAsState(
-        targetValue = if (selected) tokens.borderWidth.coerceAtLeast(1.dp) else 0.dp,
+        targetValue = if (selected && tokens.outlined) tokens.borderWidth else 0.dp,
         animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
         label = "primary navigation border width",
     )

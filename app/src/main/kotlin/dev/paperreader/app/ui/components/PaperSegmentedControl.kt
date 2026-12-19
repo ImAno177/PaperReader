@@ -30,6 +30,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.paperreader.app.ui.theme.PaperTheme
+import dev.paperreader.app.ui.theme.controlBorder
+import dev.paperreader.app.ui.theme.controlFill
+import dev.paperreader.app.ui.theme.onSelectedFill
+import dev.paperreader.app.ui.theme.outlined
+import dev.paperreader.app.ui.theme.selectedFill
 
 @Immutable
 data class PaperSegmentOption<T>(
@@ -48,9 +53,9 @@ fun <T> PaperSegmentedControl(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(tokens.cornerRadius),
-        color = tokens.surface,
+        color = tokens.controlFill,
         contentColor = tokens.ink,
-        border = BorderStroke(tokens.borderWidth.coerceAtLeast(1.dp), tokens.border),
+        border = tokens.controlBorder(),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
     ) {
@@ -61,7 +66,7 @@ fun <T> PaperSegmentedControl(
                 .selectableGroup(),
         ) {
             options.forEachIndexed { index, option ->
-                if (index > 0) {
+                if (index > 0 && tokens.outlined) {
                     Box(
                         modifier = Modifier
                             .fillMaxHeight()
@@ -71,12 +76,12 @@ fun <T> PaperSegmentedControl(
                 }
                 val isSelected = option.value == selected
                 val segmentFill by animateColorAsState(
-                    targetValue = if (isSelected) tokens.primaryContainer else Color.Transparent,
+                    targetValue = if (isSelected) tokens.selectedFill else Color.Transparent,
                     animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
                     label = "paper segmented control fill",
                 )
                 val segmentContentColor by animateColorAsState(
-                    targetValue = if (isSelected) tokens.onPrimaryContainer else tokens.ink,
+                    targetValue = if (isSelected) tokens.onSelectedFill else tokens.ink,
                     animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
                     label = "paper segmented control text",
                 )

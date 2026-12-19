@@ -1,15 +1,15 @@
 ## Summary
 
-<!-- What user-visible behavior changed? -->
+<!-- User-visible changes -->
 
 ## Architecture and data impact
 
-<!-- Public facade, module boundary, Room schema/migration, provider/security, or none. -->
+<!-- Public facade, module boundaries, Room schema/migrations, providers, security, or none -->
 
 ## Verification
 
-<!-- Exact unit, lint, build, and emulator/device commands run. -->
+<!-- Exact unit test, lint, build, and device/emulator commands -->
 
 ## Deferred work
 
-<!-- Name anything intentionally not implemented. -->
+<!-- Intentionally deferred behavior -->

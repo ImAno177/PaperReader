@@ -1,52 +1,51 @@
 # Security policy
 
-Status: current reporting policy for the latest `main` branch.
+PaperReader is pre-1.0.
 
 ## Supported versions
 
-PaperReader is currently pre-1.0. Security fixes are made on the latest `main` branch; no stable
-release line is supported yet.
+Only the latest `main` receives security fixes. No stable release line is supported.
 
 ## Reporting a vulnerability
 
-Please use **Security > Report a vulnerability** in this GitHub repository to open a private security
-advisory. Do not disclose a suspected vulnerability in a public issue, discussion, or pull request.
+Open a private advisory under **Security > Report a vulnerability** in this GitHub repository.
+Never disclose suspected vulnerabilities in public issues, discussions, or pull requests.
 
-Include affected version/commit, Android version, reproduction steps, expected impact, and a minimal
-proof of concept when safe. Do not include copyrighted papers, personal library data, credentials, or
-other people's information. Maintainers will acknowledge a complete report as soon as practical and
-coordinate disclosure after a fix is available.
+Include the affected version or commit, Android version, reproduction steps, expected impact,
+and, when safe, a minimal proof of concept. Exclude copyrighted papers, personal library data,
+credentials, and other people's information.
 
-High-priority areas include provider/redirect validation, HTML sanitization and WebView isolation,
-PDF/content-URI handling, backup parser bounds, plugin trust/signature checks, and app-private file
-access.
+Maintainers acknowledge complete reports as soon as practical and coordinate disclosure once a fix
+is available. Priorities include provider and redirect validation, HTML sanitization, WebView isolation,
+PDF and content URI handling, backup parser bounds, plugin trust and signature checks, and access
+to app-private files.
 
 ## Current hardening baseline
 
-The Android host disables cleartext traffic and application backup, uses a `singleInstance` launcher with
-an empty task affinity, and never enables WebView remote debugging. The Google search WebView runs in
-an isolated process without file/content access, JavaScript bridges, mixed content, or third-party
-cookies. It only follows Google resources and hands canonical HTTPS arXiv URLs to the native import
-pipeline.
+The host disables cleartext traffic and app backup, uses a `singleTask` launcher with empty task
+affinity, and never enables WebView remote debugging.
 
-PaperReader does not claim arXiv HTTPS URLs as Android App Links. The project cannot publish
-`arxiv.org/.well-known/assetlinks.json`, so accepting those links as verified app links would create a
-spoofing surface. Users can still use the in-app Google search or Android's share/import actions.
+The Google search WebView runs in a separate process without file or content access, JavaScript
+bridges, mixed content, or third-party cookies. It loads only Google resources and passes canonical
+HTTPS arXiv URLs to the native importer.
+
+PaperReader cannot publish `arxiv.org/.well-known/assetlinks.json`. To prevent spoofing, it does
+not claim arXiv HTTPS URLs as Android App Links. Use in-app Google search or Android share and
+import actions.
 
 ## MobSF triage
 
-MobSF runs in `security.yml`, on demand and before every release. Findings are reviewed against the host's
-local-first threat model rather than treated as automatic defects:
+`security.yml` runs MobSF on demand and before each release. Review findings against the host's
+local-first threat model. The following exceptions apply.
 
-- database migration SQL is fixed, compile-time schema DDL with no user-controlled input;
-- `VISIBLE`, `INVISIBLE`, and `GONE` only switch loading, search, and reader controls and never hide
-  secrets;
-- certificate pinning, certificate-transparency checks, SafetyNet, root detection, and screenshot
-  blocking are not enabled because the app has no backend credentials or privileged account data,
-  supports rotating public provider endpoints and community extensions, and users must be able to
-  capture paper content;
-- test-only manifests are scanned separately and explicitly disable backup.
+- Database migrations use fixed, compile-time schema DDL without user input.
+- `VISIBLE`, `INVISIBLE`, and `GONE` toggle only loading, search, and reader controls. They never hide secrets.
+- The app has no backend credentials or privileged account data. It supports rotating public
+  provider endpoints and community extensions. It omits certificate pinning, certificate
+  transparency checks, SafetyNet, and root detection.
+- Users must be able to capture paper content, so the app allows screenshots.
+- Test-only manifests explicitly disable backup and undergo separate scans.
 
-Those documented, non-applicable recommendations may be marked `false positive` or `won't fix` in
-GitHub Code Scanning with the reason recorded in the alert comment. New high or critical findings
-outside this list block a release.
+For these cases only, you may mark inapplicable GitHub Code Scanning alerts as `false positive`
+or `won't fix`. Record the reason in the alert comment. New high or critical findings outside
+this list block release.

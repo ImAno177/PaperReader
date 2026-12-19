@@ -5,4 +5,10 @@
     <string name="remove_history_confirm">Remove</string>
     <string name="search_recent_query">Search again for “%1$s”</string>
     <string name="task_open_paper">Open paper</string>
+    <string name="history_search_open">Search reading history</string>
+    <string name="history_search_close">Close reading history search</string>
+    <string name="history_search_label">Search by title</string>
+    <string name="history_search_clear">Clear search text</string>
+    <string name="history_search_empty_title">No reading history matches</string>
+    <string name="history_search_clear_action">Clear search</string>
 </resources>

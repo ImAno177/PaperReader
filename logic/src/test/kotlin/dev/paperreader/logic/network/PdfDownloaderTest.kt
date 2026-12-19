@@ -403,22 +403,27 @@ class PdfDownloaderTest {
     }
 
     @Test
-    fun removesPartialsOlderThanSevenDaysWhenDownloadStarts() = runTest {
+    fun removesPartialsOlderThanSevenDaysFromEveryPaperDirectoryWhenDownloadStarts() = runTest {
         val server = MockWebServer()
         server.enqueue(fullResponse(resumablePdf(), null))
         server.start()
         try {
-            val directory = temporaryFolder.newFolder("stale").toPath()
-            val stale = directory.resolve(".paper-download-stale.part")
-            val recent = directory.resolve(".paper-download-recent.part")
-            Files.write(stale, byteArrayOf(1, 2, 3))
-            Files.write(recent, byteArrayOf(1, 2, 3))
-            Files.setLastModifiedTime(stale, FileTime.from(Instant.now().minus(Duration.ofDays(8))))
+            val papers = temporaryFolder.newFolder("papers").toPath()
+            val directory = Files.createDirectory(papers.resolve("current"))
+            val removedPaper = Files.createDirectory(papers.resolve("removed"))
+            val stale = Files.write(directory.resolve(".paper-download-stale.part"), byteArrayOf(1, 2, 3))
+            val recent = Files.write(directory.resolve(".paper-download-recent.part"), byteArrayOf(1, 2, 3))
+            val abandoned = Files.write(removedPaper.resolve(".paper-download-old.part"), byteArrayOf(1, 2, 3))
+            val storedPdf = Files.write(removedPaper.resolve("kept.pdf"), byteArrayOf(1, 2, 3))
+            val old = FileTime.from(Instant.now().minus(Duration.ofDays(8)))
+            listOf(stale, abandoned, storedPdf).forEach { Files.setLastModifiedTime(it, old) }
 
             resumableDownloader().download(server.url("/paper.pdf").toString(), directory)
 
             assertFalse(Files.exists(stale))
+            assertFalse(Files.exists(abandoned))
             assertTrue(Files.exists(recent))
+            assertTrue(Files.exists(storedPdf))
         } finally {
             server.shutdown()
         }

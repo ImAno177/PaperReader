@@ -1,6 +1,8 @@
 package dev.paperreader.app.reader
 
+import android.app.Activity
 import android.content.Context
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.RadioGroup
 import android.widget.TextView
@@ -30,6 +32,20 @@ internal class ReadablePaperLayoutPreferences(context: Context) {
             .putString(PREFERENCE_TEXT_SPACING, layout.textSpacing.storageKey)
             .putString(PREFERENCE_SIDE_MARGIN, layout.sideMargin.storageKey)
             .apply()
+    }
+
+    fun keepScreenOn(): Boolean = preferences.getBoolean(PREFERENCE_KEEP_SCREEN_ON, false)
+
+    fun saveKeepScreenOn(enabled: Boolean) {
+        preferences.edit().putBoolean(PREFERENCE_KEEP_SCREEN_ON, enabled).apply()
+    }
+}
+
+internal fun Activity.applyReaderKeepScreenOn() {
+    if (ReadablePaperLayoutPreferences(this).keepScreenOn()) {
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    } else {
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 }
 
@@ -125,3 +141,4 @@ private const val READER_PREFERENCES = "readable-reader"
 private const val PREFERENCE_TEXT_ZOOM = "text-zoom"
 private const val PREFERENCE_TEXT_SPACING = "text-spacing"
 private const val PREFERENCE_SIDE_MARGIN = "side-margin"
+private const val PREFERENCE_KEEP_SCREEN_ON = "keep-screen-on"

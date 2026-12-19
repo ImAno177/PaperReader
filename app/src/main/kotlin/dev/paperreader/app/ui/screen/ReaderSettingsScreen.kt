@@ -3,15 +3,18 @@ package dev.paperreader.app.ui.screen
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,6 +50,7 @@ fun ReaderSettingsScreen(onBack: () -> Unit) {
     val decreaseTextDescription = stringResource(R.string.readable_reader_text_smaller)
     val increaseTextDescription = stringResource(R.string.readable_reader_text_larger)
     var layout by remember { mutableStateOf(preferences.load()) }
+    var keepScreenOn by remember { mutableStateOf(preferences.keepScreenOn()) }
 
     fun update(next: ReadablePaperUserLayout) {
         layout = next
@@ -117,6 +121,35 @@ fun ReaderSettingsScreen(onBack: () -> Unit) {
                             onClick = { update(layout.copy(sideMargin = margin)) },
                         )
                     }
+                }
+            }
+        }
+        item { PaperSectionHeader(stringResource(R.string.reader_screen_setting)) }
+        item {
+            PaperSurface {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .toggleable(
+                            value = keepScreenOn,
+                            role = Role.Switch,
+                            onValueChange = { enabled ->
+                                keepScreenOn = enabled
+                                preferences.saveKeepScreenOn(enabled)
+                            },
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.reader_keep_screen_on), style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            stringResource(if (keepScreenOn) R.string.reader_keep_screen_on_on else R.string.reader_keep_screen_on_off),
+                            color = PaperTheme.tokens.inkMuted,
+                        )
+                    }
+                    Switch(checked = keepScreenOn, onCheckedChange = null)
                 }
             }
         }

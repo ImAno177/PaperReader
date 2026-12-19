@@ -124,6 +124,11 @@ fun ReaderSettingsScreen(onBack: () -> Unit) {
                 }
             }
         }
+        item {
+            PaperPrimaryButton(onClick = { update(DEFAULT_READER_LAYOUT) }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.readable_reader_reset_layout))
+            }
+        }
         item { PaperSectionHeader(stringResource(R.string.reader_screen_setting)) }
         item {
             PaperSurface {
@@ -151,11 +156,6 @@ fun ReaderSettingsScreen(onBack: () -> Unit) {
                     }
                     Switch(checked = keepScreenOn, onCheckedChange = null)
                 }
-            }
-        }
-        item {
-            PaperPrimaryButton(onClick = { update(DEFAULT_READER_LAYOUT) }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.readable_reader_reset_layout))
             }
         }
     }

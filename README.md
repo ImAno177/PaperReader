@@ -29,6 +29,8 @@ or advertising SDKs.
   <img src="docs/screenshots/mobile-reader.png" width="30%" alt="PaperReader mobile paper reader" />
 </p>
 
+These are captures of the running debug app on an emulator, not design mockups.
+
 ## Build
 
 Use JDK 21, Android SDK Platform 37.1, and Build-Tools 36.1.0. Run this at the repository root.

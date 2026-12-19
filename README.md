@@ -1,24 +1,25 @@
 # PaperReader
 
-A local-first Android app to discover, save, and read scholarly papers.
-Pre-1.0; requires Android 9 (API 28) or newer.
+Discover, save, and read scholarly papers on Android 9 (API 28) or newer.
+PaperReader is a local-first, pre-1.0 app.
 
 [![Android CI](https://github.com/ImAno177/PaperReader/actions/workflows/android-ci.yml/badge.svg)](https://github.com/ImAno177/PaperReader/actions/workflows/android-ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-Website: [imano177.github.io/paperreader-site](https://imano177.github.io/paperreader-site/)
+[PaperReader website](https://imano177.github.io/paperreader-site/)
 
 ## Features
 
-- Search Semantic Scholar, arXiv, and Europe PMC through separately installed source extensions;
-  enrich exact DOI metadata with Crossref.
+- Search Semantic Scholar, arXiv, and Europe PMC through source extensions. Crossref adds
+  metadata for exact DOI matches.
 - Read supported arXiv papers in a mobile layout with figures, equations, search, highlights,
   and notes. Open original PDFs or import local PDFs.
-- Keep downloaded documents available offline and organize papers with collections, bookmarks,
-  reading history, and saved searches.
-- Back up metadata and PDFs, exchange BibTeX/RIS bibliographies, and export notes as Markdown.
-- Choose built-in themes or verified theme extensions. Library data and reading state stay local;
-  no account, analytics, or advertising SDK is required.
+- Organize papers with collections, bookmarks, reading history, and saved searches.
+- Back up metadata and PDFs, exchange BibTeX and RIS bibliographies, and export Markdown notes.
+- Choose built-in themes or verified theme extensions.
+
+Library data and reading state stay local. PaperReader requires no account and uses no analytics
+or advertising SDKs.
 
 ## Screenshots
 
@@ -30,33 +31,33 @@ Website: [imano177.github.io/paperreader-site](https://imano177.github.io/paperr
 
 ## Build
 
-Use JDK 21, Android SDK Platform 37.1, and Build-Tools 36.1.0. From the repository root:
+Use JDK 21, Android SDK Platform 37.1, and Build-Tools 36.1.0. Run this at the repository root.
 
 ```powershell
 .\gradlew.bat :app:assembleDebug
 ```
 
-APK: `app/build/outputs/apk/debug/app-debug.apk`.
+Gradle writes `app/build/outputs/apk/debug/app-debug.apk`.
 See [Testing](docs/TESTING.md) for unit tests, lint, connected checks, and CI requirements.
 
 ## Get started
 
-1. Install compatible signed sources from [PaperReader-sources](https://github.com/ImAno177/PaperReader-sources)
+1. Install compatible signed source extensions from [PaperReader-sources](https://github.com/ImAno177/PaperReader-sources)
    to enable online search.
 2. Search by title, phrase, DOI, arXiv ID, PMID, or PMCID, then save a paper to your Library.
-3. Choose **Read** for a supported mobile document or open the original PDF. Download documents
-   before reading offline.
+3. Choose **Read** for supported mobile documents or open the original PDF.
+   Download documents to read offline.
 
 ## Documentation and support
 
-- [Product specification](docs/SPEC.md): current behavior and deferred scope.
-- [Architecture](docs/ARCHITECTURE.md): module boundaries and ownership.
-- [Extensions](docs/EXTENSIONS.md): source and theme contracts, installation, and trust.
-- [Development workspace](docs/WORKSPACE.md): source, theme, and site repository checkouts.
-- [Contributing](CONTRIBUTING.md): development and pull request workflow.
-- [Changelog](CHANGELOG.md): release history and unreleased changes.
-- [Issues](https://github.com/ImAno177/PaperReader/issues): bugs and questions.
-- [Security](SECURITY.md): private vulnerability reporting.
+- [Current and deferred product behavior](docs/SPEC.md)
+- [Module boundaries and ownership](docs/ARCHITECTURE.md)
+- [Source and theme contracts, installation, and trust](docs/EXTENSIONS.md)
+- [Source, theme, and site checkouts](docs/WORKSPACE.md)
+- [Development and pull request workflow](CONTRIBUTING.md)
+- [Release history and unreleased changes](CHANGELOG.md)
+- [Bugs and questions](https://github.com/ImAno177/PaperReader/issues)
+- [Private vulnerability reports](SECURITY.md)
 
 Licensed under [Apache 2.0](LICENSE). See [NOTICE](NOTICE) and
 [third-party notices](THIRD_PARTY_NOTICES.md) for attributions.

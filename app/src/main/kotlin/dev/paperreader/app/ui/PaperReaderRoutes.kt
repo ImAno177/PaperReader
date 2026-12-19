@@ -10,7 +10,10 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -30,8 +33,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import dev.paperreader.app.R
-import dev.paperreader.app.reader.PdfReaderActivity
-import dev.paperreader.app.reader.ReadablePaperActivity
 import dev.paperreader.app.search.GoogleSearchActivity
 import dev.paperreader.app.ui.model.PaperUi
 import dev.paperreader.app.ui.screen.DetailScreen
@@ -50,11 +51,10 @@ import dev.paperreader.app.ui.screen.ReadingImportsViewModel
 import dev.paperreader.app.ui.screen.UpdatesAction
 import dev.paperreader.app.ui.screen.UpdatesScreen
 import dev.paperreader.app.ui.screen.UpdatesViewModel
+import dev.paperreader.app.ui.components.PaperStatePanel
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.theme.PaperTheme
-import dev.paperreader.logic.domain.ManifestationId
 import dev.paperreader.logic.domain.WorkId
-import java.util.concurrent.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
@@ -139,48 +139,10 @@ internal fun AppNavHost(
             )
             val libraryState by libraryViewModel.uiState.collectAsStateWithLifecycle()
             val readLibraryPaper: (PaperUi) -> Unit = { paper ->
-                val readable = paper.manifestations.firstOrNull {
-                    it.source.equals("arxiv", ignoreCase = true)
-                }
-                val localPdf = paper.manifestations.firstOrNull { it.localCopy != null }
-                when {
-                    readable != null -> context.startActivity(
-                        ReadablePaperActivity.createIntent(
-                            context = context,
-                            workId = WorkId(paper.id),
-                            manifestationId = ManifestationId(readable.id),
-                            title = paper.title,
-                            themePreset = settings.preset,
-                            themeKey = settings.themeKey,
-                            themeMode = settings.themeMode,
-                            showImagesInDescription = settings.showImagesInDescription,
-                        ),
-                    )
-                    localPdf != null -> scope.launch {
-                        val downloaded = try {
-                            libraryViewModel.downloadedPaper(localPdf.id)
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (_: Exception) {
-                            null
-                        }
-                        if (downloaded == null) {
-                            navController.navigate(AppRoutes.detail(paper.id))
-                        } else {
-                            context.startActivity(
-                                PdfReaderActivity.createIntent(
-                                    context = context,
-                                    downloadedPaper = downloaded,
-                                    workId = WorkId(paper.id),
-                                    title = paper.title,
-                                    themePreset = settings.preset,
-                                    themeKey = settings.themeKey,
-                                    themeMode = settings.themeMode,
-                                ),
-                            )
-                        }
+                scope.launch {
+                    if (!openPaperForReading(context, paper, settings, libraryViewModel::downloadedPaper)) {
+                        navController.navigate(AppRoutes.detail(paper.id))
                     }
-                    else -> navController.navigate(AppRoutes.detail(paper.id))
                 }
             }
             LibraryScreen(
@@ -234,7 +196,7 @@ internal fun AppNavHost(
                 savedSearches = updatesState.savedSearches,
                 savedSearchActions = updatesState.savedSearchActions,
                 actions = updatesState.downloadActions,
-                onOpenPaper = { navController.navigate(AppRoutes.detail(it)) },
+                onOpenPaper = { navController.navigate(AppRoutes.read(it)) },
                 onRefreshSearch = { updatesViewModel.onAction(UpdatesAction.RefreshSearch(it)) },
                 onDeleteSearch = { updatesViewModel.onAction(UpdatesAction.DeleteSearch(it)) },
                 onMarkHitRead = { updatesViewModel.onAction(UpdatesAction.MarkHitRead(it)) },
@@ -254,7 +216,7 @@ internal fun AppNavHost(
             val historyState by historyViewModel.uiState.collectAsStateWithLifecycle()
             HistoryScreen(
                 state = historyState,
-                onOpenPaper = { navController.navigate(AppRoutes.detail(it)) },
+                onOpenPaper = { navController.navigate(AppRoutes.read(it)) },
                 onRemove = { historyViewModel.onAction(HistoryAction.Remove(it)) },
                 dateFormat = settings.dateFormat,
                 relativeTimeEnabled = settings.relativeTimeEnabled,
@@ -270,6 +232,37 @@ internal fun AppNavHost(
             onClearActiveIncomingPdfRequest = { activeIncomingPdfRequestId = null },
             onIncomingPdfConsumed = incomingRequests.onIncomingPdfConsumed,
         )
+        composable(
+            AppRoutes.READ,
+            arguments = listOf(navArgument("workId") { type = NavType.StringType }),
+        ) { entry ->
+            val workId = entry.arguments?.getString("workId").orEmpty()
+            val readViewModel: PaperDetailViewModel = viewModel(
+                factory = remember(screenViewModelFactory, workId) { screenViewModelFactory.detail(workId) },
+            )
+            val readState by readViewModel.uiState.collectAsStateWithLifecycle()
+            var launched by rememberSaveable(workId) { mutableStateOf(false) }
+            val paperState = readState.paper
+            LaunchedEffect(paperState, launched) {
+                if (launched || paperState is LoadState.Loading) return@LaunchedEffect
+                launched = true
+                val paper = (paperState as? LoadState.Ready)?.value
+                val opened = paper != null &&
+                    openPaperForReading(context, paper, settings, readViewModel::downloadedPaper)
+                if (opened) {
+                    navController.popBackStack()
+                } else {
+                    navController.navigate(AppRoutes.detail(workId)) {
+                        popUpTo(AppRoutes.READ) { inclusive = true }
+                    }
+                }
+            }
+            PaperStatePanel(
+                title = stringResource(R.string.library_loading_title),
+                loading = true,
+                modifier = Modifier.fillMaxSize().background(PaperTheme.tokens.canvas),
+            )
+        }
         composable(
             AppRoutes.DETAIL,
             arguments = listOf(navArgument("workId") { type = NavType.StringType }),

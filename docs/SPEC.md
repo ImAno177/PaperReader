@@ -91,6 +91,9 @@ accessible accent.
 
 ### Library and paper views
 
+- Tapping a saved paper opens it for reading: the mobile arXiv version when one exists, otherwise the
+  downloaded PDF. A paper with neither opens Paper details. Each card has a Paper details button, and a
+  long press also opens Paper details. History and Updates open saved papers the same way.
 - Grid cards wrap full titles, omit authors, and use one compact state row with no reserved empty rows.
 - List cards show at most two authors and a compact remainder count. Reading-status filters show counts.
 - When no saved paper matches, one action clears the query, status, and collection filters. The sort

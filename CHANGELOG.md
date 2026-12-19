@@ -23,6 +23,8 @@ current branch. Released sections correspond to Git tags.
 
 ### Changed
 
+- Tapping a paper in Library, History, or Updates opens the reader directly. Paper details moved to
+  a button on each Library card and to a long press. Papers with nothing to read still open details.
 - Changing the Library sort order shows the new first paper. Before, the unfiltered list and grid
   kept the old scroll index and showed an unrelated paper from the middle. Clearing a search still
   returns to the earlier browsing position.

@@ -340,7 +340,7 @@ The provider repository must publish:
 - A downloaded PDF is removed only when it is missing or its size or SHA-256 no longer matches. If
   the file cannot be read, for example because another process holds a lock on it, the file and its
   record are kept, the PDF does not open, and a new download is not started until the file can be
-  checked.
+  checked. Opening it shows that the local PDF could not be opened, not that it is missing.
 - Metadata backup is bounded, versioned, validated, and excludes credentials, caches, extension APKs,
   and filesystem paths. Restore requires preview and confirmation.
 - Full library backup adds streamed, hash-verified PDFs to metadata. Restore validates the entire

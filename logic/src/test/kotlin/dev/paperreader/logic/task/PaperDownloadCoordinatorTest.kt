@@ -496,7 +496,9 @@ class PaperDownloadCoordinatorTest {
         fixture.tasks.transition(task.id, TaskState.SUCCEEDED)
 
         withUnreadableFile(path) {
-            assertNull(fixture.coordinator.downloadedPaper(MANIFESTATION_ID))
+            assertThrows(IOException::class.java) {
+                kotlinx.coroutines.test.runTest { fixture.coordinator.downloadedPaper(MANIFESTATION_ID) }
+            }
             assertThrows(IOException::class.java) {
                 kotlinx.coroutines.test.runTest { fixture.coordinator.requestDownload(WORK_ID, MANIFESTATION_ID) }
             }

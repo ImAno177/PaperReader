@@ -72,6 +72,8 @@ current branch. Released sections correspond to Git tags.
 - A downloaded PDF that could not be read for a moment was treated as corrupt and deleted, and a
   download request then fetched it again. Now only a missing file or one whose size or SHA-256 no
   longer matches is removed. A file that cannot be read is kept, and no new download replaces it.
+  Opening it reports that the PDF could not be opened instead of asking you to remove it and
+  download again.
 - The Library "Search saved papers" field no longer lets the keyboard autocorrect or capitalize the
   query, matching the Search screen.
 - Cold start reconciles installed extensions once, before the catalog refresh, and the refresh

@@ -37,7 +37,7 @@ jobs:
         shell: bash
         run: |
           changed="$(git diff --name-only "$(git merge-base origin/main HEAD)" HEAD)"
-          code="$(printf '%s\n' "$changed" | grep -Ev '(\.md$|^docs/|^\.github/ISSUE_TEMPLATE/|^LICENSE|^\.markdownlint-cli2\.jsonc$)' || true)"
+          code="$(printf '%s\n' "$changed" | grep -Ev '^([^/]+\.md|docs/.*|\.github/[^/]+\.md|\.github/ISSUE_TEMPLATE/.*|LICENSE.*|\.markdownlint-cli2\.jsonc)$' || true)"
           if [ -n "$changed" ] && [ -z "$code" ]; then
             echo "docs-only=true" >> "$GITHUB_OUTPUT"
             echo "::notice::Only documentation changed, so only the repository rules run."

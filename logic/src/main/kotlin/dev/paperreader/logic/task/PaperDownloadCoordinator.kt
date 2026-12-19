@@ -261,7 +261,11 @@ class PaperDownloadCoordinator internal constructor(
     }
 
     suspend fun downloadedPaper(manifestationId: ManifestationId): DownloadedPaper? =
-        (checkLocalPaper(manifestationId) as? LocalPaperCheck.Verified)?.paper
+        when (val local = checkLocalPaper(manifestationId)) {
+            is LocalPaperCheck.Verified -> local.paper
+            is LocalPaperCheck.Unreadable -> throw local.error
+            LocalPaperCheck.Absent -> null
+        }
 
     private suspend fun checkLocalPaper(manifestationId: ManifestationId): LocalPaperCheck =
         withContext(Dispatchers.IO) {

@@ -9,6 +9,8 @@ current branch. Released sections correspond to Git tags.
 
 - Updates can show only unread saved-search results. Each saved search keeps its header, refresh
   action, and errors. When nothing is unread, Updates says so and offers to show all results.
+- Reading settings can keep the screen on while a mobile paper or PDF is open. The setting is
+  off by default and applies the next time a reader comes to the foreground.
 - Interrupted PDF downloads resume from the bytes already received when the server returns the same
   strong ETag or Last-Modified validator. Other responses restart the download. Integrity checks,
   the size limit, and the PDF signature check still apply to the complete file.

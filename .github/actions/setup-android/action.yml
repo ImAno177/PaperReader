@@ -36,19 +36,17 @@ runs:
         distribution: temurin
         java-version: ${{ steps.versions.outputs.java }}
 
-    - name: Set up Android SDK
-      uses: android-actions/setup-android@035682743ab223ec9c6169af09811dff8247e520
-
     - name: Install pinned Android SDK packages
       shell: bash
       env:
         ANDROID_PLATFORM: ${{ steps.versions.outputs.platform }}
         ANDROID_BUILD_TOOLS: ${{ steps.versions.outputs.build-tools }}
       run: |
+        sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
         set +o pipefail
-        yes | sdkmanager --licenses >/dev/null
+        yes | "$sdkmanager" --licenses >/dev/null
         set -o pipefail
-        sdkmanager "$ANDROID_PLATFORM" "$ANDROID_BUILD_TOOLS"
+        "$sdkmanager" "$ANDROID_PLATFORM" "$ANDROID_BUILD_TOOLS"
 
     - name: Set up Gradle
       uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c

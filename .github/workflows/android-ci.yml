@@ -2,6 +2,8 @@ name: Android CI
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "17 2 * * 1"
   workflow_call:
     inputs:
       release-gate:
@@ -12,6 +14,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: android-ci-${{ github.ref }}-${{ inputs.release-gate && 'release' || 'gate' }}
+  cancel-in-progress: true
 
 jobs:
   gate:
@@ -46,6 +52,7 @@ jobs:
 
   documentation:
     name: Markdown and workflows
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
 

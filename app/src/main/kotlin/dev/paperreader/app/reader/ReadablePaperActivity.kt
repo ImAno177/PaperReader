@@ -271,7 +271,7 @@ class ReadablePaperActivity : AppCompatActivity() {
                 if (!documentLoaded || findController.isVisible) return@configureReadablePaperWebView
                 if (towardTop) showReaderChrome() else hideReaderChrome()
             },
-            onReaderInteraction = ::showReaderChrome,
+            onReaderInteraction = { if (!openFigureAtLastTouch()) showReaderChrome() },
             onHighlightSelectionRequested = annotationController::captureSelection,
         )
     }
@@ -425,6 +425,26 @@ class ReadablePaperActivity : AppCompatActivity() {
             null
         }
         progressCoordinator.flush(document, progression, sessionDuration)
+    }
+
+    private fun openFigureAtLastTouch(): Boolean {
+        val document = currentDocument?.takeIf { documentLoaded } ?: return false
+        val assetId = readableFigureAssetAtLastTouch(webView) ?: return false
+        val logic = (application as PaperReaderApplication).logic
+        lifecycleScope.launch {
+            val figure = try {
+                withContext(Dispatchers.IO) {
+                    logic.readReadablePaperAsset(document, assetId)?.let(::decodeReadableFigure)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            if (isDestroyed || currentDocument != document) return@launch
+            if (figure != null) showReadableFigure(this@ReadablePaperActivity, figure, readerIcons) else showReaderChrome()
+        }
+        return true
     }
 
     private fun showReaderChrome() {

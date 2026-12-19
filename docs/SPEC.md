@@ -198,6 +198,11 @@ The reader is the primary product surface. The PDF viewer remains the fidelity f
 The mobile reader's overflow menu marks a saved paper as finished, or back to reading, without
 leaving the reader. Saving reading progress keeps a finished paper finished.
 
+Tapping a raster figure in the mobile reader opens it full screen on a white background, so
+transparent figures keep their original contrast in dark mode. Pinch and double tap zoom up to six
+times; Back or the 48dp close button returns to the same reading position. Figures that cannot be
+decoded as raster images, such as SVG, keep the normal tap behavior.
+
 ### Acquisition order
 
 1. Provider-supplied structured full text from a trusted official host.

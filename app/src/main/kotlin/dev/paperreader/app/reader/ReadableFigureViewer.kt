@@ -1,0 +1,158 @@
+package dev.paperreader.app.reader
+
+import android.annotation.SuppressLint
+import android.app.Dialog
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.RectF
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.view.GestureDetector
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
+import android.view.ViewGroup
+import android.webkit.WebView
+import android.widget.FrameLayout
+import android.widget.ImageButton
+import androidx.appcompat.widget.AppCompatImageView
+import dev.paperreader.app.R
+import dev.paperreader.app.ui.theme.PaperIconKey
+import dev.paperreader.app.ui.theme.PaperIconSet
+
+private const val MAX_FIGURE_EDGE_PX = 4096
+private const val MAX_FIGURE_ZOOM = 6f
+private const val DOUBLE_TAP_ZOOM = 2.5f
+
+internal fun readableFigureAssetAtLastTouch(webView: WebView): String? {
+    val hit = webView.hitTestResult
+    if (hit.type != WebView.HitTestResult.IMAGE_TYPE) return null
+    return hit.extra?.let { readableAssetIdFromUri(Uri.parse(it)) }
+}
+
+internal fun decodeReadableFigure(bytes: ByteArray): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > MAX_FIGURE_EDGE_PX) sample *= 2
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+}
+
+internal fun showReadableFigure(context: Context, figure: Bitmap, icons: PaperIconSet): Dialog {
+    val dialog = Dialog(context, android.R.style.Theme_Light_NoTitleBar_Fullscreen)
+    val root = FrameLayout(context).apply { setBackgroundColor(Color.WHITE) }
+    root.addView(
+        ZoomableFigureView(context).apply {
+            setImageBitmap(figure)
+            contentDescription = context.getString(R.string.readable_reader_figure)
+        },
+        FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
+    )
+    val size = (48 * context.resources.displayMetrics.density).toInt()
+    root.addView(
+        ImageButton(context).apply {
+            setImageDrawable(icons.drawable(context, PaperIconKey.CLOSE))
+            setColorFilter(Color.BLACK)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.argb(230, 255, 255, 255))
+            }
+            contentDescription = context.getString(R.string.readable_reader_close_figure)
+            setOnClickListener { dialog.dismiss() }
+        },
+        FrameLayout.LayoutParams(size, size, Gravity.TOP or Gravity.END).apply {
+            val margin = size / 4
+            setMargins(margin, margin * 3, margin, margin)
+        },
+    )
+    dialog.setContentView(root)
+    dialog.show()
+    return dialog
+}
+
+private class ZoomableFigureView(context: Context) : AppCompatImageView(context) {
+    private val transform = Matrix()
+    private var fitScale = 1f
+    private var zoom = 1f
+
+    private val scaleDetector = ScaleGestureDetector(
+        context,
+        object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(detector: ScaleGestureDetector): Boolean {
+                zoomTo(zoom * detector.scaleFactor, detector.focusX, detector.focusY)
+                return true
+            }
+        },
+    )
+
+    private val gestureDetector = GestureDetector(
+        context,
+        object : GestureDetector.SimpleOnGestureListener() {
+            override fun onScroll(e1: MotionEvent?, e2: MotionEvent, dx: Float, dy: Float): Boolean {
+                transform.postTranslate(-dx, -dy)
+                settle()
+                return true
+            }
+
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                zoomTo(if (zoom > 1.01f) 1f else DOUBLE_TAP_ZOOM, e.x, e.y)
+                return true
+            }
+        },
+    )
+
+    init {
+        scaleType = android.widget.ImageView.ScaleType.MATRIX
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        val image = drawable ?: return
+        val width = image.intrinsicWidth.toFloat()
+        val height = image.intrinsicHeight.toFloat()
+        if (width <= 0f || height <= 0f || w == 0 || h == 0) return
+        fitScale = minOf(w / width, h / height)
+        zoom = 1f
+        transform.setScale(fitScale, fitScale)
+        transform.postTranslate((w - width * fitScale) / 2f, (h - height * fitScale) / 2f)
+        imageMatrix = transform
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        scaleDetector.onTouchEvent(event)
+        if (!scaleDetector.isInProgress) gestureDetector.onTouchEvent(event)
+        return true
+    }
+
+    private fun zoomTo(target: Float, focusX: Float, focusY: Float) {
+        val bounded = target.coerceIn(1f, MAX_FIGURE_ZOOM)
+        transform.postScale(bounded / zoom, bounded / zoom, focusX, focusY)
+        zoom = bounded
+        settle()
+    }
+
+    private fun settle() {
+        val image = drawable ?: return
+        val rect = RectF(0f, 0f, image.intrinsicWidth.toFloat(), image.intrinsicHeight.toFloat())
+        transform.mapRect(rect)
+        val dx = when {
+            rect.width() <= width -> (width - rect.width()) / 2f - rect.left
+            rect.left > 0f -> -rect.left
+            rect.right < width -> width - rect.right
+            else -> 0f
+        }
+        val dy = when {
+            rect.height() <= height -> (height - rect.height()) / 2f - rect.top
+            rect.top > 0f -> -rect.top
+            rect.bottom < height -> height - rect.bottom
+            else -> 0f
+        }
+        transform.postTranslate(dx, dy)
+        imageMatrix = transform
+    }
+}

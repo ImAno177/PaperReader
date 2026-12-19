@@ -447,6 +447,11 @@
     <string name="readable_reader_invalid">Document failed safety checks. Try the PDF.</string>
     <string name="readable_reader_open_original">Open original PDF</string>
     <string name="readable_reader_open_source">Open official arXiv HTML</string>
+    <string name="readable_reader_mark_finished">Mark as finished</string>
+    <string name="readable_reader_mark_reading">Mark as reading</string>
+    <string name="readable_reader_marked_finished">Marked as finished</string>
+    <string name="readable_reader_marked_reading">Marked as reading</string>
+    <string name="readable_reader_status_failed">Could not change the reading status</string>
     <string name="readable_reader_download_html">Download readable HTML</string>
     <string name="readable_reader_html_preparing">Preparing HTML…</string>
     <string name="readable_reader_html_saved_offline">HTML saved. Also available offline in PaperReader.</string>

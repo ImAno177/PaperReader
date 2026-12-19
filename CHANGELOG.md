@@ -7,6 +7,7 @@ current branch. Released sections correspond to Git tags.
 
 ### Added
 
+- The mobile reader's menu can mark a paper as finished or as reading again.
 - Updates can show only unread saved-search results. Each saved search keeps its header, refresh
   action, and errors. When nothing is unread, Updates says so and offers to show all results.
 - History search filters reading history entries by title, with a clear action and a no-match state.

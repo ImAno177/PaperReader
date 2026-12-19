@@ -194,6 +194,9 @@ request storm.
 
 The reader is the primary product surface. The PDF viewer remains the fidelity fallback.
 
+The mobile reader's overflow menu marks a saved paper as finished, or back to reading, without
+leaving the reader. Saving reading progress keeps a finished paper finished.
+
 ### Acquisition order
 
 1. Provider-supplied structured full text from a trusted official host.

@@ -19,6 +19,11 @@
         android:title="@string/readable_reader_annotations"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_toggle_finished"
+        android:title="@string/readable_reader_mark_finished"
+        android:visible="false"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_reading_layout"
         android:title="@string/readable_reader_layout"
         app:showAsAction="never" />

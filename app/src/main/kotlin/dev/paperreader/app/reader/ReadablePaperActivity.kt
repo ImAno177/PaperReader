@@ -69,6 +69,7 @@ class ReadablePaperActivity : AppCompatActivity() {
     private var citationReturnProgression: Double? = null
     private var restoredCitationReturnProgression: Double? = null
     private lateinit var progressCoordinator: ReadablePaperProgressCoordinator
+    private lateinit var statusAction: ReadablePaperStatusAction
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(newBase.withEnglishLocale())
@@ -225,8 +226,16 @@ class ReadablePaperActivity : AppCompatActivity() {
                 changeLayout = ::showReadingLayoutDialog,
                 openOriginalPdf = { openOriginalPaperPdf(application as PaperReaderApplication, readerArgs) },
                 openReadableSource = { currentDocument?.sourceUrl?.let(::openSafeReaderExternalUri) },
+                toggleFinished = { statusAction.toggle() },
             ),
         )
+        statusAction = ReadablePaperStatusAction(
+            context = this,
+            logic = (application as PaperReaderApplication).logic,
+            workId = readerArgs.workId,
+            scope = lifecycleScope,
+            menuItem = { toolbar.menu.findItem(R.id.action_toggle_finished) },
+        ).also { it.observe(this) }
         tintReaderToolbarIcons(toolbar, resolveReadablePaperActionColor(this, communityTheme))
     }
 

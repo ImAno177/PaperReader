@@ -1,8 +1,8 @@
 # Testing
 
 Status: current. This file defines the verification contract: toolchain, local gate, connected
-tests, CI, release checks, and the test-case policy. Dated sections record past runs. Coverage
-counters support review but do not define product readiness.
+tests, CI, release checks, and the test-case policy. Results of past runs live in pull requests, not
+here. Coverage counters support review but do not define product readiness.
 
 ## Local gate
 
@@ -47,100 +47,6 @@ A paper's image count is not capped. Record any per-asset, SVG-complexity, cache
 failure as an explicit warning. Do not add or modify test sources for this audit, and do not use
 GitHub as the test runner.
 
-## Local verification (2026-11-09)
-
-The existing `Pixel_10` AVD (`emulator-5554`, Android 17, API 37, x86_64) passed all 155 connected
-tests: extension API 15, logic 50, and app 90. The local host gate passed all 370 JVM tests:
-extension API 15, logic 267, and app 88. These final runs had no failures, errors, or skipped
-cases. Host lint and debug assembly also passed. No new merged-coverage result is claimed.
-
-The reviewed normal debug APK has SHA-256
-`5E5A29CB40739D0FAD1B2652FE6458A7F36236931D9C788508ACC3EA7E0A8B42`. It was installed without
-clearing the existing library. Manual checks covered:
-
-- Live arXiv exact search, retained search state across tabs, and a preview action visible
-  immediately at 100% and 150% system font size.
-- Neobrutalism light and dark surfaces, full Library grid titles, collapsed CARE-LoRA author
-  details, single source-supplied list markers, and Contents navigation that leaves Introduction
-  below the reader toolbar. A separate browser layout check covered multi-paragraph and nested
-  ordered lists.
-- A useful search failure with Wi-Fi and mobile data disabled, followed by a cached CARE-LoRA
-  reopen with the network still disabled.
-- An isolated `.uitest` restore from a previously exported three-paper, one-PDF archive. Killing the
-  background process during the document picker still delivered its result. Killing it again during
-  preview restored the same confirmation after relaunch. The confirmation restored all three papers
-  and the three-page PDF. The result scrolled into view, and the restored PDF opened successfully.
-
-Network, font scale, color mode, and Library layout were returned to their original settings. Only
-the existing API 37 emulator was used. TalkBack, other Android versions, and a production-signed
-host and source pair were not verified. Live search used the documented local certificate
-configuration with the API 2 arXiv source. This is not evidence that the public signed API 2 store
-has been released.
-
-The [extension workspace gate](WORKSPACE.md#verify-android-compatibility) passed JVM tests, debug
-lint, and debug assembly in the three pinned Android extension repositories. Markdown lint and
-GitHub Actions syntax validation also passed.
-
-The README screenshots show the reviewed Library, live search, and cached reader on this emulator.
-They are runtime captures of the unreleased branch, not design mockups or a signed-release claim.
-
-## Historical local verification (2026-11-06)
-
-The existing `Pixel_10` AVD (`emulator-5554`, Android 17, API 37, x86_64) passed 347 JVM and 144
-connected tests with no failures, errors, or skipped cases. Debug and release lint and APK assembly
-passed. Merged extension API coverage remained 690/690 lines and 468/468 branches.
-
-The HTML-export restoration regression failed before the fix and passed after it. In a separate
-manual Storage Access Framework (SAF) export, the background host process stopped while the save
-picker remained open. Saving relaunched the host and wrote a complete 2,034,632-byte HTML file with
-eight embedded images and the original cached document hash. HTML figures and the original PDF also
-reopened with no active network.
-
-Manual checks also covered PDF import with a title preserved through rotation, three-page PDF
-search, page navigation, bookmarks, progress reopening, history, collection assignment, metadata
-backup and exact-match restore, theme selection, and More at 150% system font size. Network and
-display settings were restored after these checks.
-
-Live arXiv checks used source commit `27616dc1044e09085fc6553fea850702a9e90870` with the documented
-[local development configuration](EXTENSIONS.md#local-host-development). The published source v0.1.4
-rejects the local debug host certificate and does not advertise readable HTML. Production signer
-checks and signed-store records were unchanged. This audit does not verify a signed release pair.
-
-## Historical local audit (2026-09-07)
-
-The release APK was assembled, installed, and exercised only on the shared API 36 emulator. The host
-gate and source gate both passed locally. The final host debug artifact is
-`app/build/outputs/apk/debug/app-debug.apk`, with SHA-256
-`6DD91CD086B5D5E92E069AC49AD791C45EDE496B56196A7D5A15A69B27C0EAA1`.
-
-The manual matrix covered:
-
-- Library, Search, Paper Detail, More, Stats, Appearance, Download queue, and predictable branch
-  Back.
-- Appearance with the unchanged Neobrutalism preset plus Ocean, Forest, Violet, Rose, and Sunset.
-  Light and Dark mode selection remained independent.
-- Attention search with 20 results, detail actions, a live download percentage, queue completion,
-  and the reader's find, contents, and Back controls.
-- Attention and CGP-Tuning readable documents with visible figure assets and captions. The broader
-  local paper audit also covered LoRA, Llama 2, ResNet, and InstructGPT for HTML, PDF, and cache
-  paths.
-- The compact 540×1200 viewport. More preference titles and summaries ellipsize without splitting
-  words, and the original Neobrutalism visual tokens remain unchanged.
-- Reader chrome hiding in Light/Neobrutalism. Hidden toolbar and provenance slots leave no canvas gap
-  or document reflow, and a document tap restores both controls. The WebView bounds remain unchanged
-  while the overlay is hidden during a slow swipe.
-
-The 2026-09-07 emulator captures for More and Stats verified the refreshed surfaces before the
-current README captures were recorded. The readable pipeline still has separate HTML/document and
-same-document asset lanes and no arbitrary image-count limit. Per-asset bytes, SVG complexity,
-manifest size, retries, and cache quotas remain the safety bounds.
-
-The 2026-09-07 app XML result reports `85` tests, `0` failures, `0` errors, and `0` skipped. The
-share/import/status lifecycle flow and `MainNavigationAndroidTest.everyMoreBranchHidesPrimaryNavigationAndReturnsToTheHub`
-pass on the API 36 emulator. API 36 also logs a framework warning for a malformed single-stream
-`ACTION_SEND` extra. The production decoder accepts a single `Uri`, an `ArrayList`, or `ClipData`
-and handles the flow. The warning does not affect the green suite, and no GitHub-only test was added.
-
 ## Baseline profile
 
 The release APK ships the Baseline and Startup Profiles in
@@ -158,18 +64,11 @@ picker, scrolls Library, visits each tab, and opens a paper. On Windows, run it 
 (for example a `subst` drive). `adb pull` fails on output paths over 260 characters, and the task
 then reports that no rules were generated.
 
-Without these files, the release APK still carries the profiles that AndroidX libraries ship, so
-the app's own rules add Library, navigation, and detail code on top of them. On the low-end emulator
-(API 36, 2 cores, empty library), ten alternating rounds of fresh install plus eight cold launches,
-from two independent runs, gave these medians:
-
-| Build | First launch | First-launch range | Later launches |
-| --- | --- | --- | --- |
-| Without the app profile | 394 ms | 364 to 507 ms | 385 ms |
-| With the app profile | 351 ms | 313 to 375 ms | 356 ms |
-
-The first launch was faster with the app profile in all ten rounds. Library scroll frame times with
-2,000 papers were unchanged at p90 18 ms and p99 19 ms.
+On the low-end API 36 emulator (two runs of ten alternating rounds, each a fresh install plus eight
+cold launches), the app profile cut the median first launch from 394 ms (364 to 507) to 351 ms (313
+to 375), faster in all ten rounds, and later launches from 385 ms to 356 ms. Library scrolling with
+2,000 papers stayed at p90 18 ms and p99 19 ms. AndroidX libraries ship
+their own profiles either way.
 
 ## Coverage
 

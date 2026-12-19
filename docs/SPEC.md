@@ -1,7 +1,9 @@
 # PaperReader product specification
 
-Status: pre-1.0 product contract for the host. Update it when product scope,
-provider roles, identity, reader behavior, persistence, or release requirements change.
+Status: pre-1.0 product contract for the host. The implemented-features table is the release scope;
+nothing under [Planned and deferred](#planned-and-deferred) ships or may appear as available in the
+UI or README. Update this file when scope, provider roles, identity, reader behavior, persistence, or
+release requirements change.
 
 ## Product statement
 
@@ -25,12 +27,6 @@ Providers install separately. A provider is unavailable until its signed extensi
 | Appearance and access | English UI; Neobrutalism preset; five built-in color themes; complete community themes; System, Light, and Dark mode; adaptive navigation; 48 dp semantic touch targets. |
 | Privacy and safety | Local-first metadata and reading state; no analytics or advertising SDK; bounded network access; sanitized remote HTML; provenance and license retention; exact-document annotation anchors. |
 
-## Release scope
-
-The host is pre-1.0, and the table above is the contract. Items in
-[Planned and deferred](#planned-and-deferred) do not ship. They must not appear as available in the UI
-or README.
-
 ## Information architecture
 
 ### Navigation
@@ -40,8 +36,7 @@ rather than one long page: Appearance, Collections, Reading & imports, Updates &
 backup, Sources & extensions, Download queue, and About.
 
 Root titles are large, left aligned, and near the top safe area, with no decorative divider. Bottom
-navigation outlines align with the content grid. Touch targets are at least 48 dp and extend safely
-beyond the visible geometry.
+navigation outlines align with the content grid.
 
 ### More and Settings
 
@@ -159,42 +154,31 @@ Official defaults:
 | arXiv | Content source | Phrase-aware title search plus exact identifier and version lookup, and manifestations |
 | Europe PMC | Content source | Biomedical discovery, DOI, PMID, and PMCID lookup, and manifestations |
 
-The official source repository is
-[`ImAno177/PaperReader-sources`](https://github.com/ImAno177/PaperReader-sources). Each extension has its
-own package, tests, version, APK, signer, release notes, and registry record. Updating that repository
-publishes provider upgrades without rebuilding the host app.
-
-Semantic Scholar is the preferred natural-language search engine. arXiv and Europe PMC also contribute
-discovery results when they advertise the discovery capability, so content sources stay useful when a
-ranking engine is rate-limited or unavailable.
+Each extension ships its own package, version, signed APK, release notes, and registry record from
+[`PaperReader-sources`](https://github.com/ImAno177/PaperReader-sources), so a provider upgrade needs no
+host rebuild. Semantic Scholar is the preferred natural-language engine; arXiv and Europe PMC also
+answer discovery, so search still works when it is rate-limited or unavailable.
 
 ### Federated search
 
 - Identifier routing, `DISCOVERY` selection, and the ranking order are defined in
   [Provider roles](ARCHITECTURE.md#provider-roles). Metadata-only engines serve exact identifiers only.
-- Requests are cancellable, rate-limited, bounded, and independent. One failure never stops the others.
 - Results cluster only on exact canonical aliases and keep provider alternatives.
 - Search keeps the eight most recent queries. The `All sources` and `Has results` filters show at most
   five matching recent-query rows.
-- Each provider reports loading, success, and failure, with a retry action. A source failure never
-  hides another provider's results.
+- Each provider reports loading, success, and failure, with a retry action. One provider's failure
+  never stops or hides another's results.
 - A result card opens the same metadata preview that Library uses. Save or Open stays pinned below the
   scrolling preview. Provider record aliases remain in the result and are not repeated in the preview.
-- Production tests use fixtures and a local server. A separate audit may exercise live APIs.
 
 ### Google-to-arXiv handoff
 
-When installed providers return no match, Search may open a Google query limited to arXiv, inside
-PaperReader. The WebView's process isolation, allowed navigation, and host-bridge limits are defined in
-[Provider roles](ARCHITECTURE.md#provider-roles). It also blocks mixed content and popups. JavaScript is enabled
-only on this surface, because Google no longer serves a usable no-JavaScript search flow.
-
-Selecting an arXiv `/abs/`, `/html/`, or `/pdf/` result, including a validated Google redirect, closes
-the web surface. The app normalizes the exact identifier and routes it to the installed arXiv source for
-metadata and manifestations.
-
-Google may require an anti-abuse challenge. The app does not parse Google result HTML, embed an API key,
-bypass that challenge, or treat snippets as paper metadata.
+When installed providers return no match, Search may open a Google query limited to arXiv inside
+PaperReader. Selecting an arXiv result closes the web surface and imports the exact identifier
+through the installed arXiv source. The WebView's isolation, navigation limits, and JavaScript use
+are defined in [Provider roles](ARCHITECTURE.md#provider-roles); it also blocks mixed content. The
+app never embeds an API key, bypasses Google's anti-abuse challenge, or treats snippets as paper
+metadata.
 
 ### Network policy
 
@@ -255,8 +239,8 @@ changes. It turns off again after each command.
 Changing spacing or side margins adjusts the existing page and keeps the visible passage anchored when
 possible. If a layout command fails, the reader can reload the verified document.
 
-Reader chrome hides on a downward scroll and returns on an upward scroll or a tap. Find, contents,
-source, and system Back stay reachable through native reader actions.
+Reader chrome hides on a downward scroll and returns on an upward scroll or a tap. Source and system
+Back stay reachable through native reader actions.
 
 ### Layout requirements
 
@@ -296,24 +280,14 @@ artifacts without fetching, retaining, deleting, or refreshing their least-recen
 
 ## Extension ecosystem
 
-### Trust model
-
-Store signing, the pinned official store, APK verification, and process isolation are defined in
-[Signed stores](EXTENSIONS.md#signed-stores) and
-[Trust and data boundary](EXTENSIONS.md#trust-and-data-boundary). The host boundary is described in
-[Architecture](ARCHITECTURE.md#extension-trust-and-updates).
-
-### Update lifecycle
-
-PaperReader exposes installed, available, update, untrusted, and orphaned states. The full lifecycle is
-in [Install and update lifecycle](EXTENSIONS.md#install-and-update-lifecycle). Product rules on top of it:
+Store signing, APK verification, process isolation, and the install lifecycle are defined in
+[EXTENSIONS.md](EXTENSIONS.md#install-and-update-lifecycle). PaperReader shows installed, available,
+update, untrusted, and orphaned states, with these product rules:
 
 - Compatible updates trigger a notification. The app never installs them automatically.
 - A missing store entry marks an installed extension as orphaned. The app does not silently disable or
   uninstall it.
 - A signer mismatch is untrusted and cannot be activated.
-
-### Release repository
 
 The provider repository must publish:
 
@@ -348,35 +322,81 @@ The provider repository must publish:
   file cannot be read, for example because another process holds a lock, the file and its record stay.
   The PDF does not open, and no new download starts until the file is checked. The app reports that the
   PDF could not be opened, not that it is missing.
-- Metadata backup is bounded, versioned, and validated. It excludes credentials, caches, extension APKs,
-  and filesystem paths. Restore requires a preview and confirmation.
-- Full library backup, BibTeX and RIS exchange, and Markdown notes are defined in
-  [Library transfer](LIBRARY_TRANSFER.md), which covers formats, previews, identifier-based merging,
-  skipped ambiguous records, and size limits.
+- Metadata backup is bounded, versioned, and validated. Formats and limits are in
+  [Library transfer](#library-transfer).
 - Local PDF import copies and validates content into app-private staging before confirmation. Staging
   survives process recreation.
 
+### Library transfer
+
+More > Backup holds these formats. Every import shows a preview and changes the library only after
+confirmation.
+
+#### Backup formats
+
+Metadata backup holds library metadata, collections, reading state, bookmarks, and annotations, and
+its existing format stays supported. It excludes PDFs, readable HTML caches, extension APKs,
+credentials, and local filesystem paths.
+
+Full library backup contains `library.json`, `metadata.backup`, and generated `documents/*.pdf`
+entries. PDFs are streamed and checked against their recorded byte length and SHA-256. Restore
+validates the entire archive before showing a preview, then commits metadata and PDF references in
+one database transaction. Existing local PDFs are kept even when the incoming hash differs. A stored
+path whose file no longer exists is repaired from the backup; a path whose existence cannot be
+determined is kept. Annotations keep their exact hash and anchors and work only with the matching
+document. Readable HTML and its assets are excluded and may need to be fetched again.
+
+Full backups allow at most 1,000 PDFs, 200 MiB per PDF, 512 KiB of manifest data, 10 MiB of metadata,
+and 2 GiB each of compressed and expanded archive data. Retained staging ZIPs share a 4 GiB quota;
+one active extraction can additionally require up to 2 GiB. A staged restore expires after 24 hours
+and survives process recreation. Keep enough app-private storage free for this staging.
+
+Android's document picker selects the destination. A failed write may leave an incomplete file,
+because the app cannot replace a document provider's file atomically; remove it before retrying.
+Backup archives are not encrypted.
+
+#### Bibliographies
+
+BibTeX and RIS exchange titles, authors, canonical DOI/arXiv/PMID/PMCID identifiers, abstracts,
+publication dates, and safe HTTP(S) source links. Imports and exports are bounded to 8 MiB and
+20,000 records. These are metadata exchanges; they do not transfer PDFs or annotations.
+
+The supported BibTeX subset uses literal field values. It does not execute TeX or expand macros,
+string concatenation, or external resources. Malformed, conflicting, oversized, or unsupported input
+fails before import. RIS supports repeated authors, multiline abstracts, and consistent alternate
+title/date fields. Unknown fields are not preserved by a round trip.
+
+Exact canonical aliases determine matches. Similar titles never cause an automatic merge; records
+whose aliases refer to multiple existing works are skipped. Records without scholarly identifiers
+receive a stable local import identity, so importing the same record again does not create a copy.
+Imports recheck identity at confirmation and process records individually; a failure after partial
+progress reports that state and can be retried.
+
+Full publication dates and year-only values are preserved. A month without a day is reduced to its
+known year with a preview warning because the domain does not store month-only dates. No missing
+date component is invented.
+
+#### Notes
+
+Markdown export includes annotated papers, note text, exact quotes, canonical identifiers, document
+SHA-256, block/offset anchors, page numbers when known, and surrounding quote context. Text is escaped
+as literal blocks. It is a read-only export, not a note-import or cross-revision re-anchoring format.
+
+The destination picker follows [Android document access](https://developer.android.com/training/data-storage/shared/documents-files).
+The BibTeX subset follows the [BibTeX documentation](https://mirror.math.princeton.edu/pub/CTAN/biblio/bibtex/base/btxdoc.pdf)
+only where stated above. ZIP extraction uses bounded generated paths in a private empty directory, per
+[Android's ZIP path traversal guidance](https://developer.android.com/privacy-and-security/risks/zip-path-traversal).
+
 ## Accessibility and UX acceptance
 
-- Every interactive element has a 48 dp minimum target, independent of its visible border.
+- Every interactive element has a 48 dp minimum target that extends beyond its visible border.
 - Navigation stays usable at 130% system font scale without label collisions or unexpected wrapping. At
   very large text scales, primary navigation keeps its five targets and shows concise icons with full
   accessibility labels instead of clipped text.
-- Light and dark palettes meet WCAG contrast for body and status text. State is never shown by color alone.
+- State is never shown by color alone.
 - Loading, empty, offline, rate-limited, invalid, permission, cancelled, and unavailable states use
   explicit English copy with a relevant recovery action.
 - Search is reachable from every root destination without a fragile bottom-item hitbox.
-- Reader find, contents, citation return, text size, and the original PDF stay reachable while reading.
-- System, Light, or Dark mode persists independently of the visual theme.
-
-## Security and privacy
-
-- No analytics, proprietary SDK, credential, paper upload, or private endpoint is added by default.
-- Treat remote content as hostile. Bound its size and time, sanitize it, and preserve cancellation.
-- Never expose host database or storage paths through AIDL.
-- Report vulnerabilities through [`SECURITY.md`](../SECURITY.md), not public issues with exploit details.
-- Licenses and icon or content attributions are maintained in
-  [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md).
 
 ## Release acceptance
 
@@ -392,8 +412,9 @@ A release candidate is not product-ready until all of these pass:
 - Public repositories, CI, Dependabot, LICENSE and NOTICE, README screenshots, a tagged APK release, and
   reproducible handoff notes.
 
-Known or deferred behavior must be documented and surfaced honestly. A stub, mock provider, unchecked
-APK, placeholder reader, or passing screenshot alone does not satisfy this contract.
+A stub, mock provider, unchecked APK, placeholder reader, or passing screenshot alone does not
+satisfy this contract. Report vulnerabilities through [`SECURITY.md`](../SECURITY.md); attributions are
+in [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md).
 
 ## Planned and deferred
 
@@ -415,6 +436,10 @@ never invents paper text, licenses, successful installs, or provider data.
   source-map contract.
 - Provider API keys, if later supported. They would use Android-protected storage and never enter
   backups.
+- Isolated TeX conversion and PDF reflow extraction beyond the verified arXiv HTML path.
+- OCR and cross-revision annotation re-anchoring.
+- Publisher signing-key rotation and a public extension review and moderation process.
+- Automatic backup or sync, and user-selectable storage locations.
 
 ## Primary references
 

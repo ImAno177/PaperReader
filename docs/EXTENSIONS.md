@@ -1,9 +1,8 @@
 # Extension SDK
 
-Status: implemented host contract. This file defines the extension SDK wire contract, the signed-store
-schema, the trust checks, and the runtime limits. PaperReader extensions are separate Android
-applications. They talk to the host through the versioned `dev.paperreader:extension-api` AIDL and run
-under a different Linux UID.
+Status: implemented host contract. Extensions are separate Android apps under their own Linux UID that
+talk to the host through the versioned `dev.paperreader:extension-api` AIDL. This file defines that
+wire contract, the signed-store schema, the trust checks, and the runtime limits.
 
 ## Scope and repositories
 
@@ -12,14 +11,51 @@ under a different Linux UID.
 | Source | Search, exact lookup, metadata, and paper manifestations | Signed APK, bounded Binder calls, and Android `PackageInstaller` confirmation |
 | Theme | Declarative palettes, typography, shapes, decorations, and semantic icons | Validation and host-owned rendering |
 
-Provider implementations live outside the app repository:
+### Workspace checkouts
 
-- [PaperReader-sources](https://github.com/ImAno177/PaperReader-sources): the official Semantic
-  Scholar, Crossref, arXiv, and Europe PMC source APKs and the signed registry.
-- [PaperReader source extension sample](https://github.com/ImAno177/PaperReader-source-sample): an
-  exact-DOI Crossref example.
-- [PaperReader theme extension sample](https://github.com/ImAno177/PaperReader-theme-sample): a
-  declarative light and dark theme with a complete semantic icon set.
+The workspace pins related repositories as Git submodules under `external/` without combining their
+Android modules, Git histories, or release permissions. Host-only builds do not need them. From an
+existing checkout:
+
+```powershell
+git submodule update --init --recursive
+git submodule status
+```
+
+| Checkout | Repository and purpose |
+| --- | --- |
+| `external/sources` | [Official sources](https://github.com/ImAno177/PaperReader-sources), the official Semantic Scholar, Crossref, arXiv, and Europe PMC source APKs and the signed registry |
+| `external/source-sample` | [Source sample](https://github.com/ImAno177/PaperReader-source-sample), an exact-DOI Crossref source example |
+| `external/theme-sample` | [Theme sample](https://github.com/ImAno177/PaperReader-theme-sample), a declarative light and dark theme with a complete semantic icon set |
+| `external/site` | [Product site](https://github.com/ImAno177/paperreader-site), the public website and user guides |
+
+Use each repository's own instructions and checks. Commit and push a related repository's changes
+there first, then update its gitlink in PaperReader. Do not advance every submodule to an unreviewed
+remote head or add provider modules to the host's `settings.gradle.kts`.
+
+### Verify Android compatibility
+
+With the JDK and SDK from the [host testing guide](TESTING.md#local-gate), these commands run JVM
+tests, debug lint, and debug assembly in the three extension repositories against this checkout's
+SDK:
+
+```bash
+./tools/verify-extensions.sh
+```
+
+On Windows PowerShell:
+
+```powershell
+.\tools\verify-extensions.ps1
+```
+
+The scripts do not install APKs or use release signing keys, and default extension builds trust no
+host certificate. The host and each extension verify the other package's actual certificate
+([trust boundary](#trust-and-data-boundary)). For a runnable debug pair, follow
+[local host development](#local-host-development).
+
+The site has its own package manager and deployment workflow in its README. Host Markdown lint
+excludes `external/`, because each repository owns its docs.
 
 ## Build against the local API
 
@@ -73,8 +109,7 @@ Requests are asynchronous, bounded, and cancellable. Responses use neutral exten
 database or domain objects. A source preserves provider record IDs and provenance, validates URLs,
 returns at most 50 records per page, and reports rate limiting through `retryAfterMillis`.
 
-The official provider roles and routing rules are in [`SPEC.md`](SPEC.md#provider-model). This file
-covers only the wire contract and the trust boundary.
+Official provider roles and routing are in [`SPEC.md`](SPEC.md#provider-model).
 
 ### Readable document capability
 
@@ -189,8 +224,9 @@ are not accepted on theme entries.
 
 ## Install and update lifecycle
 
-The official store URL, store ID, and Ed25519 public key are pinned in the host. A user-managed store
-requires independent confirmation of its displayed public-key SHA-256 fingerprint.
+The official store URL, store ID, and Ed25519 public key are pinned in the host. The host verifies a
+store document before parsing its releases and writes the last-known-good copy atomically. A
+user-managed store requires independent confirmation of its displayed public-key SHA-256 fingerprint.
 
 Contract API 2 uses `registry/v2/index.signed.json`. The host recognizes the previous official
 `registry/index.signed.json` URL when it upgrades an existing installation. It replaces the cached URL
@@ -198,17 +234,9 @@ only after it verifies the new catalog: same store ID and public key, monotonic 
 same-sequence payload checks. A failed migration keeps the last verified catalog and retries the
 configured new URL on the next refresh. User stores cannot redirect a pinned store.
 
-The visible lifecycle states are:
-
-- available;
-- installed;
-- update available;
-- pending or downloading;
-- awaiting Android confirmation;
-- installing or installed;
-- cancelled or failed;
-- untrusted;
-- orphaned, when an installed package is no longer in a trusted store.
+The visible states are available, installed, update available, pending or downloading, awaiting
+Android confirmation, installing, cancelled or failed, untrusted, and orphaned (installed but no longer
+in a trusted store).
 
 On cold start, manual refresh, and constrained periodic work, the host refreshes each trusted store
 independently. If a store fails a network, signature, schema, rollback, or equivocation check, the host
@@ -242,15 +270,8 @@ Publish the Base64 raw public key and its SHA-256 fingerprint through the truste
 
 ## Verification checklist
 
-Before you propose an extension change:
-
-1. Run the extension repository's unit tests, lint, and APK build locally.
-2. Use recorded fixtures for provider parsing and routing. Live API calls are manual diagnostics, not
-   deterministic test assertions.
-3. Confirm cancellation, response-size limits, rate gating, caller verification, and separate-process
-   behavior remain intact.
-4. For a release, verify the APK signature, registry digest, exact byte size, API range, package, and
-   service descriptor before publishing.
-
-The host-side module boundary is in [`ARCHITECTURE.md`](ARCHITECTURE.md). Release evidence is in
-[`TESTING.md`](TESTING.md).
+Before you propose an extension change, run the extension repository's unit tests, lint, and APK
+build, with recorded fixtures for provider parsing and routing; live API calls are manual diagnostics
+only. Confirm that cancellation, response-size limits, rate gating, caller verification, and
+separate-process behavior still hold. Before a release, verify the APK signature, registry digest,
+exact byte size, API range, package, and service descriptor.

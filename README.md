@@ -29,6 +29,8 @@ or advertising SDKs.
   <img src="docs/screenshots/mobile-reader.png" width="30%" alt="PaperReader mobile paper reader" />
 </p>
 
+These are captures of the running debug app on an emulator, not design mockups.
+
 ## Build
 
 Use JDK 21, Android SDK Platform 37.1, and Build-Tools 36.1.0. Run this at the repository root.
@@ -53,7 +55,7 @@ See [Testing](docs/TESTING.md) for unit tests, lint, connected checks, and CI re
 - [Current and deferred product behavior](docs/SPEC.md)
 - [Module boundaries and ownership](docs/ARCHITECTURE.md)
 - [Source and theme contracts, installation, and trust](docs/EXTENSIONS.md)
-- [Source, theme, and site checkouts](docs/WORKSPACE.md)
+- [Source, theme, and site checkouts](docs/EXTENSIONS.md#workspace-checkouts)
 - [Development and pull request workflow](CONTRIBUTING.md)
 - [Release history and unreleased changes](CHANGELOG.md)
 - [Bugs and questions](https://github.com/ImAno177/PaperReader/issues)

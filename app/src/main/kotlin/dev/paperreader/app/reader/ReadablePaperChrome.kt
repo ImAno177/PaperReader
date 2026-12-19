@@ -45,6 +45,7 @@ internal data class ReadablePaperToolbarActions(
     val changeLayout: () -> Unit,
     val openOriginalPdf: () -> Unit,
     val openReadableSource: () -> Unit,
+    val stepSection: (Boolean) -> Unit,
 )
 
 internal data class ReadablePaperPrimaryActionStyle(
@@ -182,6 +183,8 @@ internal fun configureReadablePaperToolbar(
             R.id.action_reading_layout -> actions.changeLayout()
             R.id.action_open_original_pdf -> actions.openOriginalPdf()
             R.id.action_open_readable_source -> actions.openReadableSource()
+            R.id.action_previous_section -> actions.stepSection(false)
+            R.id.action_next_section -> actions.stepSection(true)
             else -> return@setOnMenuItemClickListener false
         }
         true
@@ -221,6 +224,8 @@ internal fun setReadablePaperActionsEnabled(
     toolbar.menu.findItem(R.id.action_open_readable_source).isEnabled = source
     toolbar.menu.findItem(R.id.action_search_readable).isEnabled = document
     toolbar.menu.findItem(R.id.action_readable_contents).isEnabled = document && contents
+    toolbar.menu.findItem(R.id.action_previous_section).isEnabled = document && contents
+    toolbar.menu.findItem(R.id.action_next_section).isEnabled = document && contents
     toolbar.menu.findItem(R.id.action_annotate_selection).isEnabled = document
     toolbar.menu.findItem(R.id.action_readable_annotations).isEnabled = document
     toolbar.menu.findItem(R.id.action_reading_layout).isEnabled = document

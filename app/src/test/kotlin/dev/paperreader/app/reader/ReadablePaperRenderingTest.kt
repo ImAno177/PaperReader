@@ -100,6 +100,23 @@ class ReadablePaperRenderingTest {
     }
 
     @Test
+    fun `section steps move through the document anchors in order`() {
+        val forward = readableSectionStepScript(listOf("S1", "S3.SS2", "S4"), forward = true)
+        val backward = readableSectionStepScript(listOf("S1", "S3.SS2", "S4"), forward = false)
+
+        assertTrue(forward.contains("const anchors = ['S1','S3.SS2','S4'];"))
+        assertTrue(forward.contains("current + (1)"))
+        assertTrue(backward.contains("current + (-1)"))
+        assertTrue(forward.contains("scrollIntoView"))
+        assertFalse(forward.contains("https://"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `section steps reject an anchor that can escape the script`() {
+        readableSectionStepScript(listOf("S1", "x');alert(1);('"), forward = true)
+    }
+
+    @Test
     fun `renderer is single column local only and supports wide scientific blocks`() {
         val html = renderReadablePaperHtml(
             sanitizedBodyHtml = "<article><h1>Paper</h1><math><mi>x</mi></math><table><tr><td>1</td></tr></table></article>",

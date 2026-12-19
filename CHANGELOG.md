@@ -7,6 +7,7 @@ current branch. Released sections correspond to Git tags.
 
 ### Added
 
+- The mobile reader can step to the previous or next section from its menu.
 - History search filters reading history entries by title, with a clear action and a no-match state.
   Removing the last entry closes the search.
 - Reading settings can keep the screen on while a mobile paper or PDF is open. The setting is

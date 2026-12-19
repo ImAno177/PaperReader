@@ -35,6 +35,32 @@ internal fun readableSectionNavigationScript(anchor: String): String {
     """.trimIndent()
 }
 
+internal fun readableSectionStepScript(anchors: List<String>, forward: Boolean): String {
+    anchors.forEach { require(it.matches(SAFE_READER_ELEMENT_ID)) }
+    val ids = anchors.joinToString(",") { "'$it'" }
+    val step = if (forward) 1 else -1
+    return """
+        (() => {
+          const anchors = [$ids];
+          let current = -1;
+          anchors.forEach((id, index) => {
+            const element = document.getElementById(id);
+            if (!element) return;
+            const margin = parseFloat(getComputedStyle(element).scrollMarginTop) || 0;
+            if (element.getBoundingClientRect().top <= margin + 8) current = index;
+          });
+          for (let index = current + ($step); index >= 0 && index < anchors.length; index += ($step)) {
+            const target = document.getElementById(anchors[index]);
+            if (target) {
+              target.scrollIntoView({ block: 'start', behavior: 'auto' });
+              return true;
+            }
+          }
+          return false;
+        })()
+    """.trimIndent()
+}
+
 internal fun readableSelectionCaptureScript(): String = """
     (() => {
       const selection = window.getSelection();

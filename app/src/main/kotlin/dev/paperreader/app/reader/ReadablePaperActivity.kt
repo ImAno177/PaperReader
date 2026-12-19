@@ -225,6 +225,7 @@ class ReadablePaperActivity : AppCompatActivity() {
                 changeLayout = ::showReadingLayoutDialog,
                 openOriginalPdf = { openOriginalPaperPdf(application as PaperReaderApplication, readerArgs) },
                 openReadableSource = { currentDocument?.sourceUrl?.let(::openSafeReaderExternalUri) },
+                stepSection = ::stepSection,
             ),
         )
         tintReaderToolbarIcons(toolbar, resolveReadablePaperActionColor(this, communityTheme))
@@ -469,6 +470,21 @@ class ReadablePaperActivity : AppCompatActivity() {
         jumpWithReturn({ onResult -> webView.scrollToDocumentAnchor(section.anchor, onResult) }) { found ->
             if (!found && !isDestroyed) {
                 Toast.makeText(this, R.string.readable_reader_contents_empty, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun stepSection(forward: Boolean) {
+        val anchors = currentDocument?.sections.orEmpty().map { it.anchor }
+        if (!documentLoaded || anchors.isEmpty()) return
+        findController.hide(clearQuery = true)
+        jumpWithReturn({ onResult -> webView.stepSection(anchors, forward, onResult) }) { moved ->
+            if (!moved && !isDestroyed) {
+                Toast.makeText(
+                    this,
+                    if (forward) R.string.readable_reader_last_section else R.string.readable_reader_first_section,
+                    Toast.LENGTH_SHORT,
+                ).show()
             }
         }
     }

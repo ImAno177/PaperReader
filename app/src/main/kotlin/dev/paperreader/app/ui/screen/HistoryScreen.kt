@@ -167,7 +167,7 @@ fun HistoryScreen(
                     modifier = Modifier.fillMaxSize().padding(padding),
                 )
             } else {
-                val entries = filterHistoryEntries(state.value, query)
+                val entries = remember(state.value, query) { filterHistoryEntries(state.value, query) }
                 Column(modifier = Modifier.fillMaxSize().padding(padding)) {
                     AnimatedVisibility(
                         visible = searchVisible,

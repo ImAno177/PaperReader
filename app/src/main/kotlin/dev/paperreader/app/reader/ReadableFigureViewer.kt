@@ -15,11 +15,11 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.ViewGroup
-import android.webkit.WebView
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import androidx.appcompat.widget.AppCompatImageView
 import dev.paperreader.app.R
+import org.json.JSONTokener
 import dev.paperreader.app.ui.theme.PaperIconKey
 import dev.paperreader.app.ui.theme.PaperIconSet
 
@@ -27,10 +27,21 @@ private const val MAX_FIGURE_EDGE_PX = 4096
 private const val MAX_FIGURE_ZOOM = 6f
 private const val DOUBLE_TAP_ZOOM = 2.5f
 
-internal fun readableFigureAssetAtLastTouch(webView: WebView): String? {
-    val hit = webView.hitTestResult
-    if (hit.type != WebView.HitTestResult.IMAGE_TYPE) return null
-    return hit.extra?.let { readableAssetIdFromUri(Uri.parse(it)) }
+internal fun readableFigureAtPointScript(viewX: Float, viewY: Float): String = """
+    (function() {
+      var viewport = window.visualViewport;
+      var scale = (viewport ? viewport.scale : 1) * (window.devicePixelRatio || 1);
+      var element = document.elementFromPoint(
+        $viewX / scale + (viewport ? viewport.offsetLeft : 0),
+        $viewY / scale + (viewport ? viewport.offsetTop : 0)
+      );
+      return element && element.tagName === 'IMG' ? (element.currentSrc || element.src) : null;
+    })();
+""".trimIndent()
+
+internal fun readableFigureAssetFromScriptResult(result: String?): String? {
+    val source = runCatching { JSONTokener(result ?: return null).nextValue() as? String }.getOrNull()
+    return source?.let { readableAssetIdFromUri(Uri.parse(it)) }
 }
 
 internal fun decodeReadableFigure(bytes: ByteArray): Bitmap? {

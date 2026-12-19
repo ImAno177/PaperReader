@@ -37,6 +37,13 @@ class ReadableFigureViewerTest {
         val asset = "a".repeat(64)
         assertEquals(asset, readableAssetIdFromUri(Uri.parse(readableLocalAssetUrl(asset))))
         assertNull(readableAssetIdFromUri(Uri.parse("https://example.com/readable/assets/$asset")))
+        val localUrl = readableLocalAssetUrl(asset)
+        assertEquals(asset, readableFigureAssetFromScriptResult("\"$localUrl\""))
+        assertNull(readableFigureAssetFromScriptResult("null"))
+        assertNull(readableFigureAssetFromScriptResult("\"https://example.com/x.png\""))
+        assertNull(readableFigureAssetFromScriptResult("{\"src\":\"$localUrl\"}"))
+        assertNull(readableFigureAssetFromScriptResult(null))
+        assertTrue(readableFigureAtPointScript(10f, 20f).contains("elementFromPoint"))
     }
 
     private fun png(width: Int, height: Int): ByteArray {

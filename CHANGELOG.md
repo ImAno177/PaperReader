@@ -10,6 +10,8 @@ current branch. Released sections correspond to Git tags.
 - Warm paper is the new default visual preset: warm low-chroma neutrals, Fraunces paper titles,
   Figtree interface text, 14 dp corners, and research-field colors derived from a paper's arXiv
   category or subject. Neobrutalism and the color themes stay available in Appearance.
+- Reading settings can keep the screen on while a mobile paper or PDF is open. The setting is
+  off by default and applies the next time a reader comes to the foreground.
 - Interrupted PDF downloads resume from the bytes already received when the server returns the same
   strong ETag or Last-Modified validator. Other responses restart the download. Integrity checks,
   the size limit, and the PDF signature check still apply to the complete file.

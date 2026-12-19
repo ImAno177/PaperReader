@@ -28,6 +28,7 @@ import dev.paperreader.app.ui.theme.CommunityPaperTheme
 import dev.paperreader.app.ui.theme.PaperIconKey
 import dev.paperreader.app.ui.theme.PaperIconSet
 import dev.paperreader.logic.reader.ReadablePaperSection
+import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.CancellationException
 import kotlin.math.roundToInt
@@ -334,7 +335,11 @@ internal fun AppCompatActivity.openOriginalPaperPdf(
     lifecycleScope.launch {
         val localAndRemote = try {
             withContext(Dispatchers.IO) {
-                val downloaded = app.logic.downloads.downloadedPaper(args.manifestationId)
+                val downloaded = try {
+                    app.logic.downloads.downloadedPaper(args.manifestationId)
+                } catch (_: IOException) {
+                    null
+                }
                 val paper = app.logic.useCases.getPaper.await(args.workId)
                 downloaded to paper?.manifestations
                     ?.firstOrNull { it.id == args.manifestationId }

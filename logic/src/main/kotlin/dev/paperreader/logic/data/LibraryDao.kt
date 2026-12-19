@@ -98,6 +98,9 @@ interface LibraryDao {
     @Query("SELECT * FROM authors ORDER BY workId, position")
     suspend fun getAllAuthors(): List<AuthorEntity>
 
+    @Query("SELECT DISTINCT workId FROM authors")
+    suspend fun getWorkIdsWithAuthors(): List<String>
+
     @Query("SELECT * FROM identifiers ORDER BY workId, type, value, authority")
     suspend fun getAllIdentifiers(): List<IdentifierEntity>
 
@@ -115,6 +118,9 @@ interface LibraryDao {
 
     @Query("SELECT * FROM annotations ORDER BY id")
     suspend fun getAllAnnotations(): List<AnnotationEntity>
+
+    @Query("SELECT * FROM annotations WHERE id IN (:ids)")
+    suspend fun getAnnotationsByIds(ids: List<String>): List<AnnotationEntity>
 
     @Query("SELECT * FROM annotations WHERE id = :id LIMIT 1")
     suspend fun getAnnotation(id: String): AnnotationEntity?

@@ -32,7 +32,6 @@ import dev.paperreader.logic.backup.MetadataRestorePreview
 import dev.paperreader.logic.backup.MetadataRestorePreviewResult
 import dev.paperreader.logic.backup.MetadataRestoreResult
 import dev.paperreader.logic.data.AnnotationEntity
-import dev.paperreader.logic.data.AuthorEntity
 import dev.paperreader.logic.data.CollectionEntity
 import dev.paperreader.logic.data.IdentifierEntity
 import dev.paperreader.logic.data.LibraryDatabase
@@ -137,7 +136,7 @@ internal class RoomMetadataBackupRepository(
         val localWorks = dao.getAllWorks()
         val localWorksById = localWorks.associateBy(WorkEntity::id)
         val localAliases = dao.getAllIdentifiers().groupBy { identifier -> canonicalIdentifier(identifier).toAliasKey() }
-        val localAuthorsByWork = dao.getAllAuthors().groupBy(AuthorEntity::workId)
+        val worksWithAuthors = dao.getWorkIdsWithAuthors().toHashSet()
         val allLocalManifestations = dao.getAllManifestations()
         val localManifestationsByWork = allLocalManifestations.groupBy(ManifestationEntity::workId)
         val localManifestationsById = allLocalManifestations.associateBy(ManifestationEntity::id)
@@ -204,7 +203,7 @@ internal class RoomMetadataBackupRepository(
                 identifiers = identifiers,
                 targetId = targetId.takeIf { conflict == null },
                 existing = existing.takeIf { conflict == null },
-                hasExistingAuthors = targetId != null && localAuthorsByWork[targetId.value].orEmpty().isNotEmpty(),
+                hasExistingAuthors = targetId != null && targetId.value in worksWithAuthors,
                 manifestations = manifestationPlans.takeIf { conflict == null }.orEmpty(),
                 conflict = conflict,
             )
@@ -288,7 +287,10 @@ internal class RoomMetadataBackupRepository(
             )
         }
 
-        val existingAnnotations = dao.getAllAnnotations().associateBy(AnnotationEntity::id)
+        val existingAnnotations = proto.annotations.map(BackupAnnotationProto::id)
+            .chunked(RESTORE_LOOKUP_BATCH_SIZE)
+            .flatMap { dao.getAnnotationsByIds(it) }
+            .associateBy(AnnotationEntity::id)
         val annotations = mutableListOf<AnnotationEntity>()
         var annotationConflicts = 0
         proto.annotations.forEach { annotation ->
@@ -313,7 +315,7 @@ internal class RoomMetadataBackupRepository(
             stableSavedSearchId(source.queryText, source.sources.map(BackupSavedSearchSourceProto::providerId)) to source
         }
         val localFeeds = incomingSearches.map { it.first.value }
-            .chunked(SEARCH_LOOKUP_BATCH_SIZE)
+            .chunked(RESTORE_LOOKUP_BATCH_SIZE)
             .flatMap { savedSearchDao.getFeedsByIds(it) }
             .associateBy { it.search.id }
         var skippedSavedSearchRecords = 0
@@ -540,7 +542,7 @@ internal class RoomMetadataBackupRepository(
     }
 
     private companion object {
-        const val SEARCH_LOOKUP_BATCH_SIZE = 900
+        const val RESTORE_LOOKUP_BATCH_SIZE = 900
         const val MAX_SAVED_SEARCH_HITS_PER_SOURCE = 200
     }
 

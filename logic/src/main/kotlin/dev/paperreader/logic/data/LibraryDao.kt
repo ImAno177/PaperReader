@@ -116,6 +116,9 @@ interface LibraryDao {
     @Query("SELECT * FROM reading_state ORDER BY workId")
     suspend fun getAllReadingStates(): List<ReadingStateEntity>
 
+    @Query("SELECT * FROM reading_state WHERE workId IN (:workIds)")
+    suspend fun getReadingStatesByWorkIds(workIds: List<String>): List<ReadingStateEntity>
+
     @Query("SELECT * FROM annotations ORDER BY id")
     suspend fun getAllAnnotations(): List<AnnotationEntity>
 
@@ -148,6 +151,9 @@ interface LibraryDao {
 
     @Query("SELECT * FROM reading_history ORDER BY workId")
     suspend fun getAllReadingHistory(): List<ReadingHistoryEntity>
+
+    @Query("SELECT * FROM reading_history WHERE workId IN (:workIds)")
+    suspend fun getReadingHistoryByWorkIds(workIds: List<String>): List<ReadingHistoryEntity>
 
     @Query("SELECT * FROM works WHERE id = :workId LIMIT 1")
     suspend fun getWork(workId: String): WorkEntity?

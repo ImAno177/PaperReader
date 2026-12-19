@@ -561,6 +561,7 @@ private fun LibraryCountLabel(visibleCount: Int, totalCount: Int) {
 private fun librarySortLabel(sortOrder: LibrarySortOrder): String = stringResource(
     when (sortOrder) {
         LibrarySortOrder.RECENTLY_SAVED -> R.string.sort_recently_saved
+        LibrarySortOrder.RECENTLY_READ -> R.string.sort_recently_read
         LibrarySortOrder.TITLE -> R.string.sort_title
         LibrarySortOrder.NEWEST_PUBLICATION -> R.string.sort_newest_publication
     },

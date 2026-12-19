@@ -66,6 +66,7 @@ data class PaperUi(
     val collectionIds: Set<Long> = emptySet(),
     val annotationCount: Int = 0,
     val publicationYear: Int? = null,
+    val lastReadAt: Instant? = null,
 ) : PaperTitleUi
 
 @Immutable
@@ -169,6 +170,9 @@ fun LibraryPaper.toPaperUi(): PaperUi {
         manifestations = orderedManifestations,
         collectionIds = collectionIds.map { it.value }.toSet(),
         annotationCount = annotationCount,
+        lastReadAt = readingState
+            ?.takeIf { it.status != ReadingStatus.UNREAD || (it.locator?.progression ?: 0.0) > 0.0 }
+            ?.updatedAt,
     )
 }
 

@@ -159,6 +159,18 @@ class LibraryPresentationTest {
     }
 
     @Test
+    fun `recently read puts the latest reading first and never-read papers last`() {
+        val neverRead = paper(id = "never", title = "Never", savedAt = Instant.parse("2026-03-01T00:00:00Z"))
+        val readEarlier = paper(id = "earlier", title = "Earlier").copy(lastReadAt = Instant.parse("2026-02-01T00:00:00Z"))
+        val readLatest = paper(id = "latest", title = "Latest").copy(lastReadAt = Instant.parse("2026-02-05T00:00:00Z"))
+
+        assertEquals(
+            listOf("latest", "earlier", "never"),
+            listOf(neverRead, readEarlier, readLatest).sortedLibrary(LibrarySortOrder.RECENTLY_READ).map(PaperUi::id),
+        )
+    }
+
+    @Test
     fun `sort orders are deterministic and keep missing publication dates last`() {
         val olderSave = paper(
             id = "z",

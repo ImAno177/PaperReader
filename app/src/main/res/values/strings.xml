@@ -24,6 +24,7 @@
     <string name="library_search_label">Title, author, abstract, year, subject or ID</string>
     <string name="sort_library">Sort library</string>
     <string name="sort_recently_saved">Recently saved</string>
+    <string name="sort_recently_read">Recently read</string>
     <string name="sort_title">Title A–Z</string>
     <string name="sort_newest_publication">Newest first</string>
     <string name="filter_all">All</string>

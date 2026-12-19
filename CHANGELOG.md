@@ -7,6 +7,7 @@ current branch. Released sections correspond to Git tags.
 
 ### Added
 
+- Library can sort papers by Recently read.
 - Tap a figure in the mobile reader to open it full screen with pinch and double-tap zoom.
 - Library has a Downloaded filter for papers with a local PDF, with a count like the other filters.
 - The mobile reader's menu can mark a paper as finished or as reading again.

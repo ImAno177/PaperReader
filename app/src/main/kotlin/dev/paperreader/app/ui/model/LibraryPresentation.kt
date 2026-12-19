@@ -1,5 +1,6 @@
 package dev.paperreader.app.ui.model
 
+import java.time.Instant
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.state.asLoadState
 import dev.paperreader.logic.domain.LibraryPaper
@@ -49,6 +50,7 @@ enum class LibraryStatusFilter {
 
 enum class LibrarySortOrder {
     RECENTLY_SAVED,
+    RECENTLY_READ,
     TITLE,
     NEWEST_PUBLICATION,
 }
@@ -57,6 +59,12 @@ internal fun List<PaperUi>.sortedLibrary(sortOrder: LibrarySortOrder): List<Pape
     return when (sortOrder) {
         LibrarySortOrder.RECENTLY_SAVED -> sortedWith(
             compareByDescending<PaperUi> { it.savedAt }
+                .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title },
+        )
+
+        LibrarySortOrder.RECENTLY_READ -> sortedWith(
+            compareByDescending<PaperUi, Instant?>(nullsFirst()) { it.lastReadAt }
+                .thenByDescending { it.savedAt }
                 .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title },
         )
 

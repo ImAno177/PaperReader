@@ -121,6 +121,14 @@ class RoomMetadataBackupAndroidTest {
         assertEquals(1, preview.preview.summary.savedSearchHits)
 
         val first = repository.restore(archive.archiveBytes) as MetadataRestoreResult.Applied
+        val localState = targetDb.libraryDao().getAllReadingStates().single()
+            .copy(progression = 0.8, updatedAtEpochMillis = NEWER_TIME)
+        val localHistory = ReadingHistoryEntity(targetWork.value, NEWER_TIME, 90_000, 3)
+        val earlierBookmark = targetDb.readingBookmarkDao().getAll().single { it.pageIndex == 2 }
+            .copy(createdAtEpochMillis = FIXED_TIME - 1)
+        targetDb.libraryDao().upsertReadingState(localState)
+        targetDb.libraryDao().upsertReadingHistory(listOf(localHistory))
+        targetDb.readingBookmarkDao().upsertAll(listOf(earlierBookmark))
         val firstSavedHit = targetDb.savedSearchDao().getAllHits().single { it.searchId != localId.value }
         targetDb.savedSearchDao().upsertHits(listOf(firstSavedHit.copy(unread = true)))
         val second = repository.restore(archive.archiveBytes) as MetadataRestoreResult.Applied
@@ -138,10 +146,12 @@ class RoomMetadataBackupAndroidTest {
         val state = targetDb.libraryDao().getAllReadingStates().single()
         assertEquals(TARGET_MANIFESTATION_ID, state.manifestationId)
         assertEquals(DOCUMENT_SHA, state.documentSha256)
-        assertEquals(1, targetDb.libraryDao().getAllReadingHistory().size)
+        assertEquals(localState, state)
+        assertEquals(localHistory, targetDb.libraryDao().getAllReadingHistory().single())
         val bookmarks = targetDb.readingBookmarkDao().getAll()
         assertTrue(localBookmark in bookmarks)
         val bookmark = bookmarks.single { it.pageIndex == 2 }
+        assertEquals(earlierBookmark, bookmark)
         assertEquals(2, bookmarks.size)
         assertEquals(TARGET_MANIFESTATION_ID, bookmark.manifestationId)
         assertEquals(DOCUMENT_SHA, bookmark.documentSha256)

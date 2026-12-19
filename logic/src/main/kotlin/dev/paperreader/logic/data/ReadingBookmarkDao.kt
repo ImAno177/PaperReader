@@ -11,6 +11,9 @@ interface ReadingBookmarkDao {
     @Query("SELECT * FROM reading_bookmarks ORDER BY workId, manifestationId, documentSha256, pageIndex")
     suspend fun getAll(): List<ReadingBookmarkEntity>
 
+    @Query("SELECT * FROM reading_bookmarks WHERE workId IN (:workIds)")
+    suspend fun getByWorkIds(workIds: List<String>): List<ReadingBookmarkEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(bookmarks: List<ReadingBookmarkEntity>)
     @Query(

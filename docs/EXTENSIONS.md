@@ -189,7 +189,7 @@ are not accepted on theme entries.
 
 ## Install and update lifecycle
 
-The official store URL, store ID, and Ed25519 public key are pinned in the host. A user-managed store
+The official store URL, store ID, and Ed25519 public key are pinned in the host. The host verifies a store document before parsing its releases and writes the last-known-good copy atomically. A user-managed store
 requires independent confirmation of its displayed public-key SHA-256 fingerprint.
 
 Contract API 2 uses `registry/v2/index.signed.json`. The host recognizes the previous official

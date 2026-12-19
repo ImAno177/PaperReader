@@ -141,8 +141,10 @@ current branch. Released sections correspond to Git tags.
 - Added `checkRepoRules` to `hostLint`. It fails on `Utils` files, destructive Room migrations, lint
   baselines, analytics SDK dependencies, em dashes in Markdown, and broken relative Markdown links.
   `AGENTS.md`, `CONTRIBUTING.md`, and `docs/ARCHITECTURE.md` drop the prose these checks replace.
-- Gradle 9.9.4, Android Gradle Plugin 9.5.3, Kotlin 2.5.0, KSP 2.3.15, kotlinx-serialization 1.13.0,
-  and Compose BOM 2026.12.00. Modules compile against Android SDK Platform 37.1, which Compose 1.13
+- Gradle 9.9.4, Android Gradle Plugin 9.5.3, Kotlin 2.4.21, KSP 2.3.16, kotlinx-serialization 1.13.0,
+  Compose BOM 2026.12.00, Activity 1.13.1, Lifecycle 2.11.1, Core 1.20.0, and JaCoCo 0.8.16. Kotlin
+  stays below 2.4.30, the first release CodeQL 2.27 cannot scan, and Dependabot skips newer Kotlin
+  releases. Modules compile against Android SDK Platform 37.1, which Compose 1.13
   requires; the target SDK is unchanged.
 - `android-ci.yml` runs only the host gate and Markdown and workflow lint. Dependency review,
   Gitleaks, MobSF, CodeQL, and the SPDX SBOM move to the on-demand `security.yml`, which the release

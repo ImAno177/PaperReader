@@ -184,7 +184,9 @@ not prove this public delivery path. Never promote a candidate using only those 
 Coverage reports and connected tests remain local release-readiness checks on the declared
 emulator. CI does not claim device coverage that it does not run.
 
-CodeQL Advanced scans the Java/Kotlin build only in `security.yml`, so each release commit is
+Kotlin stays below the newest version CodeQL can extract (below 2.4.30 for CodeQL 2.27), and
+Dependabot ignores newer Kotlin releases until CodeQL supports them. CodeQL Advanced scans the
+Java/Kotlin build only in `security.yml`, so each release commit is
 scanned before it is published. GitHub's Default setup remains disabled so it cannot replace that
 pinned build-and-query policy. Code Scanning alerts update when `security.yml` runs.
 

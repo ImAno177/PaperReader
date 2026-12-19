@@ -65,8 +65,7 @@ class ReadablePaperActivity : AppCompatActivity() {
     private var readerLayout = DEFAULT_READER_LAYOUT
     private var communityTheme: CommunityPaperTheme? = null
     private lateinit var readerIcons: PaperIconSet
-    private var citationReturnScrollY: Int? = null
-    private var citationReturnProgression: Double? = null
+    private val returnPoint = ReaderReturnPoint()
     private var restoredCitationReturnProgression: Double? = null
     private lateinit var progressCoordinator: ReadablePaperProgressCoordinator
 
@@ -145,7 +144,7 @@ class ReadablePaperActivity : AppCompatActivity() {
                 readerArgs.manifestationId,
                 it.documentSha256,
                 webView.currentProgression(),
-                citationReturnProgression,
+                returnPoint.progression,
             )
         }
         super.onSaveInstanceState(outState)
@@ -279,7 +278,7 @@ class ReadablePaperActivity : AppCompatActivity() {
         }
         if (uri.scheme == "https" && uri.host == LOCAL_RENDERER_HOST && uri.path == LOCAL_RENDERER_PATH) {
             if (isBibliographyAnchor(uri.fragment)) {
-                if (citationReturnProgression == null) rememberCitationOrigin()
+                returnPoint.rememberIfAbsent(webView.scrollY, webView.currentProgression())
                 showCitationReturn()
             } else if (uri.fragment != null) {
                 clearCitationReturn()
@@ -358,7 +357,7 @@ class ReadablePaperActivity : AppCompatActivity() {
         documentLoaded = true
         webView.restoreProgression(pendingRestoreProgression)
         restoredCitationReturnProgression?.let { progression ->
-            citationReturnProgression = progression
+            returnPoint.restore(progression)
             showCitationReturn()
             restoredCitationReturnProgression = null
         }
@@ -433,27 +432,21 @@ class ReadablePaperActivity : AppCompatActivity() {
     }
 
     private fun returnFromCitation() {
-        val scrollY = citationReturnScrollY
-        val progression = citationReturnProgression
-        if (scrollY == null && progression == null) return
-        if (scrollY != null) webView.scrollTo(0, scrollY)
-        else webView.restoreProgression(checkNotNull(progression))
-        clearCitationReturn(animate = true)
+        when (val target = returnPoint.take() ?: return) {
+            is ReaderReturnTarget.ScrollY -> webView.scrollTo(0, target.value)
+            is ReaderReturnTarget.Progression -> webView.restoreProgression(target.value)
+        }
+        citationReturnButton.hideReadableCitationReturn(true)
     }
 
     private fun jumpWithReturn(scroll: ((Boolean) -> Unit) -> Unit, onResult: (Boolean) -> Unit = {}) {
-        val hadOrigin = citationReturnProgression != null || citationReturnScrollY != null
-        if (!hadOrigin) rememberCitationOrigin()
+        val hadOrigin = returnPoint.beginJump(webView.scrollY, webView.currentProgression())
         showCitationReturn()
         scroll { found ->
-            if (!found && !hadOrigin) clearCitationReturn()
+            returnPoint.finishJump(found, hadOrigin)
+            if (!returnPoint.active) citationReturnButton.hideReadableCitationReturn(false)
             onResult(found)
         }
-    }
-
-    private fun rememberCitationOrigin() {
-        citationReturnScrollY = webView.scrollY
-        citationReturnProgression = webView.currentProgression()
     }
 
     private fun showCitationReturn() {
@@ -461,15 +454,14 @@ class ReadablePaperActivity : AppCompatActivity() {
     }
 
     private fun clearCitationReturn(animate: Boolean = false) {
-        citationReturnScrollY = null
-        citationReturnProgression = null
+        returnPoint.clear()
         citationReturnButton.hideReadableCitationReturn(animate)
     }
 
     private fun navigateBackWithinReader() {
         when {
             findController.isVisible -> findController.hide(clearQuery = true)
-            citationReturnProgression != null || citationReturnScrollY != null -> returnFromCitation()
+            returnPoint.active -> returnFromCitation()
             else -> finish()
         }
     }
@@ -491,7 +483,7 @@ class ReadablePaperActivity : AppCompatActivity() {
             readerLayout = selected
             webView.settings.textZoom = readerLayout.textZoom
             ReadablePaperLayoutPreferences(this).save(selected)
-            citationReturnScrollY = null
+            returnPoint.forgetScrollOffset()
             if (layoutChanged) {
                 webView.applyLayout(ReadablePaperLayout(selected.textSpacing, selected.sideMargin)) { applied ->
                     if (!applied && !isDestroyed) reloadReadableLayout()

@@ -65,6 +65,7 @@ import dev.paperreader.app.ui.theme.PaperIconKey
 import dev.paperreader.app.ui.theme.PaperTheme
 import dev.paperreader.app.ui.theme.controlBorder
 import dev.paperreader.app.ui.theme.controlFill
+import dev.paperreader.app.ui.theme.headingFont
 import dev.paperreader.app.ui.theme.outlined
 import dev.paperreader.app.ui.theme.PaperThemeTokens
 import dev.paperreader.app.ui.theme.primaryForeground
@@ -74,8 +75,8 @@ fun PaperAppBarTitle(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.headlineSmall.copy(
-            fontFamily = PaperTheme.tokens.titleFont,
-            fontWeight = FontWeight.Bold,
+            fontFamily = PaperTheme.tokens.headingFont,
+            fontWeight = if (PaperTheme.tokens.outlined) FontWeight.Bold else FontWeight.SemiBold,
         ),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,

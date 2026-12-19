@@ -181,6 +181,8 @@ internal fun PaperThemeTokens.materialScheme(dark: Boolean): ColorScheme = if (d
 
 val PaperThemeTokens.outlined: Boolean get() = borderWidth > 0.dp
 
+val PaperThemeTokens.headingFont: FontFamily get() = if (outlined) titleFont else bodyFont
+
 fun PaperThemeTokens.controlBorder(color: Color = border): BorderStroke? =
     if (outlined) BorderStroke(borderWidth.coerceAtLeast(1.dp), color) else null
 
@@ -212,9 +214,9 @@ private const val WCAG_AA_TEXT = 4.5f
 internal fun contrastForeground(background: Color): Color =
     if (background.luminance() > 0.179f) Color.Black else Color.White
 
-private fun PaperThemeTokens.materialTypography(editorialScale: Boolean): Typography {
+private fun PaperThemeTokens.materialTypography(editorialScale: Boolean, serifHeadings: Boolean): Typography {
     val base = Typography()
-    val headingFont = if (editorialScale) titleFont else bodyFont
+    val headingFont = if (serifHeadings) titleFont else bodyFont
     return base.copy(
         displayLarge = base.displayLarge.copy(
             fontFamily = titleFont,
@@ -343,9 +345,11 @@ fun PaperReaderTheme(
     }
     val colorScheme = remember(tokens, darkTheme) { tokens.materialScheme(darkTheme) }
     val typography = remember(tokens, communityTheme, preset) {
+        val builtIn = communityTheme == null
         tokens.materialTypography(
-            editorialScale = communityTheme == null &&
+            editorialScale = builtIn &&
                 (preset == PaperThemePreset.NEOBRUTALISM || preset == PaperThemePreset.WARM_PAPER),
+            serifHeadings = builtIn && preset == PaperThemePreset.NEOBRUTALISM,
         )
     }
     val shapes = remember(tokens) { tokens.materialShapes() }

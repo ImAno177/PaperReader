@@ -93,7 +93,7 @@ fun PaperIdentityBlock(
         Spacer(Modifier.height(10.dp))
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.headlineSmall.copy(fontFamily = PaperTheme.tokens.titleFont),
             color = PaperTheme.tokens.ink,
         )
         Spacer(Modifier.height(6.dp))

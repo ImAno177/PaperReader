@@ -1,6 +1,7 @@
 package dev.paperreader.app.ui
 
 import android.app.Activity
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.LocalActivityResultRegistryOwner
@@ -8,6 +9,7 @@ import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalContext
 import dev.paperreader.app.ui.state.LoadState
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
@@ -37,6 +39,7 @@ import dev.paperreader.logic.reader.ReadablePaperDocument
 import dev.paperreader.logic.reader.ReadablePaperResult
 import dev.paperreader.logic.task.DeleteDownloadResult
 import androidx.core.app.ActivityOptionsCompat
+import androidx.core.content.IntentCompat
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.time.Instant
@@ -44,6 +47,8 @@ import java.time.LocalDate
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -76,6 +81,49 @@ class DetailScreenTest {
         composeRule.onNodeWithText("Remove").performClick()
 
         composeRule.runOnIdle { assertTrue(removed) }
+    }
+
+    @Test
+    fun copyAndShareUseOnlyThePlainTextCitation() {
+        val expected = "Ashish Vaswani (2017). Attention Is All You Need arXiv:1706.03762"
+        var chooser: Intent? = null
+        val context = object : ContextWrapper(InstrumentationRegistry.getInstrumentation().targetContext) {
+            override fun startActivity(intent: Intent) {
+                chooser = intent
+            }
+        }
+        composeRule.setContent {
+            CompositionLocalProvider(LocalContext provides context) {
+                PaperReaderTheme(PaperThemePreset.NEOBRUTALISM) {
+                    DetailScreen(
+                        state = LoadState.Ready(paper().copy(abstractText = "Private draft")),
+                        onBack = {},
+                        onStatusChange = {},
+                        onRemove = { RemovePaperResult.Removed },
+                        onRemoved = {},
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithContentDescription("More actions").performClick()
+        composeRule.onNodeWithText("Copy citation").performClick()
+        composeRule.runOnIdle {
+            val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+            assertEquals(expected, clipboard?.primaryClip?.getItemAt(0)?.text?.toString())
+        }
+        composeRule.onNodeWithContentDescription("More actions").performClick()
+        composeRule.onNodeWithText("Share citation").performClick()
+        composeRule.runOnIdle {
+            val intent = checkNotNull(chooser)
+            assertEquals(Intent.ACTION_CHOOSER, intent.action)
+            val send = checkNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java))
+            assertEquals(Intent.ACTION_SEND, send.action)
+            assertEquals("text/plain", send.type)
+            assertEquals(expected, send.getStringExtra(Intent.EXTRA_TEXT))
+            assertEquals(setOf(Intent.EXTRA_TEXT), send.extras?.keySet())
+            assertNull(send.clipData)
+            assertNull(send.data)
+        }
     }
 
     @Test

@@ -10,14 +10,23 @@ current branch. Released sections correspond to Git tags.
 - Warm paper is the new default visual preset: warm low-chroma neutrals, Fraunces paper titles,
   Figtree interface text, 14 dp corners, and research-field colors derived from a paper's arXiv
   category or subject. Neobrutalism and the color themes stay available in Appearance.
+- History search filters reading history entries by title, with a clear action and a no-match state.
+  Removing the last entry closes the search.
 - Reading settings can keep the screen on while a mobile paper or PDF is open. The setting is
   off by default and applies the next time a reader comes to the foreground.
+- Search saved papers by abstract or publication year. Copy a plain-text citation from paper details
+  or share it through the Android share sheet.
 - Interrupted PDF downloads resume from the bytes already received when the server returns the same
   strong ETag or Last-Modified validator. Other responses restart the download. Integrity checks,
   the size limit, and the PDF signature check still apply to the complete file.
+- Discover keeps a clear button beside the source filters while a filter is active. Clearing it
+  restores all sources and scrolls the filter row back to the start.
 
 ### Changed
 
+- Changing the Library sort order shows the new first paper. Before, the unfiltered list and grid
+  kept the old scroll index and showed an unrelated paper from the middle. Clearing a search still
+  returns to the earlier browsing position.
 - Automatic saved searches retry once after at least 30 minutes when all requests fail
   temporarily. Searches that use the same provider respect its shared retry deadline.
 - Saved searches refresh without loading the full result history. A damaged snapshot no longer

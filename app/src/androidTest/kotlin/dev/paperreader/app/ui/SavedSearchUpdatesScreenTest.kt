@@ -9,6 +9,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
@@ -289,8 +293,19 @@ class SavedSearchUpdatesScreenTest {
 
         composeRule.onNodeWithText("All sources").assertExists()
         composeRule.onNodeWithText("Has results").assertExists()
-        composeRule.onNodeWithText("arXiv · searching").assertExists()
-        composeRule.onNodeWithText("Semantic Scholar · 2").assertExists()
+        val filters = composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange))
+        filters.performScrollToNode(hasText("arXiv · searching"))
+        composeRule.onNodeWithText("arXiv · searching").assertIsDisplayed()
+        filters.performScrollToNode(hasText("Semantic Scholar · 2"))
+        composeRule.onNodeWithText("Semantic Scholar · 2").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Semantic Scholar · 2").assertIsDisplayed().assertIsSelected()
+        composeRule.onNodeWithContentDescription("Clear source filter").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("All sources").assertIsDisplayed().assertIsSelected()
+        composeRule.onNodeWithContentDescription("Clear source filter").assertDoesNotExist()
+        composeRule.onNodeWithText("Has results").performClick()
+        composeRule.onNodeWithText("Has results").assertIsSelected()
+        composeRule.onNodeWithContentDescription("Clear source filter").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("All sources").assertIsSelected()
     }
 
     @Test

@@ -12,11 +12,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -184,49 +185,63 @@ internal fun SearchProviderFilters(
     onAvailabilityFilterSelected: (Boolean) -> Unit,
 ) {
     val rowState = rememberLazyListState()
-    LazyRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectableGroup()
-            .paperTrailingScrollFade(rowState, PaperTheme.tokens.canvas, width = 28.dp),
-        state = rowState,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        item(key = "all-sources", contentType = "filter-chip") {
-            PaperFilterChip(
-                text = stringResource(R.string.search_filter_all),
-                selected = selectedProviderId == null && !onlySourcesWithResults,
-                onClick = { onProviderSelected(null) },
-            )
+    val clearFilter = {
+        rowState.requestScrollToItem(0)
+        onProviderSelected(null)
+    }
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        LazyRow(
+            modifier = Modifier
+                .weight(1f)
+                .selectableGroup()
+                .paperTrailingScrollFade(rowState, PaperTheme.tokens.canvas, width = 28.dp),
+            state = rowState,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item(key = "all-sources", contentType = "filter-chip") {
+                PaperFilterChip(
+                    text = stringResource(R.string.search_filter_all),
+                    selected = selectedProviderId == null && !onlySourcesWithResults,
+                    onClick = clearFilter,
+                )
+            }
+            item(key = "has-results", contentType = "filter-chip") {
+                PaperFilterChip(
+                    text = stringResource(R.string.search_filter_has_results),
+                    selected = onlySourcesWithResults,
+                    onClick = { onAvailabilityFilterSelected(!onlySourcesWithResults) },
+                )
+            }
+            itemsIndexed(
+                items = providers,
+                key = { _, provider -> provider.providerId },
+                contentType = { _, _ -> "provider-filter-chip" },
+            ) { index, provider ->
+                PaperFilterChip(
+                    text = when (provider.status) {
+                        ProviderSearchStatus.SEARCHING ->
+                            stringResource(R.string.search_provider_searching, provider.providerName)
+                        ProviderSearchStatus.READY ->
+                            stringResource(
+                                R.string.search_provider_ready,
+                                provider.providerName,
+                                provider.resultCount,
+                            )
+                        ProviderSearchStatus.FAILED ->
+                            stringResource(R.string.search_provider_failed, provider.providerName)
+                    },
+                    selected = selectedProviderId == provider.providerId,
+                    onClick = {
+                        rowState.requestScrollToItem(index + 2)
+                        onProviderSelected(provider.providerId)
+                    },
+                )
+            }
         }
-        item(key = "has-results", contentType = "filter-chip") {
-            PaperFilterChip(
-                text = stringResource(R.string.search_filter_has_results),
-                selected = onlySourcesWithResults,
-                onClick = { onAvailabilityFilterSelected(!onlySourcesWithResults) },
-            )
-        }
-        items(
-            items = providers,
-            key = ProviderSearchUiState::providerId,
-            contentType = { "provider-filter-chip" },
-        ) { provider ->
-            PaperFilterChip(
-                text = when (provider.status) {
-                    ProviderSearchStatus.SEARCHING ->
-                        stringResource(R.string.search_provider_searching, provider.providerName)
-                    ProviderSearchStatus.READY ->
-                        stringResource(
-                            R.string.search_provider_ready,
-                            provider.providerName,
-                            provider.resultCount,
-                        )
-                    ProviderSearchStatus.FAILED ->
-                        stringResource(R.string.search_provider_failed, provider.providerName)
-                },
-                selected = selectedProviderId == provider.providerId,
-                onClick = { onProviderSelected(provider.providerId) },
-            )
+        if (selectedProviderId != null || onlySourcesWithResults) {
+            IconButton(onClick = clearFilter, modifier = Modifier.size(48.dp)) {
+                PaperIcon(PaperIconKey.CLOSE, contentDescription = stringResource(R.string.search_clear_filter))
+            }
         }
     }
 }

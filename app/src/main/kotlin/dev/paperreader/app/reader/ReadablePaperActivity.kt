@@ -123,6 +123,7 @@ class ReadablePaperActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        applyReaderKeepScreenOn()
         readerResumed = true
         if (documentLoaded) sessionState.resume(SystemClock.elapsedRealtime())
     }

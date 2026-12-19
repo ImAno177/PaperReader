@@ -3,6 +3,7 @@ package dev.paperreader.app.ui.screen
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,6 +42,7 @@ import dev.paperreader.app.reader.ReadablePaperActivity
 import dev.paperreader.app.ui.components.PaperTextButton
 import dev.paperreader.app.ui.model.PaperCollectionUi
 import dev.paperreader.app.ui.model.PaperUi
+import dev.paperreader.app.ui.model.citationText
 import dev.paperreader.app.ui.model.displayValue
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.theme.PaperIcon
@@ -63,11 +65,32 @@ internal fun PaperActionsMenu(
     onRequestRemove: () -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val clipboard = LocalContext.current.getSystemService(ClipboardManager::class.java)
+    val context = LocalContext.current
+    val clipboard = context.getSystemService(ClipboardManager::class.java)
     IconButton(onClick = { expanded = true }, modifier = Modifier.size(48.dp)) {
         PaperIcon(PaperIconKey.MORE_VERTICAL, contentDescription = stringResource(R.string.more_actions))
     }
     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.copy_citation)) },
+            leadingIcon = { PaperIcon(PaperIconKey.COPY, contentDescription = null) },
+            onClick = {
+                expanded = false
+                clipboard?.setPrimaryClip(ClipData.newPlainText(paper.title, paper.citationText()))
+            },
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.share_citation)) },
+            leadingIcon = { PaperIcon(PaperIconKey.OPEN_EXTERNAL, contentDescription = null) },
+            onClick = {
+                expanded = false
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, paper.citationText())
+                }
+                context.startActivity(Intent.createChooser(send, null))
+            },
+        )
         paper.primaryIdentifier?.let { identifier ->
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.copy_identifier)) },

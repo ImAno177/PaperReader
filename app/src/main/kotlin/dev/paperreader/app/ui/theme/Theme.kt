@@ -214,20 +214,25 @@ private const val WCAG_AA_TEXT = 4.5f
 internal fun contrastForeground(background: Color): Color =
     if (background.luminance() > 0.179f) Color.Black else Color.White
 
-private fun PaperThemeTokens.materialTypography(editorialScale: Boolean, serifHeadings: Boolean): Typography {
+internal fun PaperThemeTokens.materialTypography(
+    editorialScale: Boolean,
+    serifHeadings: Boolean,
+    titlesOnlyUseTitleFont: Boolean = false,
+): Typography {
     val base = Typography()
+    val displayFont = if (titlesOnlyUseTitleFont) bodyFont else titleFont
     val headingFont = if (serifHeadings) titleFont else bodyFont
     return base.copy(
         displayLarge = base.displayLarge.copy(
-            fontFamily = titleFont,
+            fontFamily = displayFont,
             fontWeight = FontWeight.Bold,
         ),
         displayMedium = base.displayMedium.copy(
-            fontFamily = titleFont,
+            fontFamily = displayFont,
             fontWeight = FontWeight.Bold,
         ),
         displaySmall = base.displaySmall.copy(
-            fontFamily = titleFont,
+            fontFamily = displayFont,
             fontWeight = FontWeight.Bold,
             fontSize = if (editorialScale) 30.sp else 32.sp,
             lineHeight = if (editorialScale) 36.sp else 40.sp,
@@ -350,6 +355,7 @@ fun PaperReaderTheme(
             editorialScale = builtIn &&
                 (preset == PaperThemePreset.NEOBRUTALISM || preset == PaperThemePreset.WARM_PAPER),
             serifHeadings = builtIn && preset == PaperThemePreset.NEOBRUTALISM,
+            titlesOnlyUseTitleFont = builtIn && preset == PaperThemePreset.WARM_PAPER,
         )
     }
     val shapes = remember(tokens) { tokens.materialShapes() }

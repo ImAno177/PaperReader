@@ -34,6 +34,10 @@ interface SavedSearchDao {
     @Query("SELECT * FROM saved_searches ORDER BY createdAtEpochMillis DESC, id")
     fun observeFeeds(): Flow<List<SavedSearchAggregate>>
 
+    @Transaction
+    @Query("SELECT * FROM saved_searches WHERE id IN (:ids)")
+    suspend fun getFeedsByIds(ids: List<String>): List<SavedSearchAggregate>
+
     @Query("SELECT id FROM saved_searches ORDER BY createdAtEpochMillis DESC, id")
     suspend fun getSearchIds(): List<String>
 

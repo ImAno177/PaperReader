@@ -206,6 +206,7 @@ class ReadablePaperActivity : AppCompatActivity() {
             workId = { readerArgs.workId },
             document = { currentDocument },
             documentLoaded = { documentLoaded },
+            jumpWithReturn = ::jumpWithReturn,
         )
     }
 
@@ -272,12 +273,7 @@ class ReadablePaperActivity : AppCompatActivity() {
             return true
         }
         bibliographyAnchorFromCitationTarget(uri.toString())?.let { anchor ->
-            val hadOrigin = citationReturnProgression != null
-            if (!hadOrigin) rememberCitationOrigin()
-            showCitationReturn()
-            webView.scrollToDocumentAnchor(anchor) { found ->
-                if (!found && !hadOrigin) clearCitationReturn()
-            }
+            jumpWithReturn({ onResult -> webView.scrollToDocumentAnchor(anchor, onResult) })
             return true
         }
         if (uri.scheme == "https" && uri.host == LOCAL_RENDERER_HOST && uri.path == LOCAL_RENDERER_PATH) {
@@ -444,6 +440,16 @@ class ReadablePaperActivity : AppCompatActivity() {
         clearCitationReturn(animate = true)
     }
 
+    private fun jumpWithReturn(scroll: ((Boolean) -> Unit) -> Unit, onResult: (Boolean) -> Unit = {}) {
+        val hadOrigin = citationReturnProgression != null || citationReturnScrollY != null
+        if (!hadOrigin) rememberCitationOrigin()
+        showCitationReturn()
+        scroll { found ->
+            if (!found && !hadOrigin) clearCitationReturn()
+            onResult(found)
+        }
+    }
+
     private fun rememberCitationOrigin() {
         citationReturnScrollY = webView.scrollY
         citationReturnProgression = webView.currentProgression()
@@ -469,8 +475,7 @@ class ReadablePaperActivity : AppCompatActivity() {
 
     private fun navigateToSection(section: ReadablePaperSection) {
         findController.hide(clearQuery = true)
-        clearCitationReturn()
-        webView.scrollToDocumentAnchor(section.anchor) { found ->
+        jumpWithReturn({ onResult -> webView.scrollToDocumentAnchor(section.anchor, onResult) }) { found ->
             if (!found && !isDestroyed) {
                 Toast.makeText(this, R.string.readable_reader_contents_empty, Toast.LENGTH_SHORT).show()
             }

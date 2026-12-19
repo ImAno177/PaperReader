@@ -216,14 +216,17 @@ private fun Transfer.discard() {
 
 private fun deleteStalePartials(root: Path) {
     val cutoff = Instant.now().minus(STALE_PARTIAL_AGE)
-    Files.list(root).use { directories ->
-        directories.filter(Files::isDirectory).forEach { directory ->
-            runCatching {
-                Files.list(directory).use { entries ->
-                    entries.filter { entry ->
-                        entry.fileName.toString().startsWith(PARTIAL_PREFIX) &&
-                            Files.getLastModifiedTime(entry).toInstant().isBefore(cutoff)
-                    }.forEach { entry -> Files.deleteIfExists(entry) }
+    runCatching {
+        Files.list(root).use { directories ->
+            directories.filter(Files::isDirectory).forEach { directory ->
+                runCatching {
+                    Files.list(directory).use { entries ->
+                        entries.filter { entry ->
+                            entry.fileName.toString().startsWith(PARTIAL_PREFIX) &&
+                                runCatching { Files.getLastModifiedTime(entry).toInstant().isBefore(cutoff) }
+                                    .getOrDefault(false)
+                        }.forEach { entry -> runCatching { Files.deleteIfExists(entry) } }
+                    }
                 }
             }
         }

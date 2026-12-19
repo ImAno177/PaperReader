@@ -101,7 +101,8 @@ fun HistoryScreen(
             query = ""
         }
     }
-    BackHandler(enabled = searchVisible && !historyEmpty) { closeSearch() }
+    val searchShown = searchVisible && state is LoadState.Ready && state.value.isNotEmpty()
+    BackHandler(enabled = searchShown) { closeSearch() }
     val pendingRemoval = remember(state, pendingRemovalId) {
         (state as? LoadState.Ready)
             ?.value

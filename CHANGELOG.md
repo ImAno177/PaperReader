@@ -12,6 +12,8 @@ current branch. Released sections correspond to Git tags.
 - Interrupted PDF downloads resume from the bytes already received when the server returns the same
   strong ETag or Last-Modified validator. Other responses restart the download. Integrity checks,
   the size limit, and the PDF signature check still apply to the complete file.
+- Discover keeps a clear button beside the source filters while a filter is active. Clearing it
+  restores all sources and scrolls the filter row back to the start.
 
 ### Changed
 

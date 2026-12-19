@@ -446,6 +446,8 @@
     <string name="readable_reader_open_original">Open original PDF</string>
     <string name="readable_reader_open_source">Open official arXiv HTML</string>
     <string name="readable_reader_previous_section">Previous section</string>
+    <string name="readable_reader_citation_title">Reference</string>
+    <string name="readable_reader_citation_go">Go to reference</string>
     <string name="readable_reader_next_section">Next section</string>
     <string name="readable_reader_first_section">This is the first section</string>
     <string name="readable_reader_last_section">This is the last section</string>

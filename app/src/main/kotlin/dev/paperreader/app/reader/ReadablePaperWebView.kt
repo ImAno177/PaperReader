@@ -107,6 +107,12 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
         }
     }
 
+    fun readCitation(anchor: String, onResult: (String?) -> Unit) {
+        runAppOwnedCommand(readableCitationTextScript(anchor)) { result ->
+            onResult(readableCitationTextFromScriptResult(result))
+        }
+    }
+
     fun scrollToDocumentAnchor(anchor: String, onResult: (Boolean) -> Unit) {
         runAppOwnedCommand(readableSectionNavigationScript(anchor)) { result ->
             onResult(result == "true")

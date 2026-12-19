@@ -274,7 +274,7 @@ class ReadablePaperActivity : AppCompatActivity() {
             return true
         }
         bibliographyAnchorFromCitationTarget(uri.toString())?.let { anchor ->
-            jumpWithReturn({ onResult -> webView.scrollToDocumentAnchor(anchor, onResult) })
+            previewCitation(anchor)
             return true
         }
         if (uri.scheme == "https" && uri.host == LOCAL_RENDERER_HOST && uri.path == LOCAL_RENDERER_PATH) {
@@ -290,6 +290,14 @@ class ReadablePaperActivity : AppCompatActivity() {
             openSafeReaderExternalUri(uri.toString())
         }
         return true
+    }
+
+    private fun previewCitation(anchor: String) {
+        val goToReference = { jumpWithReturn({ onResult -> webView.scrollToDocumentAnchor(anchor, onResult) }) }
+        webView.readCitation(anchor) { text ->
+            if (isDestroyed) return@readCitation
+            if (text == null) goToReference() else showReadableCitationPreview(this, text, goToReference)
+        }
     }
 
     private fun loadDocument() {

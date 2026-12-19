@@ -20,7 +20,7 @@ document. Readable HTML and its assets are excluded and may need to be fetched a
 Full backups allow at most 1,000 PDFs, 200 MiB per PDF, 512 KiB of manifest data, 10 MiB of metadata,
 and 2 GiB each of compressed and expanded archive data. Retained staging ZIPs share a 4 GiB quota;
 one active extraction can additionally require up to 2 GiB. A staged restore expires after 24 hours
-and survives process recreation.
+and survives process recreation. Keep enough app-private storage free for this staging.
 
 Android's document picker selects the destination. A failed write may leave an incomplete file,
 because the app cannot replace a document provider's file atomically; remove it before retrying.

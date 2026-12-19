@@ -40,7 +40,8 @@ On Windows PowerShell:
 ```
 
 The scripts do not install APKs or use release signing keys, and default extension builds trust no
-host certificate. For a runnable debug pair, follow
+host certificate. The host and each extension verify the other package's actual certificate
+([trust boundary](EXTENSIONS.md#trust-and-data-boundary)). For a runnable debug pair, follow
 [local host development](EXTENSIONS.md#local-host-development).
 
 The site has its own package manager and deployment workflow in its README. Host Markdown lint

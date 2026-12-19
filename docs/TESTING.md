@@ -227,7 +227,7 @@ from the Gradle catalog. Third-party actions remain pinned by commit.
 
 | Workflow or job | Owns |
 | --- | --- |
-| `android-ci.yml` / `gate` | `hostUnitTest hostLint :app:assembleDebug`, with test and lint reports uploaded on failure |
+| `android-ci.yml` / `gate` | `hostUnitTest hostLint :app:assembleDebug`, with JUnit XML, unit-test HTML and lint reports uploaded on failure |
 | `android-ci.yml` / `documentation` | Markdown and GitHub Actions lint |
 | `security.yml` / `dependency-review` | Dependency diff between `main` and the dispatched commit |
 | `security.yml` / `secret-scan` | Full-history Gitleaks scan |

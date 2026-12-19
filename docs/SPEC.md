@@ -442,6 +442,13 @@ never invents paper text, licenses, successful installs, or provider data.
 - Publisher signing-key rotation and a public extension review and moderation process.
 - Automatic backup or sync, and user-selectable storage locations.
 
+### Planned topic classification service
+
+Topic classification on Cloudflare will run as an independent service with its own deployment and
+release cycle. PaperReader may request a topic suggestion through an optional API when on-device
+classification is inconclusive. The Android app will generate covers and store results locally so
+that browsing and reading work without the service.
+
 ## Primary references
 
 - [Android Compose SearchBar guidance](https://developer.android.com/develop/ui/compose/components/search-bar)

@@ -1,9 +1,8 @@
 # Extension SDK
 
-Status: implemented host contract. This file defines the extension SDK wire contract, the signed-store
-schema, the trust checks, and the runtime limits. PaperReader extensions are separate Android
-applications. They talk to the host through the versioned `dev.paperreader:extension-api` AIDL and run
-under a different Linux UID.
+Status: implemented host contract. Extensions are separate Android apps under their own Linux UID that
+talk to the host through the versioned `dev.paperreader:extension-api` AIDL. This file defines that
+wire contract, the signed-store schema, the trust checks, and the runtime limits.
 
 ## Scope and repositories
 
@@ -110,8 +109,7 @@ Requests are asynchronous, bounded, and cancellable. Responses use neutral exten
 database or domain objects. A source preserves provider record IDs and provenance, validates URLs,
 returns at most 50 records per page, and reports rate limiting through `retryAfterMillis`.
 
-The official provider roles and routing rules are in [`SPEC.md`](SPEC.md#provider-model). This file
-covers only the wire contract and the trust boundary.
+Official provider roles and routing are in [`SPEC.md`](SPEC.md#provider-model).
 
 ### Readable document capability
 
@@ -226,8 +224,9 @@ are not accepted on theme entries.
 
 ## Install and update lifecycle
 
-The official store URL, store ID, and Ed25519 public key are pinned in the host. The host verifies a store document before parsing its releases and writes the last-known-good copy atomically. A user-managed store
-requires independent confirmation of its displayed public-key SHA-256 fingerprint.
+The official store URL, store ID, and Ed25519 public key are pinned in the host. The host verifies a
+store document before parsing its releases and writes the last-known-good copy atomically. A
+user-managed store requires independent confirmation of its displayed public-key SHA-256 fingerprint.
 
 Contract API 2 uses `registry/v2/index.signed.json`. The host recognizes the previous official
 `registry/index.signed.json` URL when it upgrades an existing installation. It replaces the cached URL
@@ -235,17 +234,9 @@ only after it verifies the new catalog: same store ID and public key, monotonic 
 same-sequence payload checks. A failed migration keeps the last verified catalog and retries the
 configured new URL on the next refresh. User stores cannot redirect a pinned store.
 
-The visible lifecycle states are:
-
-- available;
-- installed;
-- update available;
-- pending or downloading;
-- awaiting Android confirmation;
-- installing or installed;
-- cancelled or failed;
-- untrusted;
-- orphaned, when an installed package is no longer in a trusted store.
+The visible states are available, installed, update available, pending or downloading, awaiting
+Android confirmation, installing, cancelled or failed, untrusted, and orphaned (installed but no longer
+in a trusted store).
 
 On cold start, manual refresh, and constrained periodic work, the host refreshes each trusted store
 independently. If a store fails a network, signature, schema, rollback, or equivocation check, the host
@@ -279,15 +270,8 @@ Publish the Base64 raw public key and its SHA-256 fingerprint through the truste
 
 ## Verification checklist
 
-Before you propose an extension change:
-
-1. Run the extension repository's unit tests, lint, and APK build locally.
-2. Use recorded fixtures for provider parsing and routing. Live API calls are manual diagnostics, not
-   deterministic test assertions.
-3. Confirm cancellation, response-size limits, rate gating, caller verification, and separate-process
-   behavior remain intact.
-4. For a release, verify the APK signature, registry digest, exact byte size, API range, package, and
-   service descriptor before publishing.
-
-The host-side module boundary is in [`ARCHITECTURE.md`](ARCHITECTURE.md). Release evidence is in
-[`TESTING.md`](TESTING.md).
+Before you propose an extension change, run the extension repository's unit tests, lint, and APK
+build, with recorded fixtures for provider parsing and routing; live API calls are manual diagnostics
+only. Confirm that cancellation, response-size limits, rate gating, caller verification, and
+separate-process behavior still hold. Before a release, verify the APK signature, registry digest,
+exact byte size, API range, package, and service descriptor.

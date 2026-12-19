@@ -71,11 +71,8 @@ restating it.
 
 ## Local environment
 
-- Debug arXiv source: set the `paperReaderDevSource*` values from
-  [`docs/EXTENSIONS.md`](docs/EXTENSIONS.md#local-host-development), with
-  `paperReaderDevSourceSignerSha256` from
-  `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`.
-  Build `external/sources` with `-PpaperReaderHostSignerSha256=<same digest>` and
+- Debug arXiv source: follow
+  [`docs/EXTENSIONS.md`](docs/EXTENSIONS.md#local-host-development). Build `external/sources` with `-PpaperReaderHostSignerSha256=<same digest>` and
   `-PpaperReaderSdkPath=<host checkout>`, using the host's AGP version.
 - In Git Bash, prefix adb with `MSYS_NO_PATHCONV=1`. Capture screenshots with
   `screencap -p /sdcard/x.png` and `adb pull`; never redirect `exec-out` in PowerShell. Tap elements

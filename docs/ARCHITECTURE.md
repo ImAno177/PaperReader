@@ -52,8 +52,9 @@ Root screen functions are the UI test seam. Placement and file-size rules are in
 
 ## Presentation state
 
-Each root destination and More branch has one screen-level `ViewModel`, which `ScreenViewModelFactory`
-creates from the logic facade. A screen collects one immutable `UiState` and sends intents upward.
+Each root destination and More branch has one screen-level `ViewModel`, or the smallest feature
+controller when it needs no Android lifecycle state. `ScreenViewModelFactory` creates them from the
+logic facade. A screen collects one immutable `UiState` and sends intents upward.
 `PaperReaderApp` wires only navigation, shared effects, and callbacks. Root tabs save and restore their
 state. Activity results call the destination `ViewModel` directly. Data & backup owns the metadata and
 library transfer document launchers, and Reading & imports owns the PDF launcher.
@@ -61,7 +62,8 @@ library transfer document launchers, and Reading & imports owns the PDF launcher
 For an incoming PDF share, `MainActivity` accepts the intent, `PaperReaderLocalPdfImportController`
 owns the recover, prepare, and confirm states, and logic use cases own durable staging. A share that
 arrives during recovery is queued by source URI, so it cannot overwrite an earlier import session.
-Other commands that arrive during recovery wait for it to finish.
+Other commands that arrive during recovery wait for it to finish. The share decoder accepts a single
+`Uri`, an `ArrayList`, or `ClipData`.
 
 Theme tokens are presentation-only. The Neobrutalism type scale follows the preset, not a community
 theme's font. Search previews drop provider aliases only in the display model; identity and saving
@@ -78,8 +80,8 @@ Identity rules are in [SPEC.md](SPEC.md#identity-rules). Persistence adds these 
   never moved silently across revisions, renderers, sanitizers, or files.
 - Saving identifiers that already belong to more than one work rejects the whole transaction, so an
   import cannot pick one owner and join unrelated records.
-- Schema 5 added nullable year-only publication dates. The metadata backup carries them in an optional
-  protobuf field without changing its wire version.
+- Schema 5 added nullable year-only publication dates, and migration 4 to 5 keeps existing dates. The
+  metadata backup carries them in an optional protobuf field without changing its wire version.
 
 ## Library transfer
 
@@ -132,7 +134,8 @@ The acquisition order, size limits, and renderer rules are in [SPEC.md](SPEC.md#
 host splits reading into two lanes. The document lane fetches remote HTML within byte, time, and host
 limits and stores sanitized HTML with opaque asset IDs. The asset lane fetches same-document assets
 concurrently and stores each raster or allowlisted SVG in a hash-checked cache group. The WebView only
-receives validated local asset streams.
+receives validated local asset streams. An older inline path stays bounded and separate for legacy
+callers.
 
 For an extension-backed document, the source declares `readable_document` and owns structural parsing
 and sanitization for its exact version. The host calls `getReadableDocument`, receives bounded Binder
@@ -147,6 +150,10 @@ recreation, export reloads that exact entry and fails rather than fetching a dif
 successful Room removal starts non-cancellable, best-effort body and asset cleanup; a rejected removal
 leaves artifacts in place. A reconciliation pass after launch removes orphan groups and invalid
 entries, and reads validate artifacts without relying on it.
+
+Cache lookups derive candidate keys from the source identity, readable contract, and renderer. A
+complete scan records the observed contract versions only if the cache directory stayed unchanged,
+and any write invalidates that index.
 
 ## Supported host surface
 

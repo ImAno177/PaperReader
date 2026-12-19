@@ -64,8 +64,10 @@ picker, scrolls Library, visits each tab, and opens a paper. On Windows, run it 
 (for example a `subst` drive). `adb pull` fails on output paths over 260 characters, and the task
 then reports that no rules were generated.
 
-On the low-end API 36 emulator, the app profile cut the median first launch from 394 ms to 351 ms
-and later launches from 385 ms to 356 ms, with Library scrolling unchanged. AndroidX libraries ship
+On the low-end API 36 emulator (two runs of ten alternating rounds, each a fresh install plus eight
+cold launches), the app profile cut the median first launch from 394 ms (364 to 507) to 351 ms (313
+to 375), faster in all ten rounds, and later launches from 385 ms to 356 ms. Library scrolling with
+2,000 papers stayed at p90 18 ms and p99 19 ms. AndroidX libraries ship
 their own profiles either way.
 
 ## Coverage

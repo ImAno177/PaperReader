@@ -27,7 +27,10 @@ restating it.
 - Move a visual helper to `ui/components` only when two features share the same behavior and
   interface. Do not add pass-through wrappers, one-implementation interfaces, or speculative packages
   or modules.
-- Navigation and Compose tests call the same root screen interface; do not add test-only seams.
+- Keep screen interfaces stable and state-driven. Navigation and Compose tests call the same root
+  screen interface; do not add test-only seams.
+- Split a file over the line limit at an existing feature, state-machine, or lifecycle seam, without
+  growing its public or package interface.
 - Mirror ownership in tests: presentation logic in `app/src/test`, Android semantics and geometry in
   `app/src/androidTest`, IPC, trust, and persistence in `logic`, and provider parsers in the source
   repository.
@@ -68,6 +71,8 @@ restating it.
 - For connected runs, report the exact device, API level, and actions.
 - Describe shipped behavior in present tense and label planned or deferred work. Never present a
   mockup, screenshot, or roadmap item as shipped.
+- Write docs in clear English with sentence-case headings, concrete names, and no placeholders. Keep
+  UI copy in resource files. Strip tracking parameters and tool citation tokens from links.
 
 ## Local environment
 
@@ -86,5 +91,6 @@ restating it.
 - [`.claude/hooks/guard_shell.py`](.claude/hooks/guard_shell.py) blocks `git commit -a` and
   uninstalling or clearing `dev.paperreader.app`, which holds the user's library. If it blocks a
   command that only mentions one of these, such as a commit message containing `-a`, reword or split
-  the command. After changing the hook, run `python -I .claude/hooks/test_guard_shell.py`.
+  the command. A name or flag that the shell builds at run time, such as through a variable, `xargs`,
+  or `$'\x..'` escapes, passes the hook. After changing the hook, run `python -I .claude/hooks/test_guard_shell.py`.
 - Keep personal settings in the ignored `.claude/settings.local.json` and `CLAUDE.local.md`.

@@ -382,6 +382,7 @@ Markdown export includes annotated papers, note text, exact quotes, canonical id
 SHA-256, block/offset anchors, page numbers when known, and surrounding quote context. Text is escaped
 as literal blocks. It is a read-only export, not a note-import or cross-revision re-anchoring format.
 
+The destination picker follows [Android document access](https://developer.android.com/training/data-storage/shared/documents-files).
 The BibTeX subset follows the [BibTeX documentation](https://mirror.math.princeton.edu/pub/CTAN/biblio/bibtex/base/btxdoc.pdf)
 only where stated above. ZIP extraction uses bounded generated paths in a private empty directory, per
 [Android's ZIP path traversal guidance](https://developer.android.com/privacy-and-security/risks/zip-path-traversal).

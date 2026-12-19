@@ -131,7 +131,6 @@ class FederatedPaperSearchTest {
 
         val clusters = SearchResultClusterer.cluster(listOf(first, second, bridge, later))
 
-        assertEquals(1, clusters.size)
         assertEquals(listOf(first, bridge, second, later), clusters.single().records)
     }
 

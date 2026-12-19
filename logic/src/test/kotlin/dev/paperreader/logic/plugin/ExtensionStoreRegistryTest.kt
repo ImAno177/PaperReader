@@ -34,7 +34,6 @@ class ExtensionStoreRegistryTest {
         assertEquals("Community", preview.index.displayName)
         registry.addPreview(preview.token)
 
-        assertEquals(1, registry.state.value.stores.size)
         assertEquals("semanticscholar", registry.trustedSourceExtensions().single().providerId)
         assertEquals(INDEX_URL, registry.state.value.stores.single().indexUrl)
         assertEquals(false, registry.state.value.stores.single().pinned)

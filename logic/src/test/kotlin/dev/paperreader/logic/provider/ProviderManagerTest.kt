@@ -31,7 +31,6 @@ class ProviderManagerTest {
         val manager = MutableProviderManager(emptyList())
         val stub = manager.getOrStub("removed-provider")
 
-        assertNotNull(stub)
         val error = runCatching { stub.get("record") }.exceptionOrNull()
         assertTrue(error is ProviderException.Unavailable)
         val searchError = runCatching { stub.search(PaperSearchQuery("query")) }.exceptionOrNull()

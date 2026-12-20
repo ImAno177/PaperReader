@@ -7,6 +7,8 @@ current branch. Released sections correspond to Git tags.
 
 ### Added
 
+- Stats shows the minutes read on each of the last seven days, the week's total, and your current
+  reading streak.
 - Library shows a Continue reading card for the paper you read most recently.
 - Library can sort papers by Recently read.
 - Tap a figure in the mobile reader to open it full screen with pinch and double-tap zoom.

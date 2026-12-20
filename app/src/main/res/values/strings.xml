@@ -218,6 +218,14 @@
     <string name="stats_pending_tasks">Pending tasks</string>
     <string name="stats_saved_searches">Saved searches</string>
     <string name="stats_minutes_value">%1$d min</string>
+    <string name="stats_week_section">This week</string>
+    <string name="stats_week_total">Read this week</string>
+    <string name="stats_streak">%1$d-day streak</string>
+    <string name="stats_bar_description">%1$s, %2$s</string>
+    <plurals name="stats_minute_count">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
     <string name="about_title">About</string>
     <string name="about_description">A mobile reader for scholarly papers.</string>
     <string name="about_version">Version %1$s</string>

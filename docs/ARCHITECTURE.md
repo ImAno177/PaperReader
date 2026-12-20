@@ -82,6 +82,8 @@ Identity rules are in [SPEC.md](SPEC.md#identity-rules). Persistence adds these 
   import cannot pick one owner and join unrelated records.
 - Schema 5 added nullable year-only publication dates, and migration 4 to 5 keeps existing dates. The
   metadata backup carries them in an optional protobuf field without changing its wire version.
+- Schema 6 adds `reading_days`, one row per local day with its total read time. Migration 5 to 6
+  creates the table only, and the daily rows stay out of backups.
 
 ## Library transfer
 

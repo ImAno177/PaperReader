@@ -376,6 +376,20 @@ The provider repository must publish:
 - Local PDF import copies and validates content into app-private staging before confirmation. Staging
   survives process recreation.
 
+### Stats
+
+More > Stats shows the library totals and a This week section. The section has one bar for each of
+the last seven days, ending today, with the minutes read on that day in the device's local time zone,
+the total for the week, and the reading streak. The streak counts consecutive days with reading,
+ending today or, when today has no reading yet, yesterday. The streak line appears only when the
+streak is at least one day, and it counts every recorded day, not only the seven shown.
+
+- Each reading session adds its duration to the local day on which it was recorded, in the same
+  transaction as its history entry. A session with zero duration adds no day.
+- Removing a history entry does not change the minutes already recorded for past days.
+- Daily minutes are not part of the metadata backup or the full library backup. Restoring a backup
+  neither creates nor changes them.
+
 ### Library transfer
 
 More > Backup holds these formats. Every import shows a preview and changes the library only after

@@ -13,54 +13,52 @@ internal class ReaderJumpOrigin internal constructor(
 )
 
 internal class ReaderReturnPoint {
-    private var scrollY: Int? = null
+    private class Entry(var scrollY: Int?, val progression: Double)
+
+    private val entries = mutableListOf<Entry>()
     private var documentEpoch = 0
     private var layoutEpoch = 0
-    var progression: Double? = null
-        private set
 
-    val active: Boolean get() = scrollY != null || progression != null
+    val active: Boolean get() = entries.isNotEmpty()
 
     fun capture(currentScrollY: Int, currentProgression: Double) =
         ReaderJumpOrigin(currentScrollY, currentProgression, documentEpoch, layoutEpoch)
 
     fun jumpSucceeded(origin: ReaderJumpOrigin): Boolean {
         if (origin.documentEpoch != documentEpoch) return active
-        if (!active) {
-            scrollY = origin.scrollY.takeIf { origin.layoutEpoch == layoutEpoch }
-            progression = origin.progression
-        }
-        return active
+        entries += Entry(origin.scrollY.takeIf { origin.layoutEpoch == layoutEpoch }, origin.progression)
+        if (entries.size > MAX_DEPTH) entries.removeAt(0)
+        return true
     }
 
     fun rememberIfAbsent(currentScrollY: Int, currentProgression: Double) {
-        if (progression == null) {
-            scrollY = currentScrollY
-            progression = currentProgression
-        }
+        if (!active) entries += Entry(currentScrollY, currentProgression)
     }
 
-    fun restore(savedProgression: Double) {
-        scrollY = null
-        progression = savedProgression
+    fun restore(savedProgressions: DoubleArray) {
+        entries.clear()
+        savedProgressions.takeLast(MAX_DEPTH).forEach { entries += Entry(scrollY = null, progression = it) }
     }
+
+    fun progressions(): DoubleArray = entries.map { it.progression }.toDoubleArray()
 
     fun forgetScrollOffset() {
         layoutEpoch += 1
-        scrollY = null
+        entries.forEach { it.scrollY = null }
     }
 
     fun take(): ReaderReturnTarget? {
-        val target = scrollY?.let(ReaderReturnTarget::ScrollY)
-            ?: progression?.let(ReaderReturnTarget::Progression)
-        scrollY = null
-        progression = null
-        return target
+        val entry = entries.removeLastOrNull() ?: return null
+        return entry.scrollY?.let(ReaderReturnTarget::ScrollY)
+            ?: ReaderReturnTarget.Progression(entry.progression)
     }
 
     fun clear() {
         documentEpoch += 1
-        scrollY = null
-        progression = null
+        entries.clear()
+    }
+
+    private companion object {
+        const val MAX_DEPTH = 20
     }
 }

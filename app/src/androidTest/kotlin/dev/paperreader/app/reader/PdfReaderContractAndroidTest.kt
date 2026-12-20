@@ -20,6 +20,7 @@ import dev.paperreader.logic.task.DownloadedPaper
 import dev.paperreader.app.ui.theme.PaperThemePreset
 import dev.paperreader.app.ui.theme.PaperThemeMode
 import dev.paperreader.app.R
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -81,13 +82,13 @@ class PdfReaderContractAndroidTest {
                 manifestationId = ManifestationId("manifestation"),
                 documentSha256 = "a".repeat(64),
                 progression = 2.0,
-                citationReturnProgression = -1.0,
+                citationReturnProgressions = doubleArrayOf(0.25, -1.0),
             )
         }
 
         val restored = restoreReadableInstanceState(state, ManifestationId("manifestation"))
         assertEquals(1.0, restored.progression ?: error("missing progress"), 0.0)
-        assertEquals(0.0, restored.citationReturnProgression ?: error("missing citation return"), 0.0)
+        assertArrayEquals(doubleArrayOf(0.25, 0.0), restored.citationReturnProgressions ?: error("missing citation return"), 0.0)
         assertEquals("a".repeat(64), restored.documentSha256)
         assertNull(restoreReadableInstanceState(state, ManifestationId("other")).progression)
     }

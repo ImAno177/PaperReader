@@ -57,7 +57,18 @@ class ReadableReadAloudTest {
 
         assertTrue(script.contains("[data-paperreader-block-id=\"prx-b00001\"]"))
         assertTrue(script.contains("scrollIntoView"))
+        assertTrue(script.contains("target.setAttribute('data-paperreader-speaking', '')"))
+        assertTrue(script.contains("removeAttribute('data-paperreader-speaking')"))
         assertFalse(script.contains("https://"))
+    }
+
+    @Test
+    fun `clear script removes only the speaking mark`() {
+        val script = readableReadAloudClearScript()
+
+        assertTrue(script.contains("removeAttribute('data-paperreader-speaking')"))
+        assertFalse(script.contains("setAttribute"))
+        assertFalse(script.contains("data-paperreader-block-id"))
     }
 
     @Test(expected = IllegalArgumentException::class)

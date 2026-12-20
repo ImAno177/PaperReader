@@ -161,6 +161,18 @@ internal fun readablePaperHtmlOpening(
               -webkit-box-decoration-break: clone;
               box-decoration-break: clone;
             }
+            [data-paperreader-speaking] { position: relative; }
+            [data-paperreader-speaking]::after {
+              content: "";
+              position: absolute;
+              top: 0.2em;
+              bottom: 0.2em;
+              left: -12px;
+              width: 3px;
+              border-radius: 2px;
+              background: var(--link);
+              pointer-events: none;
+            }
             .paperreader-highlight-note {
               border-bottom-style: double;
             }

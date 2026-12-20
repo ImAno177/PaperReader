@@ -53,6 +53,7 @@ private val BIBLIOGRAPHY_HREF = Regex(
     """href\s*=\s*(["'])#(bib\.[A-Za-z0-9._:-]{1,150})\1""",
     RegexOption.IGNORE_CASE,
 )
+private val IN_PAGE_HREF = Regex("""href\s*=\s*(["'])#([A-Za-z0-9._:-]{1,160})\1""")
 internal val READABLE_ASSET_SOURCE = Regex(
     """(src\s*=\s*["'])paperreader-asset://([0-9a-f]{64})(["'])""",
     RegexOption.IGNORE_CASE,
@@ -88,7 +89,7 @@ internal fun renderReadablePaperHtml(
         ?.let { collapseLongAuthorDetails(sanitizedBodyHtml, it) }
         ?: sanitizedBodyHtml
     val citationBodyHtml = if (rewriteCitationLinks) {
-        rewriteBibliographyLinks(presentationBodyHtml)
+        rewriteInPageLinks(rewriteBibliographyLinks(presentationBodyHtml))
     } else {
         presentationBodyHtml
     }
@@ -412,6 +413,12 @@ internal fun rewriteBibliographyLinks(sanitizedBodyHtml: String): String =
     BIBLIOGRAPHY_HREF.replace(sanitizedBodyHtml) { match ->
         val quote = match.groupValues[1]
         "href=$quote$CITATION_SCHEME://anchor/${match.groupValues[2]}$quote"
+    }
+
+internal fun rewriteInPageLinks(sanitizedBodyHtml: String): String =
+    IN_PAGE_HREF.replace(sanitizedBodyHtml) { match ->
+        val quote = match.groupValues[1]
+        "href=$quote$ANCHOR_SCHEME://anchor/${match.groupValues[2]}$quote"
     }
 
 internal fun rewriteReadableAssetSources(

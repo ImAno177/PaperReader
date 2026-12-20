@@ -326,8 +326,8 @@ The layout must provide:
 - Citation jumps with a visible, full-width "Back to reading" action. Every successful jump records its
   origin on a stack of up to 20 positions, and the toolbar and system Back return one position at a
   time, most recent first, before leaving the reader. The action stays visible while positions remain.
-  The stack survives recreation with its progressions. An in-page fragment link that is not a citation
-  clears the stack.
+  The stack survives recreation with its progressions. An in-page link to a figure, table, equation,
+  or section is a jump too, so it records its origin and offers "Back to reading".
 - Stable block and source anchors, selectable text, and exact-hash annotations. Tapping a rendered
   highlight opens one mobile editor for its optional note or deletion. Note-bearing highlights look
   different, and their anchor does not change. Entries in More > Highlights open the reader at the

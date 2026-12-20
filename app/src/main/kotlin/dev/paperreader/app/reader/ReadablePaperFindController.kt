@@ -16,6 +16,7 @@ internal const val LOCAL_RENDERER_PATH = "/readable/"
 internal const val READABLE_ASSET_PATH_PREFIX = "/readable/assets/"
 internal const val READABLE_ANNOTATION_PATH_PREFIX = "/annotation/"
 internal const val CITATION_SCHEME = "paperreader-citation"
+internal const val ANCHOR_SCHEME = "paperreader-anchor"
 private const val FIND_DEBOUNCE_MILLIS = 150L
 private const val FIND_SCROLL_SETTLE_MILLIS = 48L
 private const val FIND_TOP_INSET_DP = 24
@@ -163,6 +164,20 @@ internal fun bibliographyAnchorFromCitationTarget(target: String?): String? {
     val anchor = uri.path?.removePrefix("/") ?: return null
     return anchor.takeIf {
         uri.scheme == CITATION_SCHEME && uri.host == "anchor" && isBibliographyAnchor(it)
+    }
+}
+
+internal fun inPageAnchorFromReaderTarget(target: String?): String? {
+    val uri = target?.let { runCatching { URI(it) }.getOrNull() } ?: return null
+    val anchor = uri.path?.removePrefix("/") ?: return null
+    return anchor.takeIf {
+        uri.scheme == ANCHOR_SCHEME &&
+            uri.host == "anchor" &&
+            uri.port == -1 &&
+            uri.userInfo == null &&
+            uri.query == null &&
+            uri.fragment == null &&
+            SAFE_READER_ELEMENT_ID.matches(it)
     }
 }
 

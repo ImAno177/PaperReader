@@ -326,4 +326,22 @@ class ReadablePaperRenderingTest {
         createdAt = now,
         updatedAt = now,
     )
+
+    @Test
+    fun `in-page fragment links route through the app-owned anchor scheme and leave other links alone`() {
+        val source = "<p><a href=\"#bib.bib13\">[13]</a> <a href='#S3.F2'>Figure 2</a> " +
+            "<a href=\"#S3%2EF2\">encoded</a> <a href=\"#bad/id\">unsafe</a> " +
+            "<a href=\"https://example.org/#S3.F2\">web</a> <a href=\"paperreader-asset://${"a".repeat(64)}\">asset</a></p>"
+
+        val rewritten = rewriteInPageLinks(rewriteBibliographyLinks(source))
+
+        assertTrue(!rewritten.contains("href=\"#bib.bib13\""))
+        assertTrue(rewritten.contains("href=\"paperreader-citation://anchor/bib.bib13\""))
+        assertTrue(rewritten.contains("href='paperreader-anchor://anchor/S3.F2'"))
+        assertTrue(rewritten.contains("href=\"#S3%2EF2\""))
+        assertTrue(rewritten.contains("href=\"#bad/id\""))
+        assertTrue(rewritten.contains("href=\"https://example.org/#S3.F2\""))
+        assertTrue(rewritten.contains("paperreader-asset://"))
+        assertEquals(2, Regex("href=[\"']paperreader-(citation|anchor)://").findAll(rewritten).count())
+    }
 }

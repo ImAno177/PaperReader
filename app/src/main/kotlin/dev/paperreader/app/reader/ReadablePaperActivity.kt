@@ -286,12 +286,11 @@ class ReadablePaperActivity : AppCompatActivity() {
             previewCitation(anchor)
             return true
         }
+        inPageAnchorFromReaderTarget(uri.toString())?.let { anchor -> jumpWithReturn({ webView.scrollToDocumentAnchor(anchor, it) }); return true }
         if (uri.scheme == "https" && uri.host == LOCAL_RENDERER_HOST && uri.path == LOCAL_RENDERER_PATH) {
             if (isBibliographyAnchor(uri.fragment)) {
                 returnPoint.rememberIfAbsent(webView.scrollY, webView.currentProgression())
                 showCitationReturn()
-            } else if (uri.fragment != null) {
-                clearCitationReturn()
             }
             return false
         }

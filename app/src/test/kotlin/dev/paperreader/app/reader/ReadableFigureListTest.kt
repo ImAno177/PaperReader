@@ -38,6 +38,7 @@ class ReadableFigureListTest {
         assertEquals(listOf("S3.F1", "S4.F2"), entries.map { it.anchor })
         assertEquals("Figure 1: The Transformer", entries.first().caption)
         assertEquals(160, entries.last().caption.length)
+        assertTrue(entries.last().caption.endsWith("\u2026"))
         assertEquals(emptyList<ReadableFigureEntry>(), readableFigureEntriesFromScriptResult(null))
         assertEquals(emptyList<ReadableFigureEntry>(), readableFigureEntriesFromScriptResult("null"))
         assertEquals(emptyList<ReadableFigureEntry>(), readableFigureEntriesFromScriptResult("{\"id\":\"S1\"}"))

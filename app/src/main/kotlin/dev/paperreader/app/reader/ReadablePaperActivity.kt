@@ -309,7 +309,7 @@ class ReadablePaperActivity : AppCompatActivity() {
             showReadableFigureList(entries) { entry ->
                 findController.hide(clearQuery = true)
                 jumpWithReturn({ onResult -> webView.scrollToDocumentAnchor(entry.anchor, onResult) })
-            }
+            }?.dismissOnDestroy(this)
         }
     }
 
@@ -317,7 +317,8 @@ class ReadablePaperActivity : AppCompatActivity() {
         val goToReference = { jumpWithReturn({ onResult -> webView.scrollToDocumentAnchor(anchor, onResult) }) }
         webView.readCitation(anchor) { text ->
             if (isDestroyed) return@readCitation
-            if (text == null) goToReference() else showReadableCitationPreview(this, text, goToReference)
+            if (text == null) return@readCitation goToReference()
+            showReadableCitationPreview(this, text, goToReference).dismissOnDestroy(this)
         }
     }
 
@@ -456,7 +457,8 @@ class ReadablePaperActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val figure = logic.loadReadableFigure(document, assetId)
             if (isDestroyed || currentDocument != document) return@launch
-            if (figure != null) showReadableFigure(this@ReadablePaperActivity, figure, readerIcons) else showReaderChrome()
+            if (figure == null) return@launch showReaderChrome()
+            showReadableFigure(this@ReadablePaperActivity, figure, readerIcons).dismissOnDestroy(this@ReadablePaperActivity)
         }
     }
 

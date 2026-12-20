@@ -1,5 +1,6 @@
 package dev.paperreader.app.reader
 
+import android.app.Dialog
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -19,7 +20,7 @@ internal fun readableFigureListScript(): String = """
         if (figure.parentElement && figure.parentElement.closest('figure[id]')) continue;
         const caption = figure.querySelector(':scope > figcaption');
         const text = readableText(caption);
-        if (text) entries.push({ id: figure.id, caption: text.slice(0, $MAX_FIGURE_CAPTION_CHARS) });
+        if (text) entries.push({ id: figure.id, caption: text.slice(0, ${MAX_FIGURE_CAPTION_CHARS + 1}) });
       }
       return entries;
     })()
@@ -30,7 +31,7 @@ internal fun readableFigureEntriesFromScriptResult(result: String?): List<Readab
     return (0 until minOf(array.length(), MAX_FIGURE_ENTRIES)).mapNotNull { index ->
         val entry = array.opt(index) as? JSONObject ?: return@mapNotNull null
         val anchor = entry.optString("id")
-        val caption = entry.optString("caption").trim().take(MAX_FIGURE_CAPTION_CHARS)
+        val caption = entry.optString("caption").trim().clipWithEllipsis(MAX_FIGURE_CAPTION_CHARS)
         ReadableFigureEntry(anchor, caption).takeIf { anchor.matches(SAFE_READER_ELEMENT_ID) && caption.isNotEmpty() }
     }.distinctBy { it.anchor }
 }
@@ -38,12 +39,12 @@ internal fun readableFigureEntriesFromScriptResult(result: String?): List<Readab
 internal fun AppCompatActivity.showReadableFigureList(
     entries: List<ReadableFigureEntry>,
     onSelected: (ReadableFigureEntry) -> Unit,
-) {
+): Dialog? {
     if (entries.isEmpty()) {
         Toast.makeText(this, R.string.readable_reader_figures_empty, Toast.LENGTH_SHORT).show()
-        return
+        return null
     }
-    AlertDialog.Builder(this)
+    return AlertDialog.Builder(this)
         .setTitle(R.string.readable_reader_figures)
         .setItems(entries.map { it.caption }.toTypedArray()) { dialog, index ->
             onSelected(entries[index])

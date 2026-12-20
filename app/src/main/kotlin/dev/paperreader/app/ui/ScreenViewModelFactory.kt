@@ -15,6 +15,7 @@ import dev.paperreader.app.ui.screen.AppearanceViewModel
 import dev.paperreader.app.ui.screen.CollectionsViewModel
 import dev.paperreader.app.ui.screen.DataBackupViewModel
 import dev.paperreader.app.ui.screen.DownloadQueueViewModel
+import dev.paperreader.app.ui.screen.HighlightsViewModel
 import dev.paperreader.app.ui.screen.MoreViewModel
 import dev.paperreader.app.ui.screen.PaperDetailViewModel
 import dev.paperreader.app.ui.screen.ReadingImportsViewModel
@@ -86,5 +87,9 @@ internal class ScreenViewModelFactory(
 
     internal fun stats(): ViewModelProvider.Factory = viewModelFactory {
         initializer { StatsViewModel(logic) }
+    }
+
+    internal fun highlights(): ViewModelProvider.Factory = viewModelFactory {
+        initializer { HighlightsViewModel(logic) }
     }
 }

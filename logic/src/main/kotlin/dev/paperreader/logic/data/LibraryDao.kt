@@ -136,6 +136,13 @@ interface LibraryDao {
     fun observeAnnotations(workId: String, documentSha256: String): Flow<List<AnnotationEntity>>
 
     @Query(
+        "SELECT annotations.*, works.title AS paperTitle FROM annotations " +
+            "INNER JOIN works ON works.id = annotations.workId " +
+            "ORDER BY annotations.createdAtEpochMillis DESC, annotations.id",
+    )
+    fun observeLibraryAnnotations(): Flow<List<LibraryAnnotationRow>>
+
+    @Query(
         "SELECT * FROM annotations WHERE workId = :workId " +
             "AND LOWER(documentSha256) = :documentSha256 AND blockId = :blockId " +
             "AND startOffset < :endOffset AND endOffset > :startOffset " +

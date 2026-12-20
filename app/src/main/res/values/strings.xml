@@ -202,6 +202,11 @@
     </plurals>
     <string name="stats_loading">Loading stats</string>
     <string name="stats_unavailable">Stats unavailable</string>
+    <string name="highlights_title">Highlights</string>
+    <string name="highlights_loading">Loading highlights</string>
+    <string name="highlights_unavailable">Highlights unavailable</string>
+    <string name="highlights_empty_title">No highlights yet</string>
+    <string name="highlights_empty_body">Highlight text in a paper in the mobile reader. Highlights from every paper appear here.</string>
     <string name="stats_overview_section">Overview</string>
     <string name="stats_reading_section">Reading</string>
     <string name="stats_local_section">Local data</string>

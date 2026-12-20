@@ -316,7 +316,8 @@ The layout must provide:
   to the previous reading position before leaving the reader.
 - Stable block and source anchors, selectable text, and exact-hash annotations. Tapping a rendered
   highlight opens one mobile editor for its optional note or deletion. Note-bearing highlights look
-  different, and their anchor does not change.
+  different, and their anchor does not change. Entries in More > Highlights open the reader at the
+  highlight once, with the "Back to reading" action.
 - Offline reopening from the verified cache. Eligible exported versions stay in the bounded offline pool.
 - The original PDF action, always reachable when the file exists.
 
@@ -406,6 +407,18 @@ streak is at least one day, and it counts every recorded day, not only the seven
 - Removing a history entry does not change the minutes already recorded for past days.
 - Daily minutes are not part of the metadata backup or the full library backup. Restoring a backup
   neither creates nor changes them.
+
+### Highlights
+
+More > Highlights lists every saved highlight in the library, newest first by the time it was made.
+Each entry shows the paper title, the highlighted quote, and the note when one exists. The screen
+only reads annotations, and it shows "No highlights yet" when none exist.
+
+Tapping an entry opens the paper in the mobile reader and jumps to the highlight. The jump uses the
+same return point as other reader jumps, so "Back to reading" returns to the previous position. A
+highlight is bound to its exact document hash. When the reader opens a different version, or the
+highlight is no longer in the document, the reader says the highlight is not in the current document,
+does not move the annotation, and leaves the reading position where it was.
 
 ### Library transfer
 

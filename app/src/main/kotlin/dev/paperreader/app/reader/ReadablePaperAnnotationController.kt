@@ -46,6 +46,8 @@ internal class ReadablePaperAnnotationController(
 ) {
     private var annotationJob: Job? = null
     private var currentAnnotations: List<Annotation> = emptyList()
+    private var pendingJumpId: String? =
+        readableAnnotationJumpId(activity.intent?.getStringExtra(READABLE_EXTRA_ANNOTATION_ID))
 
     fun annotations(): List<Annotation> = currentAnnotations
 
@@ -96,6 +98,17 @@ internal class ReadablePaperAnnotationController(
             } catch (_: Exception) {
                 toast(R.string.readable_reader_annotation_load_failed, Toast.LENGTH_LONG)
             }
+        }
+        if (pendingJumpId != null) webView.post { jumpToPendingAnnotation() }
+    }
+
+    private fun jumpToPendingAnnotation() {
+        val id = pendingJumpId ?: return
+        pendingJumpId = null
+        activity.intent?.removeExtra(READABLE_EXTRA_ANNOTATION_ID)
+        if (activity.isDestroyed || !documentLoaded()) return
+        jumpWithReturn({ onResult -> webView.scrollToAnnotation(id, onResult) }) { found ->
+            if (!found) toast(R.string.readable_reader_annotation_anchor_missing, Toast.LENGTH_LONG)
         }
     }
 
@@ -356,6 +369,10 @@ private data class AnnotationEditor(
     val delete: MaterialButton,
     val close: MaterialButton,
 )
+
+private val READABLE_ANNOTATION_ID = Regex("ann-[0-9a-f]{64}")
+
+internal fun readableAnnotationJumpId(raw: String?): String? = raw?.takeIf(READABLE_ANNOTATION_ID::matches)
 
 internal fun readableAnnotationLabel(quoteExact: String, note: String?): String {
     val quote = quoteExact.replace(Regex("\\s+"), " ").trim().take(72)

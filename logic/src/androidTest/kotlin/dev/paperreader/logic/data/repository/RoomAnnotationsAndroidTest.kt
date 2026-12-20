@@ -84,6 +84,36 @@ class RoomAnnotationsAndroidTest {
     }
 
     @Test
+    fun libraryAnnotationsListEveryPaperNewestFirstWithItsTitle() = runBlocking {
+        assertTrue(annotations.observeLibrary().first().isEmpty())
+        val first = preparedWork()
+        assertTrue(annotations.save(first, selection(), "First note") is SaveAnnotationResult.Saved)
+        val second = library.save(
+            RemotePaper(
+                providerId = "arxiv",
+                providerRecordId = "2502.00001v1",
+                title = "Second annotated paper",
+                identifiers = setOf(PaperIdentifier(IdentifierType.ARXIV, "2502.00001")),
+            ),
+        )
+        library.updateReadingState(
+            ReadingState(
+                workId = second,
+                locator = ReadingLocator(documentSha256 = documentSha),
+                updatedAt = now,
+            ),
+        )
+        val later = RoomAnnotationRepository(database, Clock.fixed(now.plusSeconds(60), ZoneOffset.UTC))
+        assertTrue(later.save(second, selection(), null) is SaveAnnotationResult.Saved)
+
+        val rows = annotations.observeLibrary().first()
+        assertEquals(listOf(second, first), rows.map { it.annotation.workId })
+        assertEquals(listOf("Second annotated paper", "Annotation test paper"), rows.map { it.paperTitle })
+        assertEquals(null, rows.first().annotation.note)
+        assertEquals("First note", rows.last().annotation.note)
+    }
+
+    @Test
     fun staleAndOverlappingAnchorsFailClosed() = runBlocking {
         val workId = preparedWork()
         assertTrue(annotations.save(workId, selection(), null) is SaveAnnotationResult.Saved)

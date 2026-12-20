@@ -6,6 +6,11 @@ import androidx.room.Relation
 
 data class WorkTitleRow(val id: String, val title: String)
 
+data class LibraryAnnotationRow(
+    @Embedded val annotation: AnnotationEntity,
+    val paperTitle: String,
+)
+
 data class WorkIdentifiers(
     val id: String,
     @Relation(parentColumn = "id", entityColumn = "workId")

@@ -13,6 +13,7 @@ internal const val READABLE_EXTRA_TITLE = "dev.paperreader.app.reader.READABLE_T
 internal const val READABLE_EXTRA_THEME_PRESET = "dev.paperreader.app.reader.READABLE_THEME_PRESET"
 internal const val READABLE_EXTRA_THEME_MODE = "dev.paperreader.app.reader.READABLE_THEME_MODE"
 internal const val READABLE_EXTRA_SHOW_IMAGES = "dev.paperreader.app.reader.READABLE_SHOW_IMAGES"
+internal const val READABLE_EXTRA_ANNOTATION_ID = "dev.paperreader.app.reader.READABLE_ANNOTATION_ID"
 private const val MAX_READABLE_TITLE_LENGTH = 240
 
 internal data class ReadableReaderArgs(

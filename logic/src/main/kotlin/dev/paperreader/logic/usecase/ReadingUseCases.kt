@@ -2,6 +2,7 @@ package dev.paperreader.logic.usecase
 
 import dev.paperreader.logic.domain.Annotation
 import dev.paperreader.logic.domain.AnnotationSelection
+import dev.paperreader.logic.domain.LibraryAnnotation
 import dev.paperreader.logic.domain.ReadingState
 import dev.paperreader.logic.domain.ReadingStatus
 import dev.paperreader.logic.domain.ReadingBookmark
@@ -54,6 +55,10 @@ class RemoveReadingBookmark(private val repository: ReadingBookmarkRepository) {
 class ObserveAnnotations(private val repository: AnnotationRepository) {
     fun subscribe(workId: WorkId, documentSha256: String): Flow<List<Annotation>> =
         repository.observe(workId, documentSha256)
+}
+
+class ObserveLibraryAnnotations(private val repository: AnnotationRepository) {
+    fun subscribe(): Flow<List<LibraryAnnotation>> = repository.observeLibrary()
 }
 
 class SaveAnnotation(private val repository: AnnotationRepository) {

@@ -2,6 +2,7 @@ package dev.paperreader.logic.usecase
 
 import dev.paperreader.logic.domain.Annotation
 import dev.paperreader.logic.domain.AnnotationSelection
+import dev.paperreader.logic.domain.LibraryAnnotation
 import dev.paperreader.logic.domain.PaperManifestation
 import dev.paperreader.logic.domain.WorkId
 import dev.paperreader.logic.domain.LibraryStats
@@ -48,6 +49,7 @@ data class PaperReaderUseCases(
     val toggleReadingBookmark: ToggleReadingBookmark,
     val removeReadingBookmark: RemoveReadingBookmark,
     val observeAnnotations: ObserveAnnotations,
+    val observeLibraryAnnotations: ObserveLibraryAnnotations,
     val saveAnnotation: SaveAnnotation,
     val updateAnnotationNote: UpdateAnnotationNote,
     val removeAnnotation: RemoveAnnotation,
@@ -117,6 +119,7 @@ internal fun paperReaderUseCases(
     toggleReadingBookmark = ToggleReadingBookmark(bookmarkRepository),
     removeReadingBookmark = RemoveReadingBookmark(bookmarkRepository),
     observeAnnotations = ObserveAnnotations(annotationRepository),
+    observeLibraryAnnotations = ObserveLibraryAnnotations(annotationRepository),
     saveAnnotation = SaveAnnotation(annotationRepository),
     updateAnnotationNote = UpdateAnnotationNote(annotationRepository),
     removeAnnotation = RemoveAnnotation(annotationRepository),
@@ -151,6 +154,9 @@ internal fun paperReaderUseCases(
 
 private object UnavailableAnnotationRepository : AnnotationRepository {
     override fun observe(workId: WorkId, documentSha256: String): Flow<List<Annotation>> =
+        kotlinx.coroutines.flow.flowOf(emptyList())
+
+    override fun observeLibrary(): Flow<List<LibraryAnnotation>> =
         kotlinx.coroutines.flow.flowOf(emptyList())
 
     override suspend fun save(

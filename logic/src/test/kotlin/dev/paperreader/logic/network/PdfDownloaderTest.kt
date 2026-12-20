@@ -242,32 +242,55 @@ class PdfDownloaderTest {
     }
 
     @Test
-    fun restartsWhenContentRangeDoesNotStartAtResumePoint() = runTest {
+    fun restartsWhenRangeDoesNotSupplyTheCompleteRemainder() = runTest {
         val server = MockWebServer()
-        val bytes = resumablePdf()
-        server.enqueue(truncatedResponse(bytes, RESUME_CUT_BYTES, "\"v1\""))
-        server.enqueue(
-            MockResponse()
-                .setResponseCode(206)
-                .setHeader("Content-Range", "bytes 0-${bytes.size - 1}/${bytes.size}")
-                .setHeader("ETag", "\"v1\"")
-                .setBody(okio.Buffer().write(bytes)),
+        val bytes = resumablePdf() + ByteArray(12_000)
+        val end = bytes.lastIndex
+        val start = RESUME_CUT_BYTES
+        val complete = "bytes $start-$end/${bytes.size}"
+        fun chunked(range: String, body: ByteArray) = MockResponse()
+            .setResponseCode(206)
+            .setHeader("Content-Range", range)
+            .setHeader("ETag", "\"v1\"")
+            .setChunkedBody(okio.Buffer().write(body), 512)
+
+        val remainder = bytes.copyOfRange(start, bytes.size)
+        val responses = listOf(
+            "wrong start" to chunked("bytes 0-$end/${bytes.size}", bytes),
+            "invalid end" to chunked("bytes $start-$end/$end", remainder),
+            "partial range" to chunked("bytes $start-${end - 1}/${bytes.size}", remainder.copyOf(remainder.size - 1)),
+            "unknown total" to chunked("bytes $start-$end/*", remainder),
+            "short body" to chunked(complete, remainder.copyOf(remainder.size - 1)),
+            "long body" to chunked(complete, remainder + 1.toByte()),
+            "conflicting length" to partialResponse(bytes, start, "\"v1\"")
+                .setHeader("Content-Length", remainder.size + 1)
+                .setSocketPolicy(SocketPolicy.DISCONNECT_AT_END),
         )
-        server.enqueue(fullResponse(bytes, "\"v1\""))
         server.start()
         try {
-            val downloader = resumableDownloader()
-            val directory = temporaryFolder.newFolder("mismatch").toPath()
+            val downloader = resumableDownloader(maximumBytes = bytes.size + 1L)
             val url = server.url("/paper.pdf").toString()
-            interruptedDownload(downloader, url, directory)
+            responses.forEachIndexed { index, (scenario, response) ->
+                server.enqueue(truncatedResponse(bytes, start, "\"v1\""))
+                server.enqueue(response)
+                server.enqueue(fullResponse(bytes, "\"v1\""))
+                val directory = temporaryFolder.newFolder("mismatch-$index").toPath()
+                interruptedDownload(downloader, url, directory)
 
-            val output = downloader.download(url, directory)
+                var progress = 0.0
+                val output = downloader.download(url, directory) {
+                    assertTrue(scenario, it >= progress)
+                    progress = it
+                }
 
-            assertEquals(sha256Hex(bytes), output.sha256)
-            assertEquals(bytes.toList(), Files.readAllBytes(output.path).toList())
-            server.takeRequest()
-            assertEquals("bytes=$RESUME_CUT_BYTES-", server.takeRequest().headers["Range"])
-            assertNull(server.takeRequest().headers["Range"])
+                assertEquals(scenario, 3 * (index + 1), server.requestCount)
+                assertEquals(scenario, sha256Hex(bytes), output.sha256)
+                assertTrue(scenario, Files.readAllBytes(output.path).contentEquals(bytes))
+                assertEquals(listOf("${output.sha256}.pdf"), directory.fileNames())
+                server.takeRequest()
+                assertEquals("bytes=$start-", server.takeRequest().headers["Range"])
+                assertNull(server.takeRequest().headers["Range"])
+            }
         } finally {
             server.shutdown()
         }

@@ -343,8 +343,9 @@ The provider repository must publish:
 - Downloads and extraction are persisted tasks. Cancellation wins commit races, and a late completion
   cannot overwrite it.
 - An interrupted PDF download resumes from the received bytes only when the server returns the same
-  strong ETag or Last-Modified validator. The request uses `Range` with `If-Range`. Any other response
-  restarts the download. A download without a validator never resumes.
+  strong ETag or Last-Modified validator and the full remaining byte range with a known total size.
+  The request uses `Range` with `If-Range`. An inconsistent range or byte count triggers a fresh
+  request. A download without a validator never resumes.
 - Partial files are removed on success, on user cancellation, and when the response is invalid, too
   large, or a non-retryable HTTP error. Starting any download also removes partial files older than seven
   days from every paper directory, including those of removed papers and failed downloads.

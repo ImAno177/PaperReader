@@ -114,15 +114,13 @@ internal class PdfDownloader(
 
             val body = response.body
             val contentLength = body.contentLength()
-            val rangeTotal = range?.total
-            val expectedTotal = when {
-                start == 0L -> contentLength.takeIf { it >= 0 }
-                rangeTotal != null -> rangeTotal
-                contentLength >= 0 -> start + contentLength
-                else -> null
-            }
+            val expectedTotal = range?.total ?: contentLength.takeIf { it >= 0 }
             if (expectedTotal != null && expectedTotal > maximumBytes) {
                 throw PdfDownloadException.TooLarge(maximumBytes)
+            }
+            if (range != null) {
+                if (range.end != range.total - 1) return@use null
+                if (contentLength >= 0 && contentLength != range.total - start) return@use null
             }
 
             transfer.validator = response.validator()
@@ -130,7 +128,6 @@ internal class PdfDownloader(
             val digest = MessageDigest.getInstance("SHA-256")
             if (start > 0) digest.updateFromFile(transfer.partial, start)
             var total = start
-            var lastProgress = 0.0
             body.byteStream().use { input ->
                 openPartial(transfer.partial, append = start > 0).buffered().use { output ->
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -140,17 +137,22 @@ internal class PdfDownloader(
                         if (read < 0) break
                         total += read
                         if (total > maximumBytes) throw PdfDownloadException.TooLarge(maximumBytes)
+                        if (range != null && total > range.total) break
                         output.write(buffer, 0, read)
                         digest.update(buffer, 0, read)
                         if (expectedTotal != null && expectedTotal > 0) {
                             val progress = (total.toDouble() / expectedTotal).coerceIn(0.0, 0.99)
-                            if (progress - lastProgress >= 0.01) {
-                                lastProgress = progress
+                            if (progress - transfer.lastProgress >= 0.01) {
+                                transfer.lastProgress = progress
                                 onProgress(progress)
                             }
                         }
                     }
                 }
+            }
+            if (range != null && total != range.total) {
+                transfer.discard()
+                return@use null
             }
             if (total <= 0 || !transfer.partial.hasPdfMagic()) throw PdfDownloadException.InvalidPdf()
 
@@ -164,7 +166,7 @@ internal class PdfDownloader(
 
 private const val PARTIAL_PREFIX = ".paper-download-"
 private val STALE_PARTIAL_AGE: Duration = Duration.ofDays(7)
-private val CONTENT_RANGE = Regex("""bytes (\d+)-\d+/(\d+|\*)""")
+private val CONTENT_RANGE = Regex("""bytes (\d+)-(\d+)/(\d+)""")
 
 private class Transfer(val url: String, val directory: Path) {
     private val stem = PARTIAL_PREFIX + MessageDigest.getInstance("SHA-256")
@@ -173,6 +175,7 @@ private class Transfer(val url: String, val directory: Path) {
     val partial: Path = directory.resolve("$stem.part")
     val sidecar: Path = directory.resolve("$stem.resume")
     var validator: String? = null
+    var lastProgress = 0.0
 }
 
 private fun Transfer.resumableOffset(maximumBytes: Long): Long {
@@ -258,12 +261,15 @@ private fun Response.validator(): String? {
     return header("Last-Modified")?.takeIf(String::isNotBlank)
 }
 
-private data class ContentRange(val start: Long, val total: Long?)
+private data class ContentRange(val start: Long, val end: Long, val total: Long)
 
 private fun Response.contentRange(): ContentRange? {
     val match = CONTENT_RANGE.matchEntire(header("Content-Range").orEmpty().trim()) ?: return null
     val start = match.groupValues[1].toLongOrNull() ?: return null
-    return ContentRange(start, match.groupValues[2].toLongOrNull())
+    val end = match.groupValues[2].toLongOrNull() ?: return null
+    val total = match.groupValues[3].toLongOrNull() ?: return null
+    if (end < start || end >= total) return null
+    return ContentRange(start, end, total)
 }
 
 private fun Path.hasPdfMagic(): Boolean {

@@ -230,7 +230,10 @@ The mobile reader's overflow menu starts Listen, which reads the paper aloud wit
 Reading starts at the first paragraph at or below the top of the screen and continues paragraph by
 paragraph to the end of the paper. Each spoken paragraph scrolls into view, and a thin accent bar in
 the left margin marks it until listening stops; the bar does not change the layout. A control bar offers
-Pause or Resume and Stop, and the menu item changes to Stop listening. Back stops listening before it
+Pause or Resume and Stop, and the menu item changes to Stop listening. The bar's speed button cycles
+the speech rate through 0.75×, 1×, 1.25×, 1.5×, and 2×. The rate is kept across reader sessions, and a
+change takes effect from the current paragraph while speaking. A long press on the speed button opens
+the system text-to-speech settings, where the voice and engine are chosen. Back stops listening before it
 leaves the reader. Short inline math reads as its MathML symbols. Display math, and inline math longer
 than 24 characters, reads as the word "equation". TeX source, including LaTeXML `alttext`, is never
 read. Paragraph text is read from the rendered document only. Apart from that mark, the reader does

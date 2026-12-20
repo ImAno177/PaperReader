@@ -63,6 +63,13 @@
                     android:textColor="?attr/colorOnSurface" />
 
                 <com.google.android.material.button.MaterialButton
+                    android:id="@+id/readable_read_aloud_speed"
+                    style="?attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:textAllCaps="false" />
+
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/readable_read_aloud_toggle"
                     style="?attr/borderlessButtonStyle"
                     android:layout_width="wrap_content"

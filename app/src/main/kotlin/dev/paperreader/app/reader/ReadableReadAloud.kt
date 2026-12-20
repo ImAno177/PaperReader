@@ -1,5 +1,7 @@
 package dev.paperreader.app.reader
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
@@ -13,6 +15,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import com.google.android.material.button.MaterialButton
 import dev.paperreader.app.R
+import java.math.BigDecimal
 import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
@@ -40,6 +43,7 @@ internal class ReadableReadAloud(
     private var sequence = 0L
     private var requestSerial = 0
     private var awaitingRequest = 0
+    private var speechRate = ReadablePaperLayoutPreferences(activity).speechRate()
 
     private val utteranceListener = object : UtteranceProgressListener() {
         override fun onStart(utteranceId: String?) {
@@ -69,6 +73,13 @@ internal class ReadableReadAloud(
         activity.lifecycle.addObserver(this)
         bar.findViewById<MaterialButton>(R.id.readable_read_aloud_toggle).setOnClickListener { togglePlayback() }
         bar.findViewById<MaterialButton>(R.id.readable_read_aloud_stop).setOnClickListener { stop() }
+        bar.findViewById<MaterialButton>(R.id.readable_read_aloud_speed).apply {
+            setOnClickListener { changeSpeechRate(nextSpeechRate(speechRate)) }
+            setOnLongClickListener {
+                openVoiceSettings()
+                true
+            }
+        }
     }
 
     fun toggleListening() {
@@ -159,6 +170,7 @@ internal class ReadableReadAloud(
             .any { engine.setLanguage(it) >= TextToSpeech.LANG_AVAILABLE }
         if (!languageReady) return fail()
         ttsReady = true
+        engine.setSpeechRate(speechRate)
         if (state == State.SPEAKING) continueSpeaking()
     }
 
@@ -226,6 +238,22 @@ internal class ReadableReadAloud(
         if (state == State.SPEAKING && pending.isEmpty()) requestBatch(lastBlockId, 0)
     }
 
+    private fun changeSpeechRate(rate: Float) {
+        speechRate = rate
+        ReadablePaperLayoutPreferences(activity).saveSpeechRate(rate)
+        if (ttsReady) tts?.setSpeechRate(rate)
+        if (state == State.SPEAKING && ttsReady) speakPending()
+        render()
+    }
+
+    private fun openVoiceSettings() {
+        try {
+            activity.startActivity(Intent(TTS_SETTINGS_ACTION))
+        } catch (error: ActivityNotFoundException) {
+            Toast.makeText(activity, R.string.readable_read_aloud_voice_unavailable, Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun fail() {
         stop()
         releaseEngine()
@@ -243,6 +271,11 @@ internal class ReadableReadAloud(
         bar.findViewById<MaterialButton>(R.id.readable_read_aloud_toggle).setText(
             if (state == State.PAUSED) R.string.readable_read_aloud_resume else R.string.readable_read_aloud_pause,
         )
+        val speed = speechRateLabel(speechRate)
+        bar.findViewById<MaterialButton>(R.id.readable_read_aloud_speed).apply {
+            text = activity.getString(R.string.readable_read_aloud_speed, speed)
+            contentDescription = activity.getString(R.string.readable_read_aloud_speed_description, speed)
+        }
         menuItem()?.setTitle(
             if (isActive) R.string.readable_reader_stop_listening else R.string.readable_reader_listen,
         )
@@ -255,6 +288,19 @@ internal class ReadableReadAloud(
 }
 
 private const val READ_ALOUD_INLINE_MATH_CHARS = 24
+private const val TTS_SETTINGS_ACTION = "com.android.settings.TTS_SETTINGS"
+internal const val DEFAULT_SPEECH_RATE = 1f
+internal val SPEECH_RATES = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
+
+internal fun validSpeechRate(stored: Float): Float = if (stored in SPEECH_RATES) stored else DEFAULT_SPEECH_RATE
+
+internal fun nextSpeechRate(current: Float): Float {
+    val index = SPEECH_RATES.indexOf(validSpeechRate(current))
+    return SPEECH_RATES[(index + 1) % SPEECH_RATES.size]
+}
+
+internal fun speechRateLabel(rate: Float): String =
+    BigDecimal(rate.toString()).stripTrailingZeros().toPlainString()
 
 internal const val READ_ALOUD_MARK = "data-paperreader-speaking"
 

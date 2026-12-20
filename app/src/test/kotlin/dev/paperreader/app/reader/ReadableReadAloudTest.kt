@@ -1,6 +1,7 @@
 package dev.paperreader.app.reader
 
 import android.app.Application
+import android.content.Context
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -9,6 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -147,5 +149,38 @@ class ReadableReadAloudTest {
     @Test(expected = IllegalArgumentException::class)
     fun `speech split rejects a non-positive limit`() {
         splitForSpeech("text", 0)
+    }
+
+    @Test
+    fun `speech rate cycles through the listed speeds and wraps to the first`() {
+        val cycle = generateSequence(0.75f) { nextSpeechRate(it) }.take(6).toList()
+
+        assertEquals(listOf(0.75f, 1f, 1.25f, 1.5f, 2f, 0.75f), cycle)
+    }
+
+    @Test
+    fun `unknown speech rates count as 1x when cycling`() {
+        assertEquals(1.25f, nextSpeechRate(0.5f), 0f)
+        assertEquals(1.25f, nextSpeechRate(Float.NaN), 0f)
+    }
+
+    @Test
+    fun `speech rate labels drop trailing zeros`() {
+        assertEquals(listOf("0.75", "1", "1.25", "1.5", "2"), SPEECH_RATES.map(::speechRateLabel))
+    }
+
+    @Test
+    fun `stored speech rate round trips and falls back to 1x for unknown or corrupt values`() {
+        val application = RuntimeEnvironment.getApplication()
+        val preferences = ReadablePaperLayoutPreferences(application)
+
+        assertEquals(1f, preferences.speechRate(), 0f)
+        preferences.saveSpeechRate(1.5f)
+        assertEquals(1.5f, preferences.speechRate(), 0f)
+        preferences.saveSpeechRate(3f)
+        assertEquals(1f, preferences.speechRate(), 0f)
+        application.getSharedPreferences("readable-reader", Context.MODE_PRIVATE)
+            .edit().putString("speech-rate", "fast").commit()
+        assertEquals(1f, preferences.speechRate(), 0f)
     }
 }

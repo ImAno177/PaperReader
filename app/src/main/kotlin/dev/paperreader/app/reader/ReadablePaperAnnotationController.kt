@@ -112,13 +112,17 @@ internal class ReadablePaperAnnotationController(
         }
     }
 
-    fun captureSelection() {
+    fun captureSelection() = captureReadableSelection(::showCreateEditor)
+
+    fun shareSelection() = captureReadableSelection(::shareQuote)
+
+    private fun captureReadableSelection(onReady: (ReadableTextSelection) -> Unit) {
         if (!documentLoaded()) return
         webView.captureTextSelection { result ->
             when (result) {
                 is ReadableSelectionResult.Ready -> {
                     webView.clearTextSelection()
-                    showCreateEditor(result.selection)
+                    onReady(result.selection)
                 }
                 is ReadableSelectionResult.Unavailable -> toast(
                     when (result.reason) {
@@ -129,6 +133,29 @@ internal class ReadablePaperAnnotationController(
                     },
                     Toast.LENGTH_LONG,
                 )
+            }
+        }
+    }
+
+    private fun shareQuote(selection: ReadableTextSelection) {
+        val current = document() ?: return
+        activity.lifecycleScope.launch {
+            val work = try {
+                withContext(Dispatchers.IO) { logic().useCases.getPaper.await(workId())?.work }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            val text = readableQuoteShareText(
+                quote = selection.quoteExact,
+                citation = readableQuoteCitation(work, current.title),
+                etAl = activity.getString(R.string.readable_reader_share_quote_et_al),
+            )
+            if (text == null) {
+                toast(R.string.readable_reader_annotation_select_text, Toast.LENGTH_LONG)
+            } else {
+                activity.startReadableQuoteShare(text)
             }
         }
     }

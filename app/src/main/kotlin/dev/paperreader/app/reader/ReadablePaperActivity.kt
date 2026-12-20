@@ -273,6 +273,7 @@ class ReadablePaperActivity : AppCompatActivity() {
             },
             onReaderInteraction = ::openFigureOrShowChrome,
             onHighlightSelectionRequested = annotationController::captureSelection,
+            onShareQuoteRequested = annotationController::shareSelection,
         )
     }
 

@@ -242,6 +242,13 @@ reading from the new position; if listening was paused, it stays paused there. B
 stops listening. Speech stops when the reader stops or leaves the foreground. Background
 playback and a media session are not supported; they are deferred.
 
+The text-selection menu in the mobile reader has Share quote beside Highlight. It shares the selected
+passage in quotation marks through the Android share sheet as plain text, followed by a citation line
+with the paper title, its first three authors (then "et al."), the publication year, and a DOI or arXiv
+link. Each part appears only when the paper record has it, so missing metadata is omitted rather than
+filled in. The quote is trimmed, its whitespace is collapsed, and it is capped at 2,000 characters
+with an ellipsis. The reader makes no network request to build the share.
+
 ### Acquisition order
 
 1. Provider-supplied structured full text from a trusted official host.

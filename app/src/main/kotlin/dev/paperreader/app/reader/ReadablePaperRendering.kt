@@ -213,11 +213,11 @@ internal fun readablePaperHtmlOpening(
             p { margin: var(--reader-paragraph-margin) 0; text-wrap: pretty; }
             a { color: var(--link); text-decoration-thickness: 1.5px; text-underline-offset: 0.18em; text-decoration-skip-ink: auto; }
             a:focus { outline: 3px solid var(--link); outline-offset: 3px; }
-            body a:not(.paperreader-highlight) {
+            body a[href]:not(.paperreader-highlight) {
               padding: var(--link-hit-pad);
               margin: 0 calc(var(--link-hit-pad) * -1);
             }
-            body a:not(.paperreader-highlight):focus {
+            body a[href]:not(.paperreader-highlight):focus {
               outline-offset: calc(3px - var(--link-hit-pad));
             }
             hr { border: 0; border-top: 1px solid var(--border); opacity: 0.35; margin: 28px 0; }

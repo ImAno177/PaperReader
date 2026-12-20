@@ -145,10 +145,10 @@ class ReadablePaperRenderingTest {
         assertTrue(compactCss.contains("--link-hit-pad: 11px;"))
         assertTrue(
             compactCss.contains(
-                "body a:not(.paperreader-highlight) { padding: var(--link-hit-pad); margin: 0 calc(var(--link-hit-pad) * -1); }",
+                "body a[href]:not(.paperreader-highlight) { padding: var(--link-hit-pad); margin: 0 calc(var(--link-hit-pad) * -1); }",
             ),
         )
-        assertTrue(compactCss.contains("body a:not(.paperreader-highlight):focus { outline-offset: calc(3px - var(--link-hit-pad)); }"))
+        assertTrue(compactCss.contains("body a[href]:not(.paperreader-highlight):focus { outline-offset: calc(3px - var(--link-hit-pad)); }"))
         assertTrue(compactCss.contains("a:focus { outline: 3px solid var(--link); outline-offset: 3px; }"))
     }
 

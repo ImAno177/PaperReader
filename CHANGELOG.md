@@ -20,6 +20,9 @@ current branch. Released sections correspond to Git tags.
   the size limit, and the PDF signature check still apply to the complete file.
 - Discover keeps a clear button beside the source filters while a filter is active. Clearing it
   restores all sources and scrolls the filter row back to the start.
+- Jumping to a section from the contents or to a highlight from the highlights list now offers
+  **Back to reading**, as citation jumps already did. A jump that fails keeps the earlier return
+  position.
 
 ### Changed
 

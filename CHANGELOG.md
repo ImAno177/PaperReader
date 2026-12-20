@@ -47,6 +47,9 @@ current branch. Released sections correspond to Git tags.
 - Jumping to a section from the contents or to a highlight from the highlights list now offers
   **Back to reading**, as citation jumps already did. A jump that fails keeps the earlier return
   position.
+- Chained jumps in the mobile reader, such as a citation, then a figure or a section, step back one
+  at a time with **Back to reading**, the toolbar, or system Back. The reader keeps the last 20
+  positions, and the action stays visible while positions remain.
 
 ### Changed
 

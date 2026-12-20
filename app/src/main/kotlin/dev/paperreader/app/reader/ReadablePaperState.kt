@@ -11,7 +11,7 @@ import java.time.Instant
 internal data class RestoredReadableInstanceState(
     val progression: Double?,
     val documentSha256: String?,
-    val citationReturnProgression: Double?,
+    val citationReturnProgressions: DoubleArray?,
 )
 
 internal fun restoreReadableInstanceState(
@@ -23,10 +23,10 @@ internal fun restoreReadableInstanceState(
     return RestoredReadableInstanceState(
         progression = exactManifestation?.getDouble(STATE_PROGRESSION)?.coerceIn(0.0, 1.0),
         documentSha256 = exactManifestation?.getString(STATE_DOCUMENT_SHA256),
-        citationReturnProgression = exactManifestation
-            ?.takeIf { it.containsKey(STATE_CITATION_RETURN_PROGRESSION) }
-            ?.getDouble(STATE_CITATION_RETURN_PROGRESSION)
-            ?.coerceIn(0.0, 1.0),
+        citationReturnProgressions = exactManifestation
+            ?.getDoubleArray(STATE_CITATION_RETURN_PROGRESSIONS)
+            ?.map { it.coerceIn(0.0, 1.0) }
+            ?.toDoubleArray(),
     )
 }
 
@@ -34,12 +34,12 @@ internal fun Bundle.saveReadableInstanceState(
     manifestationId: ManifestationId,
     documentSha256: String,
     progression: Double,
-    citationReturnProgression: Double?,
+    citationReturnProgressions: DoubleArray?,
 ) {
     putString(STATE_MANIFESTATION_ID, manifestationId.value)
     putString(STATE_DOCUMENT_SHA256, documentSha256)
     putDouble(STATE_PROGRESSION, progression.coerceIn(0.0, 1.0))
-    citationReturnProgression?.let { putDouble(STATE_CITATION_RETURN_PROGRESSION, it.coerceIn(0.0, 1.0)) }
+    citationReturnProgressions?.takeIf { it.isNotEmpty() }?.let { putDoubleArray(STATE_CITATION_RETURN_PROGRESSIONS, it) }
 }
 
 internal fun readableStateForOpen(
@@ -96,4 +96,4 @@ private fun ReadingState?.matchesReadable(
 private const val STATE_MANIFESTATION_ID = "readable_manifestation_id"
 private const val STATE_DOCUMENT_SHA256 = "readable_document_sha256"
 private const val STATE_PROGRESSION = "readable_progression"
-private const val STATE_CITATION_RETURN_PROGRESSION = "readable_citation_return_progression"
+private const val STATE_CITATION_RETURN_PROGRESSIONS = "readable_citation_return_progressions"

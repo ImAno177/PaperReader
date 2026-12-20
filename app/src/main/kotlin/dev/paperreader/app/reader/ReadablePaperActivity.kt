@@ -66,7 +66,7 @@ class ReadablePaperActivity : AppCompatActivity() {
     private var communityTheme: CommunityPaperTheme? = null
     private lateinit var readerIcons: PaperIconSet
     private val returnPoint = ReaderReturnPoint()
-    private var restoredCitationReturnProgression: Double? = null
+    private var restoredCitationReturnProgressions: DoubleArray? = null
     private lateinit var progressCoordinator: ReadablePaperProgressCoordinator
     private lateinit var statusAction: ReadablePaperStatusAction
 
@@ -101,7 +101,7 @@ class ReadablePaperActivity : AppCompatActivity() {
         val restored = restoreReadableInstanceState(savedInstanceState, readerArgs.manifestationId)
         restoredInstanceProgression = restored.progression
         restoredDocumentSha256 = restored.documentSha256
-        restoredCitationReturnProgression = restored.citationReturnProgression
+        restoredCitationReturnProgressions = restored.citationReturnProgressions
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_readable_paper)
         applyReaderSystemBarInsets(findViewById(R.id.readable_reader_root))
@@ -145,7 +145,7 @@ class ReadablePaperActivity : AppCompatActivity() {
                 readerArgs.manifestationId,
                 it.documentSha256,
                 webView.currentProgression(),
-                returnPoint.progression,
+                returnPoint.progressions(),
             )
         }
         super.onSaveInstanceState(outState)
@@ -365,7 +365,7 @@ class ReadablePaperActivity : AppCompatActivity() {
         annotationController.loadInitial(document)
         val exactRestoredProgression = restoredInstanceProgression
             ?.takeIf { restoredDocumentSha256 == document.documentSha256 }
-        if (restoredDocumentSha256 != document.documentSha256) restoredCitationReturnProgression = null
+        if (restoredDocumentSha256 != document.documentSha256) restoredCitationReturnProgressions = null
         pendingRestoreProgression = exactRestoredProgression ?: databaseProgress ?: 0.0
         restoredInstanceProgression = null
         restoredDocumentSha256 = null
@@ -387,10 +387,10 @@ class ReadablePaperActivity : AppCompatActivity() {
         webView.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         documentLoaded = true
         webView.restoreProgression(pendingRestoreProgression)
-        restoredCitationReturnProgression?.let { progression ->
-            returnPoint.restore(progression)
+        restoredCitationReturnProgressions?.let { progressions ->
+            returnPoint.restore(progressions)
             showCitationReturn()
-            restoredCitationReturnProgression = null
+            restoredCitationReturnProgressions = null
         }
         webView.postDelayed({
             if (isDestroyed || !documentLoaded) return@postDelayed
@@ -486,7 +486,7 @@ class ReadablePaperActivity : AppCompatActivity() {
             is ReaderReturnTarget.ScrollY -> webView.scrollTo(0, target.value)
             is ReaderReturnTarget.Progression -> webView.restoreProgression(target.value)
         }
-        citationReturnButton.hideReadableCitationReturn(true)
+        if (!returnPoint.active) citationReturnButton.hideReadableCitationReturn(true)
     }
 
     private fun jumpWithReturn(scroll: ((Boolean) -> Unit) -> Unit, onResult: (Boolean) -> Unit = {}) {

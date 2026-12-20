@@ -323,8 +323,11 @@ The layout must provide:
   accept taps in a margin of 11 CSS px around their glyphs. The margin is padding offset by a negative
   margin, so text layout, link appearance, and the focus outline stay the same. Highlights are not
   enlarged.
-- Citation jumps with a visible, full-width "Back to reading" action. The toolbar and system Back return
-  to the previous reading position before leaving the reader.
+- Citation jumps with a visible, full-width "Back to reading" action. Every successful jump records its
+  origin on a stack of up to 20 positions, and the toolbar and system Back return one position at a
+  time, most recent first, before leaving the reader. The action stays visible while positions remain.
+  The stack survives recreation with its progressions. An in-page fragment link that is not a citation
+  clears the stack.
 - Stable block and source anchors, selectable text, and exact-hash annotations. Tapping a rendered
   highlight opens one mobile editor for its optional note or deletion. Note-bearing highlights look
   different, and their anchor does not change. Entries in More > Highlights open the reader at the

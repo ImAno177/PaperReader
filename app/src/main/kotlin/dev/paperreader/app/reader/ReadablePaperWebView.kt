@@ -121,6 +121,10 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
         runAppOwnedCommand(readableReadAloudScrollScript(blockId)) {}
     }
 
+    fun clearReadAloudMark() {
+        runAppOwnedCommand(readableReadAloudClearScript()) {}
+    }
+
     fun listFigures(onResult: (List<ReadableFigureEntry>) -> Unit) {
         runAppOwnedCommand(readableFigureListScript()) { result ->
             onResult(readableFigureEntriesFromScriptResult(result))

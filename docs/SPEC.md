@@ -228,12 +228,13 @@ decoded as raster images, such as SVG, keep the normal tap behavior.
 The mobile reader's overflow menu starts Listen, which reads the paper aloud with the Android
 `TextToSpeech` engine on the device. No network request and no extra dependency are involved.
 Reading starts at the first paragraph at or below the top of the screen and continues paragraph by
-paragraph to the end of the paper. Each spoken paragraph scrolls into view. A control bar offers
+paragraph to the end of the paper. Each spoken paragraph scrolls into view, and a thin accent bar in
+the left margin marks it until listening stops; the bar does not change the layout. A control bar offers
 Pause or Resume and Stop, and the menu item changes to Stop listening. Back stops listening before it
 leaves the reader. Short inline math reads as its MathML symbols. Display math, and inline math longer
 than 24 characters, reads as the word "equation". TeX source, including LaTeXML `alttext`, is never
-read. Paragraph text is read from the rendered document only, and the reader does not modify
-the document for playback. A contents, section, figure, or citation jump while listening restarts
+read. Paragraph text is read from the rendered document only. Apart from that mark, the reader does
+not modify the document for playback. A contents, section, figure, citation, or annotation jump while listening restarts
 reading from the new position; if listening was paused, it stays paused there. Back to reading
 stops listening. Speech stops when the reader stops or leaves the foreground. Background
 playback and a media session are not supported; they are deferred.

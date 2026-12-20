@@ -93,11 +93,13 @@ internal class ReadableReadAloud(
     }
 
     fun stop() {
+        generation += 1
         if (state == State.IDLE) return
         state = State.IDLE
         awaitingRequest = 0
         pending.clear()
         lastBlockId = null
+        if (currentBlockId != null) webView.clearReadAloudMark()
         currentBlockId = null
         tts?.stop()
         render()
@@ -123,7 +125,6 @@ internal class ReadableReadAloud(
     }
 
     override fun onStop(owner: LifecycleOwner) {
-        generation += 1
         stop()
     }
 
@@ -255,6 +256,8 @@ internal class ReadableReadAloud(
 
 private const val READ_ALOUD_INLINE_MATH_CHARS = 24
 
+internal const val READ_ALOUD_MARK = "data-paperreader-speaking"
+
 internal fun readableReadAloudBatchScript(afterId: String?, equationLabel: String): String {
     require(afterId == null || afterId.matches(SAFE_READER_ELEMENT_ID))
     val after = afterId?.let { "'$it'" } ?: "null"
@@ -300,6 +303,8 @@ internal fun readableReadAloudScrollScript(blockId: String): String {
         (() => {
           const target = document.querySelector('[data-paperreader-block-id="$blockId"]');
           if (!target) return false;
+          document.querySelectorAll('[$READ_ALOUD_MARK]').forEach(node => node.removeAttribute('$READ_ALOUD_MARK'));
+          target.setAttribute('$READ_ALOUD_MARK', '');
           const margin = 72;
           const rect = target.getBoundingClientRect();
           if (rect.top >= margin && rect.bottom <= window.innerHeight - margin) return true;
@@ -308,6 +313,13 @@ internal fun readableReadAloudScrollScript(blockId: String): String {
         })()
     """.trimIndent()
 }
+
+internal fun readableReadAloudClearScript(): String = """
+    (() => {
+      document.querySelectorAll('[$READ_ALOUD_MARK]').forEach(node => node.removeAttribute('$READ_ALOUD_MARK'));
+      return true;
+    })()
+""".trimIndent()
 
 internal fun readAloudBlocksFromScriptResult(result: String?): List<ReadAloudBlock>? {
     if (result.isNullOrBlank() || result == "null") return null

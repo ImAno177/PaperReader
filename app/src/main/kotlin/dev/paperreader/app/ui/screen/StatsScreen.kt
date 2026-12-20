@@ -1,17 +1,21 @@
 package dev.paperreader.app.ui.screen
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
@@ -23,17 +27,24 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.time.format.TextStyle
 import dev.paperreader.app.R
 import dev.paperreader.app.ui.components.PaperAppBarTitle
 import dev.paperreader.app.ui.components.PaperProgress
 import dev.paperreader.app.ui.components.PaperStatePanel
 import dev.paperreader.app.ui.components.PaperSurface
 import dev.paperreader.app.ui.model.PaperStatsSnapshot
+import dev.paperreader.app.ui.model.ReadingWeekDay
+import dev.paperreader.app.ui.model.ReadingWeekSnapshot
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
@@ -91,6 +102,9 @@ private fun StatsContent(snapshot: PaperStatsSnapshot, padding: PaddingValues) {
     ) {
         item {
             StatsLead(snapshot)
+        }
+        item {
+            StatsReadingWeekSection(snapshot.readingWeek)
         }
         item {
             StatsMetricSection(
@@ -245,5 +259,113 @@ private fun StatsMetricSection(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun StatsReadingWeekSection(week: ReadingWeekSnapshot) {
+    val tokens = PaperTheme.tokens
+    val fractions = week.barFractions()
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PaperIcon(
+                key = PaperIconKey.HISTORY,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = tokens.primaryForeground,
+            )
+            Text(
+                text = stringResource(R.string.stats_week_section),
+                style = MaterialTheme.typography.titleMedium,
+                color = tokens.ink,
+            )
+        }
+        PaperSurface(contentPadding = PaddingValues(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(96.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                week.days.forEachIndexed { index, day ->
+                    ReadingWeekBar(
+                        day = day,
+                        fraction = fractions[index],
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.stats_week_total),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tokens.inkMuted,
+                )
+                Text(
+                    text = stringResource(R.string.stats_minutes_value, week.totalDuration.toMinutes()),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = tokens.ink,
+                    maxLines = 1,
+                )
+            }
+            if (week.streakDays > 0) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.stats_streak, week.streakDays),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tokens.ink,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReadingWeekBar(
+    day: ReadingWeekDay,
+    fraction: Float,
+    modifier: Modifier = Modifier,
+) {
+    val tokens = PaperTheme.tokens
+    val minutes = day.duration.toMinutes().toInt()
+    val locale = LocalConfiguration.current.locales[0]
+    val description = stringResource(
+        R.string.stats_bar_description,
+        day.date.dayOfWeek.getDisplayName(TextStyle.FULL, locale),
+        pluralStringResource(R.plurals.stats_minute_count, minutes, minutes),
+    )
+    val barShape = RoundedCornerShape(tokens.cornerRadius / 2)
+    Column(
+        modifier = modifier.clearAndSetSemantics { contentDescription = description },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Box(
+            modifier = Modifier.fillMaxHeight().weight(1f),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            if (fraction > 0f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.6f)
+                        .fillMaxHeight(fraction)
+                        .clip(barShape)
+                        .background(tokens.primary),
+                )
+            }
+        }
+        Text(
+            text = day.date.dayOfWeek.getDisplayName(TextStyle.NARROW, locale),
+            style = MaterialTheme.typography.labelSmall,
+            color = tokens.inkMuted,
+        )
     }
 }

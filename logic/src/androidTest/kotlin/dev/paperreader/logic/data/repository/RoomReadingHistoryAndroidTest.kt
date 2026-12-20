@@ -8,8 +8,10 @@ import dev.paperreader.logic.data.LibraryDatabase
 import dev.paperreader.logic.domain.IdentifierType
 import dev.paperreader.logic.domain.PaperIdentifier
 import dev.paperreader.logic.domain.WorkId
+import dev.paperreader.logic.domain.history.ReadingDay
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.Clock
 import kotlinx.coroutines.flow.first
@@ -68,5 +70,31 @@ class RoomReadingHistoryAndroidTest {
             runBlocking { history.record(workId, now, Duration.ofSeconds(-1)) }
         }
         assertEquals(emptyList<Any>(), history.history.first())
+    }
+
+    @Test
+    fun sessionAfterLocalMidnightIsBucketedByReaderZone() = runBlocking {
+        val workId = library.save(RemotePaper("arxiv", "day-1", "Day paper", identifiers = setOf(PaperIdentifier(IdentifierType.ARXIV, "2501.00002"))))
+        val berlinHistory = RoomReadingHistoryRepository(database, ZoneOffset.ofHours(2))
+        berlinHistory.record(workId, Instant.parse("2026-08-14T23:30:00Z"), Duration.ofMinutes(10))
+
+        assertEquals(
+            listOf(ReadingDay(LocalDate.of(2026, 8, 15), Duration.ofMinutes(10))),
+            berlinHistory.readingDays(LocalDate.of(2026, 8, 1)).first(),
+        )
+    }
+
+    @Test
+    fun sameDaySessionsAddUpAndZeroDurationWritesNoDay() = runBlocking {
+        val workId = library.save(RemotePaper("arxiv", "day-2", "Day paper two", identifiers = setOf(PaperIdentifier(IdentifierType.ARXIV, "2501.00003"))))
+        val utcHistory = RoomReadingHistoryRepository(database, ZoneOffset.UTC)
+        utcHistory.record(workId, Instant.parse("2026-08-14T08:00:00Z"), Duration.ofSeconds(30))
+        utcHistory.record(workId, Instant.parse("2026-08-14T23:30:00Z"), Duration.ofSeconds(45))
+        utcHistory.record(workId, Instant.parse("2026-08-13T12:00:00Z"), Duration.ZERO)
+
+        assertEquals(
+            listOf(ReadingDay(LocalDate.of(2026, 8, 14), Duration.ofSeconds(75))),
+            utcHistory.readingDays(LocalDate.of(2026, 8, 1)).first(),
+        )
     }
 }

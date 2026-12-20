@@ -7,6 +7,8 @@ current branch. Released sections correspond to Git tags.
 
 ### Added
 
+- Selecting text in the mobile reader offers Share quote beside Highlight. It shares the quote in
+  quotation marks with a citation line of the title, authors, year, and DOI or arXiv link when known.
 - More > Highlights lists every saved highlight across the library, newest first, with its paper title,
   quote, and note. Tapping an entry opens the paper in the mobile reader at the highlight.
 - Listen in the mobile reader has a speed button that cycles 0.75×, 1×, 1.25×, 1.5×, and 2×, and a

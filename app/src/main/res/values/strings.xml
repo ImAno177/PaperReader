@@ -490,6 +490,8 @@
     <string name="readable_reader_contents_empty">No sections available.</string>
     <string name="readable_reader_annotate_selection">Highlight selection</string>
     <string name="readable_reader_context_highlight">Highlight</string>
+    <string name="readable_reader_context_share_quote">Share quote</string>
+    <string name="readable_reader_share_quote_et_al">et al.</string>
     <string name="readable_reader_annotations">Highlights and notes</string>
     <string name="readable_reader_annotations_count">Highlights and notes (%1$d)</string>
     <string name="readable_reader_add_highlight">Add highlight</string>

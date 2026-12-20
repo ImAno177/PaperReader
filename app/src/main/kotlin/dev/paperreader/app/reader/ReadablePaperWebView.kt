@@ -24,6 +24,7 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
     var onReaderScroll: ((scrollingTowardTop: Boolean) -> Unit)? = null
     var onReaderInteraction: (() -> Unit)? = null
     var onHighlightSelectionRequested: (() -> Unit)? = null
+    var onShareQuoteRequested: (() -> Unit)? = null
     private var appCommandSerial = 0
     private var appCommandTimeout: Runnable? = null
     private var loadSerial = 0L
@@ -243,6 +244,14 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
                     context.getString(R.string.readable_reader_context_highlight),
                 ).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
             }
+            if (created && onShareQuoteRequested != null && menu.findItem(SHARE_QUOTE_ACTION_ID) == null) {
+                menu.add(
+                    Menu.NONE,
+                    SHARE_QUOTE_ACTION_ID,
+                    SHARE_QUOTE_ACTION_ORDER,
+                    context.getString(R.string.readable_reader_context_share_quote),
+                ).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+            }
             return created
         }
 
@@ -252,6 +261,10 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
         override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
             if (item.itemId == HIGHLIGHT_SELECTION_ACTION_ID) {
                 onHighlightSelectionRequested?.invoke()
+                return true
+            }
+            if (item.itemId == SHARE_QUOTE_ACTION_ID) {
+                onShareQuoteRequested?.invoke()
                 return true
             }
             return delegate.onActionItemClicked(mode, item)
@@ -274,6 +287,8 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
         private const val SCROLL_DIRECTION_THRESHOLD_PX = 8
         private const val HIGHLIGHT_SELECTION_ACTION_ID = 0x50525801
         private const val HIGHLIGHT_SELECTION_ACTION_ORDER = 0
+        private const val SHARE_QUOTE_ACTION_ID = 0x50525802
+        private const val SHARE_QUOTE_ACTION_ORDER = 1
     }
 }
 

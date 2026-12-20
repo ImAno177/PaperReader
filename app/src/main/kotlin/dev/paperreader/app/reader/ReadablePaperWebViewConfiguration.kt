@@ -26,6 +26,7 @@ internal fun configureReadablePaperWebView(
     onReaderScroll: (scrollingTowardTop: Boolean) -> Unit,
     onReaderInteraction: () -> Unit,
     onHighlightSelectionRequested: () -> Unit,
+    onShareQuoteRequested: () -> Unit,
 ) {
     webView.setBackgroundColor(backgroundColor)
     webView.settings.apply {
@@ -85,6 +86,7 @@ internal fun configureReadablePaperWebView(
     webView.onReaderScroll = onReaderScroll
     webView.onReaderInteraction = onReaderInteraction
     webView.onHighlightSelectionRequested = onHighlightSelectionRequested
+    webView.onShareQuoteRequested = onShareQuoteRequested
 }
 
 internal const val READABLE_LOCAL_RENDERER_URL = "https://$LOCAL_RENDERER_HOST$LOCAL_RENDERER_PATH"

@@ -150,7 +150,7 @@ class PaperDownloadCoordinator internal constructor(
         return tasks.remove(taskId)
     }
 
-    suspend fun execute(taskId: TaskId): DownloadExecutionResult {
+    suspend fun execute(taskId: TaskId, priorWorkerAttempts: Int = 0): DownloadExecutionResult {
         var task = tasks.get(taskId)
             ?: return DownloadExecutionResult.Failed(FAILURE_TASK_NOT_FOUND)
         if (task.kind != TaskKind.DOWNLOAD || task.workId == null) {
@@ -160,7 +160,11 @@ class PaperDownloadCoordinator internal constructor(
         if (task.state == TaskState.SUCCEEDED) {
             when (val local = checkLocalPaper(ManifestationId(task.targetKey))) {
                 is LocalPaperCheck.Verified -> return DownloadExecutionResult.Succeeded(local.paper)
-                is LocalPaperCheck.Unreadable -> return DownloadExecutionResult.Retry(FAILURE_IO, null)
+                is LocalPaperCheck.Unreadable -> return if (priorWorkerAttempts >= maximumAttempts - 1) {
+                    DownloadExecutionResult.Failed("${FAILURE_IO}_RETRY_EXHAUSTED")
+                } else {
+                    DownloadExecutionResult.Retry(FAILURE_IO, null)
+                }
                 LocalPaperCheck.Absent -> Unit
             }
             tasks.removeTerminal(task.id)

@@ -20,7 +20,7 @@ class DownloadWorker(
         val app = applicationContext as? PaperReaderApplication
             ?: return Result.failure(workDataOf(FAILURE_CODE_KEY to "INVALID_APPLICATION"))
         return try {
-            when (val execution = app.logic.downloads.execute(taskId)) {
+            when (val execution = app.logic.downloads.execute(taskId, priorWorkerAttempts = runAttemptCount)) {
                 is DownloadExecutionResult.Succeeded -> Result.success()
                 DownloadExecutionResult.Cancelled -> Result.success()
                 is DownloadExecutionResult.Failed -> Result.failure(

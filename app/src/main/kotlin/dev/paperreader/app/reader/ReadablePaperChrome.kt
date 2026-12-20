@@ -48,6 +48,7 @@ internal data class ReadablePaperToolbarActions(
     val openReadableSource: () -> Unit,
     val toggleFinished: () -> Unit,
     val stepSection: (Boolean) -> Unit,
+    val toggleReadAloud: () -> Unit,
 )
 
 internal data class ReadablePaperPrimaryActionStyle(
@@ -189,6 +190,7 @@ internal fun configureReadablePaperToolbar(
             R.id.action_toggle_finished -> actions.toggleFinished()
             R.id.action_previous_section -> actions.stepSection(false)
             R.id.action_next_section -> actions.stepSection(true)
+            R.id.action_read_aloud -> actions.toggleReadAloud()
             else -> return@setOnMenuItemClickListener false
         }
         true
@@ -234,6 +236,7 @@ internal fun setReadablePaperActionsEnabled(
     toolbar.menu.findItem(R.id.action_annotate_selection).isEnabled = document
     toolbar.menu.findItem(R.id.action_readable_annotations).isEnabled = document
     toolbar.menu.findItem(R.id.action_reading_layout).isEnabled = document
+    toolbar.menu.findItem(R.id.action_read_aloud).isEnabled = document
 }
 
 internal fun resolveReadablePaperPalette(

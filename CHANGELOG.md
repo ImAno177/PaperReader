@@ -7,6 +7,8 @@ current branch. Released sections correspond to Git tags.
 
 ### Added
 
+- The mobile reader's menu can listen to the paper aloud with the system text-to-speech engine, with
+  Pause, Resume, and Stop controls. Listening stops when you leave the reader.
 - Stats shows the minutes read on each of the last seven days, the week's total, and your current
   reading streak.
 - Library shows a Continue reading card for the paper you read most recently.

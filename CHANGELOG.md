@@ -96,6 +96,8 @@ current branch. Released sections correspond to Git tags.
 
 ### Fixed
 
+- Cancelling a PDF download removes partial files even if the server responds after cancellation.
+  An immediate retry starts fresh after the previous transfer closes.
 - A background worker stops retrying after three attempts if a completed download remains
   unreadable. The PDF and its download record stay intact.
 - Partial PDF downloads older than seven days were removed only when the same paper was

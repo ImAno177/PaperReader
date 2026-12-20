@@ -146,6 +146,20 @@ class LibraryDatabaseMigrationAndroidTest {
         }
     }
 
+    @Test
+    fun migrationFiveToSixPreservesLibraryAndAddsReadingDays() {
+        helper.createDatabase(DATABASE_NAME, 5).use { db -> seedVersionOne(db) }
+        helper.runMigrationsAndValidate(DATABASE_NAME, 6, true, LibraryDatabaseMigrations.MIGRATION_5_6).use { db ->
+            assertEquals(1, db.count("works"))
+            assertEquals(1, db.count("files"))
+            assertEquals(1, db.count("paper_tasks"))
+            assertEquals(0, db.count("reading_days"))
+            db.execSQL("INSERT INTO reading_days (epochDay, durationMillis) VALUES (20000, 600000)")
+            db.execSQL("INSERT INTO reading_days (epochDay, durationMillis) VALUES (20001, 60000)")
+            assertEquals(2, db.count("reading_days"))
+        }
+    }
+
     private fun seedVersionOne(db: SupportSQLiteDatabase) {
         db.execSQL(
             """

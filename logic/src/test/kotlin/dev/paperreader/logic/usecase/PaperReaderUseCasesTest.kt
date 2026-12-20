@@ -27,6 +27,7 @@ import dev.paperreader.logic.domain.IdentifierType
 import dev.paperreader.logic.domain.PaperIdentifier
 import dev.paperreader.logic.domain.PaperManifestation
 import dev.paperreader.logic.domain.history.ReadingHistoryEntry
+import dev.paperreader.logic.domain.history.ReadingDay
 import dev.paperreader.logic.domain.history.ReadingHistoryRepository
 import dev.paperreader.logic.provider.PaperProvider
 import dev.paperreader.logic.provider.PaperSearchQuery
@@ -41,6 +42,7 @@ import dev.paperreader.logic.reader.ReadablePaperLoader
 import dev.paperreader.logic.reader.ReadablePaperCacheReadiness
 import dev.paperreader.logic.reader.ReadablePaperResult
 import java.time.Instant
+import java.time.LocalDate
 import java.time.Duration
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -444,6 +446,8 @@ class PaperReaderUseCasesTest {
     private class FakeReadingHistoryRepository : ReadingHistoryRepository {
         override val history: Flow<List<ReadingHistoryEntry>> = MutableStateFlow(emptyList())
         var duration: Duration? = null
+
+        override fun readingDays(since: LocalDate): Flow<List<ReadingDay>> = MutableStateFlow(emptyList())
 
         override suspend fun record(workId: WorkId, readAt: Instant, duration: Duration) {
             this.duration = duration

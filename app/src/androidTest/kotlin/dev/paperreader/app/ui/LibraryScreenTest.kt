@@ -6,7 +6,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -241,22 +246,49 @@ class LibraryScreenTest {
     }
 
     @Test
-    fun paperCardExposesAFullQuickReadAction() {
-        var read = false
+    fun continueReadingResumesTheLatestPaperAndHidesWhileFiltering() {
+        val inProgress = paper("reading", "Reading paper", emptyList()).copy(
+            status = ReadingStatus.READING,
+            progress = 0.3f,
+            lastReadAt = Instant.parse("2026-02-03T00:00:00Z"),
+        )
+        val papers = listOf(paper("other", "Other paper", emptyList()), inProgress)
+        var state by mutableStateOf(LibraryUiState(papers = LoadState.Ready(papers)))
+        val read = mutableListOf<String>()
+        composeRule.setContent {
+            PaperReaderTheme(PaperThemePreset.NEOBRUTALISM) {
+                LibraryScreen(state = state, onAction = {}, onOpenPaper = {}, onDiscover = {}, onReadPaper = { read += it.id })
+            }
+        }
+
+        composeRule.onNodeWithText("Continue reading").assertIsDisplayed().performClick()
+        composeRule.runOnIdle { assertEquals(listOf("reading"), read) }
+        composeRule.runOnIdle { state = state.copy(query = "Other") }
+        composeRule.onAllNodesWithText("Continue reading").assertCountEquals(0)
+    }
+
+    @Test
+    fun tappingAPaperReadsItAndDetailsStayOneTapAway() {
+        var read = 0
+        val opened = mutableListOf<String>()
         composeRule.setContent {
             PaperReaderTheme(PaperThemePreset.NEOBRUTALISM) {
                 LibraryScreen(
                     state = LibraryUiState(papers = LoadState.Ready(listOf(paper("paper", "Paper", emptyList())))),
                     onAction = {},
-                    onOpenPaper = {},
+                    onOpenPaper = { opened += it },
                     onDiscover = {},
-                    onReadPaper = { read = true },
+                    onReadPaper = { read += 1 },
                 )
             }
         }
 
-        composeRule.onNodeWithText("Read").performClick()
-        composeRule.runOnIdle { assertTrue(read) }
+        composeRule.onNodeWithText("Paper").performClick()
+        composeRule.runOnIdle { assertEquals(1, read); assertTrue(opened.isEmpty()) }
+        composeRule.onNodeWithContentDescription("Paper details").assertHeightIsAtLeast(48.dp).performClick()
+        composeRule.runOnIdle { assertEquals(listOf("paper"), opened); assertEquals(1, read) }
+        composeRule.onNodeWithText("Paper").performTouchInput { longClick() }
+        composeRule.runOnIdle { assertEquals(listOf("paper", "paper"), opened); assertEquals(1, read) }
     }
 
     @Test

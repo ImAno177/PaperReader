@@ -7,7 +7,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
-import android.webkit.WebResourceResponse
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.ImageButton
@@ -51,6 +50,7 @@ class ReadablePaperActivity : AppCompatActivity() {
     private lateinit var errorBody: TextView
     private lateinit var findController: ReadablePaperFindController
     private lateinit var annotationController: ReadablePaperAnnotationController
+    private lateinit var readAloud: ReadableReadAloud
     private lateinit var citationReturnButton: MaterialButton
     private val sessionState: ReaderSessionViewModel by viewModels()
     private var currentDocument: ReadablePaperDocument? = null
@@ -68,6 +68,7 @@ class ReadablePaperActivity : AppCompatActivity() {
     private val returnPoint = ReaderReturnPoint()
     private var restoredCitationReturnProgression: Double? = null
     private lateinit var progressCoordinator: ReadablePaperProgressCoordinator
+    private lateinit var statusAction: ReadablePaperStatusAction
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(newBase.withEnglishLocale())
@@ -208,6 +209,9 @@ class ReadablePaperActivity : AppCompatActivity() {
             documentLoaded = { documentLoaded },
             jumpWithReturn = ::jumpWithReturn,
         )
+        readAloud = ReadableReadAloud(
+            this, webView, findViewById(R.id.readable_reader_read_aloud),
+        ) { toolbar.menu.findItem(R.id.action_read_aloud) }
     }
 
     private fun configureToolbar() {
@@ -226,9 +230,18 @@ class ReadablePaperActivity : AppCompatActivity() {
                 changeLayout = ::showReadingLayoutDialog,
                 openOriginalPdf = { openOriginalPaperPdf(application as PaperReaderApplication, readerArgs) },
                 openReadableSource = { currentDocument?.sourceUrl?.let(::openSafeReaderExternalUri) },
+                toggleFinished = { statusAction.toggle() },
                 stepSection = ::stepSection,
+                toggleReadAloud = { if (documentLoaded) readAloud.toggleListening() },
             ),
         )
+        statusAction = ReadablePaperStatusAction(
+            context = this,
+            logic = (application as PaperReaderApplication).logic,
+            workId = readerArgs.workId,
+            scope = lifecycleScope,
+            menuItem = { toolbar.menu.findItem(R.id.action_toggle_finished) },
+        ).also { it.observe(this) }
         tintReaderToolbarIcons(toolbar, resolveReadablePaperActionColor(this, communityTheme))
     }
 
@@ -244,13 +257,7 @@ class ReadablePaperActivity : AppCompatActivity() {
             annotations = annotationController::annotations,
             onNavigation = ::handleNavigation,
             onLocalAssetRequest = { uri ->
-                val document = currentDocument ?: return@configureReadablePaperWebView null
-                val assetId = readableAssetIdFromUri(uri) ?: return@configureReadablePaperWebView null
-                (application as PaperReaderApplication).logic
-                    .openReadablePaperAsset(document, assetId)
-                    ?.let { content ->
-                        WebResourceResponse(content.mediaType, null, content.inputStream)
-                    }
+                readablePaperAssetResponse(application as PaperReaderApplication, currentDocument, uri)
             },
             onPageReady = ::finishReadablePageLoad,
             onProgressionChanged = { progression ->
@@ -264,7 +271,7 @@ class ReadablePaperActivity : AppCompatActivity() {
                 if (!documentLoaded || findController.isVisible) return@configureReadablePaperWebView
                 if (towardTop) showReaderChrome() else hideReaderChrome()
             },
-            onReaderInteraction = ::showReaderChrome,
+            onReaderInteraction = ::openFigureOrShowChrome,
             onHighlightSelectionRequested = annotationController::captureSelection,
         )
     }
@@ -300,7 +307,7 @@ class ReadablePaperActivity : AppCompatActivity() {
             showReadableFigureList(entries) { entry ->
                 findController.hide(clearQuery = true)
                 jumpWithReturn({ onResult -> webView.scrollToDocumentAnchor(entry.anchor, onResult) })
-            }
+            }?.dismissOnDestroy(this)
         }
     }
 
@@ -308,7 +315,8 @@ class ReadablePaperActivity : AppCompatActivity() {
         val goToReference = { jumpWithReturn({ onResult -> webView.scrollToDocumentAnchor(anchor, onResult) }) }
         webView.readCitation(anchor) { text ->
             if (isDestroyed) return@readCitation
-            if (text == null) goToReference() else showReadableCitationPreview(this, text, goToReference)
+            if (text == null) return@readCitation goToReference()
+            showReadableCitationPreview(this, text, goToReference).dismissOnDestroy(this)
         }
     }
 
@@ -326,6 +334,7 @@ class ReadablePaperActivity : AppCompatActivity() {
         )
         findController.hide(clearQuery = true)
         clearCitationReturn()
+        readAloud.stop()
         webView.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         errorContainer.visibility = View.GONE
         loading.visibility = View.VISIBLE
@@ -434,6 +443,24 @@ class ReadablePaperActivity : AppCompatActivity() {
         progressCoordinator.flush(document, progression, sessionDuration)
     }
 
+    private fun openFigureOrShowChrome() {
+        val document = currentDocument?.takeIf { documentLoaded } ?: return showReaderChrome()
+        val queried = webView.findFigureAtLastTap { assetId ->
+            if (assetId == null || currentDocument != document) showReaderChrome() else openFigure(document, assetId)
+        }
+        if (!queried) showReaderChrome()
+    }
+
+    private fun openFigure(document: ReadablePaperDocument, assetId: String) {
+        val logic = (application as PaperReaderApplication).logic
+        lifecycleScope.launch {
+            val figure = logic.loadReadableFigure(document, assetId)
+            if (isDestroyed || currentDocument != document) return@launch
+            if (figure == null) return@launch showReaderChrome()
+            showReadableFigure(this@ReadablePaperActivity, figure, readerIcons).dismissOnDestroy(this@ReadablePaperActivity)
+        }
+    }
+
     private fun showReaderChrome() {
         if (readerChromeVisible) return
         readerChromeVisible = true
@@ -480,6 +507,7 @@ class ReadablePaperActivity : AppCompatActivity() {
     private fun navigateBackWithinReader() {
         when {
             findController.isVisible -> findController.hide(clearQuery = true)
+            readAloud.isActive -> readAloud.stop()
             returnPoint.active -> returnFromCitation()
             else -> finish()
         }

@@ -198,6 +198,12 @@ data class ReadingHistoryEntity(
     val sessionCount: Int,
 )
 
+@Entity(tableName = "reading_days")
+data class ReadingDayEntity(
+    @androidx.room.PrimaryKey val epochDay: Long,
+    val durationMillis: Long,
+)
+
 @Entity(
     tableName = "saved_searches",
 )

@@ -20,7 +20,7 @@ Providers install separately. A provider is unavailable until its signed extensi
 | Discovery | Semantic Scholar, arXiv, and Europe PMC free-text search; Crossref exact DOI enrichment; exact-identifier routing; citation-aware ranking. |
 | Google handoff | Hardened in-app `site:arxiv.org/abs` search. `/abs/`, `/html/`, or `/pdf/` URLs resolve to an exact arXiv ID and version. |
 | Library | Room-backed papers, versions, and files; list and grid layouts; collections; reading status; history; bookmarks; annotations; saved searches; update snapshots; downloads; local PDF import; metadata and PDF backup; BibTeX and RIS exchange; Markdown notes export. |
-| Mobile reader | Verified arXiv HTML cache; bounded offline artifacts; sanitization; offline WebView rendering; table of contents; in-document search; a return to the reading position after citation, contents, section-step, and highlight jumps; text and layout controls; figures; MathML; horizontal table scrolling. |
+| Mobile reader | Verified arXiv HTML cache; bounded offline artifacts; sanitization; offline WebView rendering; table of contents; in-document search; a return to the reading position after citation, contents, section-step, and highlight jumps; text and layout controls; figures; MathML; horizontal table scrolling; read aloud with the on-device text-to-speech engine. |
 | Paper files | Per-version PDF download and readable HTML export from Paper Detail. After export, the exact verified artifact that Read uses is retained when possible. |
 | Original documents | Bounded PDF download; in-app PDF reader with search, page navigation, progress, and bookmarks. |
 | Extensions | Separate source and theme APKs over versioned AIDL; signed stores; package verification; user-confirmed PackageInstaller flows; update, orphaned, and untrusted states; community discovery. |
@@ -108,8 +108,17 @@ accessible accent.
 
 ### Library and paper views
 
+- Tapping a saved paper opens it for reading: the mobile arXiv version when one exists, otherwise the
+  downloaded PDF. A paper with neither opens Paper details. Each card has a Paper details button, and a
+  long press also opens Paper details. History and Updates open saved papers the same way.
 - Grid cards wrap full titles, omit authors, and use one compact state row with no reserved empty rows.
 - List cards show at most two authors and a compact remainder count. Reading-status filters show counts.
+- The Downloaded filter shows papers with a stored local PDF, so they can be read offline.
+- While browsing the whole library with two or more papers, a Continue reading card above the list
+  resumes the most recently read paper that is in progress and not finished. Searching or filtering
+  hides it.
+- The Recently read sort orders papers by their last reading-state change. Papers never opened and
+  still unread come last, newest saved first.
 - When no saved paper matches, one action clears the query, status, and collection filters. The sort
   order and layout stay unchanged.
 - Back closes library search.
@@ -207,6 +216,25 @@ request storm.
 ## Mobile reader
 
 The reader is the primary product surface. The PDF viewer remains the fidelity fallback.
+
+The mobile reader's overflow menu marks a saved paper as finished, or back to reading, without
+leaving the reader. Saving reading progress keeps a finished paper finished.
+
+Tapping a raster figure in the mobile reader opens it full screen on a white background, so
+transparent figures keep their original contrast in dark mode. Pinch and double tap zoom up to six
+times; Back or the 48dp close button returns to the same reading position. Figures that cannot be
+decoded as raster images, such as SVG, keep the normal tap behavior.
+
+The mobile reader's overflow menu starts Listen, which reads the paper aloud with the Android
+`TextToSpeech` engine on the device. No network request and no extra dependency are involved.
+Reading starts at the first paragraph at or below the top of the screen and continues paragraph by
+paragraph to the end of the paper. Each spoken paragraph scrolls into view. A control bar offers
+Pause or Resume and Stop, and the menu item changes to Stop listening. Back stops listening before it
+leaves the reader. Short inline math reads as its MathML symbols. Display math, and inline math longer
+than 24 characters, reads as the word "equation". TeX source, including LaTeXML `alttext`, is never
+read. Paragraph text is read from the rendered document only, and the reader does not modify
+the document for playback. Speech stops when the reader stops or leaves the foreground. Background
+playback and a media session are not supported; they are deferred.
 
 ### Acquisition order
 
@@ -358,6 +386,20 @@ The provider repository must publish:
   [Library transfer](#library-transfer).
 - Local PDF import copies and validates content into app-private staging before confirmation. Staging
   survives process recreation.
+
+### Stats
+
+More > Stats shows the library totals and a This week section. The section has one bar for each of
+the last seven days, ending today, with the minutes read on that day in the device's local time zone,
+the total for the week, and the reading streak. The streak counts consecutive days with reading,
+ending today or, when today has no reading yet, yesterday. The streak line appears only when the
+streak is at least one day, and it counts every recorded day, not only the seven shown.
+
+- Each reading session adds its duration to the local day on which it was recorded, in the same
+  transaction as its history entry. A session with zero duration adds no day.
+- Removing a history entry does not change the minutes already recorded for past days.
+- Daily minutes are not part of the metadata backup or the full library backup. Restoring a backup
+  neither creates nor changes them.
 
 ### Library transfer
 

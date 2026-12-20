@@ -16,12 +16,14 @@ import dev.paperreader.logic.domain.repository.UpdateAnnotationNoteResult
 import dev.paperreader.logic.domain.repository.ReadingBookmarkRepository
 import dev.paperreader.logic.domain.repository.RemoveReadingBookmarkResult
 import dev.paperreader.logic.domain.repository.ToggleReadingBookmarkResult
+import dev.paperreader.logic.domain.history.ReadingDay
 import dev.paperreader.logic.domain.history.ReadingHistoryEntry
 import dev.paperreader.logic.domain.history.ReadingHistoryRepository
 import dev.paperreader.logic.provider.PaperSearchQuery
 import kotlinx.coroutines.flow.Flow
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 
 class ObserveReadingBookmarks(private val repository: ReadingBookmarkRepository) {
     fun subscribe(
@@ -92,6 +94,10 @@ class SearchPapers(private val search: FederatedPaperSearch) {
 
 class ObserveReadingHistory(private val repository: ReadingHistoryRepository) {
     fun subscribe(): Flow<List<ReadingHistoryEntry>> = repository.history
+}
+
+class ObserveReadingDays(private val repository: ReadingHistoryRepository) {
+    fun subscribe(since: LocalDate): Flow<List<ReadingDay>> = repository.readingDays(since)
 }
 
 class RecordReadingSession(private val repository: ReadingHistoryRepository) {

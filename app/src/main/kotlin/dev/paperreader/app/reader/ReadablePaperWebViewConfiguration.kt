@@ -6,7 +6,9 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import dev.paperreader.app.PaperReaderApplication
 import dev.paperreader.logic.domain.Annotation
+import dev.paperreader.logic.reader.ReadablePaperDocument
 import java.io.ByteArrayInputStream
 
 @Suppress("DEPRECATION", "SetJavaScriptEnabled")
@@ -102,5 +104,17 @@ internal fun readableAssetIdFromUri(uri: Uri): String? {
             segments[0] == "readable" &&
             segments[1] == "assets" &&
             it.matches(Regex("[0-9a-f]{64}"))
+    }
+}
+
+internal fun readablePaperAssetResponse(
+    app: PaperReaderApplication,
+    document: ReadablePaperDocument?,
+    uri: Uri,
+): WebResourceResponse? {
+    val current = document ?: return null
+    val assetId = readableAssetIdFromUri(uri) ?: return null
+    return app.logic.openReadablePaperAsset(current, assetId)?.let { content ->
+        WebResourceResponse(content.mediaType, null, content.inputStream)
     }
 }

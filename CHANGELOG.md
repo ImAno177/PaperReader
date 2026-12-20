@@ -7,6 +7,15 @@ current branch. Released sections correspond to Git tags.
 
 ### Added
 
+- The mobile reader's menu can listen to the paper aloud with the system text-to-speech engine, with
+  Pause, Resume, and Stop controls. Listening stops when you leave the reader.
+- Stats shows the minutes read on each of the last seven days, the week's total, and your current
+  reading streak.
+- Library shows a Continue reading card for the paper you read most recently.
+- Library can sort papers by Recently read.
+- Tap a figure in the mobile reader to open it full screen with pinch and double-tap zoom.
+- Library has a Downloaded filter for papers with a local PDF, with a count like the other filters.
+- The mobile reader's menu can mark a paper as finished or as reading again.
 - Warm paper is the new default visual preset: warm low-chroma neutrals, Fraunces paper titles,
   Figtree interface text, and 14 dp corners. Neobrutalism and the color themes stay available in
   Appearance.
@@ -32,6 +41,8 @@ current branch. Released sections correspond to Git tags.
 
 ### Changed
 
+- Tapping a paper in Library, History, or Updates opens the reader directly. Paper details moved to
+  a button on each Library card and to a long press. Papers with nothing to read still open details.
 - Changing the Library sort order shows the new first paper. Before, the unfiltered list and grid
   kept the old scroll index and showed an unrelated paper from the middle. Clearing a search still
   returns to the earlier browsing position.
@@ -98,6 +109,8 @@ current branch. Released sections correspond to Git tags.
 
 - Cancelling a PDF download removes partial files even if the server responds after cancellation.
   An immediate retry starts fresh after the previous transfer closes.
+- Long figure captions and references in the mobile reader end with an ellipsis instead of stopping
+  mid-word. The reference sheet and the full-screen figure close when the reader is destroyed.
 - A background worker stops retrying after three attempts if a completed download remains
   unreadable. The PDF and its download record stay intact.
 - Partial PDF downloads older than seven days were removed only when the same paper was

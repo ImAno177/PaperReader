@@ -1,12 +1,18 @@
 package dev.paperreader.app.reader
 
+import android.app.Activity
 import android.app.Application
+import android.app.Dialog
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -35,6 +41,26 @@ class ReadableCitationPreviewTest {
         assertNull(readableCitationTextFromScriptResult("null"))
         assertNull(readableCitationTextFromScriptResult("\"   \""))
         assertNull(readableCitationTextFromScriptResult("42"))
-        assertEquals(1500, readableCitationTextFromScriptResult("\"" + "a".repeat(4000) + "\"")?.length)
+        val clipped = readableCitationTextFromScriptResult("\"" + "a".repeat(4000) + "\"")
+        assertEquals(1500, clipped?.length)
+        assertTrue(clipped!!.endsWith("\u2026"))
+        assertEquals("a".repeat(1500), readableCitationTextFromScriptResult("\"" + "a".repeat(1500) + "\""))
+    }
+
+    @Test
+    fun `a reader dialog closes when its activity is destroyed`() {
+        val owner = object : LifecycleOwner {
+            val registry = LifecycleRegistry.createUnsafe(this)
+            override val lifecycle get() = registry
+        }
+        owner.registry.currentState = Lifecycle.State.RESUMED
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val dialog = Dialog(activity).dismissOnDestroy(owner)
+        dialog.show()
+        assertTrue(dialog.isShowing)
+
+        owner.registry.currentState = Lifecycle.State.DESTROYED
+
+        assertFalse(dialog.isShowing)
     }
 }

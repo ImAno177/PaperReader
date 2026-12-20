@@ -1,5 +1,6 @@
 package dev.paperreader.app.ui.theme
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -16,12 +17,14 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
 
 enum class PaperThemePreset(
     val storageKey: String,
 ) {
+    WARM_PAPER("warm-paper"),
     NEOBRUTALISM("neobrutalism"),
     OCEAN("ocean"),
     FOREST("forest"),
@@ -32,7 +35,7 @@ enum class PaperThemePreset(
 
     companion object {
         fun fromStorageKey(value: String?): PaperThemePreset =
-            entries.firstOrNull { it.storageKey == value } ?: NEOBRUTALISM
+            entries.firstOrNull { it.storageKey == value } ?: WARM_PAPER
     }
 }
 
@@ -91,9 +94,11 @@ data class PaperThemeTokens(
     val bodyFont: FontFamily,
     val labelFont: FontFamily,
     val decoration: PaperDecoration,
+    val divider: Color = border,
 )
 
 internal fun paperThemeTokens(preset: PaperThemePreset, dark: Boolean): PaperThemeTokens = when (preset) {
+    PaperThemePreset.WARM_PAPER -> warmPaperThemeTokens(dark)
     PaperThemePreset.NEOBRUTALISM -> neobrutalismThemeTokens(dark)
     else -> colorThemeTokens(preset, dark)
 }
@@ -174,6 +179,23 @@ internal fun PaperThemeTokens.materialScheme(dark: Boolean): ColorScheme = if (d
     )
 }
 
+val PaperThemeTokens.outlined: Boolean get() = borderWidth > 0.dp
+
+val PaperThemeTokens.headingFont: FontFamily get() = if (outlined) titleFont else bodyFont
+
+fun PaperThemeTokens.controlBorder(color: Color = border): BorderStroke? =
+    if (outlined) BorderStroke(borderWidth.coerceAtLeast(1.dp), color) else null
+
+val PaperThemeTokens.controlFill: Color get() = if (outlined) surface else surfaceMuted
+
+val PaperThemeTokens.selectedFill: Color get() = if (outlined) primaryContainer else primary
+
+val PaperThemeTokens.onSelectedFill: Color get() = if (outlined) onPrimaryContainer else onPrimary
+
+val PaperThemeTokens.ruleWidth: Dp get() = if (outlined) borderWidth else 1.dp
+
+val PaperThemeTokens.ruleColor: Color get() = if (outlined) border else divider
+
 val PaperThemeTokens.primaryForeground: Color get() = readableAccent(primary)
 
 val PaperThemeTokens.secondaryForeground: Color get() = readableAccent(secondary)
@@ -192,20 +214,25 @@ private const val WCAG_AA_TEXT = 4.5f
 internal fun contrastForeground(background: Color): Color =
     if (background.luminance() > 0.179f) Color.Black else Color.White
 
-private fun PaperThemeTokens.materialTypography(editorialScale: Boolean): Typography {
+internal fun PaperThemeTokens.materialTypography(
+    editorialScale: Boolean,
+    serifHeadings: Boolean,
+    titlesOnlyUseTitleFont: Boolean = false,
+): Typography {
     val base = Typography()
-    val headingFont = if (editorialScale) titleFont else bodyFont
+    val displayFont = if (titlesOnlyUseTitleFont) bodyFont else titleFont
+    val headingFont = if (serifHeadings) titleFont else bodyFont
     return base.copy(
         displayLarge = base.displayLarge.copy(
-            fontFamily = titleFont,
+            fontFamily = displayFont,
             fontWeight = FontWeight.Bold,
         ),
         displayMedium = base.displayMedium.copy(
-            fontFamily = titleFont,
+            fontFamily = displayFont,
             fontWeight = FontWeight.Bold,
         ),
         displaySmall = base.displaySmall.copy(
-            fontFamily = titleFont,
+            fontFamily = displayFont,
             fontWeight = FontWeight.Bold,
             fontSize = if (editorialScale) 30.sp else 32.sp,
             lineHeight = if (editorialScale) 36.sp else 40.sp,
@@ -307,6 +334,14 @@ object PaperTheme {
         get() = LocalPaperTheme.current
 }
 
+internal fun PaperThemeTokens.presetTypography(preset: PaperThemePreset, builtIn: Boolean) =
+    materialTypography(
+        editorialScale = builtIn &&
+            (preset == PaperThemePreset.NEOBRUTALISM || preset == PaperThemePreset.WARM_PAPER),
+        serifHeadings = builtIn && preset == PaperThemePreset.NEOBRUTALISM,
+        titlesOnlyUseTitleFont = builtIn && preset == PaperThemePreset.WARM_PAPER,
+    )
+
 @Composable
 fun PaperReaderTheme(
     preset: PaperThemePreset,
@@ -323,9 +358,7 @@ fun PaperReaderTheme(
     }
     val colorScheme = remember(tokens, darkTheme) { tokens.materialScheme(darkTheme) }
     val typography = remember(tokens, communityTheme, preset) {
-        tokens.materialTypography(
-            editorialScale = communityTheme == null && preset == PaperThemePreset.NEOBRUTALISM,
-        )
+        tokens.presetTypography(preset, builtIn = communityTheme == null)
     }
     val shapes = remember(tokens) { tokens.materialShapes() }
     MaterialTheme(

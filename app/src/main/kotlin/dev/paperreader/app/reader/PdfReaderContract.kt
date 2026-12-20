@@ -42,7 +42,7 @@ internal fun parsePdfReaderArgs(intent: Intent?, packageName: String, fallbackTi
     require(sha256.matches(Regex("[0-9a-f]{64}")))
     val title = intent.getStringExtra(PDF_READER_EXTRA_TITLE)?.trim()?.take(MAX_TITLE_LENGTH)
         ?.takeIf(String::isNotBlank) ?: fallbackTitle
-    val themeKey = intent.getStringExtra(PDF_READER_EXTRA_THEME_PRESET) ?: PaperThemePreset.NEOBRUTALISM.storageKey
+    val themeKey = intent.getStringExtra(PDF_READER_EXTRA_THEME_PRESET) ?: PaperThemePreset.WARM_PAPER.storageKey
     PdfReaderArgs(
         uri,
         workId,

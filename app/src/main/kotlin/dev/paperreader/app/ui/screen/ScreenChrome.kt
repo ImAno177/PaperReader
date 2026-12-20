@@ -9,6 +9,8 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import dev.paperreader.app.ui.theme.PaperTheme
+import dev.paperreader.app.ui.theme.ruleColor
+import dev.paperreader.app.ui.theme.ruleWidth
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -23,8 +25,8 @@ internal fun topBarColors() = TopAppBarDefaults.topAppBarColors(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun Modifier.paperScrolledHeaderRule(scrollBehavior: TopAppBarScrollBehavior): Modifier {
-    val color = PaperTheme.tokens.border
-    val width = PaperTheme.tokens.borderWidth
+    val color = PaperTheme.tokens.ruleColor
+    val width = PaperTheme.tokens.ruleWidth
     return drawWithContent {
         drawContent()
         val alpha = (scrollBehavior.state.overlappedFraction * 4f).coerceIn(0f, 1f)

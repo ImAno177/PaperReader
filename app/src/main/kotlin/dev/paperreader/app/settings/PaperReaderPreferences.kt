@@ -27,7 +27,7 @@ class PaperReaderPreferences(context: Context) {
     }
 
     val themeKey: Flow<String> = preferences.map { values ->
-        values[THEME_KEY] ?: PaperThemePreset.NEOBRUTALISM.storageKey
+        values[THEME_KEY] ?: PaperThemePreset.WARM_PAPER.storageKey
     }.distinctUntilChanged()
 
     val theme: Flow<PaperThemePreset> = themeKey.map(PaperThemePreset::fromStorageKey).distinctUntilChanged()

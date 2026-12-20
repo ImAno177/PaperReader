@@ -110,7 +110,7 @@ class PaperThemeContrastTest {
     @Test
     fun `neobrutalism reader colors meet WCAG AA in light and dark resources`() {
         listOf("values", "values-night").forEach { folder ->
-            val colors = readerColors(File("src/main/res/$folder/colors.xml"))
+            val colors = readerColors(File("src/main/res/$folder/colors.xml"), "neo")
             listOf(
                 "ink" to "canvas",
                 "ink" to "surface",
@@ -130,8 +130,30 @@ class PaperThemeContrastTest {
         }
     }
 
-    private fun readerColors(file: File): Map<String, Color> =
-        Regex("""<color name="reader_neo_([a-z_]+)">#([0-9A-Fa-f]{6})</color>""")
+    @Test
+    fun `warm paper reader colors meet WCAG AA in light and dark resources`() {
+        listOf("values", "values-night").forEach { folder ->
+            val colors = readerColors(File("src/main/res/$folder/colors.xml"), "warm")
+            listOf(
+                "ink" to "canvas",
+                "ink" to "surface",
+                "ink" to "selection",
+                "ink_muted" to "surface",
+                "ink_muted" to "surface_muted",
+                "link" to "canvas",
+                "link" to "surface",
+                "canvas" to "ink",
+            ).forEach { (foreground, background) ->
+                val ratio = contrastRatio(colors.getValue(foreground), colors.getValue(background))
+                assertTrue("$folder warm $foreground on $background contrast was $ratio", ratio >= WCAG_AA_NORMAL_TEXT)
+            }
+            val outline = contrastRatio(colors.getValue("border"), colors.getValue("surface"))
+            assertTrue("$folder warm border contrast was $outline", outline >= WCAG_AA_NON_TEXT)
+        }
+    }
+
+    private fun readerColors(file: File, pack: String): Map<String, Color> =
+        Regex("""<color name="reader_${pack}_([a-z_]+)">#([0-9A-Fa-f]{6})</color>""")
             .findAll(file.readText())
             .associate { match -> match.groupValues[1] to Color(0xFF000000 or match.groupValues[2].toLong(16)) }
 

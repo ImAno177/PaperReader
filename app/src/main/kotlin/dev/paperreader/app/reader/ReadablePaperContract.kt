@@ -30,7 +30,7 @@ internal fun parseReadableReaderArgs(intent: Intent, fallbackTitle: String): Rea
     val manifestationId = ManifestationId(intent.getStringExtra(READABLE_EXTRA_MANIFESTATION_ID) ?: return null)
     val title = intent.getStringExtra(READABLE_EXTRA_TITLE)?.trim()?.take(MAX_READABLE_TITLE_LENGTH)
         ?.takeIf(String::isNotBlank) ?: fallbackTitle
-    val themeKey = intent.getStringExtra(READABLE_EXTRA_THEME_PRESET) ?: PaperThemePreset.NEOBRUTALISM.storageKey
+    val themeKey = intent.getStringExtra(READABLE_EXTRA_THEME_PRESET) ?: PaperThemePreset.WARM_PAPER.storageKey
     ReadableReaderArgs(
         workId,
         manifestationId,

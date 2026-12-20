@@ -26,6 +26,13 @@ The Apache-2.0 text in `LICENSE` covers these icons.
 commit `5b35b7208dd4100571326fdf37f030b32a524232`, Copyright 2014 The DM Sans Project Authors.
 The APK includes the SIL Open Font License 1.1 (OFL) from `app/src/main/assets/licenses/dm-sans-OFL.txt`.
 
+`app/src/main/res/font/figtree.ttf` and `app/src/main/res/font/fraunces.ttf` are the unmodified
+Figtree and Fraunces variable fonts from `google/fonts` commit
+`ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9`. Figtree is Copyright 2022 The Figtree Project Authors,
+and Fraunces is Copyright 2018 The Fraunces Project Authors. Both are licensed under the OFL 1.1,
+included from `app/src/main/assets/licenses/figtree-OFL.txt` and
+`app/src/main/assets/licenses/fraunces-OFL.txt`.
+
 ## Paper metadata and content
 
 The source-code license excludes paper metadata and content. Each provider record and downloaded

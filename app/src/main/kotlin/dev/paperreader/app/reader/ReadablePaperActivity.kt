@@ -7,7 +7,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
-import android.webkit.WebResourceResponse
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.ImageButton
@@ -51,6 +50,7 @@ class ReadablePaperActivity : AppCompatActivity() {
     private lateinit var errorBody: TextView
     private lateinit var findController: ReadablePaperFindController
     private lateinit var annotationController: ReadablePaperAnnotationController
+    private lateinit var readAloud: ReadableReadAloud
     private lateinit var citationReturnButton: MaterialButton
     private val sessionState: ReaderSessionViewModel by viewModels()
     private var currentDocument: ReadablePaperDocument? = null
@@ -209,6 +209,9 @@ class ReadablePaperActivity : AppCompatActivity() {
             documentLoaded = { documentLoaded },
             jumpWithReturn = ::jumpWithReturn,
         )
+        readAloud = ReadableReadAloud(
+            this, webView, findViewById(R.id.readable_reader_read_aloud),
+        ) { toolbar.menu.findItem(R.id.action_read_aloud) }
     }
 
     private fun configureToolbar() {
@@ -229,6 +232,7 @@ class ReadablePaperActivity : AppCompatActivity() {
                 openReadableSource = { currentDocument?.sourceUrl?.let(::openSafeReaderExternalUri) },
                 toggleFinished = { statusAction.toggle() },
                 stepSection = ::stepSection,
+                toggleReadAloud = { if (documentLoaded) readAloud.toggleListening() },
             ),
         )
         statusAction = ReadablePaperStatusAction(
@@ -253,13 +257,7 @@ class ReadablePaperActivity : AppCompatActivity() {
             annotations = annotationController::annotations,
             onNavigation = ::handleNavigation,
             onLocalAssetRequest = { uri ->
-                val document = currentDocument ?: return@configureReadablePaperWebView null
-                val assetId = readableAssetIdFromUri(uri) ?: return@configureReadablePaperWebView null
-                (application as PaperReaderApplication).logic
-                    .openReadablePaperAsset(document, assetId)
-                    ?.let { content ->
-                        WebResourceResponse(content.mediaType, null, content.inputStream)
-                    }
+                readablePaperAssetResponse(application as PaperReaderApplication, currentDocument, uri)
             },
             onPageReady = ::finishReadablePageLoad,
             onProgressionChanged = { progression ->
@@ -336,6 +334,7 @@ class ReadablePaperActivity : AppCompatActivity() {
         )
         findController.hide(clearQuery = true)
         clearCitationReturn()
+        readAloud.stop()
         webView.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         errorContainer.visibility = View.GONE
         loading.visibility = View.VISIBLE
@@ -508,6 +507,7 @@ class ReadablePaperActivity : AppCompatActivity() {
     private fun navigateBackWithinReader() {
         when {
             findController.isVisible -> findController.hide(clearQuery = true)
+            readAloud.isActive -> readAloud.stop()
             returnPoint.active -> returnFromCitation()
             else -> finish()
         }

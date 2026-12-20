@@ -522,6 +522,14 @@
     <string name="readable_reader_search_next">Next match</string>
     <string name="readable_reader_search_close">Close paper search</string>
     <string name="readable_reader_citation_return">Back to reading</string>
+    <string name="readable_reader_listen">Listen</string>
+    <string name="readable_reader_stop_listening">Stop listening</string>
+    <string name="readable_read_aloud_title">Reading aloud</string>
+    <string name="readable_read_aloud_pause">Pause</string>
+    <string name="readable_read_aloud_resume">Resume</string>
+    <string name="readable_read_aloud_stop">Stop</string>
+    <string name="readable_read_aloud_equation">equation</string>
+    <string name="readable_read_aloud_unavailable">Read aloud is unavailable. Install a text-to-speech engine with a supported language.</string>
     <string name="readable_reader_citation_return_description">Back to your previous reading position</string>
     <string name="readable_reader_text_smaller">Decrease text size</string>
     <string name="readable_reader_text_larger">Increase text size</string>

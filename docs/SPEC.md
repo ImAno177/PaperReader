@@ -20,7 +20,7 @@ Providers install separately. A provider is unavailable until its signed extensi
 | Discovery | Semantic Scholar, arXiv, and Europe PMC free-text search; Crossref exact DOI enrichment; exact-identifier routing; citation-aware ranking. |
 | Google handoff | Hardened in-app `site:arxiv.org/abs` search. `/abs/`, `/html/`, or `/pdf/` URLs resolve to an exact arXiv ID and version. |
 | Library | Room-backed papers, versions, and files; list and grid layouts; collections; reading status; history; bookmarks; annotations; saved searches; update snapshots; downloads; local PDF import; metadata and PDF backup; BibTeX and RIS exchange; Markdown notes export. |
-| Mobile reader | Verified arXiv HTML cache; bounded offline artifacts; sanitization; offline WebView rendering; table of contents; in-document search; a return to the reading position after citation, contents, section-step, and highlight jumps; text and layout controls; figures; MathML; horizontal table scrolling. |
+| Mobile reader | Verified arXiv HTML cache; bounded offline artifacts; sanitization; offline WebView rendering; table of contents; in-document search; a return to the reading position after citation, contents, section-step, and highlight jumps; text and layout controls; figures; MathML; horizontal table scrolling; read aloud with the on-device text-to-speech engine. |
 | Paper files | Per-version PDF download and readable HTML export from Paper Detail. After export, the exact verified artifact that Read uses is retained when possible. |
 | Original documents | Bounded PDF download; in-app PDF reader with search, page navigation, progress, and bookmarks. |
 | Extensions | Separate source and theme APKs over versioned AIDL; signed stores; package verification; user-confirmed PackageInstaller flows; update, orphaned, and untrusted states; community discovery. |
@@ -224,6 +224,17 @@ Tapping a raster figure in the mobile reader opens it full screen on a white bac
 transparent figures keep their original contrast in dark mode. Pinch and double tap zoom up to six
 times; Back or the 48dp close button returns to the same reading position. Figures that cannot be
 decoded as raster images, such as SVG, keep the normal tap behavior.
+
+The mobile reader's overflow menu starts Listen, which reads the paper aloud with the Android
+`TextToSpeech` engine on the device. No network request and no extra dependency are involved.
+Reading starts at the first paragraph at or below the top of the screen and continues paragraph by
+paragraph to the end of the paper. Each spoken paragraph scrolls into view. A control bar offers
+Pause or Resume and Stop, and the menu item changes to Stop listening. Back stops listening before it
+leaves the reader. Short inline math reads as its MathML symbols. Display math, and inline math longer
+than 24 characters, reads as the word "equation". TeX source, including LaTeXML `alttext`, is never
+read. Paragraph text is read from the rendered document only, and the reader does not modify
+the document for playback. Speech stops when the reader stops or leaves the foreground. Background
+playback and a media session are not supported; they are deferred.
 
 ### Acquisition order
 

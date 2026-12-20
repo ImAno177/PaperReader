@@ -113,6 +113,14 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
         }
     }
 
+    fun readAloudBlocks(afterId: String?, equationLabel: String, onResult: (String?) -> Unit) {
+        runAppOwnedCommand(readableReadAloudBatchScript(afterId, equationLabel), onResult)
+    }
+
+    fun scrollToReadAloudBlock(blockId: String) {
+        runAppOwnedCommand(readableReadAloudScrollScript(blockId)) {}
+    }
+
     fun listFigures(onResult: (List<ReadableFigureEntry>) -> Unit) {
         runAppOwnedCommand(readableFigureListScript()) { result ->
             onResult(readableFigureEntriesFromScriptResult(result))

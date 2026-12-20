@@ -15,6 +15,18 @@
         android:title="@string/readable_reader_annotate_selection"
         app:showAsAction="ifRoom" />
     <item
+        android:id="@+id/action_readable_figures"
+        android:title="@string/readable_reader_figures"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_previous_section"
+        android:title="@string/readable_reader_previous_section"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_next_section"
+        android:title="@string/readable_reader_next_section"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_readable_annotations"
         android:title="@string/readable_reader_annotations"
         app:showAsAction="never" />

@@ -361,6 +361,8 @@ fun PaperStatePanel(
     compact: Boolean = false,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    secondaryActionLabel: String? = null,
+    onSecondaryAction: (() -> Unit)? = null,
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val fillViewport = constraints.hasBoundedHeight && !compact
@@ -414,6 +416,9 @@ fun PaperStatePanel(
             if (actionLabel != null && onAction != null) {
                 Spacer(Modifier.height(if (compact) 4.dp else 8.dp))
                 PaperPrimaryButton(onClick = onAction) { Text(actionLabel) }
+            }
+            if (secondaryActionLabel != null && onSecondaryAction != null) {
+                PaperSecondaryButton(onClick = onSecondaryAction) { Text(secondaryActionLabel) }
             }
         }
     }

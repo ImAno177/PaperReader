@@ -101,6 +101,7 @@ fun LibraryScreen(
     onAction: (LibraryAction) -> Unit,
     onOpenPaper: (String) -> Unit,
     onDiscover: () -> Unit,
+    onImportPdf: () -> Unit,
     onReadPaper: (PaperUi) -> Unit = { onOpenPaper(it.id) },
 ) {
     val grid = state.layout == LibraryLayout.GRID
@@ -243,6 +244,8 @@ fun LibraryScreen(
                     icon = PaperIconKey.LIBRARY,
                     actionLabel = stringResource(R.string.find_paper),
                     onAction = onDiscover,
+                    secondaryActionLabel = stringResource(R.string.import_local_pdf_action),
+                    onSecondaryAction = onImportPdf,
                     modifier = Modifier.fillMaxSize().padding(padding),
                 )
             } else {

@@ -85,6 +85,7 @@ class CloudComposeRenderSmokeTest {
                 onAction = {},
                 onOpenPaper = {},
                 onDiscover = {},
+                onImportPdf = {},
             )
         }
         composeRule.onNodeWithText("Attention Is All You Need").assertIsDisplayed()
@@ -100,6 +101,7 @@ class CloudComposeRenderSmokeTest {
                 onAction = {},
                 onOpenPaper = {},
                 onDiscover = {},
+                onImportPdf = {},
             )
         }
         composeRule.onNodeWithText("Attention Is All You Need").assertIsDisplayed()
@@ -115,6 +117,7 @@ class CloudComposeRenderSmokeTest {
                 onAction = {},
                 onOpenPaper = {},
                 onDiscover = {},
+                onImportPdf = {},
             )
         }
         composeRule.onNodeWithText("Attention Is All You Need").assertIsDisplayed()
@@ -134,6 +137,7 @@ class CloudComposeRenderSmokeTest {
                     onAction = { actions.add(it) },
                     onOpenPaper = {},
                     onDiscover = {},
+                    onImportPdf = {},
                 )
             }
         }

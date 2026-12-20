@@ -457,6 +457,14 @@
     <string name="readable_reader_marked_finished">Marked as finished</string>
     <string name="readable_reader_marked_reading">Marked as reading</string>
     <string name="readable_reader_status_failed">Could not change the reading status</string>
+    <string name="readable_reader_figures">Figures and tables</string>
+    <string name="readable_reader_figures_empty">This paper has no captioned figures or tables</string>
+    <string name="readable_reader_previous_section">Previous section</string>
+    <string name="readable_reader_citation_title">Reference</string>
+    <string name="readable_reader_citation_go">Go to reference</string>
+    <string name="readable_reader_next_section">Next section</string>
+    <string name="readable_reader_first_section">This is the first section</string>
+    <string name="readable_reader_last_section">This is the last section</string>
     <string name="readable_reader_download_html">Download readable HTML</string>
     <string name="readable_reader_html_preparing">Preparing HTML…</string>
     <string name="readable_reader_html_saved_offline">HTML saved. Also available offline in PaperReader.</string>

@@ -502,9 +502,15 @@ class PaperDownloadCoordinatorTest {
             assertThrows(IOException::class.java) {
                 kotlinx.coroutines.test.runTest { fixture.coordinator.requestDownload(WORK_ID, MANIFESTATION_ID) }
             }
+            repeat(2) { attempt ->
+                assertEquals(
+                    DownloadExecutionResult.Retry("IO", null),
+                    fixture.coordinator.execute(task.id, priorWorkerAttempts = attempt),
+                )
+            }
             assertEquals(
-                DownloadExecutionResult.Retry("IO", null),
-                fixture.coordinator.execute(task.id),
+                DownloadExecutionResult.Failed("IO_RETRY_EXHAUSTED"),
+                fixture.coordinator.execute(task.id, priorWorkerAttempts = 2),
             )
             assertEquals(artifact, fixture.files.get(MANIFESTATION_ID))
             assertEquals(TaskState.SUCCEEDED, fixture.tasks.get(task.id)?.state)

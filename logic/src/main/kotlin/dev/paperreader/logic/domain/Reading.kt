@@ -57,6 +57,11 @@ data class Annotation(
     }
 }
 
+data class LibraryAnnotation(
+    val annotation: Annotation,
+    val paperTitle: String,
+)
+
 data class AnnotationSelection(
     val documentSha256: String,
     val blockId: String,

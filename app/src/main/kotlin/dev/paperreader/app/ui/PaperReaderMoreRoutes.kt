@@ -25,6 +25,8 @@ import dev.paperreader.app.ui.screen.DataBackupViewModel
 import dev.paperreader.app.ui.screen.DownloadQueueAction
 import dev.paperreader.app.ui.screen.DownloadQueueScreen
 import dev.paperreader.app.ui.screen.DownloadQueueViewModel
+import dev.paperreader.app.ui.screen.HighlightsScreen
+import dev.paperreader.app.ui.screen.HighlightsViewModel
 import dev.paperreader.app.ui.screen.LibrarySettingsScreen
 import dev.paperreader.app.ui.screen.LibraryTransferViewModel
 import dev.paperreader.app.ui.screen.MoreAction
@@ -90,6 +92,7 @@ internal fun NavGraphBuilder.registerMoreRoutes(
             onOpenSources = { navController.navigateToMoreBranch(AppRoutes.MORE_SOURCES) },
             onOpenDownloadQueue = { navController.navigateToMoreBranch(AppRoutes.MORE_DOWNLOAD_QUEUE) },
             onOpenStats = { navController.navigateToMoreBranch(AppRoutes.MORE_STATS) },
+            onOpenHighlights = { navController.navigateToMoreBranch(AppRoutes.MORE_HIGHLIGHTS) },
             onOpenSettings = { navController.navigateToMoreBranch(AppRoutes.MORE_SETTINGS) },
             onOpenAbout = { navController.navigateToMoreBranch(AppRoutes.MORE_ABOUT) },
             onOpenHelp = { uriHandler.openUriSafely(PAPERREADER_HELP_URL) },
@@ -232,6 +235,17 @@ internal fun NavGraphBuilder.registerMoreRoutes(
         val statsState by statsViewModel.uiState.collectAsStateWithLifecycle()
         StatsScreen(
             stats = statsState,
+            onBack = navController::popBackStack,
+        )
+    }
+    composable(AppRoutes.MORE_HIGHLIGHTS) {
+        val highlightsViewModel: HighlightsViewModel = viewModel(
+            factory = remember(screenViewModelFactory) { screenViewModelFactory.highlights() },
+        )
+        val highlightsState by highlightsViewModel.uiState.collectAsStateWithLifecycle()
+        HighlightsScreen(
+            state = highlightsState,
+            onOpenHighlight = { navController.navigate(AppRoutes.read(it.workId, it.annotationId)) },
             onBack = navController::popBackStack,
         )
     }

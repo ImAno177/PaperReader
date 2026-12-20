@@ -76,6 +76,7 @@ class PaperReaderUseCasesTest {
         )
 
         assertTrue(useCases.observeAnnotations.subscribe(workId, "a".repeat(64)).first().isEmpty())
+        assertTrue(useCases.observeLibraryAnnotations.subscribe().first().isEmpty())
         assertEquals(dev.paperreader.logic.domain.repository.SaveAnnotationResult.DocumentNotCurrent,
             useCases.saveAnnotation.await(workId, selection, null))
         assertEquals(dev.paperreader.logic.domain.repository.UpdateAnnotationNoteResult.NotFound,

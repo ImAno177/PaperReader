@@ -45,6 +45,7 @@ fun MoreScreen(
     onOpenAbout: () -> Unit = {},
     onOpenDownloadQueue: () -> Unit = {},
     onOpenStats: () -> Unit = {},
+    onOpenHighlights: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenHelp: () -> Unit = {},
 ) {
@@ -108,6 +109,11 @@ fun MoreScreen(
                         title = stringResource(R.string.stats_title),
                         supportingText = statsHubSummaryCount(state.savedPaperCount),
                         onClick = onOpenStats,
+                    )
+                    MoreHubDivider()
+                    PaperPreferenceRow(
+                        title = stringResource(R.string.highlights_title),
+                        onClick = onOpenHighlights,
                     )
                 }
             }

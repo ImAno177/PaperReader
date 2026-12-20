@@ -235,9 +235,13 @@ internal fun AppNavHost(
         )
         composable(
             AppRoutes.READ,
-            arguments = listOf(navArgument("workId") { type = NavType.StringType }),
+            arguments = listOf(
+                navArgument("workId") { type = NavType.StringType },
+                navArgument("annotationId") { type = NavType.StringType; nullable = true; defaultValue = null },
+            ),
         ) { entry ->
             val workId = entry.arguments?.getString("workId").orEmpty()
+            val annotationId = entry.arguments?.getString("annotationId")
             val readViewModel: PaperDetailViewModel = viewModel(
                 factory = remember(screenViewModelFactory, workId) { screenViewModelFactory.detail(workId) },
             )
@@ -249,7 +253,7 @@ internal fun AppNavHost(
                 launched = true
                 val paper = (paperState as? LoadState.Ready)?.value
                 val opened = paper != null &&
-                    openPaperForReading(context, paper, settings, readViewModel::downloadedPaper)
+                    openPaperForReading(context, paper, settings, readViewModel::downloadedPaper, annotationId)
                 if (opened) {
                     navController.popBackStack()
                 } else {

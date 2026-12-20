@@ -7,6 +7,8 @@ current branch. Released sections correspond to Git tags.
 
 ### Added
 
+- More > Highlights lists every saved highlight across the library, newest first, with its paper title,
+  quote, and note. Tapping an entry opens the paper in the mobile reader at the highlight.
 - Listen in the mobile reader has a speed button that cycles 0.75×, 1×, 1.25×, 1.5×, and 2×, and a
   long press opens the system text-to-speech settings to choose a voice or engine.
 - Listen in the mobile reader marks the paragraph it is reading with a thin accent bar in the margin.

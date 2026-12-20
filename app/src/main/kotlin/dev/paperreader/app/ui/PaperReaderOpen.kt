@@ -2,6 +2,7 @@ package dev.paperreader.app.ui
 
 import android.content.Context
 import dev.paperreader.app.reader.PdfReaderActivity
+import dev.paperreader.app.reader.READABLE_EXTRA_ANNOTATION_ID
 import dev.paperreader.app.reader.ReadablePaperActivity
 import dev.paperreader.app.ui.model.PaperUi
 import dev.paperreader.logic.domain.ManifestationId
@@ -14,6 +15,7 @@ internal suspend fun openPaperForReading(
     paper: PaperUi,
     settings: AppShellSettings,
     downloadedPaper: suspend (String) -> DownloadedPaper?,
+    annotationId: String? = null,
 ): Boolean {
     val readable = paper.manifestations.firstOrNull { it.source.equals("arxiv", ignoreCase = true) }
     if (readable != null) {
@@ -27,7 +29,7 @@ internal suspend fun openPaperForReading(
                 themeKey = settings.themeKey,
                 themeMode = settings.themeMode,
                 showImagesInDescription = settings.showImagesInDescription,
-            ),
+            ).apply { annotationId?.let { putExtra(READABLE_EXTRA_ANNOTATION_ID, it) } },
         )
         return true
     }

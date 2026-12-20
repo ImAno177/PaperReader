@@ -90,6 +90,8 @@ current branch. Released sections correspond to Git tags.
 
 ### Fixed
 
+- A background worker stops retrying after three attempts if a completed download remains
+  unreadable. The PDF and its download record stay intact.
 - Partial PDF downloads older than seven days were removed only when the same paper was
   downloaded again, so a download that failed for good or a removed paper could leave up to 200 MB
   behind. Any download now removes stale partial files from every paper directory.

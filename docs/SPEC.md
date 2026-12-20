@@ -325,7 +325,8 @@ The provider repository must publish:
 - A downloaded PDF is removed only when it is missing or its size or SHA-256 no longer matches. If the
   file cannot be read, for example because another process holds a lock, the file and its record stay.
   The PDF does not open, and no new download starts until the file is checked. The app reports that the
-  PDF could not be opened, not that it is missing.
+  PDF could not be opened, not that it is missing. When a worker rechecks a completed download,
+  it stops after three attempts if the file remains unreadable. The download stays complete.
 - Metadata backup is bounded, versioned, and validated. Formats and limits are in
   [Library transfer](#library-transfer).
 - Local PDF import copies and validates content into app-private staging before confirmation. Staging

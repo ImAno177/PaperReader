@@ -21,7 +21,7 @@
     <string name="show_list">Show list</string>
     <string name="library_search_open">Search saved papers</string>
     <string name="library_search_close">Close library search</string>
-    <string name="library_search_label">Search saved papers</string>
+    <string name="library_search_label">Title, author, abstract, year, subject or ID</string>
     <string name="sort_library">Sort library</string>
     <string name="sort_recently_saved">Recently saved</string>
     <string name="sort_title">Title A–Z</string>
@@ -407,6 +407,8 @@
     <string name="paper_not_found_body">This paper is no longer in your library.</string>
     <string name="back">Back</string>
     <string name="more_actions">More actions</string>
+    <string name="copy_citation">Copy citation</string>
+    <string name="share_citation">Share citation</string>
     <string name="copy_identifier">Copy identifier</string>
     <string name="remove_paper">Remove from library</string>
     <string name="remove_paper_title">Remove this paper?</string>

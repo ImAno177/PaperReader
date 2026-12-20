@@ -86,6 +86,32 @@ class HistoryScreenTest {
         composeRule.runOnIdle { assertEquals(2, outerBacks) }
     }
 
+    @Test
+    fun backLeavesTheScreenWhileHistoryReloadsAndSearchReturnsAfterward() {
+        var history by mutableStateOf<LoadState<List<ReadingHistoryUi>>>(LoadState.Ready(listOf(historyEntry())))
+        var outerBacks = 0
+        lateinit var dispatcher: OnBackPressedDispatcher
+        composeRule.setContent {
+            dispatcher = requireNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
+            BackHandler { outerBacks++ }
+            PaperReaderTheme(PaperThemePreset.NEOBRUTALISM) {
+                HistoryScreen(state = history, onOpenPaper = {}, onRemove = {})
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Search reading history").performClick()
+        composeRule.onNodeWithText("Search by title").performTextInput("attention")
+        composeRule.runOnIdle { history = LoadState.Loading }
+        composeRule.runOnIdle { dispatcher.onBackPressed() }
+        composeRule.runOnIdle { assertEquals(1, outerBacks) }
+
+        composeRule.runOnIdle { history = LoadState.Ready(listOf(historyEntry())) }
+        composeRule.onNodeWithText("attention").assertExists()
+        composeRule.runOnIdle { dispatcher.onBackPressed() }
+        composeRule.runOnIdle { assertEquals(1, outerBacks) }
+        composeRule.onNodeWithText("Search by title").assertDoesNotExist()
+    }
+
     private fun historyEntry() = ReadingHistoryUi(
         workId = WORK_ID,
         title = PAPER_TITLE,

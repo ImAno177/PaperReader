@@ -150,6 +150,7 @@ internal fun AppNavHost(
                 onAction = libraryViewModel::onAction,
                 onOpenPaper = { navController.navigate(AppRoutes.detail(it)) },
                 onDiscover = { navController.navigate(AppRoutes.DISCOVER) },
+                onImportPdf = { navController.navigateToMoreBranch(AppRoutes.MORE_READING_IMPORTS) },
                 onReadPaper = readLibraryPaper,
             )
         }

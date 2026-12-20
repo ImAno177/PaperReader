@@ -65,6 +65,7 @@ class LibraryScreenTest {
                     },
                     onOpenPaper = {},
                     onDiscover = {},
+                    onImportPdf = {},
                 )
             }
         }
@@ -91,7 +92,7 @@ class LibraryScreenTest {
         )
         composeRule.setContent {
             PaperReaderTheme(PaperThemePreset.NEOBRUTALISM) {
-                LibraryScreen(state = state, onAction = {}, onOpenPaper = {}, onDiscover = {})
+                LibraryScreen(state = state, onAction = {}, onOpenPaper = {}, onDiscover = {}, onImportPdf = {})
             }
         }
         fun awaitText(text: String) {
@@ -134,7 +135,7 @@ class LibraryScreenTest {
         )
         composeRule.setContent {
             PaperReaderTheme(PaperThemePreset.NEOBRUTALISM) {
-                LibraryScreen(state = state, onAction = {}, onOpenPaper = {}, onDiscover = {})
+                LibraryScreen(state = state, onAction = {}, onOpenPaper = {}, onDiscover = {}, onImportPdf = {})
             }
         }
         val scrollable = hasScrollToIndexAction() and
@@ -178,6 +179,7 @@ class LibraryScreenTest {
                     onAction = { if (it is LibraryAction.SetCollection) selectedCollectionId = it.id },
                     onOpenPaper = {},
                     onDiscover = {},
+                    onImportPdf = {},
                 )
             }
         }
@@ -198,6 +200,7 @@ class LibraryScreenTest {
                     onAction = { if (it is LibraryAction.SetLayout) requested = it.layout },
                     onOpenPaper = {},
                     onDiscover = {},
+                    onImportPdf = {},
                 )
             }
         }
@@ -217,6 +220,7 @@ class LibraryScreenTest {
                     onAction = {},
                     onOpenPaper = {},
                     onDiscover = {},
+                    onImportPdf = {},
                 )
             }
         }
@@ -238,6 +242,7 @@ class LibraryScreenTest {
                     onAction = {},
                     onOpenPaper = {},
                     onDiscover = {},
+                    onImportPdf = {},
                 )
             }
         }
@@ -257,7 +262,7 @@ class LibraryScreenTest {
         val read = mutableListOf<String>()
         composeRule.setContent {
             PaperReaderTheme(PaperThemePreset.NEOBRUTALISM) {
-                LibraryScreen(state = state, onAction = {}, onOpenPaper = {}, onDiscover = {}, onReadPaper = { read += it.id })
+                LibraryScreen(state = state, onAction = {}, onOpenPaper = {}, onDiscover = {}, onImportPdf = {}, onReadPaper = { read += it.id })
             }
         }
 
@@ -278,6 +283,7 @@ class LibraryScreenTest {
                     onAction = {},
                     onOpenPaper = { opened += it },
                     onDiscover = {},
+                    onImportPdf = {},
                     onReadPaper = { read += 1 },
                 )
             }
@@ -294,6 +300,7 @@ class LibraryScreenTest {
     @Test
     fun emptyLibraryKeepsTheMessageActionableWithoutAContentCard() {
         var discover = false
+        var importPdf = false
         composeRule.setContent {
             PaperReaderTheme(PaperThemePreset.NEOBRUTALISM) {
                 LibraryScreen(
@@ -301,12 +308,15 @@ class LibraryScreenTest {
                     onAction = {},
                     onOpenPaper = {},
                     onDiscover = { discover = true },
+                    onImportPdf = { importPdf = true },
                 )
             }
         }
 
         composeRule.onNodeWithText("Your library is empty").assertExists()
         composeRule.onNodeWithText("Search for a paper or import a PDF.").assertExists()
+        composeRule.onNodeWithText("Import PDF").performClick()
+        composeRule.runOnIdle { assertTrue(importPdf) }
         composeRule.onNodeWithText("Find a paper").performClick()
         composeRule.runOnIdle { assertTrue(discover) }
     }

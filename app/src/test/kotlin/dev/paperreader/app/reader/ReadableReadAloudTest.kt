@@ -59,6 +59,9 @@ class ReadableReadAloudTest {
         assertTrue(script.contains("scrollIntoView"))
         assertTrue(script.contains("target.setAttribute('data-paperreader-speaking', '')"))
         assertTrue(script.contains("removeAttribute('data-paperreader-speaking')"))
+        assertTrue(
+            script.indexOf("removeAttribute('data-paperreader-speaking')") < script.indexOf("if (!target) return false"),
+        )
         assertFalse(script.contains("https://"))
     }
 

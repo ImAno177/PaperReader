@@ -301,9 +301,9 @@ internal fun readableReadAloudScrollScript(blockId: String): String {
     require(blockId.matches(SAFE_READER_ELEMENT_ID))
     return """
         (() => {
+          document.querySelectorAll('[$READ_ALOUD_MARK]').forEach(node => node.removeAttribute('$READ_ALOUD_MARK'));
           const target = document.querySelector('[data-paperreader-block-id="$blockId"]');
           if (!target) return false;
-          document.querySelectorAll('[$READ_ALOUD_MARK]').forEach(node => node.removeAttribute('$READ_ALOUD_MARK'));
           target.setAttribute('$READ_ALOUD_MARK', '');
           const margin = 72;
           const rect = target.getBoundingClientRect();

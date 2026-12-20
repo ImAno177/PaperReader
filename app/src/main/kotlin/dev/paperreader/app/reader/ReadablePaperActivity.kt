@@ -490,10 +490,10 @@ class ReadablePaperActivity : AppCompatActivity() {
 
     private fun jumpWithReturn(scroll: ((Boolean) -> Unit) -> Unit, onResult: (Boolean) -> Unit = {}) {
         val origin = returnPoint.capture(webView.scrollY, webView.currentProgression())
-        val wasListening = readAloud.isActive.also { readAloud.stop() }
+        val resumeListening = readAloud.stopForJump()
         scroll { found ->
             if (found && !isDestroyed && returnPoint.jumpSucceeded(origin)) showCitationReturn()
-            if (wasListening && !isDestroyed) readAloud.start()
+            resumeListening()
             onResult(found)
         }
     }

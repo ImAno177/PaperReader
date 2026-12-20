@@ -234,8 +234,8 @@ leaves the reader. Short inline math reads as its MathML symbols. Display math, 
 than 24 characters, reads as the word "equation". TeX source, including LaTeXML `alttext`, is never
 read. Paragraph text is read from the rendered document only, and the reader does not modify
 the document for playback. A contents, section, figure, or citation jump while listening restarts
-reading from the new position, and Back to reading stops it. Speech stops when the reader stops or
-leaves the foreground. Background
+reading from the new position; if listening was paused, it stays paused there. Back to reading
+stops listening. Speech stops when the reader stops or leaves the foreground. Background
 playback and a media session are not supported; they are deferred.
 
 ### Acquisition order

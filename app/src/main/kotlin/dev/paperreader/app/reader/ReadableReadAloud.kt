@@ -9,6 +9,7 @@ import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import com.google.android.material.button.MaterialButton
 import dev.paperreader.app.R
@@ -97,6 +98,17 @@ internal class ReadableReadAloud(
         currentBlockId = null
         tts?.stop()
         render()
+    }
+
+    fun stopForJump(): () -> Unit {
+        val previous = state
+        stop()
+        return {
+            if (previous != State.IDLE && activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                start()
+                if (previous == State.PAUSED) pause()
+            }
+        }
     }
 
     fun release() {

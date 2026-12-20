@@ -528,6 +528,9 @@
     <string name="readable_read_aloud_pause">Pause</string>
     <string name="readable_read_aloud_resume">Resume</string>
     <string name="readable_read_aloud_stop">Stop</string>
+    <string name="readable_read_aloud_speed">%1$s&#215;</string>
+    <string name="readable_read_aloud_speed_description">Speech speed %1$s&#215;. Long press for voice settings.</string>
+    <string name="readable_read_aloud_voice_unavailable">This device has no text-to-speech settings screen.</string>
     <string name="readable_read_aloud_equation">equation</string>
     <string name="readable_read_aloud_unavailable">Read aloud is unavailable. Install a text-to-speech engine with a supported language.</string>
     <string name="readable_reader_citation_return_description">Back to your previous reading position</string>

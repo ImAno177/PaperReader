@@ -7,6 +7,8 @@ current branch. Released sections correspond to Git tags.
 
 ### Added
 
+- Listen in the mobile reader has a speed button that cycles 0.75×, 1×, 1.25×, 1.5×, and 2×, and a
+  long press opens the system text-to-speech settings to choose a voice or engine.
 - Listen in the mobile reader marks the paragraph it is reading with a thin accent bar in the margin.
 - The empty Library offers Import PDF next to Find a paper, opening Reading imports to add a PDF
   from this device.

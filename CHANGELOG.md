@@ -116,6 +116,8 @@ current branch. Released sections correspond to Git tags.
 
 ### Fixed
 
+- Links in the mobile reader, such as citation markers like "[6]", footnote marks, and cross-references,
+  accept taps across a larger area around the glyphs. The text layout does not change.
 - Listen in the mobile reader follows a contents, section, figure, or citation jump instead of
   scrolling back to the paragraph it was reading. Back to reading stops listening and sits above the
   listening bar instead of behind it.

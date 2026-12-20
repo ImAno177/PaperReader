@@ -109,6 +109,9 @@ current branch. Released sections correspond to Git tags.
 
 ### Fixed
 
+- Listen in the mobile reader follows a contents, section, figure, or citation jump instead of
+  scrolling back to the paragraph it was reading. Back to reading stops listening and sits above the
+  listening bar instead of behind it.
 - Cancelling a PDF download removes partial files even if the server responds after cancellation.
   An immediate retry starts fresh after the previous transfer closes.
 - Long figure captions and references in the mobile reader end with an ellipsis instead of stopping

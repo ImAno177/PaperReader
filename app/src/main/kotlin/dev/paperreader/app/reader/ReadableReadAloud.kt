@@ -9,6 +9,7 @@ import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import com.google.android.material.button.MaterialButton
 import dev.paperreader.app.R
@@ -59,6 +60,8 @@ internal class ReadableReadAloud(
         }
     }
 
+    private var generation = 0
+
     val isActive: Boolean
         get() = state != State.IDLE
 
@@ -74,6 +77,7 @@ internal class ReadableReadAloud(
 
     fun start() {
         if (state != State.IDLE) return
+        generation += 1
         state = State.SPEAKING
         render()
         val engine = tts
@@ -99,6 +103,19 @@ internal class ReadableReadAloud(
         render()
     }
 
+    fun stopForJump(): () -> Unit {
+        val previous = state
+        stop()
+        val jump = generation
+        return {
+            val current = jump == generation && activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+            if (previous != State.IDLE && current) {
+                start()
+                if (previous == State.PAUSED) pause()
+            }
+        }
+    }
+
     fun release() {
         stop()
         handler.removeCallbacksAndMessages(null)
@@ -106,6 +123,7 @@ internal class ReadableReadAloud(
     }
 
     override fun onStop(owner: LifecycleOwner) {
+        generation += 1
         stop()
     }
 
@@ -194,6 +212,7 @@ internal class ReadableReadAloud(
     }
 
     private fun utteranceStarted(id: String?) {
+        if (state != State.SPEAKING) return
         val utterance = pending.firstOrNull { it.id == id } ?: return
         if (utterance.blockId == currentBlockId) return
         currentBlockId = utterance.blockId

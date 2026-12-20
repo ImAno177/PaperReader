@@ -22,6 +22,11 @@ import dev.paperreader.app.R
 import org.json.JSONTokener
 import dev.paperreader.app.ui.theme.PaperIconKey
 import dev.paperreader.app.ui.theme.PaperIconSet
+import dev.paperreader.logic.PaperReaderLogic
+import dev.paperreader.logic.reader.ReadablePaperDocument
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private const val MAX_FIGURE_EDGE_PX = 4096
 private const val MAX_FIGURE_ZOOM = 6f
@@ -52,6 +57,15 @@ internal fun decodeReadableFigure(bytes: ByteArray): Bitmap? {
     while (maxOf(bounds.outWidth, bounds.outHeight) / sample > MAX_FIGURE_EDGE_PX) sample *= 2
     return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
 }
+
+internal suspend fun PaperReaderLogic.loadReadableFigure(document: ReadablePaperDocument, assetId: String): Bitmap? =
+    try {
+        withContext(Dispatchers.IO) { readReadablePaperAsset(document, assetId)?.let(::decodeReadableFigure) }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
 
 internal fun showReadableFigure(context: Context, figure: Bitmap, icons: PaperIconSet): Dialog {
     val dialog = Dialog(context, android.R.style.Theme_Light_NoTitleBar_Fullscreen)

@@ -454,15 +454,7 @@ class ReadablePaperActivity : AppCompatActivity() {
     private fun openFigure(document: ReadablePaperDocument, assetId: String) {
         val logic = (application as PaperReaderApplication).logic
         lifecycleScope.launch {
-            val figure = try {
-                withContext(Dispatchers.IO) {
-                    logic.readReadablePaperAsset(document, assetId)?.let(::decodeReadableFigure)
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                null
-            }
+            val figure = logic.loadReadableFigure(document, assetId)
             if (isDestroyed || currentDocument != document) return@launch
             if (figure != null) showReadableFigure(this@ReadablePaperActivity, figure, readerIcons) else showReaderChrome()
         }

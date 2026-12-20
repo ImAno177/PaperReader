@@ -334,6 +334,14 @@ object PaperTheme {
         get() = LocalPaperTheme.current
 }
 
+internal fun PaperThemeTokens.presetTypography(preset: PaperThemePreset, builtIn: Boolean) =
+    materialTypography(
+        editorialScale = builtIn &&
+            (preset == PaperThemePreset.NEOBRUTALISM || preset == PaperThemePreset.WARM_PAPER),
+        serifHeadings = builtIn && preset == PaperThemePreset.NEOBRUTALISM,
+        titlesOnlyUseTitleFont = builtIn && preset == PaperThemePreset.WARM_PAPER,
+    )
+
 @Composable
 fun PaperReaderTheme(
     preset: PaperThemePreset,
@@ -350,13 +358,7 @@ fun PaperReaderTheme(
     }
     val colorScheme = remember(tokens, darkTheme) { tokens.materialScheme(darkTheme) }
     val typography = remember(tokens, communityTheme, preset) {
-        val builtIn = communityTheme == null
-        tokens.materialTypography(
-            editorialScale = builtIn &&
-                (preset == PaperThemePreset.NEOBRUTALISM || preset == PaperThemePreset.WARM_PAPER),
-            serifHeadings = builtIn && preset == PaperThemePreset.NEOBRUTALISM,
-            titlesOnlyUseTitleFont = builtIn && preset == PaperThemePreset.WARM_PAPER,
-        )
+        tokens.presetTypography(preset, builtIn = communityTheme == null)
     }
     val shapes = remember(tokens) { tokens.materialShapes() }
     MaterialTheme(

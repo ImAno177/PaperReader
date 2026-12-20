@@ -21,13 +21,13 @@ class PaperThemePresetTest {
     }
 
     @Test
-    fun `Warm paper keeps its title font for paper titles only`() {
-        val tokens = paperThemeTokens(PaperThemePreset.WARM_PAPER, dark = false)
-        val warm = tokens.materialTypography(editorialScale = true, serifHeadings = false, titlesOnlyUseTitleFont = true)
-        val other = tokens.materialTypography(editorialScale = true, serifHeadings = false)
+    fun `only the built-in Warm paper preset sets large figures in the body font`() {
+        val warm = paperThemeTokens(PaperThemePreset.WARM_PAPER, dark = false)
+        val neo = paperThemeTokens(PaperThemePreset.NEOBRUTALISM, dark = false)
 
-        assertEquals(tokens.bodyFont, warm.displaySmall.fontFamily)
-        assertEquals(tokens.bodyFont, warm.displayLarge.fontFamily)
-        assertEquals(tokens.titleFont, other.displaySmall.fontFamily)
+        assertEquals(warm.bodyFont, warm.presetTypography(PaperThemePreset.WARM_PAPER, builtIn = true).displaySmall.fontFamily)
+        assertEquals(warm.bodyFont, warm.presetTypography(PaperThemePreset.WARM_PAPER, builtIn = true).displayLarge.fontFamily)
+        assertEquals(neo.titleFont, neo.presetTypography(PaperThemePreset.NEOBRUTALISM, builtIn = true).displaySmall.fontFamily)
+        assertEquals(warm.titleFont, warm.presetTypography(PaperThemePreset.WARM_PAPER, builtIn = false).displaySmall.fontFamily)
     }
 }

@@ -103,6 +103,8 @@ current branch. Released sections correspond to Git tags.
 
 ### Fixed
 
+- Long figure captions and references in the mobile reader end with an ellipsis instead of stopping
+  mid-word. The reference sheet and the full-screen figure close when the reader is destroyed.
 - A background worker stops retrying after three attempts if a completed download remains
   unreadable. The PDF and its download record stay intact.
 - Partial PDF downloads older than seven days were removed only when the same paper was

@@ -93,6 +93,8 @@ current branch. Released sections correspond to Git tags.
 - Partial PDF downloads older than seven days were removed only when the same paper was
   downloaded again, so a download that failed for good or a removed paper could leave up to 200 MB
   behind. Any download now removes stale partial files from every paper directory.
+- Resuming a PDF download no longer saves an incomplete response as a finished paper.
+  If the server sends an inconsistent range or byte count, the app requests the full PDF.
 - Saving or restoring an existing paper preserves its local bookmarks, collection memberships
   and links to saved search results.
 - A downloaded PDF that could not be read for a moment was treated as corrupt and deleted, and a

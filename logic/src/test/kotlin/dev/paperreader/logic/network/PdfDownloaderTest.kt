@@ -242,32 +242,48 @@ class PdfDownloaderTest {
     }
 
     @Test
-    fun restartsWhenContentRangeDoesNotStartAtResumePoint() = runTest {
+    fun restartsWhenRangeDoesNotSupplyTheCompleteRemainder() = runTest {
         val server = MockWebServer()
-        val bytes = resumablePdf()
-        server.enqueue(truncatedResponse(bytes, RESUME_CUT_BYTES, "\"v1\""))
-        server.enqueue(
-            MockResponse()
-                .setResponseCode(206)
-                .setHeader("Content-Range", "bytes 0-${bytes.size - 1}/${bytes.size}")
-                .setHeader("ETag", "\"v1\"")
-                .setBody(okio.Buffer().write(bytes)),
+        val bytes = resumablePdf() + ByteArray(12_000)
+        val end = bytes.lastIndex
+        val start = RESUME_CUT_BYTES
+        val ranges = listOf(
+            "bytes 0-$end/${bytes.size}",
+            "bytes $start-$end/$end",
+            "bytes $start-${end - 1}/${bytes.size}",
+            "bytes $start-$end/*",
+            "bytes $start-$end/${bytes.size}",
         )
-        server.enqueue(fullResponse(bytes, "\"v1\""))
         server.start()
         try {
-            val downloader = resumableDownloader()
-            val directory = temporaryFolder.newFolder("mismatch").toPath()
+            val downloader = resumableDownloader(maximumBytes = bytes.size.toLong())
             val url = server.url("/paper.pdf").toString()
-            interruptedDownload(downloader, url, directory)
+            ranges.forEachIndexed { index, range ->
+                server.enqueue(truncatedResponse(bytes, start, "\"v1\""))
+                server.enqueue(
+                    MockResponse()
+                        .setResponseCode(206)
+                        .setHeader("Content-Range", range)
+                        .setHeader("ETag", "\"v1\"")
+                        .setChunkedBody(okio.Buffer().write(bytes, start, end - start), 512),
+                )
+                server.enqueue(fullResponse(bytes, "\"v1\""))
+                val directory = temporaryFolder.newFolder("mismatch-$index").toPath()
+                interruptedDownload(downloader, url, directory)
 
-            val output = downloader.download(url, directory)
+                var progress = 0.0
+                val output = downloader.download(url, directory) {
+                    assertTrue(range, it >= progress)
+                    progress = it
+                }
 
-            assertEquals(sha256Hex(bytes), output.sha256)
-            assertEquals(bytes.toList(), Files.readAllBytes(output.path).toList())
-            server.takeRequest()
-            assertEquals("bytes=$RESUME_CUT_BYTES-", server.takeRequest().headers["Range"])
-            assertNull(server.takeRequest().headers["Range"])
+                assertEquals(range, sha256Hex(bytes), output.sha256)
+                assertTrue(range, Files.readAllBytes(output.path).contentEquals(bytes))
+                assertEquals(listOf("${output.sha256}.pdf"), directory.fileNames())
+                server.takeRequest()
+                assertEquals("bytes=$start-", server.takeRequest().headers["Range"])
+                assertNull(server.takeRequest().headers["Range"])
+            }
         } finally {
             server.shutdown()
         }

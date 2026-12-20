@@ -39,6 +39,7 @@ internal class ReadablePaperAnnotationController(
     private val workId: () -> WorkId,
     private val document: () -> ReadablePaperDocument?,
     private val documentLoaded: () -> Boolean,
+    private val jumpWithReturn: (scroll: ((Boolean) -> Unit) -> Unit, onResult: (Boolean) -> Unit) -> Unit,
     private val logic: () -> PaperReaderLogic = {
         (activity.application as PaperReaderApplication).logic
     },
@@ -141,7 +142,7 @@ internal class ReadablePaperAnnotationController(
             .setItems(listed.map { readableAnnotationLabel(it.quoteExact, it.note) }.toTypedArray()) { dialog, index ->
                 val annotation = listed[index]
                 dialog.dismiss()
-                webView.scrollToAnnotation(annotation.id) { found ->
+                jumpWithReturn({ onResult -> webView.scrollToAnnotation(annotation.id, onResult) }) { found ->
                     if (found) openAnnotation(annotation.id)
                     else toast(R.string.readable_reader_annotation_anchor_missing, Toast.LENGTH_LONG)
                 }

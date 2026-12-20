@@ -63,6 +63,10 @@ import androidx.compose.foundation.layout.widthIn
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
 import dev.paperreader.app.ui.theme.PaperTheme
+import dev.paperreader.app.ui.theme.controlBorder
+import dev.paperreader.app.ui.theme.controlFill
+import dev.paperreader.app.ui.theme.headingFont
+import dev.paperreader.app.ui.theme.outlined
 import dev.paperreader.app.ui.theme.PaperThemeTokens
 import dev.paperreader.app.ui.theme.primaryForeground
 
@@ -71,8 +75,8 @@ fun PaperAppBarTitle(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.headlineSmall.copy(
-            fontFamily = PaperTheme.tokens.titleFont,
-            fontWeight = FontWeight.Bold,
+            fontFamily = PaperTheme.tokens.headingFont,
+            fontWeight = if (PaperTheme.tokens.outlined) FontWeight.Bold else FontWeight.SemiBold,
         ),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -147,7 +151,7 @@ fun PaperPrimaryButton(
                 disabledContainerColor = tokens.surfaceMuted,
                 disabledContentColor = tokens.inkMuted,
             ),
-            border = BorderStroke(tokens.borderWidth.coerceAtLeast(1.dp), tokens.border),
+            border = tokens.controlBorder(),
             elevation = ButtonDefaults.buttonElevation(
                 defaultElevation = 0.dp,
                 pressedElevation = 0.dp,
@@ -181,12 +185,12 @@ fun PaperSecondaryButton(
             enabled = enabled,
             shape = RoundedCornerShape(tokens.cornerRadius),
             colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = tokens.surface,
+                containerColor = tokens.controlFill,
                 contentColor = tokens.ink,
                 disabledContainerColor = tokens.surfaceMuted,
                 disabledContentColor = tokens.inkMuted,
             ),
-            border = BorderStroke(tokens.borderWidth.coerceAtLeast(1.dp), tokens.border),
+            border = tokens.controlBorder(),
             elevation = ButtonDefaults.buttonElevation(
                 defaultElevation = 0.dp,
                 pressedElevation = 0.dp,
@@ -335,7 +339,7 @@ fun PaperSurface(
             shape = shape,
             color = containerColor,
             contentColor = tokens.ink,
-            border = BorderStroke(tokens.borderWidth, tokens.border),
+            border = if (tokens.outlined) BorderStroke(tokens.borderWidth, tokens.border) else BorderStroke(1.dp, tokens.divider),
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
         ) {
@@ -442,7 +446,7 @@ private fun PaperStateIcon(icon: PaperIconKey, compact: Boolean) {
             shape = shape,
             color = containerColor,
             contentColor = contentColor,
-            border = BorderStroke(tokens.borderWidth.coerceAtLeast(1.dp), strokeColor),
+            border = tokens.controlBorder(strokeColor),
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
         ) {
@@ -494,7 +498,7 @@ fun StatusBadge(
         border = BorderStroke(
             (tokens.borderWidth - 0.5.dp).coerceAtLeast(1.dp),
             tokens.statusBadgeOutline(color),
-        ),
+        ).takeIf { tokens.outlined },
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),

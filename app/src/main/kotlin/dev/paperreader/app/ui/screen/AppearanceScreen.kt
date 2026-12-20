@@ -405,6 +405,7 @@ private fun ThemeChoiceRow(
 @Composable
 internal fun themeName(preset: PaperThemePreset): String = stringResource(
     when (preset) {
+        PaperThemePreset.WARM_PAPER -> R.string.theme_warm_paper
         PaperThemePreset.NEOBRUTALISM -> R.string.theme_neobrutalism
         PaperThemePreset.OCEAN -> R.string.theme_ocean
         PaperThemePreset.FOREST -> R.string.theme_forest

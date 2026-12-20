@@ -82,7 +82,7 @@ import kotlinx.coroutines.launch
 fun DetailScreen(
     state: LoadState<PaperUi?>,
     collections: LoadState<List<PaperCollectionUi>> = LoadState.Loading,
-    themePreset: PaperThemePreset = PaperThemePreset.NEOBRUTALISM,
+    themePreset: PaperThemePreset = PaperThemePreset.WARM_PAPER,
     themeKey: String = themePreset.storageKey,
     themeMode: PaperThemeMode = PaperThemeMode.SYSTEM,
     showImagesInDescription: Boolean = true,

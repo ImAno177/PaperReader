@@ -12,6 +12,9 @@ current branch. Released sections correspond to Git tags.
 - Tap a figure in the mobile reader to open it full screen with pinch and double-tap zoom.
 - Library has a Downloaded filter for papers with a local PDF, with a count like the other filters.
 - The mobile reader's menu can mark a paper as finished or as reading again.
+- Warm paper is the new default visual preset: warm low-chroma neutrals, Fraunces paper titles,
+  Figtree interface text, and 14 dp corners. Neobrutalism and the color themes stay available in
+  Appearance.
 - The mobile reader lists a paper's figures and tables by caption and jumps to the one you pick.
 - Tapping a citation in the mobile reader previews the reference without leaving your place.
 - The mobile reader can step to the previous or next section from its menu.

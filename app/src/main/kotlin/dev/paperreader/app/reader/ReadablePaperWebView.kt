@@ -101,6 +101,24 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
         }
     }
 
+    fun stepSection(anchors: List<String>, forward: Boolean, onResult: (Boolean) -> Unit) {
+        runAppOwnedCommand(readableSectionStepScript(anchors, forward)) { result ->
+            onResult(result == "true")
+        }
+    }
+
+    fun listFigures(onResult: (List<ReadableFigureEntry>) -> Unit) {
+        runAppOwnedCommand(readableFigureListScript()) { result ->
+            onResult(readableFigureEntriesFromScriptResult(result))
+        }
+    }
+
+    fun readCitation(anchor: String, onResult: (String?) -> Unit) {
+        runAppOwnedCommand(readableCitationTextScript(anchor)) { result ->
+            onResult(readableCitationTextFromScriptResult(result))
+        }
+    }
+
     fun scrollToDocumentAnchor(anchor: String, onResult: (Boolean) -> Unit) {
         runAppOwnedCommand(readableSectionNavigationScript(anchor)) { result ->
             onResult(result == "true")

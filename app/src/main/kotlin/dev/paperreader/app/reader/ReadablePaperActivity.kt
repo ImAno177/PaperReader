@@ -65,8 +65,7 @@ class ReadablePaperActivity : AppCompatActivity() {
     private var readerLayout = DEFAULT_READER_LAYOUT
     private var communityTheme: CommunityPaperTheme? = null
     private lateinit var readerIcons: PaperIconSet
-    private var citationReturnScrollY: Int? = null
-    private var citationReturnProgression: Double? = null
+    private val returnPoint = ReaderReturnPoint()
     private var restoredCitationReturnProgression: Double? = null
     private lateinit var progressCoordinator: ReadablePaperProgressCoordinator
 
@@ -145,7 +144,7 @@ class ReadablePaperActivity : AppCompatActivity() {
                 readerArgs.manifestationId,
                 it.documentSha256,
                 webView.currentProgression(),
-                citationReturnProgression,
+                returnPoint.progression,
             )
         }
         super.onSaveInstanceState(outState)
@@ -207,6 +206,7 @@ class ReadablePaperActivity : AppCompatActivity() {
             workId = { readerArgs.workId },
             document = { currentDocument },
             documentLoaded = { documentLoaded },
+            jumpWithReturn = ::jumpWithReturn,
         )
     }
 
@@ -220,11 +220,13 @@ class ReadablePaperActivity : AppCompatActivity() {
                 showContents = {
                     if (documentLoaded) showReadablePaperContents(currentDocument?.sections.orEmpty(), ::navigateToSection)
                 },
+                showFigures = ::showFigureList,
                 annotateSelection = annotationController::captureSelection,
                 showAnnotations = annotationController::showAnnotations,
                 changeLayout = ::showReadingLayoutDialog,
                 openOriginalPdf = { openOriginalPaperPdf(application as PaperReaderApplication, readerArgs) },
                 openReadableSource = { currentDocument?.sourceUrl?.let(::openSafeReaderExternalUri) },
+                stepSection = ::stepSection,
             ),
         )
         tintReaderToolbarIcons(toolbar, resolveReadablePaperActionColor(this, communityTheme))
@@ -273,17 +275,12 @@ class ReadablePaperActivity : AppCompatActivity() {
             return true
         }
         bibliographyAnchorFromCitationTarget(uri.toString())?.let { anchor ->
-            val hadOrigin = citationReturnProgression != null
-            if (!hadOrigin) rememberCitationOrigin()
-            showCitationReturn()
-            webView.scrollToDocumentAnchor(anchor) { found ->
-                if (!found && !hadOrigin) clearCitationReturn()
-            }
+            previewCitation(anchor)
             return true
         }
         if (uri.scheme == "https" && uri.host == LOCAL_RENDERER_HOST && uri.path == LOCAL_RENDERER_PATH) {
             if (isBibliographyAnchor(uri.fragment)) {
-                if (citationReturnProgression == null) rememberCitationOrigin()
+                returnPoint.rememberIfAbsent(webView.scrollY, webView.currentProgression())
                 showCitationReturn()
             } else if (uri.fragment != null) {
                 clearCitationReturn()
@@ -294,6 +291,25 @@ class ReadablePaperActivity : AppCompatActivity() {
             openSafeReaderExternalUri(uri.toString())
         }
         return true
+    }
+
+    private fun showFigureList() {
+        if (!documentLoaded) return
+        webView.listFigures { entries ->
+            if (isDestroyed) return@listFigures
+            showReadableFigureList(entries) { entry ->
+                findController.hide(clearQuery = true)
+                jumpWithReturn({ onResult -> webView.scrollToDocumentAnchor(entry.anchor, onResult) })
+            }
+        }
+    }
+
+    private fun previewCitation(anchor: String) {
+        val goToReference = { jumpWithReturn({ onResult -> webView.scrollToDocumentAnchor(anchor, onResult) }) }
+        webView.readCitation(anchor) { text ->
+            if (isDestroyed) return@readCitation
+            if (text == null) goToReference() else showReadableCitationPreview(this, text, goToReference)
+        }
     }
 
     private fun loadDocument() {
@@ -362,7 +378,7 @@ class ReadablePaperActivity : AppCompatActivity() {
         documentLoaded = true
         webView.restoreProgression(pendingRestoreProgression)
         restoredCitationReturnProgression?.let { progression ->
-            citationReturnProgression = progression
+            returnPoint.restore(progression)
             showCitationReturn()
             restoredCitationReturnProgression = null
         }
@@ -437,17 +453,19 @@ class ReadablePaperActivity : AppCompatActivity() {
     }
 
     private fun returnFromCitation() {
-        val scrollY = citationReturnScrollY
-        val progression = citationReturnProgression
-        if (scrollY == null && progression == null) return
-        if (scrollY != null) webView.scrollTo(0, scrollY)
-        else webView.restoreProgression(checkNotNull(progression))
-        clearCitationReturn(animate = true)
+        when (val target = returnPoint.take() ?: return) {
+            is ReaderReturnTarget.ScrollY -> webView.scrollTo(0, target.value)
+            is ReaderReturnTarget.Progression -> webView.restoreProgression(target.value)
+        }
+        citationReturnButton.hideReadableCitationReturn(true)
     }
 
-    private fun rememberCitationOrigin() {
-        citationReturnScrollY = webView.scrollY
-        citationReturnProgression = webView.currentProgression()
+    private fun jumpWithReturn(scroll: ((Boolean) -> Unit) -> Unit, onResult: (Boolean) -> Unit = {}) {
+        val origin = returnPoint.capture(webView.scrollY, webView.currentProgression())
+        scroll { found ->
+            if (found && !isDestroyed && returnPoint.jumpSucceeded(origin)) showCitationReturn()
+            onResult(found)
+        }
     }
 
     private fun showCitationReturn() {
@@ -455,25 +473,38 @@ class ReadablePaperActivity : AppCompatActivity() {
     }
 
     private fun clearCitationReturn(animate: Boolean = false) {
-        citationReturnScrollY = null
-        citationReturnProgression = null
+        returnPoint.clear()
         citationReturnButton.hideReadableCitationReturn(animate)
     }
 
     private fun navigateBackWithinReader() {
         when {
             findController.isVisible -> findController.hide(clearQuery = true)
-            citationReturnProgression != null || citationReturnScrollY != null -> returnFromCitation()
+            returnPoint.active -> returnFromCitation()
             else -> finish()
         }
     }
 
     private fun navigateToSection(section: ReadablePaperSection) {
         findController.hide(clearQuery = true)
-        clearCitationReturn()
-        webView.scrollToDocumentAnchor(section.anchor) { found ->
+        jumpWithReturn({ onResult -> webView.scrollToDocumentAnchor(section.anchor, onResult) }) { found ->
             if (!found && !isDestroyed) {
                 Toast.makeText(this, R.string.readable_reader_contents_empty, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun stepSection(forward: Boolean) {
+        val anchors = currentDocument?.sections.orEmpty().map { it.anchor }
+        if (!documentLoaded || anchors.isEmpty()) return
+        findController.hide(clearQuery = true)
+        jumpWithReturn({ onResult -> webView.stepSection(anchors, forward, onResult) }) { moved ->
+            if (!moved && !isDestroyed) {
+                Toast.makeText(
+                    this,
+                    if (forward) R.string.readable_reader_last_section else R.string.readable_reader_first_section,
+                    Toast.LENGTH_SHORT,
+                ).show()
             }
         }
     }
@@ -486,7 +517,7 @@ class ReadablePaperActivity : AppCompatActivity() {
             readerLayout = selected
             webView.settings.textZoom = readerLayout.textZoom
             ReadablePaperLayoutPreferences(this).save(selected)
-            citationReturnScrollY = null
+            returnPoint.forgetScrollOffset()
             if (layoutChanged) {
                 webView.applyLayout(ReadablePaperLayout(selected.textSpacing, selected.sideMargin)) { applied ->
                     if (!applied && !isDestroyed) reloadReadableLayout()

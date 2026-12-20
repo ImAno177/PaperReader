@@ -10,6 +10,9 @@ current branch. Released sections correspond to Git tags.
 - Warm paper is the new default visual preset: warm low-chroma neutrals, Fraunces paper titles,
   Figtree interface text, and 14 dp corners. Neobrutalism and the color themes stay available in
   Appearance.
+- The mobile reader lists a paper's figures and tables by caption and jumps to the one you pick.
+- Tapping a citation in the mobile reader previews the reference without leaving your place.
+- The mobile reader can step to the previous or next section from its menu.
 - Updates can show only unread saved-search results. Each saved search keeps its header, refresh
   action, and errors. When nothing is unread, Updates says so and offers to show all results.
 - History search filters reading history entries by title, with a clear action and a no-match state.
@@ -23,6 +26,9 @@ current branch. Released sections correspond to Git tags.
   the size limit, and the PDF signature check still apply to the complete file.
 - Discover keeps a clear button beside the source filters while a filter is active. Clearing it
   restores all sources and scrolls the filter row back to the start.
+- Jumping to a section from the contents or to a highlight from the highlights list now offers
+  **Back to reading**, as citation jumps already did. A jump that fails keeps the earlier return
+  position.
 
 ### Changed
 
@@ -90,6 +96,8 @@ current branch. Released sections correspond to Git tags.
 
 ### Fixed
 
+- A background worker stops retrying after three attempts if a completed download remains
+  unreadable. The PDF and its download record stay intact.
 - Partial PDF downloads older than seven days were removed only when the same paper was
   downloaded again, so a download that failed for good or a removed paper could leave up to 200 MB
   behind. Any download now removes stale partial files from every paper directory.

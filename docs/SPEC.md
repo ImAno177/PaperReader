@@ -20,7 +20,7 @@ Providers install separately. A provider is unavailable until its signed extensi
 | Discovery | Semantic Scholar, arXiv, and Europe PMC free-text search; Crossref exact DOI enrichment; exact-identifier routing; citation-aware ranking. |
 | Google handoff | Hardened in-app `site:arxiv.org/abs` search. `/abs/`, `/html/`, or `/pdf/` URLs resolve to an exact arXiv ID and version. |
 | Library | Room-backed papers, versions, and files; list and grid layouts; collections; reading status; history; bookmarks; annotations; saved searches; update snapshots; downloads; local PDF import; metadata and PDF backup; BibTeX and RIS exchange; Markdown notes export. |
-| Mobile reader | Verified arXiv HTML cache; bounded offline artifacts; sanitization; offline WebView rendering; table of contents; in-document search; citation return; text and layout controls; figures; MathML; horizontal table scrolling. |
+| Mobile reader | Verified arXiv HTML cache; bounded offline artifacts; sanitization; offline WebView rendering; table of contents; in-document search; a return to the reading position after citation, contents, section-step, and highlight jumps; text and layout controls; figures; MathML; horizontal table scrolling. |
 | Paper files | Per-version PDF download and readable HTML export from Paper Detail. After export, the exact verified artifact that Read uses is retained when possible. |
 | Original documents | Bounded PDF download; in-app PDF reader with search, page navigation, progress, and bookmarks. |
 | Extensions | Separate source and theme APKs over versioned AIDL; signed stores; package verification; user-confirmed PackageInstaller flows; update, orphaned, and untrusted states; community discovery. |
@@ -265,10 +265,19 @@ The layout must provide:
 
 - Responsive single-column typography and reversible 85 to 200% text size.
 - A native table of contents and a find bar, reachable without scrolling to the top.
+- Figures and tables in the overflow menu lists every captioned top-level figure and table by its
+  caption, read as plain text without MathML annotations. Choosing one is a jump with "Back to
+  reading".
+- Previous section and Next section in the overflow menu step through the table of contents from the
+  section at the top of the screen. A step is a jump, so "Back to reading" returns to where the
+  steps started.
 - Scrollable wide tables and math, and responsive figures.
 - Two-column author metadata at phone widths. Long names and affiliations wrap inside each column, and
   long author details collapse in the rendered presentation. Cached content, exported content, document
   hashes, and annotation anchors stay unchanged.
+- Tapping an inline citation opens a Reference sheet with the bibliography entry as plain text, so the
+  reading position does not move. "Go to reference" jumps to the entry; an entry the reader cannot
+  read jumps directly.
 - Citation jumps with a visible, full-width "Back to reading" action. The toolbar and system Back return
   to the previous reading position before leaving the reader.
 - Stable block and source anchors, selectable text, and exact-hash annotations. Tapping a rendered
@@ -342,7 +351,8 @@ The provider repository must publish:
 - A downloaded PDF is removed only when it is missing or its size or SHA-256 no longer matches. If the
   file cannot be read, for example because another process holds a lock, the file and its record stay.
   The PDF does not open, and no new download starts until the file is checked. The app reports that the
-  PDF could not be opened, not that it is missing.
+  PDF could not be opened, not that it is missing. When a worker rechecks a completed download,
+  it stops after three attempts if the file remains unreadable. The download stays complete.
 - Metadata backup is bounded, versioned, and validated. Formats and limits are in
   [Library transfer](#library-transfer).
 - Local PDF import copies and validates content into app-private staging before confirmation. Staging

@@ -18,6 +18,22 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ReadableFigureViewerTest {
     @Test
+    fun zoomStaysInBoundsAndDoubleTapTogglesBetweenFitAndZoomed() {
+        assertEquals(1f, boundedFigureZoom(0.2f))
+        assertEquals(6f, boundedFigureZoom(40f))
+        assertEquals(2.5f, doubleTapZoom(1f))
+        assertEquals(1f, doubleTapZoom(2.5f))
+    }
+
+    @Test
+    fun settlingCentersSmallFiguresAndKeepsLargeOnesAgainstTheEdges() {
+        assertEquals(40f, figureSettleOffset(start = 10f, end = 110f, viewport = 200f))
+        assertEquals(-30f, figureSettleOffset(start = 30f, end = 330f, viewport = 200f))
+        assertEquals(50f, figureSettleOffset(start = -150f, end = 150f, viewport = 200f))
+        assertEquals(0f, figureSettleOffset(start = -50f, end = 250f, viewport = 200f))
+    }
+
+    @Test
     fun decodesRasterFiguresAndRejectsOtherBytes() {
         val figure = decodeReadableFigure(png(width = 40, height = 20))
         assertEquals(40, figure?.width)

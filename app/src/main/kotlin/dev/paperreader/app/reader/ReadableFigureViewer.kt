@@ -99,6 +99,17 @@ internal fun showReadableFigure(context: Context, figure: Bitmap, icons: PaperIc
     return dialog
 }
 
+internal fun boundedFigureZoom(target: Float): Float = target.coerceIn(1f, MAX_FIGURE_ZOOM)
+
+internal fun doubleTapZoom(current: Float): Float = if (current > 1.01f) 1f else DOUBLE_TAP_ZOOM
+
+internal fun figureSettleOffset(start: Float, end: Float, viewport: Float): Float = when {
+    end - start <= viewport -> (viewport - (end - start)) / 2f - start
+    start > 0f -> -start
+    end < viewport -> viewport - end
+    else -> 0f
+}
+
 private class ZoomableFigureView(context: Context) : AppCompatImageView(context) {
     private val transform = Matrix()
     private var fitScale = 1f
@@ -124,7 +135,7 @@ private class ZoomableFigureView(context: Context) : AppCompatImageView(context)
             }
 
             override fun onDoubleTap(e: MotionEvent): Boolean {
-                zoomTo(if (zoom > 1.01f) 1f else DOUBLE_TAP_ZOOM, e.x, e.y)
+                zoomTo(doubleTapZoom(zoom), e.x, e.y)
                 return true
             }
         },
@@ -155,7 +166,7 @@ private class ZoomableFigureView(context: Context) : AppCompatImageView(context)
     }
 
     private fun zoomTo(target: Float, focusX: Float, focusY: Float) {
-        val bounded = target.coerceIn(1f, MAX_FIGURE_ZOOM)
+        val bounded = boundedFigureZoom(target)
         transform.postScale(bounded / zoom, bounded / zoom, focusX, focusY)
         zoom = bounded
         settle()
@@ -165,19 +176,10 @@ private class ZoomableFigureView(context: Context) : AppCompatImageView(context)
         val image = drawable ?: return
         val rect = RectF(0f, 0f, image.intrinsicWidth.toFloat(), image.intrinsicHeight.toFloat())
         transform.mapRect(rect)
-        val dx = when {
-            rect.width() <= width -> (width - rect.width()) / 2f - rect.left
-            rect.left > 0f -> -rect.left
-            rect.right < width -> width - rect.right
-            else -> 0f
-        }
-        val dy = when {
-            rect.height() <= height -> (height - rect.height()) / 2f - rect.top
-            rect.top > 0f -> -rect.top
-            rect.bottom < height -> height - rect.bottom
-            else -> 0f
-        }
-        transform.postTranslate(dx, dy)
+        transform.postTranslate(
+            figureSettleOffset(rect.left, rect.right, width.toFloat()),
+            figureSettleOffset(rect.top, rect.bottom, height.toFloat()),
+        )
         imageMatrix = transform
     }
 }

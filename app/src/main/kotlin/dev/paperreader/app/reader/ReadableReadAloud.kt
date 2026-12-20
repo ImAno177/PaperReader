@@ -234,6 +234,8 @@ internal class ReadableReadAloud(
     }
 }
 
+private const val READ_ALOUD_INLINE_MATH_CHARS = 24
+
 internal fun readableReadAloudBatchScript(afterId: String?, equationLabel: String): String {
     require(afterId == null || afterId.matches(SAFE_READER_ELEMENT_ID))
     val after = afterId?.let { "'$it'" } ?: "null"
@@ -259,8 +261,11 @@ internal fun readableReadAloudBatchScript(afterId: String?, equationLabel: Strin
             const element = candidates[index];
             const copy = element.cloneNode(true);
             copy.querySelectorAll('math').forEach(math => {
-              const alttext = (math.getAttribute('alttext') || '').trim();
-              math.replaceWith(document.createTextNode(' ' + (alttext || $equation) + ' '));
+              math.querySelectorAll('annotation, annotation-xml').forEach(node => node.remove());
+              const symbols = (math.textContent || '').replace(/\s+/g, ' ').trim();
+              const inline = math.getAttribute('display') !== 'block';
+              const spoken = inline && symbols && symbols.length <= $READ_ALOUD_INLINE_MATH_CHARS ? symbols : $equation;
+              math.replaceWith(document.createTextNode(' ' + spoken + ' '));
             });
             const text = readableText(copy).slice(0, $READ_ALOUD_BLOCK_CHARS);
             if (text) blocks.push({ id: element.getAttribute('data-paperreader-block-id'), text: text });

@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], application = Application::class)
 class ReadableReadAloudTest {
     @Test
-    fun `batch script walks only readable paragraph blocks and reads math as alttext or the localized label`() {
+    fun `batch script walks only readable paragraph blocks and reads math symbols or the localized label`() {
         val script = readableReadAloudBatchScript(null, "equation")
 
         assertTrue(script.contains(".paperreader-document"))
@@ -23,7 +23,9 @@ class ReadableReadAloudTest {
         assertTrue(script.contains("const tags = ['P', 'LI', 'FIGCAPTION'"))
         assertTrue(script.contains(".ltx_bibliography"))
         assertTrue(script.contains(".ltx_note"))
-        assertTrue(script.contains("math.getAttribute('alttext')"))
+        assertFalse(script.contains("alttext"))
+        assertTrue(script.contains("math.querySelectorAll('annotation, annotation-xml')"))
+        assertTrue(script.contains("math.getAttribute('display') !== 'block'"))
         assertTrue(script.contains("\"equation\""))
         assertFalse(script.contains("innerHTML"))
         assertFalse(script.contains("fetch("))

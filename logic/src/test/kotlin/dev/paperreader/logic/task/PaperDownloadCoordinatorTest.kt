@@ -31,8 +31,10 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -41,6 +43,7 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.SocketPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
@@ -412,6 +415,41 @@ class PaperDownloadCoordinatorTest {
             assertTrue(Files.list(directory).use { it.count() == 0L })
             server.enqueue(MockResponse().setBody("%PDF-1.7\nfresh"))
             assertTrue(retry.await() is DownloadExecutionResult.Succeeded)
+        }
+    }
+
+    @Test
+    fun preemptedWorkerKeepsItsResumablePartialFile() = runTest {
+        MockWebServer().use { server ->
+            server.start()
+            val fixture = fixture(server.url("/paper.pdf").toString())
+            val download = (fixture.coordinator.requestDownload(WORK_ID, MANIFESTATION_ID)
+                as DownloadRequestResult.Enqueued).task
+            val directory = temporaryFolder.root.toPath()
+                .resolve("papers")
+                .resolve(sha256(MANIFESTATION_ID.value.toByteArray(Charsets.UTF_8)))
+            val body = "%PDF-1.7\n" + "x".repeat(64 * 1024)
+            server.enqueue(
+                MockResponse().setBody(body)
+                    .setHeader("ETag", "\"v1\"")
+                    .throttleBody(4 * 1024, 200, TimeUnit.MILLISECONDS),
+            )
+
+            val execution = launch(Dispatchers.IO) { fixture.coordinator.execute(download.id) }
+            val partialWritten = withContext(Dispatchers.IO) {
+                repeat(100) {
+                    val written = Files.isDirectory(directory) &&
+                        Files.list(directory).use { files -> files.anyMatch { Files.size(it) > 0 } }
+                    if (written) return@withContext true
+                    Thread.sleep(50)
+                }
+                false
+            }
+            assertTrue(partialWritten)
+            execution.cancelAndJoin()
+
+            assertTrue(Files.list(directory).use { it.count() > 0L })
+            assertNotEquals(TaskState.CANCELLED, fixture.tasks.get(download.id)?.state)
         }
     }
 

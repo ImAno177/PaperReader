@@ -107,6 +107,8 @@ current branch. Released sections correspond to Git tags.
 
 ### Fixed
 
+- Cancelling a PDF download removes partial files even if the server responds after cancellation.
+  An immediate retry starts fresh after the previous transfer closes.
 - Long figure captions and references in the mobile reader end with an ellipsis instead of stopping
   mid-word. The reference sheet and the full-screen figure close when the reader is destroyed.
 - A background worker stops retrying after three attempts if a completed download remains

@@ -17,7 +17,11 @@ import java.nio.file.Paths
 import java.security.MessageDigest
 import java.time.Clock
 import java.util.concurrent.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 data class DownloadedPaper(
@@ -75,6 +79,8 @@ class PaperDownloadCoordinator internal constructor(
     private val clock: Clock = Clock.systemUTC(),
     private val maximumAttempts: Int = 3,
 ) {
+    private val transferLock = Mutex()
+    private val activeTransfers = mutableMapOf<TaskId, ActiveTransfer>()
     private val filesRoot = filesDirectory.toAbsolutePath().normalize()
     private val papersRoot = filesRoot.resolve(PAPERS_DIRECTORY).normalize()
 
@@ -110,11 +116,15 @@ class PaperDownloadCoordinator internal constructor(
     suspend fun cancelDownload(taskId: TaskId): CancelTaskResult {
         val task = tasks.get(taskId) ?: return CancelTaskResult.NotFound
         if (task.kind != TaskKind.DOWNLOAD) return CancelTaskResult.NotFound
-        val result = tasks.cancel(taskId)
-        if (result is CancelTaskResult.Cancelled) {
-            downloader.discardPartialDownloads(paperDirectory(ManifestationId(task.targetKey)))
+        return transferLock.withLock {
+            val result = tasks.cancel(taskId)
+            if (result is CancelTaskResult.Cancelled) {
+                val directory = paperDirectory(ManifestationId(task.targetKey))
+                activeTransfers[taskId]?.discardOnExit = directory
+                downloader.discardPartialDownloads(directory)
+            }
+            result
         }
-        return result
     }
 
     suspend fun retryDownload(taskId: TaskId): RetryDownloadResult {
@@ -151,6 +161,38 @@ class PaperDownloadCoordinator internal constructor(
     }
 
     suspend fun execute(taskId: TaskId, priorWorkerAttempts: Int = 0): DownloadExecutionResult {
+        val transfer = ActiveTransfer()
+        while (true) {
+            val previous = transferLock.withLock { activeTransfers.putIfAbsent(taskId, transfer) } ?: break
+            previous.finished.await()
+        }
+        try {
+            return executeTransfer(taskId, priorWorkerAttempts, transfer)
+        } finally {
+            withContext(NonCancellable) {
+                transferLock.withLock {
+                    activeTransfers.remove(taskId)
+                    try {
+                        transfer.discardOnExit?.let { downloader.discardPartialDownloads(it) }
+                    } finally {
+                        transfer.finished.complete(Unit)
+                    }
+                }
+            }
+        }
+    }
+
+    private class ActiveTransfer {
+        val finished = CompletableDeferred<Unit>()
+
+        var discardOnExit: Path? = null
+    }
+
+    private suspend fun executeTransfer(
+        taskId: TaskId,
+        priorWorkerAttempts: Int,
+        transfer: ActiveTransfer,
+    ): DownloadExecutionResult {
         var task = tasks.get(taskId)
             ?: return DownloadExecutionResult.Failed(FAILURE_TASK_NOT_FOUND)
         if (task.kind != TaskKind.DOWNLOAD || task.workId == null) {
@@ -227,7 +269,9 @@ class PaperDownloadCoordinator internal constructor(
                 tasks.transition(running.id, TaskState.SUCCEEDED)
             } catch (conflict: Exception) {
                 if (conflict is CancellationException) throw conflict
-                if (tasks.get(running.id)?.state == TaskState.CANCELLED) {
+                if (transferLock.withLock { transfer.discardOnExit != null } ||
+                    tasks.get(running.id)?.state == TaskState.CANCELLED
+                ) {
                     rollbackCancelledCommit(previous, artifact, downloaded.path)
                     return DownloadExecutionResult.Cancelled
                 }
@@ -237,30 +281,22 @@ class PaperDownloadCoordinator internal constructor(
             DownloadExecutionResult.Succeeded(paper)
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (conflict: ConcurrentTaskUpdateException) {
-            if (tasks.get(running.id)?.state == TaskState.CANCELLED) {
-                DownloadExecutionResult.Cancelled
-            } else {
-                throw conflict
+        } catch (error: Exception) {
+            transferLock.withLock {
+                if (transfer.discardOnExit != null || tasks.get(running.id)?.state == TaskState.CANCELLED) {
+                    return DownloadExecutionResult.Cancelled
+                }
+                when (error) {
+                    is ConcurrentTaskUpdateException, is IllegalArgumentException -> throw error
+                    is PdfDownloadException.RetryableHttp ->
+                        retryOrFail(running, "HTTP_${error.statusCode}", error.retryAfterMillis)
+                    is PdfDownloadException.TooLarge -> failPermanently(running, FAILURE_TOO_LARGE)
+                    is PdfDownloadException.InvalidPdf -> failPermanently(running, FAILURE_INVALID_PDF)
+                    is PdfDownloadException.Http -> failPermanently(running, "HTTP_${error.statusCode}")
+                    is IOException -> retryOrFail(running, FAILURE_IO, null)
+                    else -> retryOrFail(running, FAILURE_UNEXPECTED, null)
+                }
             }
-        } catch (invalidTransition: IllegalArgumentException) {
-            if (tasks.get(running.id)?.state == TaskState.CANCELLED) {
-                DownloadExecutionResult.Cancelled
-            } else {
-                throw invalidTransition
-            }
-        } catch (error: PdfDownloadException.RetryableHttp) {
-            retryOrFail(running, "HTTP_${error.statusCode}", error.retryAfterMillis)
-        } catch (_: PdfDownloadException.TooLarge) {
-            failPermanently(running, FAILURE_TOO_LARGE)
-        } catch (_: PdfDownloadException.InvalidPdf) {
-            failPermanently(running, FAILURE_INVALID_PDF)
-        } catch (error: PdfDownloadException.Http) {
-            failPermanently(running, "HTTP_${error.statusCode}")
-        } catch (_: IOException) {
-            retryOrFail(running, FAILURE_IO, null)
-        } catch (_: Exception) {
-            retryOrFail(running, FAILURE_UNEXPECTED, null)
         }
     }
 

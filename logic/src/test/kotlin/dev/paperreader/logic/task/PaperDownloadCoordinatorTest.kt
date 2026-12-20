@@ -27,11 +27,14 @@ import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -368,19 +371,48 @@ class PaperDownloadCoordinatorTest {
 
     @Test
     fun cancellingDownloadDiscardsItsPartialFiles() = runTest {
-        val fixture = fixture("https://example.org/paper.pdf")
-        val download = (fixture.coordinator.requestDownload(WORK_ID, MANIFESTATION_ID)
-            as DownloadRequestResult.Enqueued).task
-        val directory = temporaryFolder.root.toPath()
-            .resolve("papers")
-            .resolve(sha256(MANIFESTATION_ID.value.toByteArray(Charsets.UTF_8)))
-        Files.createDirectories(directory)
-        val partial = directory.resolve(".paper-download-partial.part")
-        Files.write(partial, byteArrayOf(1, 2, 3))
+        MockWebServer().use { server ->
+            server.start()
+            val fixture = fixture(server.url("/paper.pdf").toString())
+            val download = (fixture.coordinator.requestDownload(WORK_ID, MANIFESTATION_ID)
+                as DownloadRequestResult.Enqueued).task
+            val directory = temporaryFolder.root.toPath()
+                .resolve("papers")
+                .resolve(sha256(MANIFESTATION_ID.value.toByteArray(Charsets.UTF_8)))
+            Files.createDirectories(directory)
+            val partial = directory.resolve(".paper-download-partial.part")
+            Files.write(partial, byteArrayOf(1, 2, 3))
 
-        assertTrue(fixture.coordinator.cancelDownload(download.id) is CancelTaskResult.Cancelled)
+            assertTrue(fixture.coordinator.cancelDownload(download.id) is CancelTaskResult.Cancelled)
+            assertFalse(Files.exists(partial))
 
-        assertFalse(Files.exists(partial))
+            val prefix = "%PDF-1.7\npartial"
+            fun interruptedResponse() = MockResponse().setBody(prefix)
+                .setHeader("ETag", "\"v1\"")
+                .setHeader("Content-Length", 8192)
+                .setSocketPolicy(SocketPolicy.DISCONNECT_AT_END)
+
+            suspend fun request() = withContext(Dispatchers.IO) { checkNotNull(server.takeRequest(5, TimeUnit.SECONDS)) }
+
+            fixture.coordinator.retryDownload(download.id)
+            server.enqueue(interruptedResponse())
+            assertEquals(DownloadExecutionResult.Retry("IO", null), fixture.coordinator.execute(download.id))
+            assertNull(request().headers["Range"])
+
+            val execution = async { fixture.coordinator.execute(download.id) }
+            assertEquals("bytes=${prefix.length}-", request().headers["Range"])
+            assertTrue(fixture.coordinator.cancelDownload(download.id) is CancelTaskResult.Cancelled)
+            assertTrue(Files.list(directory).use { it.count() == 0L })
+
+            assertTrue(fixture.coordinator.retryDownload(download.id) is RetryDownloadResult.Enqueued)
+            val retry = async { fixture.coordinator.execute(download.id) }
+            server.enqueue(interruptedResponse())
+            assertEquals(DownloadExecutionResult.Cancelled, execution.await())
+            assertNull(request().headers["Range"])
+            assertTrue(Files.list(directory).use { it.count() == 0L })
+            server.enqueue(MockResponse().setBody("%PDF-1.7\nfresh"))
+            assertTrue(retry.await() is DownloadExecutionResult.Succeeded)
+        }
     }
 
     @Test

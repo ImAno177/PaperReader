@@ -1,6 +1,7 @@
 package dev.paperreader.app.ui.model
 
 import dev.paperreader.logic.domain.IdentifierType
+import dev.paperreader.logic.domain.ManifestationType
 import dev.paperreader.logic.domain.PaperIdentifier
 import dev.paperreader.logic.domain.ReadingStatus
 import dev.paperreader.logic.domain.WorkId
@@ -142,11 +143,48 @@ class LibraryPresentationTest {
         )
 
         assertEquals(listOf("annotated"), filtered.map(PaperUi::id))
-        val papers = listOf(plain, annotated, plain.copy(status = ReadingStatus.FINISHED))
+        val downloaded = paper(id = "downloaded", title = "Downloaded").copy(
+            manifestations = listOf(manifestation("pdf", localCopy = LocalCopyUi("a".repeat(64), 10, Instant.EPOCH))),
+        )
+        val remoteOnly = paper(id = "remote", title = "Remote").copy(manifestations = listOf(manifestation("html")))
+        assertEquals(
+            listOf("downloaded"),
+            listOf(plain, downloaded, remoteOnly).filterLibrary("", LibraryStatusFilter.DOWNLOADED).map(PaperUi::id),
+        )
+        val papers = listOf(plain, annotated, downloaded, remoteOnly, plain.copy(status = ReadingStatus.FINISHED))
         val counts = papers.statusCounts()
         LibraryStatusFilter.entries.forEach { filter ->
             assertEquals(papers.filterLibrary("", filter).size, counts.getValue(filter))
         }
+    }
+
+    @Test
+    fun `continue reading picks the latest unfinished paper in progress`() {
+        val older = paper(id = "older", title = "Older", status = ReadingStatus.READING)
+            .copy(progress = 0.4f, lastReadAt = Instant.parse("2026-02-01T00:00:00Z"))
+        val latest = paper(id = "latest", title = "Latest", status = ReadingStatus.READING)
+            .copy(progress = 0.2f, lastReadAt = Instant.parse("2026-02-03T00:00:00Z"))
+        val finished = paper(id = "finished", title = "Finished", status = ReadingStatus.FINISHED)
+            .copy(progress = 0.5f, lastReadAt = Instant.parse("2026-02-09T00:00:00Z"))
+        val atEnd = paper(id = "end", title = "End", status = ReadingStatus.READING)
+            .copy(progress = 1f, lastReadAt = Instant.parse("2026-02-08T00:00:00Z"))
+        val unstarted = paper(id = "new", title = "New", status = ReadingStatus.READING)
+            .copy(lastReadAt = Instant.parse("2026-02-07T00:00:00Z"))
+
+        assertEquals("latest", listOf(older, latest, finished, atEnd, unstarted).continueReadingCandidate()?.id)
+        assertEquals(null, listOf(finished, atEnd, unstarted).continueReadingCandidate())
+    }
+
+    @Test
+    fun `recently read puts the latest reading first and never-read papers last`() {
+        val neverRead = paper(id = "never", title = "Never", savedAt = Instant.parse("2026-03-01T00:00:00Z"))
+        val readEarlier = paper(id = "earlier", title = "Earlier").copy(lastReadAt = Instant.parse("2026-02-01T00:00:00Z"))
+        val readLatest = paper(id = "latest", title = "Latest").copy(lastReadAt = Instant.parse("2026-02-05T00:00:00Z"))
+
+        assertEquals(
+            listOf("latest", "earlier", "never"),
+            listOf(neverRead, readEarlier, readLatest).sortedLibrary(LibrarySortOrder.RECENTLY_READ).map(PaperUi::id),
+        )
     }
 
     @Test
@@ -284,6 +322,18 @@ class LibraryPresentationTest {
         )
         assertEquals("A. Li, B. Tran (2020). Example doi:10.1000/example", cited.citationText())
     }
+
+    private fun manifestation(id: String, localCopy: LocalCopyUi? = null) = ManifestationUi(
+        id = id,
+        type = ManifestationType.PREPRINT,
+        source = "arxiv",
+        version = null,
+        publishedDate = null,
+        landingPageUrl = null,
+        pdfUrl = null,
+        license = null,
+        localCopy = localCopy,
+    )
 
     private fun paper(
         id: String,

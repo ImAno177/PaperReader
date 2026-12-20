@@ -89,6 +89,8 @@ internal object AppRoutes {
     const val MORE_READER_SETTINGS = "more/settings/reader"
     const val DETAIL = "detail/{workId}"
     fun detail(workId: String): String = "detail/${Uri.encode(workId)}"
+    const val READ = "read/{workId}"
+    fun read(workId: String): String = "read/${Uri.encode(workId)}"
 }
 
 enum class TabletUiMode(

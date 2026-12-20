@@ -46,6 +46,7 @@ internal data class ReadablePaperToolbarActions(
     val changeLayout: () -> Unit,
     val openOriginalPdf: () -> Unit,
     val openReadableSource: () -> Unit,
+    val toggleFinished: () -> Unit,
     val stepSection: (Boolean) -> Unit,
 )
 
@@ -185,6 +186,7 @@ internal fun configureReadablePaperToolbar(
             R.id.action_reading_layout -> actions.changeLayout()
             R.id.action_open_original_pdf -> actions.openOriginalPdf()
             R.id.action_open_readable_source -> actions.openReadableSource()
+            R.id.action_toggle_finished -> actions.toggleFinished()
             R.id.action_previous_section -> actions.stepSection(false)
             R.id.action_next_section -> actions.stepSection(true)
             else -> return@setOnMenuItemClickListener false

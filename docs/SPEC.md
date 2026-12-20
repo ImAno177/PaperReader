@@ -108,8 +108,17 @@ accessible accent.
 
 ### Library and paper views
 
+- Tapping a saved paper opens it for reading: the mobile arXiv version when one exists, otherwise the
+  downloaded PDF. A paper with neither opens Paper details. Each card has a Paper details button, and a
+  long press also opens Paper details. History and Updates open saved papers the same way.
 - Grid cards wrap full titles, omit authors, and use one compact state row with no reserved empty rows.
 - List cards show at most two authors and a compact remainder count. Reading-status filters show counts.
+- The Downloaded filter shows papers with a stored local PDF, so they can be read offline.
+- While browsing the whole library with two or more papers, a Continue reading card above the list
+  resumes the most recently read paper that is in progress and not finished. Searching or filtering
+  hides it.
+- The Recently read sort orders papers by their last reading-state change. Papers never opened and
+  still unread come last, newest saved first.
 - When no saved paper matches, one action clears the query, status, and collection filters. The sort
   order and layout stay unchanged.
 - Back closes library search.
@@ -207,6 +216,14 @@ request storm.
 ## Mobile reader
 
 The reader is the primary product surface. The PDF viewer remains the fidelity fallback.
+
+The mobile reader's overflow menu marks a saved paper as finished, or back to reading, without
+leaving the reader. Saving reading progress keeps a finished paper finished.
+
+Tapping a raster figure in the mobile reader opens it full screen on a white background, so
+transparent figures keep their original contrast in dark mode. Pinch and double tap zoom up to six
+times; Back or the 48dp close button returns to the same reading position. Figures that cannot be
+decoded as raster images, such as SVG, keep the normal tap behavior.
 
 ### Acquisition order
 

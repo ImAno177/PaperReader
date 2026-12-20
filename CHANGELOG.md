@@ -7,6 +7,11 @@ current branch. Released sections correspond to Git tags.
 
 ### Added
 
+- Library shows a Continue reading card for the paper you read most recently.
+- Library can sort papers by Recently read.
+- Tap a figure in the mobile reader to open it full screen with pinch and double-tap zoom.
+- Library has a Downloaded filter for papers with a local PDF, with a count like the other filters.
+- The mobile reader's menu can mark a paper as finished or as reading again.
 - Warm paper is the new default visual preset: warm low-chroma neutrals, Fraunces paper titles,
   Figtree interface text, and 14 dp corners. Neobrutalism and the color themes stay available in
   Appearance.
@@ -32,6 +37,8 @@ current branch. Released sections correspond to Git tags.
 
 ### Changed
 
+- Tapping a paper in Library, History, or Updates opens the reader directly. Paper details moved to
+  a button on each Library card and to a long press. Papers with nothing to read still open details.
 - Changing the Library sort order shows the new first paper. Before, the unfiltered list and grid
   kept the old scroll index and showed an unrelated paper from the middle. Clearing a search still
   returns to the earlier browsing position.

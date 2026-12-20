@@ -1,6 +1,8 @@
 package dev.paperreader.app.ui.screen
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,7 +12,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,8 +29,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.paperreader.app.R
+import dev.paperreader.app.ui.components.PaperLabel
 import dev.paperreader.app.ui.components.PaperMetaRow
-import dev.paperreader.app.ui.components.PaperPrimaryButton
 import dev.paperreader.app.ui.components.PaperProgress
 import dev.paperreader.app.ui.components.PaperSurface
 import dev.paperreader.app.ui.components.StatusBadge
@@ -34,6 +38,7 @@ import dev.paperreader.app.ui.components.paperAuthorSummary
 import dev.paperreader.app.ui.model.PaperUi
 import dev.paperreader.app.ui.model.displayProviderName
 import dev.paperreader.app.ui.model.displayValue
+import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
 import dev.paperreader.app.ui.theme.PaperTheme
 import dev.paperreader.logic.domain.ReadingStatus
@@ -48,7 +53,7 @@ internal fun LibraryListPaperCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(role = Role.Button, onClick = onOpen)
+                .openForReading(onRead = onRead, onOpen = onOpen)
                 .padding(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 12.dp),
         ) {
             PaperMetaRow(
@@ -100,7 +105,7 @@ internal fun LibraryListPaperCard(
                     LibraryAnnotationBadge(paper.annotationCount)
                 }
             }
-            LibraryReadButton(onRead)
+            LibraryInfoButton(onOpen)
         }
     }
 }
@@ -115,8 +120,8 @@ internal fun LibraryGridPaperCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(role = Role.Button, onClick = onOpen)
-                .padding(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 10.dp),
+                .openForReading(onRead = onRead, onOpen = onOpen)
+                .padding(start = 14.dp, top = 14.dp, end = 4.dp, bottom = 4.dp),
         ) {
             PaperMetaRow(
                 source = paper.sources.firstOrNull()?.displayProviderName(),
@@ -126,23 +131,47 @@ internal fun LibraryGridPaperCard(
             Spacer(Modifier.height(8.dp))
             Text(
                 text = paper.title,
-                modifier = Modifier.semantics { contentDescription = paper.title },
+                modifier = Modifier.padding(end = 10.dp).semantics { contentDescription = paper.title },
                 style = MaterialTheme.typography.titleMedium,
                 color = PaperTheme.tokens.ink,
             )
-            Spacer(Modifier.height(8.dp))
-            LibraryGridStateBadge(paper)
             if (paper.progress > 0f) {
-                Spacer(Modifier.height(8.dp))
-                PaperProgress(paper.progress)
+                Spacer(Modifier.height(10.dp))
+                PaperProgress(paper.progress, modifier = Modifier.padding(end = 10.dp))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { LibraryGridStateBadge(paper) }
+                LibraryInfoButton(onOpen)
             }
         }
-        Box(
+    }
+}
+
+@Composable
+internal fun ContinueReadingCard(paper: PaperUi, onRead: () -> Unit) {
+    PaperSurface(contentPadding = PaddingValues(0.dp)) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = stringResource(R.string.library_continue_reading),
+                    onClick = onRead,
+                )
+                .padding(horizontal = 16.dp, vertical = 16.dp),
         ) {
-            LibraryReadButton(onRead, modifier = Modifier.fillMaxWidth())
+            PaperLabel(stringResource(R.string.library_continue_reading), color = PaperTheme.tokens.secondary)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = paper.title,
+                style = MaterialTheme.typography.titleLarge,
+                fontFamily = PaperTheme.tokens.titleFont,
+                color = PaperTheme.tokens.ink,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(12.dp))
+            PaperProgress(paper.progress, showPercentage = true)
         }
     }
 }
@@ -195,10 +224,24 @@ private fun LibraryAnnotationBadge(count: Int) {
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun LibraryReadButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    PaperPrimaryButton(onClick = onClick, modifier = modifier) {
-        Text(stringResource(R.string.library_read_paper))
+private fun Modifier.openForReading(onRead: () -> Unit, onOpen: () -> Unit): Modifier = combinedClickable(
+    role = Role.Button,
+    onClickLabel = stringResource(R.string.library_read_paper),
+    onLongClickLabel = stringResource(R.string.paper_detail_title),
+    onLongClick = onOpen,
+    onClick = onRead,
+)
+
+@Composable
+private fun LibraryInfoButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
+        PaperIcon(
+            PaperIconKey.INFO,
+            contentDescription = stringResource(R.string.paper_detail_title),
+            tint = PaperTheme.tokens.inkMuted,
+        )
     }
 }
 

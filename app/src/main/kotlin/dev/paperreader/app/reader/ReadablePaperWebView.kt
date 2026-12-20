@@ -27,6 +27,10 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
     private var appCommandSerial = 0
     private var appCommandTimeout: Runnable? = null
     private var loadSerial = 0L
+    var lastTapX = 0f
+        private set
+    var lastTapY = 0f
+        private set
     private var touchDownX = 0f
     private var touchDownY = 0f
     private var lastTouchY = 0f
@@ -70,6 +74,8 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
                     abs(event.x - touchDownX) <= touchSlop &&
                     abs(event.y - touchDownY) <= touchSlop
                 ) {
+                    lastTapX = event.x
+                    lastTapY = event.y
                     onReaderInteraction?.invoke()
                 }
                 userScrollGestureStarted = false
@@ -179,6 +185,14 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
         appCommandTimeout?.let(::removeCallbacks)
         appCommandTimeout = null
         settings.javaScriptEnabled = false
+    }
+
+    fun findFigureAtLastTap(onResult: (String?) -> Unit): Boolean {
+        if (appCommandTimeout != null) return false
+        runAppOwnedCommand(readableFigureAtPointScript(lastTapX, lastTapY)) { result ->
+            onResult(readableFigureAssetFromScriptResult(result))
+        }
+        return true
     }
 
     private fun runAppOwnedCommand(script: String, onResult: (String?) -> Unit) {

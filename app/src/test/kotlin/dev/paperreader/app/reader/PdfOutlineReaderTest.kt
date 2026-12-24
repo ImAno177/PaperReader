@@ -138,6 +138,30 @@ class PdfOutlineReaderTest {
     }
 
     @Test
+    fun negativeObjectStreamOffsetIsUnreadable() {
+        val pdf = compressedObjectStreamPdf(headerOverride = "1 0 2 0 3 0 4 0 5 -1 ", countOverride = 5)
+
+        assertEquals(PdfOutline.Unreadable, read(pdf))
+    }
+
+    @Test
+    fun objectStreamOffsetOverflowingFirstIsAFormatError() {
+        val pdf = compressedObjectStreamPdf(
+            headerOverride = "5 1 ",
+            countOverride = 1,
+            firstOverride = Long.MAX_VALUE.toString(),
+        )
+        val document = PdfDocumentReader(PdfByteArraySource(pdf)) {}
+        document.open()
+        try {
+            document.objectValue(5)
+            fail("An overflowing object offset must not read")
+        } catch (expected: PdfFormatException) {
+            assertTrue(expected.message.orEmpty().isNotEmpty())
+        }
+    }
+
+    @Test
     fun oversizedObjectStreamHeaderIsUnreadableQuickly() {
         val header = (1..1_500_000).joinToString(separator = " ", postfix = " ") { "$it 0" }
         val pdf = compressedObjectStreamPdf(headerOverride = header, countOverride = 1_500_000)
@@ -350,10 +374,13 @@ class PdfOutlineReaderTest {
 
     @Test
     fun missingNameAmongLargeObjectStreamKidsFinishesQuickly() {
-        val (outcome, elapsedMillis) = timed(nameTreeObjectStreamPdf(kids = 99_994))
+        val pdf = nameTreeObjectStreamPdf(kids = 99_994)
+        read(pdf)
+
+        val (outcome, elapsedMillis) = timed(pdf)
 
         assertEquals(PdfOutline.Available(listOf(PdfOutlineNode("Missing", null, emptyList()))), outcome)
-        assertTrue("took $elapsedMillis ms", elapsedMillis < 500)
+        assertTrue("took $elapsedMillis ms", elapsedMillis < 400)
     }
 
     @Test
@@ -533,6 +560,7 @@ class PdfOutlineReaderTest {
         headerOverride: String? = null,
         countOverride: Int? = null,
         decodeParms: String? = null,
+        firstOverride: String? = null,
     ): ByteArray {
         val members = listOf(
             1 to "<< /Type /Catalog /Pages 2 0 R /Outlines 4 0 R >>",
@@ -558,7 +586,7 @@ class PdfOutlineReaderTest {
         out.write("%PDF-1.7\n".toByteArray(Charsets.ISO_8859_1))
         val objectStreamOffset = out.size()
         out.write(
-            ("6 0 obj\n<< /Type /ObjStm /N ${countOverride ?: members.size} /First ${headerText.length} " +
+            ("6 0 obj\n<< /Type /ObjStm /N ${countOverride ?: members.size} /First ${firstOverride ?: headerText.length} " +
                 "/Length ${compressed.size} /Filter /FlateDecode$parameters >>\nstream\n").toByteArray(Charsets.ISO_8859_1),
         )
         out.write(compressed)

@@ -1,0 +1,9 @@
+changelog:
+  categories:
+    - title: Dependencies
+      labels:
+        - dependencies
+        - github_actions
+    - title: Changes
+      labels:
+        - "*"

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="updates_filter_all">Tất cả</string>
+    <string name="updates_filter_unread">Chưa đọc (%1$d)</string>
+    <string name="updates_caught_up_title">Bạn đã xem hết</string>
+    <string name="updates_caught_up_body">Không có kết quả chưa đọc trong tìm kiếm đã lưu.</string>
+    <string name="updates_show_all">Hiện tất cả</string>
+</resources>

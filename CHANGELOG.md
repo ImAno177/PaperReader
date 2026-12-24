@@ -7,6 +7,9 @@ current branch. Released sections correspond to Git tags.
 
 ### Added
 
+- The app has a Vietnamese translation of its UI string resources in `values-vi`, including plurals.
+  The screens still force English until the forced English context is removed, so the Vietnamese
+  copy is not yet shown on device.
 - Selecting text in the mobile reader offers Share quote beside Highlight. It shares the quote in
   quotation marks with a citation line of the title, authors, year, and DOI or arXiv link when known.
 - More > Highlights lists every saved highlight across the library, newest first, with its paper title,

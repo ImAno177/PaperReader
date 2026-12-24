@@ -7,6 +7,11 @@ current branch. Released sections correspond to Git tags.
 
 ### Added
 
+- Paper details show References and Cited by when a citation graph source such as Semantic Scholar is
+  installed. Each list loads 20 papers at a time, opens the same preview as Search, and can save a
+  paper to the library.
+- The source extension contract adds the `citation_graph` capability and
+  `IPaperSourceService.getRelatedPapers()`.
 - Selecting text in the mobile reader offers Share quote beside Highlight. It shares the quote in
   quotation marks with a citation line of the title, authors, year, and DOI or arXiv link when known.
 - More > Highlights lists every saved highlight across the library, newest first, with its paper title,

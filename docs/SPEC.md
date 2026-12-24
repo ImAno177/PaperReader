@@ -17,7 +17,7 @@ Providers install separately. A provider is unavailable until its signed extensi
 
 | Area | Implemented behavior |
 | --- | --- |
-| Discovery | Semantic Scholar, arXiv, and Europe PMC free-text search; Crossref exact DOI enrichment; exact-identifier routing; citation-aware ranking. |
+| Discovery | Semantic Scholar, arXiv, and Europe PMC free-text search; Crossref exact DOI enrichment; exact-identifier routing; citation-aware ranking; references and citing papers from a citation graph source. |
 | Google handoff | Hardened in-app `site:arxiv.org/abs` search. `/abs/`, `/html/`, or `/pdf/` URLs resolve to an exact arXiv ID and version. |
 | Library | Room-backed papers, versions, and files; list and grid layouts; collections; reading status; history; bookmarks; annotations; saved searches; update snapshots; downloads; local PDF import; metadata and PDF backup; BibTeX and RIS exchange; Markdown notes export. |
 | Mobile reader | Verified arXiv HTML cache; bounded offline artifacts; sanitization; offline WebView rendering; table of contents; in-document search; a return to the reading position after citation, contents, section-step, and highlight jumps; text and layout controls; figures; MathML; horizontal table scrolling; read aloud with the on-device text-to-speech engine. |
@@ -175,7 +175,7 @@ Official defaults:
 
 | Extension | Roles | Routing policy |
 | --- | --- | --- |
-| Semantic Scholar | Search engine | Default free-text discovery and citation observations |
+| Semantic Scholar | Search engine | Default free-text discovery, citation observations, and the citation graph |
 | Crossref | Metadata engine | Exact normalized DOI only; never fuzzy discovery |
 | arXiv | Content source | Phrase-aware title search plus exact identifier and version lookup, and manifestations |
 | Europe PMC | Content source | Biomedical discovery, DOI, PMID, and PMCID lookup, and manifestations |
@@ -196,6 +196,19 @@ answer discovery, so search still works when it is rate-limited or unavailable.
   never stops or hides another's results.
 - A result card opens the same metadata preview that Library uses. Save or Open stays pinned below the
   scrolling preview. Provider record aliases remain in the result and are not repeated in the preview.
+
+### Citation graph
+
+A source that declares `citation_graph` lists a paper's references and the papers that cite it.
+Paper details show a Citations section with References and Cited by only while such a source is
+installed and enabled. When several are, the search engine is used.
+
+- The host names the paper by that source's record ID when the saved paper has one, otherwise by its
+  DOI, arXiv ID, PMID, or PMCID, in that order. A paper with none of them says so and makes no request.
+- Each list loads 20 papers at a time and shows the source. Load more asks for the next page.
+- A result opens the same preview as Search, with Save or Open. Opening a list writes nothing to Room.
+- Rate-limited, unavailable, and invalid responses show the source name and a Retry action. An empty
+  list says the source has no records for the paper.
 
 ### Google-to-arXiv handoff
 

@@ -31,6 +31,7 @@ import dev.paperreader.app.ui.theme.PaperThemePreset
 import dev.paperreader.logic.domain.IdentifierType
 import dev.paperreader.logic.domain.PaperIdentifier
 import dev.paperreader.logic.domain.ReadingStatus
+import dev.paperreader.logic.provider.PaperRelation
 import dev.paperreader.logic.domain.ManifestationType
 import dev.paperreader.logic.domain.repository.RemovePaperResult
 import dev.paperreader.logic.domain.repository.SetPaperCollectionsResult
@@ -81,6 +82,32 @@ class DetailScreenTest {
         composeRule.onNodeWithText("Remove").performClick()
 
         composeRule.runOnIdle { assertTrue(removed) }
+    }
+
+    @Test
+    fun citationRowsAppearOnlyWithACitationSourceAndOpenTheChosenRelation() {
+        val opened = mutableListOf<PaperRelation>()
+        val showCitations = mutableStateOf(false)
+        composeRule.setContent {
+            PaperReaderTheme(PaperThemePreset.WARM_PAPER) {
+                DetailScreen(
+                    state = LoadState.Ready(paper()),
+                    onBack = {},
+                    onStatusChange = {},
+                    onRemove = { RemovePaperResult.Removed },
+                    onRemoved = {},
+                    showCitations = showCitations.value,
+                    onOpenRelated = { opened += it },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Cited by").assertDoesNotExist()
+        showCitations.value = true
+        composeRule.onNodeWithText("References").performScrollTo().performClick()
+        composeRule.onNodeWithText("Cited by").performScrollTo().performClick()
+
+        composeRule.runOnIdle { assertEquals(listOf(PaperRelation.REFERENCES, PaperRelation.CITATIONS), opened) }
     }
 
     @Test

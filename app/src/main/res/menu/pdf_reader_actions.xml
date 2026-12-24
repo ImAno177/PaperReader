@@ -14,6 +14,14 @@
         android:title="@string/reader_view_bookmarks"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_contents"
+        android:title="@string/reader_contents"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_page_layout"
+        android:title="@string/reader_page_layout"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_open_external"
         android:title="@string/reader_open_external"
         app:showAsAction="ifRoom" />

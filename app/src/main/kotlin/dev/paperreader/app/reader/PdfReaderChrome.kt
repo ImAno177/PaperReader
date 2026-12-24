@@ -46,6 +46,8 @@ internal fun configurePdfReaderToolbar(
     onOpenExternal: () -> Unit,
     onToggleBookmark: () -> Unit,
     onViewBookmarks: () -> Unit,
+    onContents: () -> Unit,
+    onPageLayout: () -> Unit,
 ) {
     val context = toolbar.context
     toolbar.title = title
@@ -59,6 +61,8 @@ internal fun configurePdfReaderToolbar(
     toolbar.menu.findItem(R.id.action_toggle_bookmark).icon = icons.drawable(context, PaperIconKey.BOOKMARK_ADD)
     toolbar.menu.findItem(R.id.action_view_bookmarks).icon = icons.drawable(context, PaperIconKey.BOOKMARKS)
     toolbar.menu.findItem(R.id.action_open_external).icon = icons.drawable(context, PaperIconKey.OPEN_EXTERNAL)
+    toolbar.menu.findItem(R.id.action_contents).icon = icons.drawable(context, PaperIconKey.LIST)
+    toolbar.menu.findItem(R.id.action_page_layout).icon = icons.drawable(context, PaperIconKey.GRID)
     tintReaderToolbarIcons(toolbar, toolbar.context.resolveReaderToolbarIconColor())
     toolbar.setOnMenuItemClickListener { item ->
         when (item.itemId) {
@@ -66,6 +70,8 @@ internal fun configurePdfReaderToolbar(
             R.id.action_open_external -> onOpenExternal()
             R.id.action_toggle_bookmark -> onToggleBookmark()
             R.id.action_view_bookmarks -> onViewBookmarks()
+            R.id.action_contents -> onContents()
+            R.id.action_page_layout -> onPageLayout()
             else -> return@setOnMenuItemClickListener false
         }
         true

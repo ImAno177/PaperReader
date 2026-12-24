@@ -23,6 +23,7 @@ okhttp = "5.5.1"
 junit = "4.13.2"
 androidxJunit = "1.3.0"
 androidxTest = "1.7.0"
+leakcanary = "2.14"
 benchmark = "1.5.0"
 profileinstaller = "1.4.1"
 robolectric = "4.18.1"
@@ -33,6 +34,8 @@ jsoup = "1.24.1"
 tink = "1.24.0"
 
 [libraries]
+leakcanary-android = { module = "com.squareup.leakcanary:leakcanary-android", version.ref = "leakcanary" }
+leakcanary-android-instrumentation = { module = "com.squareup.leakcanary:leakcanary-android-instrumentation", version.ref = "leakcanary" }
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
 androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }

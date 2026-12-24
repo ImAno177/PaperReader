@@ -13,13 +13,18 @@ import dev.paperreader.logic.domain.LocalPdfImportResult
 import dev.paperreader.logic.domain.LocalPdfImportFailure
 import dev.paperreader.logic.domain.PrepareLocalPdfResult
 import kotlinx.coroutines.runBlocking
+import leakcanary.DetectLeaksAfterTestSuccess
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class MainActivityImportIntentAndroidTest {
+    @get:Rule(order = Int.MIN_VALUE)
+    val detectLeaks = DetectLeaksAfterTestSuccess()
+
     @Test
     fun providerRuntimeFailureIsReturnedAsSourceUnavailable() = runBlocking {
         val application = ApplicationProvider.getApplicationContext<PaperReaderApplication>()

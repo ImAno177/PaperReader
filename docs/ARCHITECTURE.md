@@ -78,7 +78,8 @@ resolution.
 ## Google search WebView
 
 The Google fallback is a host-owned WebView in the isolated `:google_search` process, not a provider. It runs one
-`site:arxiv.org/abs` query. It loads only HTTPS pages and resources from Google-owned hosts and their subdomains. It intercepts an arXiv
+`site:arxiv.org/abs` query. It navigates only to HTTPS pages on the exact hosts `google.com` and `www.google.com`. It loads
+HTTPS resources only from `google.com`, `gstatic.com`, and `googleusercontent.com` and their subdomains. It intercepts an arXiv
 `/abs/`, `/html/`, or `/pdf/` selection, or a validated Google redirect. The WebView passes canonical HTTPS arXiv URLs to the native importer. The normal import path normalizes
 the identifier, and the arXiv extension calls its API.
 

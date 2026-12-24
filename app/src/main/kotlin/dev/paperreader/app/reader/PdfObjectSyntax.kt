@@ -2,19 +2,40 @@ package dev.paperreader.app.reader
 
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import kotlin.math.abs
+import kotlin.math.floor
 
 internal interface PdfByteSource {
     val size: Long
     fun read(offset: Long, length: Int): ByteArray
 }
 
+internal fun Number.exactLong(range: LongRange = Long.MIN_VALUE..Long.MAX_VALUE): Long {
+    val value = when (this) {
+        is Double, is Float -> toDouble().let { d ->
+            if (d.isNaN() || d != floor(d) || abs(d) >= EXACT_DOUBLE_LIMIT) {
+                throw PdfFormatException("Number is not an integer")
+            }
+            d.toLong()
+        }
+        else -> toLong()
+    }
+    if (value !in range) throw PdfFormatException("Number is out of range")
+    return value
+}
+
+internal fun Number.exactInt(range: IntRange): Int = exactLong(range.first.toLong()..range.last.toLong()).toInt()
+
+private const val EXACT_DOUBLE_LIMIT = 9.0E18
+
 internal class PdfByteArraySource(private val bytes: ByteArray) : PdfByteSource {
     override val size: Long = bytes.size.toLong()
 
     override fun read(offset: Long, length: Int): ByteArray {
-        val start = offset.coerceIn(0L, size).toInt()
-        val end = (offset + length.coerceAtLeast(0)).coerceIn(start.toLong(), size).toInt()
-        return bytes.copyOfRange(start, end)
+        val start = offset.coerceIn(0L, size)
+        val wanted = length.coerceAtLeast(0).toLong()
+        val end = if (offset > size - wanted) size else (offset + wanted).coerceAtLeast(start)
+        return bytes.copyOfRange(start.exactInt(0..bytes.size), end.exactInt(0..bytes.size))
     }
 }
 
@@ -55,10 +76,10 @@ internal class PdfLexer(private val source: PdfByteSource) {
         if (offset < 0L || offset >= source.size) return -1
         if (offset < windowStart || offset >= windowStart + window.size) {
             windowStart = offset
-            window = source.read(offset, minOf(WINDOW_BYTES.toLong(), source.size - offset).toInt())
+            window = source.read(offset, minOf(WINDOW_BYTES.toLong(), source.size - offset).exactInt(0..WINDOW_BYTES))
             if (window.isEmpty()) return -1
         }
-        return window[(offset - windowStart).toInt()].toInt() and 0xff
+        return window[(offset - windowStart).exactInt(0..window.size)].toInt() and 0xff
     }
 
     fun peek(): Int = byteAt(position)
@@ -240,20 +261,21 @@ internal class PdfLexer(private val source: PdfByteSource) {
     private fun parseNumberOrReference(): Any {
         val first = position
         val word = readWord()
-        val integer = word.toLongOrNull()
-        if (integer != null && integer >= 0L) {
-            lookaheadReference(integer)?.let { return it }
+        if (INTEGER_WORD.matches(word)) {
+            val integer = word.toLongOrNull() ?: throw PdfFormatException("Integer is out of range at $first")
+            if (integer >= 0L) lookaheadReference(integer)?.let { return it }
             return integer
         }
-        return word.toLongOrNull() ?: word.toDoubleOrNull() ?: throw PdfFormatException("Invalid number at $first")
+        if (REAL_WORD.matches(word)) return word.toDouble()
+        throw PdfFormatException("Invalid number at $first")
     }
 
     private fun lookaheadReference(number: Long): PdfRef? {
         val mark = position
-        val generation = readWord().takeIf { it.isNotEmpty() && it.all(Char::isDigit) }?.toIntOrNull()
-        if (generation != null && readWord() == "R") {
-            if (number > Int.MAX_VALUE) throw PdfFormatException("Object number is too large")
-            return PdfRef(number.toInt(), generation)
+        val generationWord = readWord().takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+        if (generationWord != null && readWord() == "R") {
+            val generation = generationWord.toLongOrNull() ?: throw PdfFormatException("Generation number is out of range")
+            return PdfRef(number.exactInt(0..Int.MAX_VALUE), generation.exactInt(0..Int.MAX_VALUE))
         }
         position = mark
         return null
@@ -270,6 +292,8 @@ internal class PdfLexer(private val source: PdfByteSource) {
 
     private companion object {
         const val WINDOW_BYTES = 64 * 1024
+        val INTEGER_WORD = Regex("[+-]?[0-9]+")
+        val REAL_WORD = Regex("[+-]?(?:[0-9]+\\.?[0-9]*|\\.[0-9]+)")
         const val MAX_NESTING = 64
         const val MAX_ARRAY_ITEMS = 200_000
         const val LF = 10

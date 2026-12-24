@@ -166,6 +166,36 @@ class PdfOutlineReaderTest {
     }
 
     @Test
+    fun crossReferenceIndexSumOverflowIsUnreadable() {
+        assertEquals(PdfOutline.Unreadable, read(indexOverflowPdf()))
+    }
+
+    @Test
+    fun predictorParameterBeyondIntRangeIsUnreadable() {
+        assertEquals(
+            PdfOutline.Unreadable,
+            read(compressedObjectStreamPdf(predictorColumns = 16, decodeParms = "/Predictor 4294967306 /Columns 16")),
+        )
+    }
+
+    @Test
+    fun colorsParameterBeyondIntRangeIsUnreadable() {
+        assertEquals(
+            PdfOutline.Unreadable,
+            read(compressedObjectStreamPdf(predictorColumns = 16, decodeParms = "/Predictor 12 /Columns 16 /Colors 4294967297")),
+        )
+    }
+
+    @Test
+    fun thirtyDigitIntegerIsUnreadable() {
+        val objects = nestedOutlineObjects() + mapOf(
+            5 to "<< /Type /Outlines /First 7 0 R /Last 8 0 R /Count 123456789012345678901234567890 >>",
+        )
+
+        assertEquals(PdfOutline.Unreadable, read(classicPdf(objects)))
+    }
+
+    @Test
     fun outOfMemoryWhileReadingIsUnreadable() {
         assertEquals(PdfOutline.Unreadable, read(throwingSource(OutOfMemoryError("test"))))
     }
@@ -303,6 +333,29 @@ class PdfOutlineReaderTest {
 
     private fun zeroWidthXrefPdf(size: Int): ByteArray = xrefStreamPdf("[0 0 0]", size)
 
+    private fun indexOverflowPdf(): ByteArray {
+        val out = ByteArrayOutputStream()
+        out.write("%PDF-1.7\n".toByteArray(Charsets.ISO_8859_1))
+        val catalogOffset = out.size()
+        out.write("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n".toByteArray(Charsets.ISO_8859_1))
+        val pagesOffset = out.size()
+        out.write("2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n".toByteArray(Charsets.ISO_8859_1))
+        val xrefOffset = out.size()
+        val rows = ByteArrayOutputStream()
+        for (offset in listOf(catalogOffset, pagesOffset)) {
+            rows.write(1)
+            rows.write(byteArrayOf((offset shr 24).toByte(), (offset shr 16).toByte(), (offset shr 8).toByte(), offset.toByte()))
+            rows.write(0)
+        }
+        out.write(
+            ("4 0 obj\n<< /Type /XRef /Size 5 /W [1 4 1] /Index [9223372032559808513 4294967298] " +
+                "/Root 1 0 R /Length ${rows.size()} >>\nstream\n").toByteArray(Charsets.ISO_8859_1),
+        )
+        out.write(rows.toByteArray())
+        out.write("\nendstream\nendobj\nstartxref\n$xrefOffset\n%%EOF\n".toByteArray(Charsets.ISO_8859_1))
+        return out.toByteArray()
+    }
+
     private fun xrefStreamPdf(widths: String, size: Int, body: ByteArray = ByteArray(0)): ByteArray {
         val out = ByteArrayOutputStream()
         out.write("%PDF-1.7\n".toByteArray(Charsets.ISO_8859_1))
@@ -384,6 +437,7 @@ class PdfOutlineReaderTest {
         predictorColumns: Int? = null,
         headerOverride: String? = null,
         countOverride: Int? = null,
+        decodeParms: String? = null,
     ): ByteArray {
         val members = listOf(
             1 to "<< /Type /Catalog /Pages 2 0 R /Outlines 4 0 R >>",
@@ -401,7 +455,9 @@ class PdfOutlineReaderTest {
         val headerText = headerOverride ?: header.toString()
         val decoded = (headerText + body).toByteArray(Charsets.ISO_8859_1) + ByteArray(padding)
         val compressed = deflate(predictorColumns?.let { pngEncode(decoded, it) } ?: decoded)
-        val parameters = predictorColumns?.let { " /DecodeParms << /Predictor 12 /Columns $it >>" }.orEmpty()
+        val parameters = (decodeParms ?: predictorColumns?.let { "/Predictor 12 /Columns $it" })
+            ?.let { " /DecodeParms << $it >>" }
+            .orEmpty()
 
         val out = ByteArrayOutputStream()
         out.write("%PDF-1.7\n".toByteArray(Charsets.ISO_8859_1))

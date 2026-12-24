@@ -69,28 +69,16 @@ def commits_all(words):
     return False
 
 
-def segments(words):
-    current = []
-    for word in words:
-        if word == BOUNDARY:
-            yield current
-            current = []
-        else:
-            current.append(word)
-    yield current
-
-
 def removes_app_data(words):
-    for segment in segments(words):
-        removals = [index for index, word in enumerate(segment) if program(word) == "rm"]
-        if not removals:
-            continue
-        if any(APP_DATA_PATH.search(word) for word in segment[removals[0] + 1:]):
-            return True
-        for index in range(len(segment) - 1):
-            if segment[index] == "run-as" and segment[index + 1] == APP_PACKAGE and removals[-1] >= index + 2:
-                return True
-    return False
+    removals = [index for index, word in enumerate(words) if program(word) == "rm"]
+    if not removals:
+        return False
+    if any(APP_DATA_PATH.search(word) for word in words):
+        return True
+    return any(
+        words[index] == "run-as" and words[index + 1] == APP_PACKAGE and removals[-1] >= index + 2
+        for index in range(len(words) - 1)
+    )
 
 
 def mark_boundaries(command):

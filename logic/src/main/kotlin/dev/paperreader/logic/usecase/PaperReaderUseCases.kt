@@ -127,7 +127,11 @@ internal fun paperReaderUseCases(
     getPaper = GetPaper(repository),
     repairSavedPaper = repairSavedPaper,
     openAccessPdf = FindOpenAccessPdf(repository, savedPaperEnricher),
-    removePaper = RemovePaper(repository, removeReadableArtifacts, repairSavedPaper::forget),
+    removePaper = RemovePaper(
+        repository = repository,
+        removeReadableArtifacts = removeReadableArtifacts,
+        exclusiveRemoval = { workId, remove -> repairSavedPaper.exclusively(workId, remove) },
+    ),
     createCollection = CreateCollection(repository),
     renameCollection = RenameCollection(repository),
     deleteCollection = DeleteCollection(repository),

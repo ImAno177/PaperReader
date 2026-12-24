@@ -917,6 +917,15 @@
     <string name="extension_store_verification_failed">Extension store verification failed</string>
     <string name="extension_store_add_failed">Extension store could not be added</string>
     <string name="extension_store_operation_failed">Extension store operation failed</string>
+    <string name="open_access_find_action">Find open-access PDF</string>
+    <string name="open_access_searching">Searching your sources for an open-access PDF.</string>
+    <string name="open_access_found">Open-access PDF found. Download it from the version card below.</string>
+    <string name="open_access_not_found">No open-access PDF found from your sources</string>
+    <string name="open_access_no_source">Enable a content source that looks up DOI or PMID to search for an open-access PDF.</string>
+    <string name="open_access_failed_offline">You are offline. Connect to the internet and try again.</string>
+    <string name="open_access_failed_rate_limited">A source is limiting requests. Try again later.</string>
+    <string name="open_access_failed_unavailable">A source is unavailable right now. Try again later.</string>
+    <string name="open_access_failed_invalid">A source returned data PaperReader could not use.</string>
 
     <string name="library_tags_all">All tags</string>
     <string name="tags_title">Tags</string>

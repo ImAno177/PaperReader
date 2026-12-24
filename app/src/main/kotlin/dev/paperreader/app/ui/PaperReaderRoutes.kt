@@ -44,6 +44,7 @@ import dev.paperreader.app.ui.screen.HistoryScreen
 import dev.paperreader.app.ui.screen.HistoryViewModel
 import dev.paperreader.app.ui.screen.LibraryScreen
 import dev.paperreader.app.ui.screen.LibraryViewModel
+import dev.paperreader.app.ui.screen.OpenAccessPdfSection
 import dev.paperreader.app.ui.screen.PaperDetailAction
 import dev.paperreader.app.ui.screen.PaperDetailViewModel
 import dev.paperreader.app.ui.screen.RelatedPapersScreen
@@ -289,6 +290,7 @@ internal fun AppNavHost(
             )
             val detailState by detailViewModel.uiState.collectAsStateWithLifecycle()
             val citationGraphAvailable by detailViewModel.citationGraphAvailable.collectAsStateWithLifecycle()
+            val openAccessPdf by detailViewModel.openAccessPdf.collectAsStateWithLifecycle()
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
                 detailViewModel.refreshReadablePaperCacheReadiness()
             }
@@ -321,6 +323,8 @@ internal fun AppNavHost(
                 onRemoved = navController::popBackStack,
                 showCitations = citationGraphAvailable,
                 onOpenRelated = { relation -> navController.navigate(AppRoutes.related(workId, relation)) },
+                openAccessPdf = openAccessPdf,
+                onFindOpenAccessPdf = { detailViewModel.onAction(PaperDetailAction.FindOpenAccessPdf) },
             )
         }
         composable(

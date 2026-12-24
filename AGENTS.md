@@ -13,7 +13,7 @@ feature.
   the `external/` submodules, which keep their own remotes and release ownership.
 - [`docs/TESTING.md`](docs/TESTING.md): toolchain, gate commands, emulator reuse, and test policy.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md#development-workflow): branch names, commit and PR types, one
-  concern per branch, and the changelog format.
+  concern per branch, and release notes.
 
 Update the document that owns a decision when the decision changes. Link to a contract instead of
 restating it.

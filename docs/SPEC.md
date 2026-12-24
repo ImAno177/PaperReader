@@ -416,6 +416,8 @@ The provider repository must publish:
 - Saved searches persist the exact provider snapshot and isolate per-provider failures. Refresh reads
   search settings separately from stored results. A citation observation time change alone updates the
   snapshot without marking the result unread.
+- Refresh asks each provider for newest results when it lists that sort, and otherwise for the first
+  sort it lists, in the order relevance, newest, oldest.
 - Background refresh is opt-in, network-constrained, and sequential across searches. It notifies only
   about newly unread results. If every attempted provider request fails with a rate limit or temporary
   unavailability, WorkManager schedules one retry after at least 30 minutes, while updates stay enabled.

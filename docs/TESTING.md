@@ -60,6 +60,18 @@ A paper's image count is not capped. Record any per-asset, SVG-complexity, cache
 failure as an explicit warning. Do not add or modify test sources for this audit, and do not use
 GitHub as the test runner.
 
+## Memory leak detection
+
+Debug builds include [LeakCanary](https://square.github.io/leakcanary/) 2.14. It watches destroyed
+activities, fragments, views, and view models, dumps the heap when an object stays retained, and
+shows the leak trace in its own launcher entry. Release builds do not contain it.
+
+Every Compose and activity test in `app/src/androidTest` declares
+`DetectLeaksAfterTestSuccess` as its outermost rule. After a test passes, the rule checks for
+retained objects and fails the test with the leak trace if one remains. Add the same rule to a new
+UI test class. Mark a known third-party leak with `@SkipLeakDetection` and the reason, never by
+removing the rule.
+
 ## Baseline profile
 
 The release APK ships the Baseline and Startup Profiles in

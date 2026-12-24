@@ -20,6 +20,7 @@ import dev.paperreader.app.ui.theme.PaperReaderTheme
 import dev.paperreader.app.ui.theme.PaperThemePreset
 import java.time.Duration
 import java.time.Instant
+import leakcanary.DetectLeaksAfterTestSuccess
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -28,6 +29,9 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class HistoryScreenTest {
+    @get:Rule(order = Int.MIN_VALUE)
+    val detectLeaks = DetectLeaksAfterTestSuccess()
+
     @get:Rule
     val composeRule = createComposeRule()
 

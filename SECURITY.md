@@ -26,7 +26,8 @@ The host disables cleartext traffic and app backup, uses a `singleTask` launcher
 affinity, and never enables WebView remote debugging.
 
 The Google search WebView runs in a separate process with no file, content, script-bridge, mixed-content, or
-third-party-cookie access. Its rules are in [ARCHITECTURE](docs/ARCHITECTURE.md#google-search-webview).
+third-party-cookie access. It loads only Google resources and passes canonical HTTPS arXiv URLs to the native
+importer. Its rules are in [ARCHITECTURE](docs/ARCHITECTURE.md#google-search-webview).
 
 PaperReader cannot publish `arxiv.org/.well-known/assetlinks.json`. To prevent spoofing, it does
 not claim arXiv HTTPS URLs as Android App Links. Use in-app Google search or Android share and

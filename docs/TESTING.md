@@ -6,8 +6,8 @@ product readiness.
 
 ## Local gate
 
-Use the Gradle wrapper. Toolchain versions, including JDK 21, are pinned in
-[`gradle/libs.versions.toml`](../gradle/libs.versions.toml).
+Use the Gradle wrapper. Toolchain versions, including JDK 21, Android SDK Platform 37.1, and Build-Tools 36.1.0, are pinned in
+[`gradle/libs.versions.toml`](../gradle/libs.versions.toml). Java and Kotlin bytecode targets 17.
 
 ```powershell
 .\gradlew.bat hostUnitTest hostLint :app:assembleDebug
@@ -79,7 +79,8 @@ to 356 ms. Library scrolling with 2,000 papers stayed at p90 18 ms and p99 19 ms
 
 Reports are XML, CSV, and HTML under `build/reports/jacoco`. The merged report combines deterministic JVM tests with connected
 Android coverage. Only generated Android classes, Room implementation classes, serializers, Composable singleton holders, and AIDL
-stubs are filtered. Handwritten transport, repository, parser, and task code stays in the denominator. A coverage claim must cite
+stubs are filtered. Each merged report depends on its connected-test task, so tests complete before the report reads
+coverage data. Handwritten transport, repository, parser, and task code stays in the denominator. A coverage claim must cite
 the exact XML counters and test result files. Do not add a broad exclusion or a tautological test to make a percentage pass.
 
 `:extension-api` enforces 100% merged line and branch coverage, because the module is a versioned public contract. `:logic` and `:app`

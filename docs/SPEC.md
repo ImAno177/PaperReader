@@ -15,7 +15,7 @@ Providers install separately. A provider is unavailable until its signed extensi
 
 | Area | Implemented behavior |
 | --- | --- |
-| Discovery | Semantic Scholar, arXiv, and Europe PMC free-text search; Crossref exact DOI enrichment; exact-identifier routing; citation-aware ranking; references and citing papers; open-access PDF lookup by exact DOI or PMID, never by title. |
+| Discovery | Semantic Scholar, arXiv, and Europe PMC free-text search; Crossref exact DOI enrichment; exact-identifier routing; citation-aware ranking; references and citing papers; open-access PDF lookup by exact DOI or PMID from enabled content sources, never by title. |
 | Google handoff | In-app `site:arxiv.org/abs` search. `/abs/`, `/html/`, or `/pdf/` URLs resolve to an exact arXiv ID and version. |
 | Library | Room-backed papers, versions, and files; list and grid; collections; tags; reading status; history; bookmarks; annotations; saved searches; update snapshots; downloads; local PDF import; metadata and PDF backup; BibTeX and RIS; Markdown notes export. |
 | Mobile reader | Verified arXiv HTML cache; bounded offline artifacts; sanitization; offline WebView rendering; table of contents; in-document search; return to the reading position after jumps; text and layout controls; figures; MathML; wide-table scrolling; read aloud with the on-device text-to-speech engine. |
@@ -51,7 +51,7 @@ title, an optional supporting line, and a trailing chevron, and no leading icon.
 App language is the first row of More > Appearance. Its supporting line names the current choice. The
 list starts with Default, which follows the system language, then lists every locale generated from the
 `values-<tag>/` folders. Each locale shows its own name, with its name in the current language underneath.
-Choosing a row applies it at once. Dates, times, and file sizes follow the app language. BibTeX, RIS, and
+Choosing a row applies it at once. Dates, times, relative times, and file sizes follow the app language. BibTeX, RIS, and
 backups do not change with it.
 
 ### Visual preset
@@ -164,7 +164,7 @@ Providers are Android APKs from a separate repository. Each declares one or more
 | arXiv | Content source | Phrase-aware title search plus exact identifier and version lookup, and manifestations |
 | Europe PMC | Content source | Biomedical discovery, DOI, PMID, and PMCID lookup, and manifestations |
 
-Each extension ships its own signed APK, version, and registry record from
+Each extension ships its own signed APK, version, release notes, and registry record from
 [`PaperReader-sources`](https://github.com/ImAno177/PaperReader-sources), so a provider upgrade needs no host
 rebuild. Semantic Scholar is the preferred natural-language engine. arXiv and Europe PMC also answer
 discovery, so search works when Semantic Scholar is rate-limited or unavailable.

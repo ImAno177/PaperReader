@@ -37,6 +37,6 @@ Dependency and build-tool versions belong in [`gradle/libs.versions.toml`](gradl
 follow its BOM. Editor whitespace and line endings follow [`.editorconfig`](.editorconfig) and
 [`.gitattributes`](.gitattributes).
 
-Dependabot checks grouped Gradle and GitHub Actions updates on the schedule in
+Dependabot checks grouped Gradle and GitHub Actions updates at 09:00 ICT on the first and fifteenth of each month, as set in
 [`.github/dependabot.yml`](.github/dependabot.yml), which is authoritative. Security-update groups stay separate from minor and
 patch updates. Handle urgent fixes outside those review windows.

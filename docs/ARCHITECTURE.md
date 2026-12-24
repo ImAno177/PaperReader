@@ -36,7 +36,8 @@ implementation. Placement rules for `:app` code are in [AGENTS.md](../AGENTS.md#
 Each root destination and More branch has one screen-level `ViewModel`, or the smallest feature controller when it
 needs no Android lifecycle state. `ScreenViewModelFactory` creates them from the logic facade. A screen collects one
 immutable `UiState` and sends intents upward. `PaperReaderApp` wires navigation, shared effects, and callbacks.
-Activity results call the destination `ViewModel` directly.
+Activity results call the destination `ViewModel` directly. Data & backup owns the metadata and library transfer
+document launchers, and Reading & imports owns the PDF launcher.
 
 For an incoming PDF share, `MainActivity` accepts the intent, `PaperReaderLocalPdfImportController` owns the recover,
 prepare, and confirm states, and logic use cases own durable staging. A share that arrives during recovery is queued by
@@ -71,7 +72,8 @@ removes a file only when no committed reference points to it. Startup sweeps onl
 ## Provider calls
 
 Provider roles, routing, and ranking are in [SPEC.md](SPEC.md#provider-model). Installed providers start enabled. The
-app persists the enabled or disabled choice. A disabled provider keeps serving saved-record provenance and direct access.
+app persists the enabled or disabled choice. A disabled provider keeps serving saved-record provenance and direct access but leaves new discovery and identifier
+resolution.
 
 ## Google search WebView
 

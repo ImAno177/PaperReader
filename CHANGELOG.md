@@ -134,6 +134,8 @@ current branch. Released sections correspond to Git tags.
 
 ### Fixed
 
+- Refreshing a saved search asks each source for newest results only when it supports that order, and
+  relevance otherwise. Sources such as Semantic Scholar no longer fail every refresh.
 - Links in the mobile reader, such as citation markers like "[6]", footnote marks, and cross-references,
   accept taps across a larger area around the glyphs. The text layout does not change.
 - Listen in the mobile reader follows a contents, section, figure, or citation jump instead of

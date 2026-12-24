@@ -119,7 +119,7 @@ class RefreshSavedSearch(
             return ProviderRefreshOutcome.Failed.PERMANENT
         }
         val page = try {
-            provider.search(PaperSearchQuery(queryText, limit = REFRESH_LIMIT, sort = SearchSort.NEWEST))
+            provider.search(PaperSearchQuery(queryText, limit = REFRESH_LIMIT, sort = refreshSort(provider.descriptor.supportedSorts)))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: ProviderException) {
@@ -257,3 +257,6 @@ private fun ProviderException.toSavedSearchFailure(receivedAt: Instant): SavedSe
     is ProviderException.InvalidResponse -> SavedSearchFailure(SavedSearchFailureKind.INVALID_RESPONSE)
     is ProviderException.Unavailable -> SavedSearchFailure(SavedSearchFailureKind.UNAVAILABLE)
 }
+
+private fun refreshSort(supported: Set<SearchSort>): SearchSort =
+    if (SearchSort.NEWEST in supported) SearchSort.NEWEST else SearchSort.entries.first(supported::contains)

@@ -41,9 +41,11 @@ by a rule-scoped `pattern-not-inside` in `.semgrep/rules/paperreader.yml`. The f
 apply.
 
 - The mobile reader's `runAppOwnedCommand` enables JavaScript only for app-owned scripts and resets it
-  when each command ends. The `paperreader-webview-javascript-enabled` rule exempts only that function.
+  when each command ends. The `paperreader-webview-javascript-enabled-reader-file` rule exempts only that
+  function in `ReadablePaperWebView.kt`. A function with the same name elsewhere is flagged.
 - `GoogleSearchActivity` enables JavaScript on Google pages only. Navigation and subresources are
-  limited to Google hosts. The rule exempts only that class.
+  limited to Google hosts. The `paperreader-webview-javascript-enabled-search-file` rule exempts only that
+  class in `GoogleSearchActivity.kt`.
 - Database migrations use fixed, compile-time schema DDL without user input.
 - `VISIBLE`, `INVISIBLE`, and `GONE` toggle only loading, search, and reader controls. They never hide secrets.
 - The app has no backend credentials or privileged account data. It supports rotating public

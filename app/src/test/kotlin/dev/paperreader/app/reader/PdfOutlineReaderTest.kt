@@ -333,6 +333,14 @@ class PdfOutlineReaderTest {
     }
 
     @Test
+    fun objectStreamsThatThrashTheCacheStopAtTheDecodedBudget() {
+        val (outcome, elapsedMillis) = timed(cacheThrashingPdf())
+
+        assertEquals(PdfOutline.Unreadable, outcome)
+        assertTrue("took $elapsedMillis ms", elapsedMillis < 2_000)
+    }
+
+    @Test
     fun malformedBytesAreUnreadable() {
         assertEquals(PdfOutline.Unreadable, read("not a pdf at all".toByteArray(Charsets.ISO_8859_1)))
     }
@@ -552,6 +560,64 @@ class PdfOutlineReaderTest {
         )
         out.write(rowBytes)
         out.write("\nendstream\nendobj\nstartxref\n$xrefOffset\n%%EOF\n".toByteArray(Charsets.ISO_8859_1))
+        return out.toByteArray()
+    }
+
+    private fun cacheThrashingPdf(): ByteArray {
+        val streams = 3
+        val items = 600
+        val out = ByteArrayOutputStream()
+        val offsets = HashMap<Int, Int>()
+        fun write(text: String) = out.write(text.toByteArray(Charsets.ISO_8859_1))
+        write("%PDF-1.7\n")
+        listOf(
+            1 to "<< /Type /Catalog /Pages 2 0 R /Outlines 4 0 R >>",
+            2 to "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            3 to "<< /Type /Page /Parent 2 0 R >>",
+            4 to "<< /Type /Outlines /First 100 0 R >>",
+        ).forEach { (number, text) ->
+            offsets[number] = out.size()
+            write("$number 0 obj\n$text\nendobj\n")
+        }
+        for (stream in 0 until streams) {
+            val header = StringBuilder()
+            val body = StringBuilder()
+            for (item in stream until items step streams) {
+                val next = if (item < items - 1) " /Next ${101 + item} 0 R" else ""
+                header.append("${100 + item} ${body.length} ")
+                body.append("<< /Title (I$item) /Dest [3 0 R /Fit]$next >>\n")
+            }
+            val decoded = (header.toString() + body).toByteArray(Charsets.ISO_8859_1) + ByteArray(12 * 1024 * 1024)
+            val compressed = deflate(decoded)
+            offsets[701 + stream] = out.size()
+            write(
+                "${701 + stream} 0 obj\n<< /Type /ObjStm /N ${items / streams} /First ${header.length} " +
+                    "/Length ${compressed.size} /Filter /FlateDecode >>\nstream\n",
+            )
+            out.write(compressed)
+            write("\nendstream\nendobj\n")
+        }
+        val xrefOffset = out.size()
+        offsets[704] = xrefOffset
+        val rows = ByteArrayOutputStream()
+        for (number in 0..704) {
+            val offset = offsets[number]
+            val item = number - 100
+            when {
+                offset != null -> rows.write(
+                    byteArrayOf(1, (offset shr 24).toByte(), (offset shr 16).toByte(), (offset shr 8).toByte(), offset.toByte(), 0, 0),
+                )
+                item in 0 until items -> {
+                    val index = item / streams
+                    rows.write(byteArrayOf(2, 0, 0, 2, (189 + item % streams).toByte(), (index shr 8).toByte(), index.toByte()))
+                }
+                else -> rows.write(byteArrayOf(0, 0, 0, 0, 0, 0, 0))
+            }
+        }
+        val rowBytes = rows.toByteArray()
+        write("704 0 obj\n<< /Type /XRef /Size 705 /W [1 4 2] /Root 1 0 R /Length ${rowBytes.size} >>\nstream\n")
+        out.write(rowBytes)
+        write("\nendstream\nendobj\nstartxref\n$xrefOffset\n%%EOF\n")
         return out.toByteArray()
     }
 

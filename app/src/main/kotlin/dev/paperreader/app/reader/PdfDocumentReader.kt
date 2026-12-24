@@ -15,6 +15,7 @@ internal class PdfDocumentReader(
     private var cachedObjectStreamBytes = 0L
     private var resolveDepth = 0
     private var workRemaining = MAX_WORK_UNITS
+    private var decodedBytesRemaining = MAX_TOTAL_DECODED_BYTES
     private val namedDestinations = HashMap<String, Any?>()
     private var trailer: PdfDictionary? = null
 
@@ -262,6 +263,8 @@ internal class PdfDocumentReader(
                 val written = inflater.inflate(buffer)
                 if (written == 0 && (inflater.needsInput() || inflater.needsDictionary())) break
                 if (out.size() + written > MAX_DECODED_BYTES) throw PdfFormatException("Decoded stream is too large")
+                decodedBytesRemaining -= written
+                if (decodedBytesRemaining < 0L) throw PdfFormatException("Decoded data exceeds the reader budget")
                 out.write(buffer, 0, written)
             }
         } catch (error: DataFormatException) {
@@ -454,6 +457,7 @@ internal class PdfDocumentReader(
         const val MAX_CACHED_OBJECT_STREAM_BYTES = 32L * 1024 * 1024
         const val MAX_STREAM_BYTES = 32L * 1024 * 1024
         const val MAX_DECODED_BYTES = 16 * 1024 * 1024
+        const val MAX_TOTAL_DECODED_BYTES = 256L * 1024 * 1024
         const val MAX_PREDICTOR_COLUMNS = 1 shl 20
         const val INFLATE_CHUNK_BYTES = 16 * 1024
         const val LINE_FEED = 10

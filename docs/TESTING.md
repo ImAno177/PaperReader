@@ -139,8 +139,7 @@ tool versions from the Gradle catalog. Third-party actions remain pinned by comm
 | `android-ci.yml` / `assemble` | `:app:assembleDebug`; 20-minute limit |
 | `android-ci.yml` / `documentation` | Gradle wrapper validation, Markdown lint, and GitHub Actions lint |
 | `security.yml` / `dependency-review` | Dependency diff between `main` and the dispatched commit |
-| `security.yml` / `secret-scan` | Full-history Gitleaks scan |
-| `security.yml` / `mobsfscan` | MobSF source scan and SARIF upload |
+| `security.yml` / `semgrep` | Semgrep 1.190.0 in a container pinned by image digest runs `semgrep --test` on `.semgrep/`, then scans the tracked tree with the project rules and the registry rulesets, which are fetched at run time and not pinned, fails on ERROR findings, and uploads SARIF |
 | `security.yml` / `codeql` | Java/Kotlin CodeQL extraction and analysis |
 | `security.yml` / `sbom` | SPDX SBOM for the dispatched commit |
 | `release.yml` | Input validation, `android-ci.yml` and `security.yml` (both required), then release lint, signed APK, signature verification, release SBOM, and publishing |
@@ -189,9 +188,15 @@ Java/Kotlin build only in `security.yml`, so each release commit is
 scanned before it is published. GitHub's Default setup remains disabled so it cannot replace that
 pinned build-and-query policy. Code Scanning alerts update when `security.yml` runs.
 
-MobSF scans Kotlin, Java, and Android XML and uploads a SARIF report to GitHub Code Scanning. The
-scan uses `--no-fail` so existing findings stay visible for triage without turning an informational
-baseline into a false-green security waiver. Repository configuration suppresses no findings.
+Semgrep runs in the `semgrep/semgrep:1.190.0` container image, pinned by digest. It runs `semgrep --test`
+on the project rules in `.semgrep/rules/paperreader.yml`, then scans the tracked tree with those rules and
+the registry rulesets `p/kotlin`, `p/java`, `p/secrets`, and `p/github-actions`. It fails on ERROR findings
+and uploads SARIF to Code Scanning. Registry rules are fetched at run time and are not vendored, because the
+Semgrep Rules License v1.0 allows internal use only. The scan covers the current tree, not git history.
+Semgrep's default `.semgrepignore` skips test source sets such as `src/test/` and `src/androidTest/`, and
+the scan does not override it. Source comments are not allowed, so a reviewed false positive gets a
+rule-scoped `pattern-not-inside` in `.semgrep/rules/paperreader.yml` and is listed in SECURITY.md. The scan
+adds only the path exclusions `external/`, `.semgrep/`, and build outputs.
 
 Only main runs of `android-ci.yml` write Gradle's enhanced cache. Runs on other branches and the release gate read it without writing. CodeQL
 and the release job are read-only consumers too. A weekly scheduled run on `main` (Monday 02:17 UTC) runs the gate so the cache is written

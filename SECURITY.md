@@ -33,11 +33,20 @@ PaperReader cannot publish `arxiv.org/.well-known/assetlinks.json`. To prevent s
 not claim arXiv HTTPS URLs as Android App Links. Use in-app Google search or Android share and
 import actions.
 
-## MobSF triage
+## Semgrep triage
 
-`security.yml` runs MobSF on demand and before each release. Review findings against the host's
-local-first threat model. The following exceptions apply.
+`security.yml` runs Semgrep on demand and before each release. Review findings against the host's
+local-first threat model. Source comments are not allowed, so each reviewed false positive is exempted
+by a rule-scoped `pattern-not-inside` in `.semgrep/rules/paperreader.yml`. The following exceptions
+apply.
 
+- The mobile reader's `runAppOwnedCommand` enables JavaScript only for app-owned scripts and resets it
+  when each command ends. The `paperreader-webview-javascript-enabled` rule exempts only a
+  `runAppOwnedCommand` body that calls `cancelAppOwnedCommand()`. A function with the same name and no
+  reset is flagged.
+- `GoogleSearchActivity` enables JavaScript on Google pages only. Navigation and subresources are
+  limited to Google hosts. The rule exempts only a `GoogleSearchActivity` class that declares its
+  `progress` bar. A class with the same name and no such body is flagged.
 - Database migrations use fixed, compile-time schema DDL without user input.
 - `VISIBLE`, `INVISIBLE`, and `GONE` toggle only loading, search, and reader controls. They never hide secrets.
 - The app has no backend credentials or privileged account data. It supports rotating public
@@ -45,6 +54,10 @@ local-first threat model. The following exceptions apply.
   transparency checks, SafetyNet, and root detection.
 - Users must be able to capture paper content, so the app allows screenshots.
 - Test-only manifests explicitly disable backup and undergo separate scans.
+
+Known limits: the Semgrep rules match literal values only. A non-literal `true`, a constant, or a
+single-quoted XML attribute is not detected. The trust-manager rule accepts any body that throws or
+delegates without checking the throw. The `runAppOwnedCommand` exemption does not check its position.
 
 For these cases only, you may mark inapplicable GitHub Code Scanning alerts as `false positive`
 or `won't fix`. Record the reason in the alert comment. New high or critical findings outside

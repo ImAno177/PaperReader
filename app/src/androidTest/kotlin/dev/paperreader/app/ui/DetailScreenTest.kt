@@ -15,6 +15,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -26,6 +27,8 @@ import dev.paperreader.app.ui.model.PaperCollectionUi
 import dev.paperreader.app.ui.model.ManifestationUi
 import dev.paperreader.app.ui.model.LocalCopyUi
 import dev.paperreader.app.ui.screen.DetailScreen
+import dev.paperreader.app.ui.screen.OpenAccessPdfSection
+import dev.paperreader.app.ui.screen.OpenAccessPdfUiState
 import dev.paperreader.app.ui.theme.PaperReaderTheme
 import dev.paperreader.app.ui.theme.PaperThemePreset
 import dev.paperreader.logic.domain.IdentifierType
@@ -36,6 +39,7 @@ import dev.paperreader.logic.domain.ManifestationType
 import dev.paperreader.logic.domain.repository.RemovePaperResult
 import dev.paperreader.logic.domain.repository.SetPaperCollectionsResult
 import dev.paperreader.logic.reader.ReadablePaperFailure
+import dev.paperreader.logic.usecase.OpenAccessPdfFailure
 import dev.paperreader.logic.reader.ReadablePaperDocument
 import dev.paperreader.logic.reader.ReadablePaperResult
 import dev.paperreader.logic.task.DeleteDownloadResult
@@ -468,6 +472,80 @@ class DetailScreenTest {
         composeRule.onNodeWithText("Save").performClick()
         composeRule.waitUntil { attempts == 2 }
         composeRule.runOnIdle { assertTrue(retriedIds == setOf(11L)) }
+    }
+
+    @Test
+    fun openAccessLookupFailureShowsOfflineCopyAndRetries() {
+        var retried = false
+        composeRule.setContent {
+            PaperReaderTheme(PaperThemePreset.NEOBRUTALISM) {
+                DetailScreen(
+                    state = LoadState.Ready(doiPaper()),
+                    openAccessPdf = OpenAccessPdfSection(
+                        state = OpenAccessPdfUiState.Failed(OpenAccessPdfFailure.OFFLINE),
+                        lookupTypes = setOf(IdentifierType.DOI),
+                    ),
+                    onFindOpenAccessPdf = { retried = true },
+                    onBack = {},
+                    onStatusChange = {},
+                    onRemove = { RemovePaperResult.Removed },
+                    onRemoved = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("You are offline. Connect to the internet and try again.").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Retry").performScrollTo().performClick()
+
+        assertTrue(retried)
+    }
+
+    @Test
+    fun openAccessActionIsOfferedForDoiPaperWithoutPdf() {
+        var requested = false
+        composeRule.setContent {
+            PaperReaderTheme(PaperThemePreset.NEOBRUTALISM) {
+                DetailScreen(
+                    state = LoadState.Ready(doiPaper()),
+                    openAccessPdf = OpenAccessPdfSection(lookupTypes = setOf(IdentifierType.DOI)),
+                    onFindOpenAccessPdf = { requested = true },
+                    onBack = {},
+                    onStatusChange = {},
+                    onRemove = { RemovePaperResult.Removed },
+                    onRemoved = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Find open-access PDF").performScrollTo().assertIsEnabled().performClick()
+
+        assertTrue(requested)
+    }
+
+    @Test
+    fun openAccessNotFoundStateIsExplicit() {
+        composeRule.setContent {
+            PaperReaderTheme(PaperThemePreset.NEOBRUTALISM) {
+                DetailScreen(
+                    state = LoadState.Ready(doiPaper()),
+                    openAccessPdf = OpenAccessPdfSection(
+                        state = OpenAccessPdfUiState.NotFound,
+                        lookupTypes = setOf(IdentifierType.DOI),
+                    ),
+                    onBack = {},
+                    onStatusChange = {},
+                    onRemove = { RemovePaperResult.Removed },
+                    onRemoved = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("No open-access PDF found from your sources").performScrollTo().assertIsDisplayed()
+    }
+
+    private fun doiPaper(): PaperUi {
+        val doi = PaperIdentifier(IdentifierType.DOI, "10.1000/example")
+        return paper().copy(identifiers = listOf(doi), primaryIdentifier = doi)
     }
 
     private fun paper(manifestations: List<ManifestationUi> = emptyList()): PaperUi {

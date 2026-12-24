@@ -4,6 +4,7 @@ import dev.paperreader.logic.domain.IdentifierType
 import dev.paperreader.logic.domain.ManifestationType
 import dev.paperreader.logic.domain.PaperIdentifier
 import dev.paperreader.logic.provider.MutableProviderManager
+import dev.paperreader.logic.provider.ProviderException
 import dev.paperreader.logic.provider.PaperProvider
 import dev.paperreader.logic.provider.PaperSearchQuery
 import dev.paperreader.logic.provider.ProviderCapability
@@ -12,6 +13,7 @@ import dev.paperreader.logic.provider.ProviderPage
 import dev.paperreader.logic.provider.ProviderRole
 import dev.paperreader.logic.provider.RemoteManifestation
 import dev.paperreader.logic.provider.RemotePaper
+import java.io.IOException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -94,6 +96,144 @@ class ReadableManifestationResolverTest {
             ReadableManifestationResolver(MutableProviderManager(listOf(provider))).enrich(original),
         )
     }
+
+    @Test
+    fun `landing page only paper is enriched with an exact DOI pdf`() = runTest {
+        val provider = FixtureProvider(
+            id = "openalex",
+            identifierTypes = setOf(IdentifierType.DOI),
+            result = RemotePaper(
+                providerId = "openalex",
+                providerRecordId = "W1",
+                title = "Paper",
+                identifiers = setOf(PaperIdentifier(IdentifierType.DOI, "10.1000/example")),
+                manifestations = listOf(
+                    RemoteManifestation(
+                        type = ManifestationType.VERSION_OF_RECORD,
+                        landingPageUrl = "https://example.org/landing",
+                        pdfUrl = "https://example.org/paper.pdf",
+                    ),
+                ),
+            ),
+        )
+        val original = RemotePaper(
+            providerId = "semanticscholar",
+            providerRecordId = "s2-4",
+            title = "Paper",
+            identifiers = setOf(PaperIdentifier(IdentifierType.DOI, "10.1000/example")),
+            manifestations = listOf(
+                RemoteManifestation(
+                    type = ManifestationType.VERSION_OF_RECORD,
+                    landingPageUrl = "https://doi.org/10.1000/example",
+                ),
+            ),
+        )
+
+        val enriched = ReadableManifestationResolver(MutableProviderManager(listOf(provider))).enrich(original)
+
+        assertEquals(listOf(original, provider.result), enriched)
+        assertEquals("doi:10.1000/example", provider.lastQuery?.text)
+    }
+
+    @Test
+    fun `paper with a safe https pdf is never queried`() = runTest {
+        val provider = FixtureProvider(id = "openalex", identifierTypes = setOf(IdentifierType.DOI), result = null)
+        val original = RemotePaper(
+            providerId = "semanticscholar",
+            providerRecordId = "s2-5",
+            title = "Paper",
+            identifiers = setOf(PaperIdentifier(IdentifierType.DOI, "10.1000/example")),
+            manifestations = listOf(
+                RemoteManifestation(type = ManifestationType.PREPRINT, pdfUrl = "https://example.org/paper.pdf"),
+            ),
+        )
+
+        val enriched = ReadableManifestationResolver(MutableProviderManager(listOf(provider))).enrich(original)
+
+        assertEquals(listOf(original), enriched)
+        assertTrue(provider.lastQuery == null)
+    }
+
+    @Test
+    fun `candidate without a pdf is not merged into a paper`() = runTest {
+        val provider = FixtureProvider(
+            id = "openalex",
+            identifierTypes = setOf(IdentifierType.DOI),
+            result = RemotePaper(
+                providerId = "openalex",
+                providerRecordId = "W2",
+                title = "Paper",
+                identifiers = setOf(PaperIdentifier(IdentifierType.DOI, "10.1000/example")),
+                manifestations = listOf(
+                    RemoteManifestation(type = ManifestationType.OTHER, landingPageUrl = "https://example.org/landing"),
+                ),
+            ),
+        )
+        val original = RemotePaper(
+            providerId = "semanticscholar",
+            providerRecordId = "s2-6",
+            title = "Paper",
+            identifiers = setOf(PaperIdentifier(IdentifierType.DOI, "10.1000/example")),
+        )
+
+        assertEquals(listOf(original), ReadableManifestationResolver(MutableProviderManager(listOf(provider))).enrich(original))
+    }
+
+    @Test
+    fun `find reports an exact lookup with no content source as no source`() = runTest {
+        val provider = FixtureProvider(id = "arxiv", identifierTypes = setOf(IdentifierType.ARXIV))
+
+        val lookup = ReadableManifestationResolver(MutableProviderManager(listOf(provider))).find(doiPaper())
+
+        assertEquals(OpenAccessPdfLookup.NoSource, lookup)
+        assertTrue(provider.lastQuery == null)
+    }
+
+    @Test
+    fun `find reports an exact match without a pdf as not found`() = runTest {
+        val provider = FixtureProvider(
+            id = "openalex",
+            identifierTypes = setOf(IdentifierType.DOI),
+            result = RemotePaper(
+                providerId = "openalex",
+                providerRecordId = "W3",
+                title = "Paper",
+                identifiers = setOf(PaperIdentifier(IdentifierType.DOI, "10.1000/example")),
+                manifestations = listOf(RemoteManifestation(type = ManifestationType.OTHER, landingPageUrl = "https://example.org/x")),
+            ),
+        )
+
+        assertEquals(
+            OpenAccessPdfLookup.NotFound,
+            ReadableManifestationResolver(MutableProviderManager(listOf(provider))).find(doiPaper()),
+        )
+    }
+
+    @Test
+    fun `find maps typed provider failures without inventing a pdf`() = runTest {
+        val cases = mapOf(
+            ProviderException.RateLimited(null) to OpenAccessPdfFailure.RATE_LIMITED,
+            ProviderException.Unavailable(IOException("no route to host")) to OpenAccessPdfFailure.OFFLINE,
+            ProviderException.Unavailable(null) to OpenAccessPdfFailure.UNAVAILABLE,
+            ProviderException.InvalidResponse(null) to OpenAccessPdfFailure.INVALID,
+        )
+        for ((error, expected) in cases) {
+            val provider = FixtureProvider(id = "openalex", identifierTypes = setOf(IdentifierType.DOI), failure = error)
+
+            assertEquals(
+                error.toString(),
+                OpenAccessPdfLookup.Failed(expected),
+                ReadableManifestationResolver(MutableProviderManager(listOf(provider))).find(doiPaper()),
+            )
+        }
+    }
+
+    private fun doiPaper() = RemotePaper(
+        providerId = "semanticscholar",
+        providerRecordId = "s2-7",
+        title = "Paper",
+        identifiers = setOf(PaperIdentifier(IdentifierType.DOI, "10.1000/example")),
+    )
 
     private class FixtureProvider(
         id: String,

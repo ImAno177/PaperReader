@@ -878,4 +878,13 @@
     <string name="extension_store_verification_failed">Xác minh kho tiện ích thất bại</string>
     <string name="extension_store_add_failed">Không thể thêm kho tiện ích</string>
     <string name="extension_store_operation_failed">Thao tác với kho tiện ích thất bại</string>
+    <string name="open_access_find_action">Tìm bản PDF truy cập mở</string>
+    <string name="open_access_searching">Đang tìm bản PDF truy cập mở trong các nguồn của bạn.</string>
+    <string name="open_access_found">Đã tìm thấy bản PDF truy cập mở. Tải xuống từ thẻ phiên bản bên dưới.</string>
+    <string name="open_access_not_found">Không tìm thấy bản PDF truy cập mở từ các nguồn của bạn</string>
+    <string name="open_access_no_source">Bật một nguồn nội dung hỗ trợ tra cứu DOI hoặc PMID để tìm bản PDF truy cập mở.</string>
+    <string name="open_access_failed_offline">Bạn đang ngoại tuyến. Kết nối internet rồi thử lại.</string>
+    <string name="open_access_failed_rate_limited">Một nguồn đang giới hạn yêu cầu. Thử lại sau.</string>
+    <string name="open_access_failed_unavailable">Một nguồn hiện không khả dụng. Thử lại sau.</string>
+    <string name="open_access_failed_invalid">Một nguồn trả về dữ liệu mà PaperReader không dùng được.</string>
 </resources>

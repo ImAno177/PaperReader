@@ -53,6 +53,7 @@ sealed interface PaperDetailAction {
     data class SetStatus(val status: ReadingStatus) : PaperDetailAction
     data object RepairSavedPaper : PaperDetailAction
     data class RequestDownload(val manifestationId: String) : PaperDetailAction
+    data object FindOpenAccessPdf : PaperDetailAction
 }
 
 class PaperDetailViewModel(
@@ -66,6 +67,15 @@ class PaperDetailViewModel(
     private var latestLoadedPaper: PaperUi? = null
     private var readinessIdentity: List<Triple<String, String, String?>>? = null
     private var readinessJob: Job? = null
+    private val openAccessLookup = OpenAccessPdfLookupController(viewModelScope) {
+        logic.useCases.openAccessPdf.await(WorkId(workId))
+    }
+    val openAccessPdf: StateFlow<OpenAccessPdfSection> = combine(
+        openAccessLookup.state,
+        logic.providers.state,
+    ) { lookup, providers ->
+        OpenAccessPdfSection(state = lookup, lookupTypes = providerLookupTypes(providers))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OpenAccessPdfSection())
 
     val uiState: StateFlow<PaperDetailUiState> = combine(
         logic.useCases.observeLibrary
@@ -106,6 +116,7 @@ class PaperDetailViewModel(
             is PaperDetailAction.SetStatus -> setReadingStatus(action.status)
             PaperDetailAction.RepairSavedPaper -> repairSavedPaper()
             is PaperDetailAction.RequestDownload -> requestDownload(action.manifestationId)
+            PaperDetailAction.FindOpenAccessPdf -> openAccessLookup.start()
         }
     }
 

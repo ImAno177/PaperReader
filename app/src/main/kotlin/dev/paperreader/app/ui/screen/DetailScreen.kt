@@ -1,5 +1,6 @@
 package dev.paperreader.app.ui.screen
 
+import dev.paperreader.logic.domain.isSafeHttpsPdfUrl
 import dev.paperreader.logic.provider.PaperRelation
 import androidx.compose.material3.HorizontalDivider
 import dev.paperreader.app.ui.components.PaperPreferenceRow
@@ -110,6 +111,8 @@ fun DetailScreen(
     onRemoved: () -> Unit,
     showCitations: Boolean = false,
     onOpenRelated: (PaperRelation) -> Unit = {},
+    openAccessPdf: OpenAccessPdfSection = OpenAccessPdfSection(),
+    onFindOpenAccessPdf: () -> Unit = {},
 ) {
     var showRemovalDialog by rememberSaveable { mutableStateOf(false) }
     var removing by remember { mutableStateOf(false) }
@@ -227,6 +230,8 @@ fun DetailScreen(
                     onDeleteDownload = onDeleteDownload,
                     showCitations = showCitations,
                     onOpenRelated = onOpenRelated,
+                    openAccessPdf = openAccessPdf,
+                    onFindOpenAccessPdf = onFindOpenAccessPdf,
                 )
             }
         }
@@ -332,6 +337,8 @@ private fun PaperDetailContent(
     onDeleteDownload: suspend (String) -> DeleteDownloadResult,
     showCitations: Boolean,
     onOpenRelated: (PaperRelation) -> Unit,
+    openAccessPdf: OpenAccessPdfSection,
+    onFindOpenAccessPdf: () -> Unit,
 ) {
     var abstractExpanded by rememberSaveable(paper.id) { mutableStateOf(false) }
     val tasksByManifestation = remember(downloadTasks) {
@@ -343,8 +350,11 @@ private fun PaperDetailContent(
     val secondaryIdentifiers = remember(paper.identifiers) {
         paper.identifiers.filterNot { it.type == IdentifierType.DOI }
     }
-    LaunchedEffect(paper.id, paper.manifestations.isEmpty()) {
-        if (paper.manifestations.isEmpty()) onRepairSavedPaper(paper.id)
+    val hasOpenAccessPdf = remember(paper.manifestations) {
+        paper.manifestations.any { it.pdfUrl.isSafeHttpsPdfUrl() }
+    }
+    LaunchedEffect(paper.id, hasOpenAccessPdf) {
+        if (!hasOpenAccessPdf) onRepairSavedPaper(paper.id)
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(padding),
@@ -454,6 +464,15 @@ private fun PaperDetailContent(
             }
         }
         item(contentType = "section-header") { PaperSectionHeader(stringResource(R.string.manifestations_title)) }
+        if (openAccessPdf.isVisibleFor(paper)) {
+            item(contentType = "open-access") {
+                OpenAccessPdfCard(
+                    state = openAccessPdf.state,
+                    canFind = paper.canFindOpenAccessPdf(openAccessPdf.lookupTypes),
+                    onFind = onFindOpenAccessPdf,
+                )
+            }
+        }
         if (paper.manifestations.isEmpty()) {
             item(contentType = "state-message") {
                 Text(stringResource(R.string.manifestations_missing), color = PaperTheme.tokens.inkMuted)

@@ -19,7 +19,7 @@ class ExtensionContractsBehaviorTest {
         )
         assertEquals("dev.example.source", descriptor.packageName)
         assertEquals("example.source", descriptor.providerId)
-        assertEquals(4, descriptor.capabilities.size)
+        assertEquals(5, descriptor.capabilities.size)
         assertEquals(3, descriptor.supportedSorts.size)
 
         val request = SourceSearchRequest("req-1", "quantum", 10, "next", SourceSearchSort.NEWEST)
@@ -52,6 +52,20 @@ class ExtensionContractsBehaviorTest {
         assertEquals(1, SourceSearchPage("req-page", listOf(record), "cursor").records.size)
         assertEquals(record, SourcePaperResponse("req-response", record).record)
         assertEquals(null, SourcePaperResponse("req-empty", null).record)
+        val related = SourceRelatedPapersRequest(
+            requestId = "req-related",
+            relation = SourcePaperRelation.CITATIONS,
+            limit = 20,
+            identifierType = SourceIdentifierType.ARXIV,
+            identifier = "1706.03762v7",
+            cursor = "20",
+        )
+        assertEquals("1706.03762v7", related.identifier)
+        assertEquals(
+            "abc",
+            SourceRelatedPapersRequest("req-record", SourcePaperRelation.REFERENCES, 1, providerRecordId = "abc")
+                .providerRecordId,
+        )
     }
 
     @Test
@@ -78,6 +92,39 @@ class ExtensionContractsBehaviorTest {
         assertIllegal { SourceSearchRequest("req", "q", 1, "x".repeat(513)) }
         assertIllegal { SourceGetPaperRequest("req", "") }
         assertIllegal { SourceGetPaperRequest("req", "x".repeat(257)) }
+        assertIllegal { SourceRelatedPapersRequest("req", SourcePaperRelation.REFERENCES, 10) }
+        assertIllegal {
+            SourceRelatedPapersRequest(
+                "req", SourcePaperRelation.REFERENCES, 10,
+                providerRecordId = "record-1", identifierType = SourceIdentifierType.DOI, identifier = "10.1234/x",
+            )
+        }
+        assertIllegal {
+            SourceRelatedPapersRequest("req", SourcePaperRelation.CITATIONS, 10, identifierType = SourceIdentifierType.DOI)
+        }
+        assertIllegal {
+            SourceRelatedPapersRequest(
+                "req", SourcePaperRelation.CITATIONS, 10,
+                identifierType = SourceIdentifierType.ARXIV, identifier = "not an id",
+            )
+        }
+        assertIllegal {
+            SourceRelatedPapersRequest(
+                "req", SourcePaperRelation.CITATIONS, 10,
+                identifierType = SourceIdentifierType.PMID, identifier = "0123",
+            )
+        }
+        assertIllegal { SourceRelatedPapersRequest("req", SourcePaperRelation.CITATIONS, 0, providerRecordId = "r") }
+        assertIllegal {
+            SourceRelatedPapersRequest(
+                "req", SourcePaperRelation.CITATIONS, PaperExtensionContract.MAX_RESULTS_PER_PAGE + 1,
+                providerRecordId = "r",
+            )
+        }
+        assertIllegal { SourceRelatedPapersRequest("req", SourcePaperRelation.CITATIONS, 1, providerRecordId = " ") }
+        assertIllegal {
+            SourceRelatedPapersRequest("req", SourcePaperRelation.CITATIONS, 1, providerRecordId = "r", cursor = "x".repeat(513))
+        }
         assertIllegal { SourceManifestation("bad") }
         assertIllegal { SourceManifestation("preprint", version = "x".repeat(65)) }
         assertIllegal { SourceManifestation("preprint", license = "x".repeat(513)) }

@@ -254,6 +254,10 @@ class PluginReadablePaperLoaderTest {
 
         override suspend fun getPaper(request: SourceGetPaperRequest): SourcePaperRecord? = error("not used")
 
+        override suspend fun getRelatedPapers(
+            request: dev.paperreader.extensions.api.SourceRelatedPapersRequest,
+        ): SourceSearchPage = error("not used")
+
         override suspend fun getReadableDocument(request: SourceGetReadableDocumentRequest): RemoteReadableDocument {
             readableCalls += 1
             return readable.copy(metadata = readable.metadata.copy(requestId = request.requestId))

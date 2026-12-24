@@ -10,4 +10,5 @@ interface IPaperSourceService {
     oneway void getPaper(in Bundle request, in IPaperSourceCallback callback);
     oneway void getReadableDocument(in Bundle request, in IPaperReadableDocumentCallback callback);
     oneway void cancel(String requestId);
+    oneway void getRelatedPapers(in Bundle request, in IPaperSourceCallback callback);
 }

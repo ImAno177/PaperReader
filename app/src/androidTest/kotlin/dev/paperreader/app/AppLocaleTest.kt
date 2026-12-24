@@ -8,15 +8,20 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import leakcanary.DetectLeaksAfterTestSuccess
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class AppLocaleTest {
+    @get:Rule(order = Int.MIN_VALUE)
+    val detectLeaks = DetectLeaksAfterTestSuccess()
+
     @After
     fun followSystemLocale() {
         ApplicationProvider.getApplicationContext<Context>().setAppLanguage(null)

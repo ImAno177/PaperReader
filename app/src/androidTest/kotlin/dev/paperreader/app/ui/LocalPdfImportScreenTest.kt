@@ -20,6 +20,7 @@ import dev.paperreader.app.ui.theme.PaperReaderTheme
 import dev.paperreader.app.ui.theme.PaperThemePreset
 import dev.paperreader.logic.domain.LocalPdfCandidate
 import dev.paperreader.logic.domain.LocalPdfImportFailure
+import leakcanary.DetectLeaksAfterTestSuccess
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -28,6 +29,9 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class LocalPdfImportScreenTest {
+    @get:Rule(order = Int.MIN_VALUE)
+    val detectLeaks = DetectLeaksAfterTestSuccess()
+
     @get:Rule
     val composeRule = createComposeRule()
 

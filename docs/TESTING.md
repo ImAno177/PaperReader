@@ -135,7 +135,7 @@ from the Gradle catalog. Third-party actions remain pinned by commit.
 | `android-ci.yml` / `gate` | `hostUnitTest hostLint :app:assembleDebug`, with JUnit XML, unit-test HTML and lint reports uploaded on failure |
 | `android-ci.yml` / `documentation` | Markdown and GitHub Actions lint |
 | `security.yml` / `dependency-review` | Dependency diff between `main` and the dispatched commit |
-| `security.yml` / `semgrep` | Semgrep 1.190.0 in a digest-pinned container runs `semgrep --test` on `.semgrep/`, then scans the tracked tree with the project rules and pinned registry rulesets, fails on ERROR findings, and uploads SARIF |
+| `security.yml` / `semgrep` | Semgrep 1.190.0 in a container pinned by image digest runs `semgrep --test` on `.semgrep/`, then scans the tracked tree with the project rules and the registry rulesets, which are fetched at run time and not pinned, fails on ERROR findings, and uploads SARIF |
 | `security.yml` / `codeql` | Java/Kotlin CodeQL extraction and analysis |
 | `security.yml` / `sbom` | SPDX SBOM for the dispatched commit |
 | `release.yml` | Input validation, `android-ci.yml` and `security.yml` (both required), then release lint, signed APK, signature verification, release SBOM, and publishing |

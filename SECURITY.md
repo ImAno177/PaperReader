@@ -55,6 +55,10 @@ apply.
 - Users must be able to capture paper content, so the app allows screenshots.
 - Test-only manifests explicitly disable backup and undergo separate scans.
 
+Known limits: the Semgrep rules match literal values only. A non-literal `true`, a constant, or a
+single-quoted XML attribute is not detected. The trust-manager rule accepts any body that throws or
+delegates without checking the throw. The `runAppOwnedCommand` exemption does not check its position.
+
 For these cases only, you may mark inapplicable GitHub Code Scanning alerts as `false positive`
 or `won't fix`. Record the reason in the alert comment. New high or critical findings outside
 this list block release.

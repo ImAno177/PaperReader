@@ -56,6 +56,10 @@ internal suspend fun readPdfOutline(source: PdfByteSource): PdfOutline {
         throw cancelled
     } catch (_: Exception) {
         PdfOutline.Unreadable
+    } catch (_: OutOfMemoryError) {
+        PdfOutline.Unreadable
+    } catch (_: StackOverflowError) {
+        PdfOutline.Unreadable
     }
 }
 
@@ -67,6 +71,10 @@ internal suspend fun loadPdfOutline(context: Context, uri: Uri): PdfOutline = wi
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {
+        PdfOutline.Unreadable
+    } catch (_: OutOfMemoryError) {
+        PdfOutline.Unreadable
+    } catch (_: StackOverflowError) {
         PdfOutline.Unreadable
     }
 }

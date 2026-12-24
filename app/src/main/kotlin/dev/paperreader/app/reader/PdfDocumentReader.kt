@@ -11,10 +11,8 @@ internal class PdfDocumentReader(
     private val lexer = PdfLexer(source)
     private val xref = HashMap<Int, PdfXrefEntry>()
     private val objectCache = HashMap<Int, Any?>()
-    private val objectStreams = object : LinkedHashMap<Int, PdfObjectStreamData>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, PdfObjectStreamData>?): Boolean =
-            size > MAX_CACHED_OBJECT_STREAMS
-    }
+    private val objectStreams = LinkedHashMap<Int, PdfObjectStreamData>(16, 0.75f, true)
+    private var cachedObjectStreamBytes = 0L
     private var resolveDepth = 0
     private var trailer: PdfDictionary? = null
 
@@ -26,6 +24,7 @@ internal class PdfDocumentReader(
 
     private class PdfObjectStreamData(
         val bytes: PdfByteSource,
+        val size: Long,
         val firstOffset: Long,
         val offsets: Map<Int, Long>,
     )
@@ -150,19 +149,26 @@ internal class PdfDocumentReader(
         val size = (stream.dictionary["Size"] as? Number)?.toInt() ?: throw PdfFormatException("No Size")
         val index = (stream.dictionary["Index"] as? List<*>)?.map { (it as? Number)?.toInt() ?: throw PdfFormatException("Bad Index") }
             ?: listOf(0, size)
-        val data = decodeStream(stream)
         val rowLength = widths.sum()
+        if (rowLength == 0) throw PdfFormatException("Cross-reference rows are empty")
+        val ranges = index.chunked(2).map { range ->
+            if (range.size != 2 || range[1] < 0) throw PdfFormatException("Bad Index array")
+            range[0] to range[1]
+        }
+        val data = decodeStream(stream)
+        val entryCount = ranges.sumOf { it.second.toLong() }
+        if (entryCount > MAX_XREF_ENTRIES || entryCount > data.size / rowLength) {
+            throw PdfFormatException("Cross-reference stream has too many entries")
+        }
         var position = 0
-        for (range in index.chunked(2)) {
-            if (range.size != 2) throw PdfFormatException("Odd Index array")
-            for (entry in 0 until range[1]) {
+        for ((first, count) in ranges) {
+            for (entry in 0 until count) {
                 checkActive()
                 if (position + rowLength > data.size) throw PdfFormatException("Cross-reference stream is truncated")
                 val type = if (widths[0] == 0) 1L else readField(data, position, widths[0])
                 val second = readField(data, position + widths[0], widths[1])
-                val third = readField(data, position + widths[0] + widths[1], widths[2])
                 position += rowLength
-                val number = range[0] + entry
+                val number = first + entry
                 if (xref.containsKey(number)) continue
                 xref[number] = when (type) {
                     0L -> PdfXrefEntry.Free
@@ -246,8 +252,8 @@ internal class PdfDocumentReader(
                 checkActive()
                 val written = inflater.inflate(buffer)
                 if (written == 0 && (inflater.needsInput() || inflater.needsDictionary())) break
+                if (out.size() + written > MAX_DECODED_BYTES) throw PdfFormatException("Decoded stream is too large")
                 out.write(buffer, 0, written)
-                if (out.size() > MAX_DECODED_BYTES) throw PdfFormatException("Decoded stream is too large")
             }
         } catch (error: DataFormatException) {
             throw PdfFormatException("Corrupt Flate stream")
@@ -269,6 +275,9 @@ internal class PdfDocumentReader(
         }
         val bytesPerPixel = maxOf(1, colors * bitsPerComponent / 8)
         val rowLength = (columns * colors * bitsPerComponent + 7) / 8
+        if (rowLength > data.size || rowLength > MAX_DECODED_BYTES) {
+            throw PdfFormatException("Predictor row is longer than the stream")
+        }
         val out = ByteArrayOutputStream()
         var previous = ByteArray(rowLength)
         var position = 0
@@ -336,7 +345,17 @@ internal class PdfDocumentReader(
             val number = header.readInteger()
             offsets.putIfAbsent(number, header.readLong())
         }
-        return PdfObjectStreamData(bytes, first, offsets).also { objectStreams[streamNumber] = it }
+        return PdfObjectStreamData(bytes, bytes.size, first, offsets).also { cacheObjectStream(streamNumber, it) }
+    }
+
+    private fun cacheObjectStream(streamNumber: Int, data: PdfObjectStreamData) {
+        objectStreams.put(streamNumber, data)?.let { cachedObjectStreamBytes -= it.size }
+        cachedObjectStreamBytes += data.size
+        while (objectStreams.size > MAX_CACHED_OBJECT_STREAMS || cachedObjectStreamBytes > MAX_CACHED_OBJECT_STREAM_BYTES) {
+            val eldest = objectStreams.entries.first()
+            objectStreams.remove(eldest.key)
+            cachedObjectStreamBytes -= eldest.value.size
+        }
     }
 
     private fun collectPages(number: Int, depth: Int, pages: MutableMap<Int, Int>, seen: MutableSet<Int>) {
@@ -359,24 +378,32 @@ internal class PdfDocumentReader(
         val catalog = catalog()
         (dereference(catalog["Dests"]) as? PdfDictionary)?.get(name)?.let { return dereference(it) }
         val names = dereference(catalog["Names"]) as? PdfDictionary
-        return searchNameTree(dereference(names?.get("Dests")), name, 0)
+        return NameTreeSearch(name).find(names?.get("Dests"), 0)
     }
 
-    private fun searchNameTree(node: Any?, name: String, depth: Int): Any? {
-        if (depth > MAX_NAME_TREE_DEPTH || node !is PdfDictionary) return null
-        val pairs = dereference(node["Names"]) as? List<*>
-        if (pairs != null) {
-            for (index in 0 until pairs.size - 1 step 2) {
-                val key = dereference(pairs[index]) as? PdfString ?: continue
-                if (decodePdfText(key.bytes) == name) return dereference(pairs[index + 1])
-            }
-        }
-        val kids = dereference(node["Kids"]) as? List<*> ?: return null
-        for (kid in kids) {
+    private inner class NameTreeSearch(private val name: String) {
+        private val visited = HashSet<Int>()
+        private var budget = MAX_NAME_TREE_NODES
+
+        fun find(reference: Any?, depth: Int): Any? {
             checkActive()
-            searchNameTree(dereference(kid), name, depth + 1)?.let { return it }
+            if (depth > MAX_NAME_TREE_DEPTH || budget <= 0) return null
+            if (reference is PdfRef && !visited.add(reference.number)) return null
+            budget--
+            val node = dereference(reference) as? PdfDictionary ?: return null
+            val pairs = dereference(node["Names"]) as? List<*>
+            if (pairs != null) {
+                for (index in 0 until pairs.size - 1 step 2) {
+                    val key = dereference(pairs[index]) as? PdfString ?: continue
+                    if (decodePdfText(key.bytes) == name) return dereference(pairs[index + 1])
+                }
+            }
+            val kids = dereference(node["Kids"]) as? List<*> ?: return null
+            for (kid in kids) {
+                find(kid, depth + 1)?.let { return it }
+            }
+            return null
         }
-        return null
     }
 
     private fun ByteArray.lastIndexOfBytes(pattern: ByteArray): Int {
@@ -393,10 +420,13 @@ internal class PdfDocumentReader(
         const val MAX_DESTINATION_DEPTH = 4
         const val MAX_PAGE_TREE_DEPTH = 32
         const val MAX_NAME_TREE_DEPTH = 32
+        const val MAX_NAME_TREE_NODES = 10_000
+        const val MAX_XREF_ENTRIES = 1_000_000
         const val MAX_PAGES = 100_000
         const val MAX_CACHED_OBJECT_STREAMS = 8
+        const val MAX_CACHED_OBJECT_STREAM_BYTES = 32L * 1024 * 1024
         const val MAX_STREAM_BYTES = 32L * 1024 * 1024
-        const val MAX_DECODED_BYTES = 64 * 1024 * 1024
+        const val MAX_DECODED_BYTES = 16 * 1024 * 1024
         const val MAX_PREDICTOR_COLUMNS = 1 shl 20
         const val INFLATE_CHUNK_BYTES = 16 * 1024
         const val LINE_FEED = 10

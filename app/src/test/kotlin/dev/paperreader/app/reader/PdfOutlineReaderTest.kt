@@ -3,6 +3,7 @@ package dev.paperreader.app.reader
 import java.io.ByteArrayOutputStream
 import java.util.zip.Deflater
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -73,6 +74,112 @@ class PdfOutlineReaderTest {
         val available = read(classicPdf(objects)) as PdfOutline.Available
 
         assertEquals(listOf("Introduction", "Results"), available.nodes.map { it.title })
+    }
+
+    @Test(timeout = 10_000)
+    fun nameTreeCycleFinishesQuickly() {
+        val objects = nestedOutlineObjects() + mapOf(
+            7 to "<< /Title (Introduction) /Parent 5 0 R /Next 8 0 R /Dest (chapter2) >>",
+            11 to "<< /Kids [11 0 R 11 0 R] >>",
+        )
+        val catalog = "<< /Type /Catalog /Pages 2 0 R /Outlines 5 0 R /Names << /Dests 11 0 R >> >>"
+
+        val available = readWithin(classicPdf(objects, catalogOverride = catalog)) as PdfOutline.Available
+
+        assertEquals(null, available.nodes.first().pageIndex)
+    }
+
+    @Test
+    fun selfReferencingFirstChildTerminates() {
+        val objects = nestedOutlineObjects() + mapOf(
+            7 to "<< /Title (Introduction) /Parent 5 0 R /Next 8 0 R /First 7 0 R /Dest [3 0 R /Fit] >>",
+        )
+
+        val available = read(classicPdf(objects)) as PdfOutline.Available
+
+        assertEquals(listOf("Introduction", "Results"), available.nodes.map { it.title })
+        assertEquals(emptyList<PdfOutlineNode>(), available.nodes.first().children)
+    }
+
+    @Test
+    fun selfReferencingPrevLoopInTrailerIsUnreadable() {
+        assertEquals(PdfOutline.Unreadable, read(classicPdf(nestedOutlineObjects(), trailerPrevToSelf = true)))
+    }
+
+    @Test(timeout = 10_000)
+    fun zeroWidthCrossReferenceStreamIsUnreadable() {
+        assertEquals(PdfOutline.Unreadable, read(zeroWidthXrefPdf(2_000_000)))
+    }
+
+    @Test
+    fun crossReferenceStreamWithTooManyEntriesIsUnreadable() {
+        assertEquals(PdfOutline.Unreadable, read(xrefStreamPdf("[1 1 1]", size = 2_000_000, body = ByteArray(3))))
+    }
+
+    @Test
+    fun pngPredictedObjectStreamIsRead() {
+        val outline = read(compressedObjectStreamPdf(predictorColumns = 16))
+
+        assertEquals(
+            PdfOutline.Available(listOf(PdfOutlineNode("Compressed", 0, emptyList()))),
+            outline,
+        )
+    }
+
+    @Test
+    fun predictorRowLongerThanDataIsUnreadable() {
+        assertEquals(PdfOutline.Unreadable, read(compressedObjectStreamPdf(predictorColumns = 1 shl 20)))
+    }
+
+    @Test
+    fun decodedObjectStreamOverSixteenMebibytesIsUnreadable() {
+        assertEquals(PdfOutline.Unreadable, read(compressedObjectStreamPdf(padding = 17 * 1024 * 1024)))
+    }
+
+    @Test
+    fun outOfMemoryWhileReadingIsUnreadable() {
+        assertEquals(PdfOutline.Unreadable, read(throwingSource(OutOfMemoryError("test"))))
+    }
+
+    @Test
+    fun stackOverflowWhileReadingIsUnreadable() {
+        assertEquals(PdfOutline.Unreadable, read(throwingSource(StackOverflowError("test"))))
+    }
+
+    @Test
+    fun outlineEntriesStopAtTheEntryCap() {
+        val objects = mapOf(
+            1 to "<< /Type /Catalog /Pages 2 0 R /Outlines 5 0 R >>",
+            2 to "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            3 to "<< /Type /Page /Parent 2 0 R >>",
+            5 to "<< /Type /Outlines /First 7 0 R /Last 7 0 R /Count 5001 >>",
+        ) + (0 until 5001).associate { index ->
+            val next = if (index < 5000) " /Next ${8 + index} 0 R" else ""
+            (7 + index) to "<< /Title (Item $index) /Parent 5 0 R$next /Dest [3 0 R /Fit] >>"
+        }
+
+        val available = read(classicPdf(objects)) as PdfOutline.Available
+
+        assertEquals(5_000, available.nodes.size)
+    }
+
+    @Test
+    fun outlineDepthStopsAtTheDepthCap() {
+        val objects = mapOf(
+            1 to "<< /Type /Catalog /Pages 2 0 R /Outlines 5 0 R >>",
+            2 to "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            3 to "<< /Type /Page /Parent 2 0 R >>",
+            5 to "<< /Type /Outlines /First 10 0 R /Last 10 0 R /Count 20 >>",
+        ) + (0 until 20).associate { level ->
+            val child = if (level < 19) " /First ${11 + level} 0 R" else ""
+            (10 + level) to "<< /Title (Level $level) /Parent 5 0 R$child /Dest [3 0 R /Fit] >>"
+        }
+
+        val rows = flattenPdfOutline((read(classicPdf(objects)) as PdfOutline.Available).nodes)
+
+        assertEquals(16, rows.size)
+        assertEquals(15, rows.last().depth)
+        assertEquals("Level 15", rows.last().title)
     }
 
     @Test
@@ -151,6 +258,60 @@ class PdfOutlineReaderTest {
         readPdfOutline(PdfByteArraySource(bytes))
     }
 
+    private fun readWithin(bytes: ByteArray): PdfOutline = runBlocking {
+        withTimeout(5_000) { readPdfOutline(PdfByteArraySource(bytes)) }
+    }
+
+    private fun read(source: PdfByteSource): PdfOutline = runBlocking {
+        readPdfOutline(source)
+    }
+
+    private fun throwingSource(error: Error): PdfByteSource = object : PdfByteSource {
+        override val size: Long = 1024
+
+        override fun read(offset: Long, length: Int): ByteArray = throw error
+    }
+
+    private fun zeroWidthXrefPdf(size: Int): ByteArray = xrefStreamPdf("[0 0 0]", size)
+
+    private fun xrefStreamPdf(widths: String, size: Int, body: ByteArray = ByteArray(0)): ByteArray {
+        val out = ByteArrayOutputStream()
+        out.write("%PDF-1.7\n".toByteArray(Charsets.ISO_8859_1))
+        val offset = out.size()
+        out.write(
+            ("3 0 obj\n<< /Type /XRef /Size $size /W $widths /Root 1 0 R /Length ${body.size} >>\nstream\n")
+                .toByteArray(Charsets.ISO_8859_1),
+        )
+        out.write(body)
+        out.write("\nendstream\nendobj\nstartxref\n$offset\n%%EOF\n".toByteArray(Charsets.ISO_8859_1))
+        return out.toByteArray()
+    }
+
+    private fun pngEncode(data: ByteArray, columns: Int): ByteArray {
+        val out = ByteArrayOutputStream()
+        var previous = ByteArray(columns)
+        var start = 0
+        var row = 0
+        while (start < data.size) {
+            val length = minOf(columns, data.size - start)
+            val raw = data.copyOfRange(start, start + length)
+            val filter = if (row % 2 == 0) 1 else 2
+            out.write(filter)
+            for (i in 0 until length) {
+                val predicted = if (filter == 1) {
+                    if (i > 0) raw[i - 1].toInt() and 0xff else 0
+                } else {
+                    previous[i].toInt() and 0xff
+                }
+                out.write((raw[i].toInt() and 0xff) - predicted and 0xff)
+            }
+            previous = raw.copyOf(columns)
+            start += length
+            row++
+        }
+        return out.toByteArray()
+    }
+
     private fun nestedOutlineObjects(): Map<Int, String> = mapOf(
         1 to "<< /Type /Catalog /Pages 2 0 R /Outlines 5 0 R >>",
         2 to "<< /Type /Pages /Kids [3 0 R 4 0 R 6 0 R] /Count 3 >>",
@@ -163,7 +324,11 @@ class PdfOutlineReaderTest {
         9 to "<< /Title (Method detail) /Parent 7 0 R /Dest [4 0 R /Fit] >>",
     )
 
-    private fun classicPdf(outlineObjects: Map<Int, String>, catalogOverride: String? = null): ByteArray {
+    private fun classicPdf(
+        outlineObjects: Map<Int, String>,
+        catalogOverride: String? = null,
+        trailerPrevToSelf: Boolean = false,
+    ): ByteArray {
         val objects = outlineObjects.toMutableMap()
         catalogOverride?.let { objects[1] = it }
         val text = StringBuilder("%PDF-1.7\n")
@@ -180,11 +345,12 @@ class PdfOutlineReaderTest {
             val offset = offsets[number]
             text.append(if (offset != null) "%010d 00000 n \n".format(offset) else "0000000000 65535 f \n")
         }
-        text.append("trailer\n<< /Size $size /Root 1 0 R >>\nstartxref\n$xrefOffset\n%%EOF\n")
+        val prev = if (trailerPrevToSelf) " /Prev $xrefOffset" else ""
+        text.append("trailer\n<< /Size $size /Root 1 0 R$prev >>\nstartxref\n$xrefOffset\n%%EOF\n")
         return text.toString().toByteArray(Charsets.ISO_8859_1)
     }
 
-    private fun compressedObjectStreamPdf(): ByteArray {
+    private fun compressedObjectStreamPdf(padding: Int = 0, predictorColumns: Int? = null): ByteArray {
         val members = listOf(
             1 to "<< /Type /Catalog /Pages 2 0 R /Outlines 4 0 R >>",
             2 to "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
@@ -198,15 +364,16 @@ class PdfOutlineReaderTest {
             header.append("$number ${body.length} ")
             body.append(text).append('\n')
         }
-        val decoded = (header.toString() + body).toByteArray(Charsets.ISO_8859_1)
-        val compressed = deflate(decoded)
+        val decoded = (header.toString() + body).toByteArray(Charsets.ISO_8859_1) + ByteArray(padding)
+        val compressed = deflate(predictorColumns?.let { pngEncode(decoded, it) } ?: decoded)
+        val parameters = predictorColumns?.let { " /DecodeParms << /Predictor 12 /Columns $it >>" }.orEmpty()
 
         val out = ByteArrayOutputStream()
         out.write("%PDF-1.7\n".toByteArray(Charsets.ISO_8859_1))
         val objectStreamOffset = out.size()
         out.write(
             ("6 0 obj\n<< /Type /ObjStm /N ${members.size} /First ${header.length} " +
-                "/Length ${compressed.size} /Filter /FlateDecode >>\nstream\n").toByteArray(Charsets.ISO_8859_1),
+                "/Length ${compressed.size} /Filter /FlateDecode$parameters >>\nstream\n").toByteArray(Charsets.ISO_8859_1),
         )
         out.write(compressed)
         out.write("\nendstream\nendobj\n".toByteArray(Charsets.ISO_8859_1))

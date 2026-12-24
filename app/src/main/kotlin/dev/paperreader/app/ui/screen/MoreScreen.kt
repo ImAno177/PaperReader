@@ -38,6 +38,7 @@ fun MoreScreen(
     selectedThemeName: String? = null,
     onOpenAppearance: () -> Unit = {},
     onOpenCollections: () -> Unit = {},
+    onOpenTags: () -> Unit = {},
     onOpenReadingImports: () -> Unit = {},
     onOpenUpdates: () -> Unit = {},
     onOpenDataBackup: () -> Unit = {},
@@ -82,6 +83,11 @@ fun MoreScreen(
                         title = stringResource(R.string.collections_title),
                         supportingText = collectionsHubSummaryCount(state.collectionCount),
                         onClick = onOpenCollections,
+                    )
+                    MoreHubDivider()
+                    PaperPreferenceRow(
+                        title = stringResource(R.string.tags_title),
+                        onClick = onOpenTags,
                     )
                 }
             }

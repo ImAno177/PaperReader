@@ -84,6 +84,8 @@ Identity rules are in [SPEC.md](SPEC.md#identity-rules). Persistence adds these 
   metadata backup carries them in an optional protobuf field without changing its wire version.
 - Schema 6 adds `reading_days`, one row per local day with its total read time. Migration 5 to 6
   creates the table only, and the daily rows stay out of backups.
+- Schema 7 adds `tags` and `work_tags`. Migration 6 to 7 creates both tables and keeps existing rows.
+  A tag's unique key is its lowercase name, and the metadata backup stores tag names on each work.
 
 ## Library transfer
 

@@ -103,9 +103,12 @@ data class LibraryPaper(
     val readingState: ReadingState? = null,
     val localArtifacts: Map<ManifestationId, LocalPaperArtifact> = emptyMap(),
     val collectionIds: Set<CollectionId> = emptySet(),
+    val tags: List<PaperTag> = emptyList(),
     val annotationCount: Int = 0,
 ) {
     init {
         require(annotationCount >= 0) { "Annotation count cannot be negative" }
+        require(tags.size <= MAX_TAGS_PER_PAPER) { "Paper has too many tags" }
+        require(tags.map { tagNameKey(it.name) }.distinct().size == tags.size) { "Paper tags must be unique" }
     }
 }

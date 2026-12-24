@@ -11,6 +11,14 @@ current branch. Released sections correspond to Git tags.
   without an outline says so.
 - On wide windows (at least 840 dp), the original PDF reader's Page layout chooses Two pages for side
   by side pages, with the left page as the current page. The choice is saved.
+- Paper details look up an open-access PDF for a saved paper that has none, from enabled content sources
+  that match its DOI or PMID exactly. Find open-access PDF shows searching, found, not found, no source,
+  and retryable offline, rate-limited, unavailable, and invalid-response states. A found PDF is saved
+  beside the existing versions, and its Download control appears on the new card.
+- Papers can have tags, up to 50 per paper. Paper details edit a paper's tags with suggestions from
+  existing tags, the library filters by any selected tag, and library search matches tag names.
+  More > Tags renames, merges, and deletes tags. Metadata backups carry tags, and BibTeX and RIS
+  exports write them as keywords. Schema 7 adds the `tags` and `work_tags` tables.
 - The app has a Vietnamese translation of its UI in `values-vi`, including plurals. More > Appearance >
   App language chooses English or Tiếng Việt. Default follows the system language, and the choice
   applies at once.
@@ -134,6 +142,8 @@ current branch. Released sections correspond to Git tags.
 
 ### Fixed
 
+- Refreshing a saved search asks each source for newest results only when it supports that order, and
+  relevance otherwise. Sources such as Semantic Scholar no longer fail every refresh.
 - Links in the mobile reader, such as citation markers like "[6]", footnote marks, and cross-references,
   accept taps across a larger area around the glyphs. The text layout does not change.
 - Listen in the mobile reader follows a contents, section, figure, or citation jump instead of

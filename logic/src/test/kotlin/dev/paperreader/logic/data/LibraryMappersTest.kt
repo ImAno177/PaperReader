@@ -225,11 +225,40 @@ class LibraryMappersTest {
             ),
             readingState = null,
             collections = emptyList(),
+            tags = listOf(TagEntity(2, "Zeta", "zeta", 1), TagEntity(1, "Alpha", "alpha", 1)),
         )
 
         val paper = aggregate.toDomain()
         assertNull(paper.readingState)
         assertEquals("/paper.pdf", paper.localArtifacts.values.single().storagePath)
         assertEquals("m-aggregate", paper.manifestations.single().id.value)
+        assertEquals(listOf("Alpha", "Zeta"), paper.tags.map { it.name })
+    }
+
+    @Test
+    fun openAccessPdfFromAnotherProviderKeepsTheLandingPageManifestation() {
+        val workId = WorkId("w-1")
+        val now = Instant.parse("2026-01-01T00:00:00Z")
+        val landing = RemotePaper(
+            providerId = "arxiv",
+            providerRecordId = "1706.03762",
+            title = "Paper",
+            manifestations = listOf(RemoteManifestation(type = ManifestationType.PREPRINT, landingPageUrl = "https://arxiv.org/abs/1706.03762")),
+        )
+        val pdf = RemotePaper(
+            providerId = "openalex",
+            providerRecordId = "W1",
+            title = "Paper",
+            manifestations = listOf(RemoteManifestation(type = ManifestationType.VERSION_OF_RECORD, pdfUrl = "https://example.org/paper.pdf")),
+        )
+        val existing = landing.toEntities(workId, now).manifestations
+        val incoming = pdf.toEntities(workId, now).manifestations
+
+        val merged = mergeManifestations(existing, incoming)
+
+        assertEquals(2, merged.size)
+        assertEquals("https://arxiv.org/abs/1706.03762", merged.single { it.sourceProvider == "arxiv" }.landingPageUrl)
+        assertEquals("https://example.org/paper.pdf", merged.single { it.sourceProvider == "openalex" }.pdfUrl)
+        assertEquals(merged, mergeManifestations(merged, incoming))
     }
 }

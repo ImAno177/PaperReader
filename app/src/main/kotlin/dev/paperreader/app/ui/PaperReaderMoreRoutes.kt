@@ -33,6 +33,8 @@ import dev.paperreader.app.ui.screen.AppearanceScreen
 import dev.paperreader.app.ui.screen.AppearanceViewModel
 import dev.paperreader.app.ui.screen.CollectionsScreen
 import dev.paperreader.app.ui.screen.CollectionsViewModel
+import dev.paperreader.app.ui.screen.TagsScreen
+import dev.paperreader.app.ui.screen.TagsViewModel
 import dev.paperreader.app.ui.screen.DataBackupAction
 import dev.paperreader.app.ui.screen.DataBackupScreen
 import dev.paperreader.app.ui.screen.DataBackupViewModel
@@ -100,6 +102,7 @@ internal fun NavGraphBuilder.registerMoreRoutes(
                 ?.displayName,
             onOpenAppearance = { navController.navigateToMoreBranch(AppRoutes.MORE_APPEARANCE) },
             onOpenCollections = { navController.navigateToMoreBranch(AppRoutes.MORE_COLLECTIONS) },
+            onOpenTags = { navController.navigateToMoreBranch(AppRoutes.MORE_TAGS) },
             onOpenReadingImports = { navController.navigateToMoreBranch(AppRoutes.MORE_READING_IMPORTS) },
             onOpenUpdates = { navController.navigateToMoreBranch(AppRoutes.MORE_UPDATES) },
             onOpenDataBackup = { navController.navigateToMoreBranch(AppRoutes.MORE_DATA_BACKUP) },
@@ -180,6 +183,18 @@ internal fun NavGraphBuilder.registerMoreRoutes(
             onCreateCollection = collectionsViewModel::createCollection,
             onRenameCollection = collectionsViewModel::renameCollection,
             onDeleteCollection = collectionsViewModel::deleteCollection,
+            onBack = navController::popBackStack,
+        )
+    }
+    composable(AppRoutes.MORE_TAGS) {
+        val tagsViewModel: TagsViewModel = viewModel(
+            factory = remember(screenViewModelFactory) { screenViewModelFactory.tags() },
+        )
+        val tagsState by tagsViewModel.uiState.collectAsStateWithLifecycle()
+        TagsScreen(
+            tags = tagsState,
+            onRenameTag = tagsViewModel::renameTag,
+            onDeleteTag = tagsViewModel::deleteTag,
             onBack = navController::popBackStack,
         )
     }

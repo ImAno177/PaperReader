@@ -57,18 +57,46 @@ class SavedPaperRepairTest {
     }
 
     @Test
-    fun `paper with a manifestation is not queried or rewritten`() = runTest {
+    fun `landing page only paper is repaired with an open-access pdf`() = runTest {
+        val existing = identifierOnlyPaper().copy(manifestations = listOf(manifestation(pdfUrl = null)))
+        val repository = FakeLibraryRepository(existing)
+        val resolved = RemotePaper(
+            providerId = "openalex",
+            providerRecordId = "W1",
+            title = "Attention Is All You Need",
+            identifiers = setOf(PaperIdentifier(IdentifierType.ARXIV, "1706.03762")),
+            manifestations = listOf(RemoteManifestation(type = ManifestationType.PREPRINT, pdfUrl = "https://example.org/a.pdf")),
+        )
+        var requested: RemotePaper? = null
+
+        RepairSavedPaper(repository) { paper ->
+            requested = paper
+            listOf(paper, resolved)
+        }.await(WorkId("work-1"))
+
+        assertEquals(listOf(resolved.identifiers.single()), requested?.identifiers?.toList())
+        assertEquals(listOf(resolved), repository.saved)
+    }
+
+    @Test
+    fun `paper with only an http pdf is still repaired`() = runTest {
         val existing = identifierOnlyPaper().copy(
-            manifestations = listOf(
-                dev.paperreader.logic.domain.PaperManifestation(
-                    id = ManifestationId("manifestation-1"),
-                    workId = WorkId("work-1"),
-                    type = ManifestationType.PREPRINT,
-                    sourceProvider = "arxiv",
-                    sourceRecordId = "1706.03762v2",
-                    updatedAt = Instant.EPOCH,
-                ),
-            ),
+            manifestations = listOf(manifestation(pdfUrl = "http://example.org/a.pdf")),
+        )
+        var calls = 0
+
+        RepairSavedPaper(FakeLibraryRepository(existing)) {
+            calls += 1
+            listOf(it)
+        }.await(WorkId("work-1"))
+
+        assertEquals(1, calls)
+    }
+
+    @Test
+    fun `paper with a safe https pdf is not queried or rewritten`() = runTest {
+        val existing = identifierOnlyPaper().copy(
+            manifestations = listOf(manifestation(pdfUrl = "https://example.org/a.pdf")),
         )
         val repository = FakeLibraryRepository(existing)
         var calls = 0
@@ -81,6 +109,73 @@ class SavedPaperRepairTest {
         assertEquals(0, calls)
         assertTrue(repository.saved.isEmpty())
     }
+
+    @Test
+    fun `explicit lookup saves a found pdf for a landing page only paper`() = runTest {
+        val repository = FakeLibraryRepository(identifierOnlyPaper().copy(manifestations = listOf(manifestation(pdfUrl = null))))
+        val match = RemotePaper(
+            providerId = "openalex",
+            providerRecordId = "W9",
+            title = "Attention Is All You Need",
+            identifiers = setOf(PaperIdentifier(IdentifierType.ARXIV, "1706.03762")),
+            manifestations = listOf(RemoteManifestation(type = ManifestationType.PREPRINT, pdfUrl = "https://example.org/a.pdf")),
+        )
+
+        val result = FindOpenAccessPdf(repository) { OpenAccessPdfLookup.Found(match) }.await(WorkId("work-1"))
+
+        assertEquals(OpenAccessPdfResult.Found, result)
+        assertEquals(listOf(match), repository.saved)
+    }
+
+    @Test
+    fun `explicit lookup skips a paper that already has a safe pdf`() = runTest {
+        val repository = FakeLibraryRepository(identifierOnlyPaper().copy(manifestations = listOf(manifestation("https://example.org/a.pdf"))))
+        var calls = 0
+
+        val result = FindOpenAccessPdf(repository) {
+            calls++
+            OpenAccessPdfLookup.NotFound
+        }.await(WorkId("work-1"))
+
+        assertEquals(OpenAccessPdfResult.AlreadyAvailable, result)
+        assertEquals(0, calls)
+        assertTrue(repository.saved.isEmpty())
+    }
+
+    @Test
+    fun `explicit lookup that finds nothing saves nothing`() = runTest {
+        val repository = FakeLibraryRepository(identifierOnlyPaper().copy(manifestations = listOf(manifestation(null))))
+
+        val result = FindOpenAccessPdf(repository) { OpenAccessPdfLookup.NotFound }.await(WorkId("work-1"))
+
+        assertEquals(OpenAccessPdfResult.NotFound, result)
+        assertTrue(repository.saved.isEmpty())
+    }
+
+    @Test
+    fun `explicit lookup passes through no source and typed failures`() = runTest {
+        val repository = FakeLibraryRepository(identifierOnlyPaper())
+
+        assertEquals(
+            OpenAccessPdfResult.NoSource,
+            FindOpenAccessPdf(repository) { OpenAccessPdfLookup.NoSource }.await(WorkId("work-1")),
+        )
+        assertEquals(
+            OpenAccessPdfResult.Failed(OpenAccessPdfFailure.OFFLINE),
+            FindOpenAccessPdf(repository) { OpenAccessPdfLookup.Failed(OpenAccessPdfFailure.OFFLINE) }.await(WorkId("work-1")),
+        )
+    }
+
+    private fun manifestation(pdfUrl: String?) = dev.paperreader.logic.domain.PaperManifestation(
+        id = ManifestationId("manifestation-1"),
+        workId = WorkId("work-1"),
+        type = ManifestationType.PREPRINT,
+        sourceProvider = "arxiv",
+        sourceRecordId = "1706.03762v2",
+        landingPageUrl = "https://arxiv.org/abs/1706.03762",
+        pdfUrl = pdfUrl,
+        updatedAt = Instant.EPOCH,
+    )
 
     private fun identifierOnlyPaper() = LibraryPaper(
         work = PaperWork(

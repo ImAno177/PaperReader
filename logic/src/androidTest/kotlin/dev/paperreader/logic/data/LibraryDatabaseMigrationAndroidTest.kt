@@ -160,6 +160,39 @@ class LibraryDatabaseMigrationAndroidTest {
         }
     }
 
+    @Test
+    fun migrationSixToSevenPreservesLibraryAndAddsTagsWithCaseInsensitiveUniqueness() {
+        helper.createDatabase(DATABASE_NAME, 6).use { db -> seedVersionOne(db) }
+        helper.runMigrationsAndValidate(DATABASE_NAME, 7, true, LibraryDatabaseMigrations.MIGRATION_6_7).use { db ->
+            assertEquals(1, db.count("works"))
+            assertEquals(1, db.count("files"))
+            assertEquals(1, db.count("paper_tasks"))
+            assertEquals(0, db.count("tags"))
+            assertEquals(0, db.count("work_tags"))
+            db.execSQL("INSERT INTO tags (name, nameKey, createdAtEpochMillis) VALUES ('Methods', 'methods', 1)")
+            db.execSQL(
+                "INSERT INTO work_tags (workId, tagId) VALUES ('work-existing', (SELECT id FROM tags LIMIT 1))",
+            )
+            assertEquals(1, db.count("work_tags"))
+            assertThrowsConstraint {
+                db.execSQL("INSERT INTO tags (name, nameKey, createdAtEpochMillis) VALUES ('METHODS', 'methods', 2)")
+            }
+            db.execSQL("PRAGMA foreign_keys = ON")
+            db.execSQL("DELETE FROM works WHERE id = 'work-existing'")
+            assertEquals(0, db.count("work_tags"))
+            assertEquals(1, db.count("tags"))
+        }
+    }
+
+    private fun assertThrowsConstraint(block: () -> Unit) {
+        try {
+            block()
+        } catch (_: android.database.sqlite.SQLiteConstraintException) {
+            return
+        }
+        org.junit.Assert.fail("Expected a unique constraint violation")
+    }
+
     private fun seedVersionOne(db: SupportSQLiteDatabase) {
         db.execSQL(
             """

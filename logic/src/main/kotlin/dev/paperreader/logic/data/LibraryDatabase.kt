@@ -8,6 +8,8 @@ import androidx.room.RoomDatabase
         WorkEntity::class,
         CollectionEntity::class,
         WorkCollectionEntity::class,
+        TagEntity::class,
+        WorkTagEntity::class,
         AuthorEntity::class,
         IdentifierEntity::class,
         ManifestationEntity::class,
@@ -22,7 +24,7 @@ import androidx.room.RoomDatabase
         SavedSearchSourceEntity::class,
         SavedSearchHitEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class LibraryDatabase : RoomDatabase() {
@@ -33,4 +35,5 @@ abstract class LibraryDatabase : RoomDatabase() {
     internal abstract fun readingBookmarkDao(): ReadingBookmarkDao
     internal abstract fun readingDayDao(): ReadingDayDao
     internal abstract fun savedSearchDao(): SavedSearchDao
+    internal abstract fun tagDao(): TagDao
 }

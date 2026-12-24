@@ -9,6 +9,7 @@ import dev.paperreader.extensions.api.SourceSearchSort
 import dev.paperreader.extensions.api.SourceExtensionDescriptor
 import dev.paperreader.extensions.api.ThemeExtensionDescriptor
 import dev.paperreader.logic.domain.SHA256_HEX
+import dev.paperreader.logic.provider.RESERVED_PROVIDER_IDS
 import java.net.URI
 import java.security.MessageDigest
 import java.time.Clock
@@ -195,9 +196,11 @@ class ExtensionStoreIndexVerifier(
         when (kind) {
             ExtensionReleaseKind.SOURCE -> {
                 require(release.themeIds.isEmpty()) { "Source extension cannot declare themes" }
+                val providerId = requireNotNull(release.providerId) { "Source provider ID is required" }
+                require(providerId !in RESERVED_PROVIDER_IDS) { "Source provider ID is reserved" }
                 SourceExtensionDescriptor(
                     packageName = release.packageName,
-                    providerId = requireNotNull(release.providerId) { "Source provider ID is required" },
+                    providerId = providerId,
                     displayName = release.displayName,
                     minimumRequestIntervalMillis = requireNotNull(release.minimumRequestIntervalMillis) {
                         "Source request interval is required"

@@ -117,6 +117,7 @@ internal fun paperReaderUseCases(
 ) : PaperReaderUseCases {
     val refreshSavedSearch = RefreshSavedSearch(savedSearchRepository, providerManager)
     val savedPaperEnricher = ReadableManifestationResolver(providerManager)
+    val repairSavedPaper = RepairSavedPaper(repository, source = savedPaperEnricher)
     return PaperReaderUseCases(
     observeLibrary = ObserveLibrary(repository),
     observeCollections = ObserveCollections(repository),
@@ -124,9 +125,9 @@ internal fun paperReaderUseCases(
     savePaper = SavePaper(repository, savedPaperEnricher),
     saveSearchResult = SaveSearchResult(repository, savedPaperEnricher),
     getPaper = GetPaper(repository),
-    repairSavedPaper = RepairSavedPaper(repository, savedPaperEnricher),
+    repairSavedPaper = repairSavedPaper,
     openAccessPdf = FindOpenAccessPdf(repository, savedPaperEnricher),
-    removePaper = RemovePaper(repository, removeReadableArtifacts),
+    removePaper = RemovePaper(repository, removeReadableArtifacts, repairSavedPaper::forget),
     createCollection = CreateCollection(repository),
     renameCollection = RenameCollection(repository),
     deleteCollection = DeleteCollection(repository),

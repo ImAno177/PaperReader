@@ -73,11 +73,13 @@ class GetPaper(private val repository: LibraryRepository) {
 class RemovePaper(
     private val repository: LibraryRepository,
     private val removeReadableArtifacts: suspend (PaperManifestation) -> Unit = {},
+    private val forgetRepair: (WorkId) -> Unit = {},
 ) {
     suspend fun await(workId: WorkId): RemovePaperResult {
         val manifestations = repository.get(workId)?.manifestations.orEmpty()
         val result = repository.remove(workId)
         if (result == RemovePaperResult.Removed) {
+            forgetRepair(workId)
             withContext(NonCancellable) {
                 manifestations.forEach { manifestation ->
                     runCatching { removeReadableArtifacts(manifestation) }

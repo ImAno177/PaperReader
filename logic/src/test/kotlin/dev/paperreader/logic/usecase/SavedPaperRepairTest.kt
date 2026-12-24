@@ -21,8 +21,13 @@ import dev.paperreader.logic.domain.repository.SetPaperCollectionsResult
 import dev.paperreader.logic.provider.RemoteManifestation
 import dev.paperreader.logic.provider.RemotePaper
 import java.time.Instant
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -252,6 +257,107 @@ class SavedPaperRepairTest {
         )
     }
 
+    @Test
+    fun `settled misses stay bounded and evict the least recently used paper`() = runTest {
+        val capacity = 2048
+        val repository = FakeLibraryRepository((0..capacity).map { paperWithId("work-$it") })
+        var calls = 0
+        val repair = RepairSavedPaper(
+            repository = repository,
+            source = {
+                calls += 1
+                OpenAccessPdfLookup.NotFound
+            },
+            scope = backgroundScope,
+        )
+
+        for (index in 0..capacity) repair.await(WorkId("work-$index"))
+        assertEquals(capacity + 1, calls)
+
+        repair.await(WorkId("work-$capacity"))
+        assertEquals(capacity + 1, calls)
+
+        repair.await(WorkId("work-0"))
+        assertEquals(capacity + 2, calls)
+    }
+
+    @Test
+    fun `cancelled lookup is not cached as a miss`() = runTest {
+        val repository = FakeLibraryRepository(identifierOnlyPaper())
+        var calls = 0
+        val repair = RepairSavedPaper(
+            repository = repository,
+            source = {
+                calls += 1
+                if (calls == 1) throw CancellationException("provider cancelled")
+                OpenAccessPdfLookup.NotFound
+            },
+            scope = backgroundScope,
+        )
+
+        val first = runCatching { repair.await(WorkId("work-1")) }
+        assertTrue(first.exceptionOrNull() is CancellationException)
+
+        repair.await(WorkId("work-1"))
+        assertEquals(2, calls)
+    }
+
+    @Test
+    fun `concurrent repairs of one paper share a single provider lookup`() = runTest {
+        val repository = FakeLibraryRepository(identifierOnlyPaper())
+        val gate = CompletableDeferred<Unit>()
+        val match = RemotePaper(
+            providerId = "openalex",
+            providerRecordId = "W11",
+            title = "Attention Is All You Need",
+            identifiers = setOf(PaperIdentifier(IdentifierType.ARXIV, "1706.03762")),
+            manifestations = listOf(RemoteManifestation(type = ManifestationType.PREPRINT, pdfUrl = "https://example.org/a.pdf")),
+        )
+        var calls = 0
+        val repair = RepairSavedPaper(
+            repository = repository,
+            source = {
+                calls += 1
+                gate.await()
+                OpenAccessPdfLookup.Found(match)
+            },
+            scope = backgroundScope,
+        )
+
+        val callers = List(4) { async { repair.await(WorkId("work-1")) } }
+        runCurrent()
+        callers.first().cancel()
+        gate.complete(Unit)
+
+        assertEquals(3, callers.drop(1).awaitAll().size)
+        assertEquals(1, calls)
+        assertEquals(listOf(match), repository.saved)
+    }
+
+    @Test
+    fun `removing a paper forgets its settled miss`() = runTest {
+        val repository = FakeLibraryRepository(identifierOnlyPaper())
+        var calls = 0
+        val repair = RepairSavedPaper(
+            repository = repository,
+            source = {
+                calls += 1
+                OpenAccessPdfLookup.NotFound
+            },
+            scope = backgroundScope,
+        )
+
+        repair.await(WorkId("work-1"))
+        RemovePaper(repository, forgetRepair = repair::forget).await(WorkId("work-1"))
+        repair.await(WorkId("work-1"))
+
+        assertEquals(2, calls)
+    }
+
+    private fun paperWithId(id: String): LibraryPaper = identifierOnlyPaper().let {
+        it.copy(work = it.work.copy(id = WorkId(id)))
+    }
+
     private fun manifestation(pdfUrl: String?) = dev.paperreader.logic.domain.PaperManifestation(
         id = ManifestationId("manifestation-1"),
         workId = WorkId("work-1"),
@@ -280,19 +386,21 @@ class SavedPaperRepairTest {
     )
 
     private class FakeLibraryRepository(
-        private val current: LibraryPaper,
+        private val papers: List<LibraryPaper>,
     ) : LibraryRepository {
-        override val library: Flow<List<LibraryPaper>> = MutableStateFlow(listOf(current))
+        constructor(current: LibraryPaper) : this(listOf(current))
+
+        override val library: Flow<List<LibraryPaper>> = MutableStateFlow(papers)
         override val collections: Flow<List<PaperCollection>> = MutableStateFlow(emptyList())
         val saved = mutableListOf<RemotePaper>()
 
         override suspend fun save(remote: RemotePaper): WorkId {
             saved += remote
-            return current.work.id
+            return papers.first().work.id
         }
 
         override suspend fun get(workId: WorkId): LibraryPaper? =
-            current.takeIf { it.work.id == workId }
+            papers.firstOrNull { it.work.id == workId }
 
         override suspend fun updateReadingState(state: ReadingState) = Unit
         override suspend fun remove(workId: WorkId): RemovePaperResult = RemovePaperResult.Removed

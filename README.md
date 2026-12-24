@@ -10,16 +10,15 @@ PaperReader is a local-first, pre-1.0 app.
 
 ## Features
 
-- Search Semantic Scholar, arXiv, and Europe PMC through source extensions. Crossref adds
-  metadata for exact DOI matches.
-- Read supported arXiv papers in a mobile layout with figures, equations, search, highlights,
-  and notes. Open original PDFs or import local PDFs.
+- Search Semantic Scholar, arXiv, and Europe PMC through source extensions. Crossref adds metadata for exact DOI matches.
+- Read supported arXiv papers in a mobile layout, with figures, equations, search, highlights, and notes. Open original PDFs
+  or import local PDFs.
 - Organize papers with collections, bookmarks, reading history, and saved searches.
 - Back up metadata and PDFs, exchange BibTeX and RIS bibliographies, and export Markdown notes.
 - Choose built-in themes or verified theme extensions.
 
-Library data and reading state stay local. PaperReader requires no account and uses no analytics
-or advertising SDKs.
+Library data and reading state stay local. PaperReader requires no account and includes no analytics or advertising SDK.
+The [product behavior](docs/SPEC.md#implemented-features) page lists every shipped feature.
 
 ## Screenshots
 
@@ -33,14 +32,14 @@ These are captures of the running debug app on an emulator, not design mockups.
 
 ## Build
 
-Use JDK 21, Android SDK Platform 37.1, and Build-Tools 36.1.0. Run this at the repository root.
+Use the toolchain pinned in [`gradle/libs.versions.toml`](gradle/libs.versions.toml). Run this at the repository root.
 
 ```powershell
 .\gradlew.bat :app:assembleDebug
 ```
 
-Gradle writes `app/build/outputs/apk/debug/app-debug.apk`.
-See [Testing](docs/TESTING.md) for unit tests, lint, connected checks, and CI requirements.
+Gradle writes `app/build/outputs/apk/debug/app-debug.apk`. Unit tests, lint, and connected checks are in
+[Testing](docs/TESTING.md).
 
 ## Get started
 
@@ -52,11 +51,11 @@ See [Testing](docs/TESTING.md) for unit tests, lint, connected checks, and CI re
 
 ## Documentation and support
 
-- [Current and deferred product behavior](docs/SPEC.md)
-- [Module boundaries and ownership](docs/ARCHITECTURE.md)
-- [Source and theme contracts, installation, and trust](docs/EXTENSIONS.md)
+- [Product behavior and limits](docs/SPEC.md)
+- [Module boundaries](docs/ARCHITECTURE.md)
+- [Extension contracts, installation, and trust](docs/EXTENSIONS.md)
 - [Source, theme, and site checkouts](docs/EXTENSIONS.md#workspace-checkouts)
-- [Development and pull request workflow](CONTRIBUTING.md)
+- [Development workflow](CONTRIBUTING.md)
 - [Release history and unreleased changes](CHANGELOG.md)
 - [Bugs and questions](https://github.com/ImAno177/PaperReader/issues)
 - [Private vulnerability reports](SECURITY.md)

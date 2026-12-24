@@ -15,8 +15,8 @@ Include the affected version or commit, Android version, reproduction steps, exp
 and, when safe, a minimal proof of concept. Exclude copyrighted papers, personal library data,
 credentials, and other people's information.
 
-Maintainers acknowledge complete reports as soon as practical and coordinate disclosure once a fix
-is available. Priorities include provider and redirect validation, HTML sanitization, WebView isolation,
+Maintainers acknowledge complete reports as soon as practical and coordinate disclosure once a fix is
+available. Priorities include provider and redirect validation, HTML sanitization, WebView isolation,
 PDF and content URI handling, backup parser bounds, plugin trust and signature checks, and access
 to app-private files.
 
@@ -25,9 +25,8 @@ to app-private files.
 The host disables cleartext traffic and app backup, uses a `singleTask` launcher with empty task
 affinity, and never enables WebView remote debugging.
 
-The Google search WebView runs in a separate process without file or content access, JavaScript
-bridges, mixed content, or third-party cookies. It loads only Google resources and passes canonical
-HTTPS arXiv URLs to the native importer.
+The Google search WebView runs in a separate process with no file, content, script-bridge, mixed-content, or
+third-party-cookie access. Its rules are in [ARCHITECTURE](docs/ARCHITECTURE.md#google-search-webview).
 
 PaperReader cannot publish `arxiv.org/.well-known/assetlinks.json`. To prevent spoofing, it does
 not claim arXiv HTTPS URLs as Android App Links. Use in-app Google search or Android share and

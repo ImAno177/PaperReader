@@ -65,7 +65,7 @@ class SourcesViewModel(
                 } catch (error: Exception) {
                     ExtensionStoreActionUiState.Failed(
                         ExtensionStoreOperation.PREVIEW,
-                        error.extensionStoreMessage("Extension store verification failed"),
+                        error.extensionStoreMessage(),
                     )
                 }
             }
@@ -87,7 +87,7 @@ class SourcesViewModel(
                 } catch (error: Exception) {
                     mutableAction.value = ExtensionStoreActionUiState.Failed(
                         ExtensionStoreOperation.ADD,
-                        error.extensionStoreMessage("Extension store could not be added"),
+                        error.extensionStoreMessage(),
                     )
                 }
             }
@@ -135,7 +135,7 @@ class SourcesViewModel(
                 } catch (error: Exception) {
                     mutableAction.value = ExtensionStoreActionUiState.Failed(
                         operation,
-                        error.extensionStoreMessage("Extension store operation failed"),
+                        error.extensionStoreMessage(),
                     )
                 }
             }
@@ -143,5 +143,5 @@ class SourcesViewModel(
     }
 }
 
-private fun Exception.extensionStoreMessage(fallback: String): String =
-    message?.trim()?.take(180)?.takeIf(String::isNotBlank) ?: fallback
+private fun Exception.extensionStoreMessage(): String? =
+    message?.trim()?.take(180)?.takeIf(String::isNotBlank)

@@ -859,4 +859,62 @@
     <string name="field_mathematics">Mathematics</string>
     <string name="field_statistics">Statistics</string>
     <string name="field_computing">Computing</string>
+
+    <string name="app_language_title">App language</string>
+    <string name="app_language_default_title">Default</string>
+    <string name="app_language_default_summary">Follow the system language</string>
+    <string name="relative_time_just_now">Just now</string>
+    <string name="relative_time_ago">%1$s ago</string>
+    <string name="relative_time_in">in %1$s</string>
+    <plurals name="relative_time_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <plurals name="relative_time_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <plurals name="relative_time_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="relative_time_weeks">
+        <item quantity="one">%1$d week</item>
+        <item quantity="other">%1$d weeks</item>
+    </plurals>
+    <plurals name="relative_time_months">
+        <item quantity="one">%1$d month</item>
+        <item quantity="other">%1$d months</item>
+    </plurals>
+    <plurals name="relative_time_years">
+        <item quantity="one">%1$d year</item>
+        <item quantity="other">%1$d years</item>
+    </plurals>
+    <string name="restore_conflict_alias">Exact identifier matches multiple local papers</string>
+    <string name="restore_conflict_work_id">Paper identity collides with different local data</string>
+    <string name="restore_conflict_manifestation_id">Document identity collides with different local data</string>
+    <string name="restore_conflict_annotation">Annotation ID belongs to a different local anchor</string>
+    <string name="restore_issue_with_detail">%1$s (%2$s)</string>
+    <string name="restore_hidden_items">(+%1$d more)</string>
+    <string name="extension_install_default_failure">Extension installation failed</string>
+    <string name="extension_install_queue_unavailable">Installer queue is unavailable</string>
+    <string name="extension_install_not_installable">This extension cannot be installed</string>
+    <string name="extension_install_still_owned">Android still owns this install; cancel it in the system confirmation</string>
+    <string name="extension_install_no_confirmation">Android did not provide an install confirmation</string>
+    <string name="extension_install_confirmation_unopened">Android install confirmation could not be opened</string>
+    <string name="extension_install_rejected">Android rejected the extension installation</string>
+    <string name="extension_install_session_not_saved">Install session could not be persisted</string>
+    <string name="extension_install_previous_session_ended">The previous Android install session ended before completion</string>
+    <string name="extension_package_invalid_hash">The signed APK hash is invalid</string>
+    <string name="extension_package_invalid_size">The signed APK size is invalid</string>
+    <string name="extension_package_unreadable">Downloaded file is not a readable Android package</string>
+    <string name="extension_package_name_mismatch">APK package name does not match the signed registry</string>
+    <string name="extension_package_version_mismatch">APK version does not match the signed registry</string>
+    <string name="extension_package_signer_mismatch">APK signing certificate does not match the signed registry</string>
+    <string name="extension_package_service_missing">APK does not contain the signed extension service</string>
+    <string name="extension_service_not_exported">Extension service is not exported</string>
+    <string name="extension_service_incompatible_api">Extension service API version is incompatible</string>
+    <string name="extension_store_verification_failed">Extension store verification failed</string>
+    <string name="extension_store_add_failed">Extension store could not be added</string>
+    <string name="extension_store_operation_failed">Extension store operation failed</string>
 </resources>

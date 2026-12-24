@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import dev.paperreader.app.R
 import dev.paperreader.app.extensions.ThemeExtensionIssue
 import dev.paperreader.app.ui.TabletUiMode
+import dev.paperreader.app.ui.components.PaperPreferenceRow
 import dev.paperreader.app.ui.components.PaperSectionHeader
 import dev.paperreader.app.ui.components.PaperSegmentOption
 import dev.paperreader.app.ui.components.PaperSegmentedControl
@@ -72,10 +73,21 @@ fun AppearanceScreen(
     onTabletUiModeChange: (TabletUiMode) -> Unit = {},
     showImagesInDescription: Boolean = true,
     onShowImagesInDescriptionChange: (Boolean) -> Unit = {},
+    appLanguageSummary: String = "",
+    onOpenAppLanguage: () -> Unit = {},
     onBack: () -> Unit,
 ) {
     val dark = selectedThemeMode.resolveDarkTheme(isSystemInDarkTheme())
     MoreBranchScaffold(title = stringResource(R.string.appearance_title), onBack = onBack) {
+        item {
+            PaperSurface(contentPadding = PaddingValues(0.dp)) {
+                PaperPreferenceRow(
+                    title = stringResource(R.string.app_language_title),
+                    supportingText = appLanguageSummary,
+                    onClick = onOpenAppLanguage,
+                )
+            }
+        }
         item {
             PaperSectionHeader(stringResource(R.string.color_mode_title))
         }

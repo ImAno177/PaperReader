@@ -42,11 +42,12 @@ import dev.paperreader.app.ui.components.PaperSurface
 import dev.paperreader.app.ui.components.PaperTextButton
 import dev.paperreader.app.ui.components.StatusBadge
 import dev.paperreader.app.ui.components.openUriSafely
+import dev.paperreader.app.ui.model.appLocale
 import dev.paperreader.app.ui.model.ManifestationUi
 import dev.paperreader.app.ui.model.displayProviderName
 import dev.paperreader.app.ui.model.formatFileSize
 import dev.paperreader.app.ui.model.safeWebUrlOrNull
-import dev.paperreader.app.ui.model.toEnglishDisplayDate
+import dev.paperreader.app.ui.model.toDisplayDate
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
 import dev.paperreader.app.ui.theme.PaperTheme
@@ -198,7 +199,7 @@ internal fun ManifestationCard(
             }
             val versionAndDate = listOfNotNull(
                 manifestation.version?.let { stringResource(R.string.version_label, it) },
-                manifestation.publishedDate?.toEnglishDisplayDate(),
+                manifestation.publishedDate?.toDisplayDate(appLocale()),
             ).joinToString(" · ")
             if (versionAndDate.isNotEmpty()) {
                 Text(
@@ -219,7 +220,7 @@ internal fun ManifestationCard(
                         StatusBadge(
                             text = stringResource(
                                 if (isImportedLocalPdf) R.string.local_file_size else R.string.downloaded_file_size,
-                                formatFileSize(localCopy.byteLength),
+                                formatFileSize(localCopy.byteLength, appLocale()),
                             ),
                             color = PaperTheme.tokens.success,
                         )

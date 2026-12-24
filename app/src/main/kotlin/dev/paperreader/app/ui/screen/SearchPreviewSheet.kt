@@ -32,11 +32,12 @@ import dev.paperreader.app.ui.components.PaperSecondaryButton
 import dev.paperreader.app.ui.components.PaperSectionHeader
 import dev.paperreader.app.ui.components.PaperSurface
 import dev.paperreader.app.ui.components.paperTopRule
+import dev.paperreader.app.ui.model.appLocale
 import dev.paperreader.app.ui.model.SearchManifestationUi
 import dev.paperreader.app.ui.model.SearchPaperUi
 import dev.paperreader.app.ui.model.displayValue
 import dev.paperreader.app.ui.model.safeWebUrlOrNull
-import dev.paperreader.app.ui.model.toEnglishDisplayDateTime
+import dev.paperreader.app.ui.model.toDisplayDateTime
 import dev.paperreader.app.ui.theme.PaperTheme
 import dev.paperreader.logic.domain.IdentifierType
 
@@ -93,7 +94,7 @@ internal fun SearchPreviewSheet(
                             stringResource(
                                 R.string.search_preview_citation_source,
                                 metrics.sourceDisplayName,
-                                metrics.observedAt.toEnglishDisplayDateTime(),
+                                metrics.observedAt.toDisplayDateTime(appLocale()),
                             ),
                             color = PaperTheme.tokens.inkMuted,
                             style = MaterialTheme.typography.bodySmall,

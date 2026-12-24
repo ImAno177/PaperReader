@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
     private val incomingRequestIds = AtomicLong()
 
     override fun attachBaseContext(newBase: Context) {
-        super.attachBaseContext(newBase.withEnglishLocale())
+        super.attachBaseContext(newBase.withAppLocales())
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -7,6 +7,9 @@ current branch. Released sections correspond to Git tags.
 
 ### Added
 
+- The app has a Vietnamese translation of its UI in `values-vi`, including plurals. More > Appearance >
+  App language chooses English or Tiếng Việt. Default follows the system language, and the choice
+  applies at once.
 - Paper details show References and Cited by when a citation graph source such as Semantic Scholar is
   installed. Each list loads 20 papers at a time, opens the same preview as Search, and can save a
   paper to the library.
@@ -59,6 +62,8 @@ current branch. Released sections correspond to Git tags.
 
 ### Changed
 
+- Dates, times, relative times, and file sizes follow the app language instead of forced English.
+  Restore conflict labels and extension install messages are translated.
 - Tapping a paper in Library, History, or Updates opens the reader directly. Paper details moved to
   a button on each Library card and to a long press. Papers with nothing to read still open details.
 - Changing the Library sort order shows the new first paper. Before, the unfiltered list and grid

@@ -67,18 +67,13 @@ class LibraryPresentationTest {
     }
 
     @Test
-    fun `presentation dates stay English when the device locale is Vietnamese`() {
-        val original = Locale.getDefault()
-        try {
-            Locale.setDefault(Locale.forLanguageTag("vi-VN"))
-            assertEquals("Jun 12, 2017", LocalDate.of(2017, 6, 12).toEnglishDisplayDate())
-            assertEquals(
-                "Jun 12, 2017, 3:30\u202FPM",
-                Instant.parse("2017-06-12T15:30:00Z").toEnglishDisplayDateTime(ZoneOffset.UTC),
-            )
-        } finally {
-            Locale.setDefault(original)
-        }
+    fun `presentation dates follow the requested app locale`() {
+        assertEquals("Jun 12, 2017", LocalDate.of(2017, 6, 12).toDisplayDate(Locale.ENGLISH))
+        assertEquals("12 thg 6, 2017", LocalDate.of(2017, 6, 12).toDisplayDate(Locale.forLanguageTag("vi")))
+        assertEquals(
+            "Jun 12, 2017, 3:30\u202FPM",
+            Instant.parse("2017-06-12T15:30:00Z").toDisplayDateTime(Locale.ENGLISH, ZoneOffset.UTC),
+        )
     }
 
     @Test

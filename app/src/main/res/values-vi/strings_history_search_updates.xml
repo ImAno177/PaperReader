@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remove_history_title">Gỡ khỏi lịch sử đọc?</string>
+    <string name="remove_history_body">Gỡ “%1$s” khỏi Lịch sử? Bài báo đã lưu vẫn có trong Thư viện.</string>
+    <string name="remove_history_confirm">Gỡ</string>
+    <string name="search_recent_query">Tìm lại “%1$s”</string>
+    <string name="task_open_paper">Mở bài báo</string>
+    <string name="history_search_open">Tìm trong lịch sử đọc</string>
+    <string name="history_search_close">Đóng tìm kiếm lịch sử đọc</string>
+    <string name="history_search_label">Tìm theo tiêu đề</string>
+    <string name="history_search_clear">Xóa nội dung tìm kiếm</string>
+    <string name="history_search_empty_title">Không có lịch sử đọc nào khớp</string>
+    <string name="history_search_clear_action">Xóa tìm kiếm</string>
+</resources>

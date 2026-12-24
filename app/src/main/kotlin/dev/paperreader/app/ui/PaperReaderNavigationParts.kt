@@ -77,6 +77,7 @@ internal object AppRoutes {
     const val HISTORY = "history"
     const val MORE = "more"
     const val MORE_APPEARANCE = "more/appearance"
+    const val MORE_APP_LANGUAGE = "more/app-language"
     const val MORE_COLLECTIONS = "more/collections"
     const val MORE_READING_IMPORTS = "more/reading-imports"
     const val MORE_UPDATES = "more/updates"

@@ -118,11 +118,15 @@ internal fun VerifiedExtensionRelease.installRequest(): InstallRequest {
 internal fun isCurrentInstallSession(active: Int?, callback: Int, platform: Int): Boolean =
     active != null && active == callback && active == platform
 
-internal fun recoveredInstallState(installedVersionCode: Long?, expectedVersionCode: Long): ExtensionInstallState =
+internal fun recoveredInstallState(
+    installedVersionCode: Long?,
+    expectedVersionCode: Long,
+    endedMessage: String,
+): ExtensionInstallState =
     if (installedVersionCode != null && installedVersionCode >= expectedVersionCode) {
         ExtensionInstallState.Installed
     } else {
-        ExtensionInstallState.Failed("The previous Android install session ended before completion")
+        ExtensionInstallState.Failed(endedMessage)
     }
 
 internal const val ACTION_INSTALL_STATUS = "dev.paperreader.app.action.EXTENSION_INSTALL_STATUS"

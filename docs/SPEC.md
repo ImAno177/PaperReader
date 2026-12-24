@@ -24,7 +24,7 @@ Providers install separately. A provider is unavailable until its signed extensi
 | Paper files | Per-version PDF download and readable HTML export from Paper Detail. After export, the exact verified artifact that Read uses is retained when possible. |
 | Original documents | Bounded PDF download; in-app PDF reader with search, page navigation, progress, and bookmarks. |
 | Extensions | Separate source and theme APKs over versioned AIDL; signed stores; package verification; user-confirmed PackageInstaller flows; update, orphaned, and untrusted states; community discovery. |
-| Appearance and access | English UI; Warm paper default preset; Neobrutalism preset; five built-in color themes; complete community themes; System, Light, and Dark mode; adaptive navigation; 48 dp semantic touch targets. |
+| Appearance and access | English and Vietnamese UI in `values/` and `values-vi/`; App language under Appearance, with Default following the system; Warm paper default preset; Neobrutalism preset; five built-in color themes; complete community themes; System, Light, and Dark mode; adaptive navigation; 48 dp semantic touch targets. |
 | Privacy and safety | Local-first metadata and reading state; no analytics or advertising SDK; bounded network access; sanitized remote HTML; provenance and license retention; exact-document annotation anchors. |
 
 ## Information architecture
@@ -48,6 +48,14 @@ and no leading icon.
 - A supporting line appears only when it reports state or a value, such as the selected theme, On or
   Off, or a count. Descriptive text is not shown.
 - Settings rows keep their descriptions as search terms, so "restore" finds Data and backup.
+
+### App language
+
+App language is the first row of More > Appearance, and its supporting line names the current choice.
+The list starts with Default, which follows the system language, then lists every locale generated from
+the `values-<tag>/` folders. Each locale shows its own name, with its name in the current language
+underneath. Choosing a row applies it at once. Dates, times, relative times, and file sizes follow the
+app language. Machine-readable exports such as BibTeX, RIS, and backups do not change with it.
 
 ### Visual preset
 
@@ -516,7 +524,7 @@ only where stated above. ZIP extraction uses bounded generated paths in a privat
   accessibility labels instead of clipped text.
 - State is never shown by color alone.
 - Loading, empty, offline, rate-limited, invalid, permission, cancelled, and unavailable states use
-  explicit English copy with a relevant recovery action.
+  explicit copy in each shipped language with a relevant recovery action.
 - Search is reachable from every root destination without a fragile bottom-item hitbox.
 
 ## Release acceptance
@@ -529,7 +537,7 @@ A release candidate is not product-ready until all of these pass:
 - A real API audit for Semantic Scholar, Crossref, arXiv, and Europe PMC, with rate-limit-safe requests.
 - Install, update, cancel, failure, orphaned, and untrusted extension flows through Android PackageInstaller.
 - A download and mobile-reader audit of at least `arXiv:2501.04510` and `arXiv:1706.03762`.
-- An English-only copy audit, accessibility scan, dark and light theme review, and navigation hit-target audit.
+- A copy audit of the English and Vietnamese UI resources, accessibility scan, dark and light theme review, and navigation hit-target audit.
 - Public repositories, CI, Dependabot, LICENSE and NOTICE, README screenshots, a tagged APK release, and
   reproducible handoff notes.
 

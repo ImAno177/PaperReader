@@ -132,8 +132,8 @@ from the Gradle catalog. Third-party actions remain pinned by commit.
 
 | Workflow or job | Owns |
 | --- | --- |
-| `android-ci.yml` / `gate` | `hostUnitTest hostLint :app:assembleDebug`, with JUnit XML, unit-test HTML and lint reports uploaded on failure |
-| `android-ci.yml` / `documentation` | Markdown and GitHub Actions lint |
+| `android-ci.yml` / `gate` | `hostUnitTest hostLint :app:assembleDebug`, or `checkRepoRules` for documentation-only changes, with JUnit XML, unit-test HTML and lint reports uploaded on failure; 20-minute limit |
+| `android-ci.yml` / `documentation` | Gradle wrapper validation, Markdown lint, and GitHub Actions lint |
 | `security.yml` / `dependency-review` | Dependency diff between `main` and the dispatched commit |
 | `security.yml` / `secret-scan` | Full-history Gitleaks scan |
 | `security.yml` / `mobsfscan` | MobSF source scan and SARIF upload |
@@ -199,6 +199,12 @@ release gate read it without writing. CodeQL and the release job are read-only c
 A weekly scheduled run on `main` (Monday 02:17 UTC) runs the gate so the cache is written before
 GitHub's seven-day idle limit removes it. Successful writes run Gradle's built-in cleanup. GitHub evicts
 least-recently-used entries at the repository quota.
+
+The gate also restores `.gradle/configuration-cache` on every run, so Gradle can skip task-graph
+calculation when the build is unchanged. Only successful main runs of `android-ci.yml` save it, and
+only when the exact key is missing. The key combines the runner OS, the catalog JDK version, and a
+hash of the Gradle build, wrapper, and property files. The release gate restores it without saving.
+The configuration cache is separate from the Gradle user home cache above.
 
 ## Test-case policy
 

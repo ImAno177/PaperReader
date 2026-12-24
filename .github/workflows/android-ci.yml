@@ -23,13 +23,15 @@ jobs:
   gate:
     name: Test, lint, and build
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 20
 
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
 
       - name: Detect documentation-only changes
         id: scope
@@ -44,9 +46,17 @@ jobs:
           fi
 
       - name: Set up Android build
+        id: android_build
         uses: ./.github/actions/setup-android
         with:
           cache-read-only: ${{ inputs.release-gate || github.ref != 'refs/heads/main' }}
+
+      - name: Restore configuration cache
+        id: configuration_cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: .gradle/configuration-cache
+          key: gradle-configuration-cache-${{ runner.os }}-jdk${{ steps.android_build.outputs.java-version }}-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}
 
       - name: Run host gate
         id: host_gate
@@ -56,6 +66,13 @@ jobs:
           else
             ./gradlew hostUnitTest hostLint :app:assembleDebug --stacktrace
           fi
+
+      - name: Save configuration cache
+        if: ${{ github.ref == 'refs/heads/main' && !inputs.release-gate && steps.configuration_cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: .gradle/configuration-cache
+          key: ${{ steps.configuration_cache.outputs.cache-primary-key }}
 
       - name: Upload verification reports on failure
         if: failure() && steps.host_gate.outcome == 'failure'
@@ -78,6 +95,11 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c
 
       - name: Lint Markdown
         uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7

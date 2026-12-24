@@ -189,7 +189,7 @@ Java/Kotlin build only in `security.yml`, so each release commit is
 scanned before it is published. GitHub's Default setup remains disabled so it cannot replace that
 pinned build-and-query policy. Code Scanning alerts update when `security.yml` runs.
 
-Semgrep runs `semgrep --test` on the project rules in `.semgrep/paperreader.yml`, then scans the tracked
+Semgrep runs `semgrep --test` on the project rules in `.semgrep/rules/paperreader.yml`, then scans the tracked
 tree with those rules and the registry rulesets `p/kotlin`, `p/java`, `p/secrets`,
 `p/github-actions`, and `p/android`. It fails on ERROR findings and uploads SARIF to Code Scanning.
 Registry rules are fetched at run time and are not vendored, because the Semgrep Rules License v1.0

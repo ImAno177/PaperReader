@@ -226,7 +226,7 @@ current branch. Released sections correspond to Git tags.
   workflow still requires. CI no longer builds coverage reports, an unsigned release APK, or APK
   artifacts on every run.
 - `security.yml` replaces the Gitleaks and MobSF jobs with one pinned Semgrep job. Its project rules in
-  `.semgrep/paperreader.yml` flag JavaScript-enabled WebViews, dynamic code loading, process execution,
+  `.semgrep/rules/paperreader.yml` flag JavaScript-enabled WebViews, dynamic code loading, process execution,
   cleartext `http://` URLs, and `addJavascriptInterface`, and fail on ERROR findings. The scan covers
   the current tree only, so enable GitHub secret scanning and push protection for history coverage.
 

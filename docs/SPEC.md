@@ -22,7 +22,7 @@ Providers install separately. A provider is unavailable until its signed extensi
 | Library | Room-backed papers, versions, and files; list and grid layouts; collections; reading status; history; bookmarks; annotations; saved searches; update snapshots; downloads; local PDF import; metadata and PDF backup; BibTeX and RIS exchange; Markdown notes export. |
 | Mobile reader | Verified arXiv HTML cache; bounded offline artifacts; sanitization; offline WebView rendering; table of contents; in-document search; a return to the reading position after citation, contents, section-step, and highlight jumps; text and layout controls; figures; MathML; horizontal table scrolling; read aloud with the on-device text-to-speech engine. |
 | Paper files | Per-version PDF download and readable HTML export from Paper Detail. After export, the exact verified artifact that Read uses is retained when possible. |
-| Original documents | Bounded PDF download; in-app PDF reader with search, page navigation, progress, and bookmarks. |
+| Original documents | Bounded PDF download; in-app PDF reader with search, page navigation, progress, bookmarks, a Contents outline, and a two-page layout on wide windows. |
 | Extensions | Separate source and theme APKs over versioned AIDL; signed stores; package verification; user-confirmed PackageInstaller flows; update, orphaned, and untrusted states; community discovery. |
 | Appearance and access | English and Vietnamese UI in `values/` and `values-vi/`; App language under Appearance, with Default following the system; Warm paper default preset; Neobrutalism preset; five built-in color themes; complete community themes; System, Light, and Dark mode; adaptive navigation; 48 dp semantic touch targets. |
 | Privacy and safety | Local-first metadata and reading state; no analytics or advertising SDK; bounded network access; sanitized remote HTML; provenance and license retention; exact-document annotation anchors. |
@@ -361,6 +361,19 @@ The layout must provide:
 The original viewer supports search, zoom, page position, validated page jump, exact-file progress,
 reading sessions, and page bookmarks.
 
+Contents lists the PDF's own outline, the bookmark tree in the file's `/Outlines` dictionary, with
+nested entries indented under their parents. Entries resolve through direct page destinations, named
+destinations, and GoTo actions. The app reads the file itself on a background thread, so the outline
+works on every supported Android version. Entries whose destination does not resolve to a page are
+listed but disabled. A PDF without an outline says so, and an outline that cannot be read says that
+the PDF is unchanged. The app never builds an outline from headings.
+
+On windows at least 840 dp wide, the reader menu's Page layout chooses Single page or Two pages. Two
+pages show neighboring pages side by side, paired from page 1 as 1 and 2, then 3 and 4. The current
+page is the left page of the spread for progress, the page indicator, bookmarks, and page jumps.
+Search and page navigation use the viewer's own layout. The choice persists across launches. Page 1
+is not shown alone as a cover.
+
 ### Cache
 
 Cache keys include manifestation and version, source URL, extractor and sanitizer version, and content
@@ -564,6 +577,8 @@ never invents paper text, licenses, successful installs, or provider data.
 
 - Text highlights in the original PDF viewer, until the PDF renderer exposes a stable selection or
   source-map contract.
+- Page 1 alone as a cover in two-page spreads, until the PDF viewer exposes a layout hook. The viewer
+  1.0.0-beta01 pairs pages from page 1 and offers no public way to change that.
 - Provider API keys, if later supported. They would use Android-protected storage and never enter
   backups.
 - Isolated TeX conversion and PDF reflow extraction beyond the verified arXiv HTML path.

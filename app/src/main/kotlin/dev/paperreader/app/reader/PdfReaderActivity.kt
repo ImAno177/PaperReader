@@ -21,7 +21,9 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
 import androidx.activity.viewModels
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.pdf.view.PdfView
 import dev.paperreader.app.PaperReaderApplication
 import dev.paperreader.app.R
@@ -36,6 +38,7 @@ import java.util.concurrent.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -58,6 +61,8 @@ class PdfReaderActivity : AppCompatActivity() {
     private var communityTheme: CommunityPaperTheme? = null
     private lateinit var readerIcons: PaperIconSet
     private lateinit var bookmarkController: PdfReaderBookmarkController
+    private lateinit var contentsController: PdfReaderContentsController
+    private var pageLayout = PdfPageLayout.SINGLE_PAGE
     private lateinit var readerStatePersistence: ReaderStatePersistence
     private var renderedIndicatorPage = -1
     private var renderedIndicatorPageCount = -1
@@ -91,7 +96,9 @@ class PdfReaderActivity : AppCompatActivity() {
                 viewportWidth = view?.width ?: 0,
                 viewportHeight = view?.height ?: 0,
                 pageLocations = locations,
-            ) ?: return
+            )?.let { dominant ->
+                calculateReaderPosition(anchorPageForLayout(dominant.pageIndex, activePageLayout()), pageCount)
+            } ?: return
             latestPosition = position
             updatePageIndicator(position)
             bookmarkController.updateActions()
@@ -128,6 +135,7 @@ class PdfReaderActivity : AppCompatActivity() {
             latestPosition = { latestPosition },
             onJumpToPage = ::jumpToPage,
         )
+        contentsController = PdfReaderContentsController(this, onJumpToPage = ::jumpToPage)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_pdf_reader)
         val readerRoot = findViewById<View>(R.id.reader_root)
@@ -137,6 +145,14 @@ class PdfReaderActivity : AppCompatActivity() {
         pageIndicator.setOnClickListener { showJumpToPageDialog() }
         configureToolbar(findViewById(R.id.reader_toolbar))
         applyPdfCommunityChrome(readerRoot, toolbar, pageIndicator, communityTheme)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                (application as PaperReaderApplication).preferences.pdfPageLayout.collect { layout ->
+                    pageLayout = layout
+                    applyPageLayout()
+                }
+            }
+        }
         verifyArtifactAndConfigureReader()
     }
 
@@ -161,6 +177,7 @@ class PdfReaderActivity : AppCompatActivity() {
     override fun onDestroy() {
         errorDialog?.dismiss()
         if (::bookmarkController.isInitialized) bookmarkController.dismissDialog()
+        if (::contentsController.isInitialized) contentsController.dismiss()
         jumpPageDialog?.dismiss()
         pdfView?.removeOnViewportChangedListener(viewportListener)
         pdfView = null
@@ -173,6 +190,7 @@ class PdfReaderActivity : AppCompatActivity() {
             isFormFillingEnabled = false
             addOnViewportChangedListener(viewportListener)
         }
+        applyPageLayout()
         pageIndicator.bringToFront()
     }
 
@@ -191,7 +209,8 @@ class PdfReaderActivity : AppCompatActivity() {
         loadingIndicator.visibility = View.GONE
         pageIndicator.bringToFront()
         pageIndicator.visibility = View.GONE
-        setReaderActionsEnabled(searchEnabled = true, externalEnabled = true)
+        setReaderActionsEnabled(searchEnabled = true, externalEnabled = true, contentsEnabled = true)
+        contentsController.load(readerArgs.contentUri)
         if (readerResumed) startReaderSession()
         prepareReaderState()
     }
@@ -205,7 +224,7 @@ class PdfReaderActivity : AppCompatActivity() {
         jumpPageDialog?.dismiss()
         pauseReaderSession()
         loadingIndicator.visibility = View.GONE
-        setReaderActionsEnabled(searchEnabled = false, externalEnabled = true)
+        setReaderActionsEnabled(searchEnabled = false, externalEnabled = true, contentsEnabled = false)
         flushReaderState(includeSession = true)
         if (isFinishing || errorDialog?.isShowing == true) return
         errorDialog = AlertDialog.Builder(this)
@@ -227,14 +246,39 @@ class PdfReaderActivity : AppCompatActivity() {
             onOpenExternal = ::openInAnotherApp,
             onToggleBookmark = bookmarkController::toggleCurrentPage,
             onViewBookmarks = bookmarkController::showList,
+            onContents = contentsController::showContents,
+            onPageLayout = ::showPageLayoutDialog,
         )
-        setReaderActionsEnabled(searchEnabled = false, externalEnabled = false)
+        toolbar.menu.findItem(R.id.action_page_layout)?.isVisible =
+            isWideReaderWidth(resources.configuration.screenWidthDp)
+        setReaderActionsEnabled(searchEnabled = false, externalEnabled = false, contentsEnabled = false)
     }
 
-    private fun setReaderActionsEnabled(searchEnabled: Boolean, externalEnabled: Boolean) {
+    private fun setReaderActionsEnabled(searchEnabled: Boolean, externalEnabled: Boolean, contentsEnabled: Boolean) {
         toolbar.menu.findItem(R.id.action_search_pdf)?.isEnabled = searchEnabled
         toolbar.menu.findItem(R.id.action_open_external)?.isEnabled = externalEnabled
+        toolbar.menu.findItem(R.id.action_contents)?.isEnabled = contentsEnabled
         bookmarkController.updateActions()
+    }
+
+    private fun activePageLayout(): PdfPageLayout =
+        if (isWideReaderWidth(resources.configuration.screenWidthDp)) pageLayout else PdfPageLayout.SINGLE_PAGE
+
+    private fun applyPageLayout() {
+        val view = pdfView ?: return
+        val pagesPerRow = activePageLayout().pagesPerRow
+        if (view.pagesPerRow != pagesPerRow) view.pagesPerRow = pagesPerRow
+        if (documentLoaded) latestPosition?.pageIndex?.let(::jumpToPage)
+    }
+
+    private fun showPageLayoutDialog() {
+        contentsController.showPageLayout(pageLayout) { layout ->
+            pageLayout = layout
+            applyPageLayout()
+            lifecycleScope.launch {
+                (application as PaperReaderApplication).preferences.setPdfPageLayout(layout)
+            }
+        }
     }
 
     private fun updatePageIndicator(position: ReaderPosition?) {
@@ -291,7 +335,7 @@ class PdfReaderActivity : AppCompatActivity() {
     private fun jumpToPage(pageIndex: Int) {
         if (!documentLoaded || pageIndex !in 0 until pageCount) return
         pdfView?.scrollToPage(pageIndex)
-        calculateReaderPosition(pageIndex, pageCount)?.let { position ->
+        calculateReaderPosition(anchorPageForLayout(pageIndex, activePageLayout()), pageCount)?.let { position ->
             latestPosition = position
             updatePageIndicator(position)
             bookmarkController.updateActions()

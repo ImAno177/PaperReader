@@ -7,6 +7,10 @@ current branch. Released sections correspond to Git tags.
 
 ### Added
 
+- The original PDF reader's Contents action lists the PDF's own outline, nested and tappable. A PDF
+  without an outline says so.
+- On wide windows (at least 840 dp), the original PDF reader's Page layout chooses Two pages for side
+  by side pages, with the left page as the current page. The choice is saved.
 - The app has a Vietnamese translation of its UI in `values-vi`, including plurals. More > Appearance >
   App language chooses English or Tiếng Việt. Default follows the system language, and the choice
   applies at once.

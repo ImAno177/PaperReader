@@ -9,18 +9,29 @@ PACKAGE_MESSAGE = "Blocked: dev.paperreader.app holds the user's library. Use th
 APP_PACKAGE = "dev.paperreader.app"
 APP_DATA_PATH = re.compile(r"/data/(?:data|user/\d+)/dev\.paperreader\.app(?![\w.])")
 DATA_MESSAGE = "Blocked: changing dev.paperreader.app data wipes the user's library. Use the .uitest package instead."
-DATA_VERBS = {"rm", "rmdir", "truncate", "mv", "cp", "dd", "tee", "chmod", "ln"}
-COMMAND_PREFIXES = {"then", "do", "else", "-c", "-exec", "-execdir", "shell", "su", "sudo", "exec", "xargs", "env",
-                    "nohup", "time", "busybox", "0", APP_PACKAGE}
-IN_PLACE = re.compile(r"-[a-z]*i.*|--in-place.*")
-DENY_WORDS = {"eval", "xargs", "source"}
-SHELLS = {"sh", "bash", "zsh", "ksh", "dash", "ash", "mksh"}
-SQL_WRITE = re.compile(r"\b(?:delete|drop|update|insert|replace|alter|vacuum\s+into)\b")
-REDIRECT = re.compile(r">(?!&)(?!\s*/dev/null\b)")
-RAW_PACKAGE = re.compile(r"dev\.paperreader\.app(?!\.uitest)")
-RAW_WRITE = re.compile(r"\b(?:rm|rmdir|truncate|mv|cp|dd|tee|chmod|ln|sed|sqlite3|delete|drop|update|insert|replace|alter|vacuum)\b|>")
 COMMIT_MESSAGE = "Blocked: git commit -a stages external/ submodule pointers. Stage paths explicitly."
 REWORD = " The guard matches text, so if the command only mentions this, reword it or split it."
+WRAPPERS = {
+    "run-as", APP_PACKAGE, "su", "0", "-c", "env", "nohup", "exec", "command", "busybox", "toybox", "sh", "bash",
+    "sudo", "time", "if", "then", "else", "do", "while", "until", "fi", "done", "!",
+}
+READ_ONLY = {
+    "ls", "cat", "head", "tail", "stat", "du", "df", "wc", "grep", "md5sum", "sha256sum", "file", "od", "xxd", "id",
+    "pwd", "echo", "cd",
+}
+FIND_WRITES = {"-delete", "-exec", "-execdir", "-ok", "-okdir"}
+SHELLS = {"sh", "bash", "zsh", "ksh", "dash", "ash", "mksh"}
+DENY_WORDS = {"eval", "xargs", "source"}
+SQL_WRITE = re.compile(r"\b(?:delete|drop|update|insert|replace|alter|vacuum\s+into)\b")
+SQL_READ = re.compile(r"\s*(?:select\b|pragma\b(?![^;]*=)|\.schema\b|\.tables\b|\.dump\b)")
+REDIRECT = re.compile(r">(?!&)(?!\s*/dev/null\b)")
+CAT_HEREDOC = re.compile(
+    r"(\bcat\b[^\n]{0,300}?<<-?\s*['\"]?(\w{1,64})['\"]?[^\n]{0,300}\n).*?\n\2[ \t]*(?=\n|$)", re.DOTALL
+)
+RAW_PACKAGE = re.compile(r"dev\.paperreader\.app(?!\.uitest)")
+RAW_WRITE = re.compile(
+    r"\b(?:rm|rmdir|truncate|mv|cp|dd|tee|chmod|ln|sed|sqlite3|delete|drop|update|insert|replace|alter|vacuum)\b|>"
+)
 CONTINUATION = re.compile(r"[\\`]\r?\n")
 QUOTES = re.compile("[\"'`‘’‚‛“”„‟]")
 WORD_BREAKS = re.compile(r"[\s;&|(){}<>$,]+")
@@ -117,17 +128,29 @@ def unquoted_text(segment):
     return "".join(chars)
 
 
-def quoted_text(segment):
-    chars, quote = [], None
+def quoted_chunks(segment):
+    chunks, current, quote = [], [], None
     for char in segment:
         if quote:
             if char == quote:
-                quote = None
+                chunks.append("".join(current))
+                current, quote = [], None
             else:
-                chars.append(char)
+                current.append(char)
         elif char in "'\"":
             quote = char
-    return "".join(chars)
+    return chunks
+
+
+def words_of(text):
+    return [word for word in WORD_BREAKS.split(text) if word]
+
+
+def command_index(words):
+    for index, word in enumerate(words):
+        if program(word) not in WRAPPERS:
+            return index
+    return None
 
 
 def targets_app_data(text, words):
@@ -138,6 +161,27 @@ def targets_app_data(text, words):
     )
 
 
+def piece_allowed(words, chunks):
+    if not words:
+        return True
+    if program(words[0]) == "adb":
+        for marker in ("shell", "exec-out"):
+            if marker in words:
+                return piece_allowed(words[words.index(marker) + 1:], chunks)
+        return "pull" in words
+    index = command_index(words)
+    if index is None:
+        return False
+    name, args = program(words[index]), words[index + 1:]
+    if name in READ_ONLY:
+        return True
+    if name == "find":
+        return not FIND_WRITES & set(args) and not any(arg.startswith(("-fprint", "-fls")) for arg in args)
+    if name == "sqlite3":
+        return bool({"-readonly", ".schema", ".tables"} & set(args)) or any(SQL_READ.match(c) for c in chunks)
+    return False
+
+
 def reads_indirectly(segment, text):
     if any(token in segment for token in ("$(", "`", "<<")) or "<" in unquoted_text(segment):
         return True
@@ -145,45 +189,37 @@ def reads_indirectly(segment, text):
     names = {program(word) for word in words}
     if names & DENY_WORDS or "-c" not in words and names & SHELLS:
         return True
-    for piece in re.split(r"[;|&\n(){}`$]", text):
-        piece_words = words_of(piece)
-        if any(word == "." and (index == 0 or piece_words[index - 1] in COMMAND_PREFIXES)
-               for index, word in enumerate(piece_words)):
-            return True
-    return "sqlite3" in names and not quoted_text(segment)
-
-
-def writes_data(words):
-    if "-delete" in words:
-        return True
-    for index, word in enumerate(words):
-        if index and words[index - 1] not in COMMAND_PREFIXES:
-            continue
-        name = program(word)
-        if name in DATA_VERBS:
-            return True
-        if name == "sed" and any(IN_PLACE.fullmatch(arg) for arg in words[index + 1:]):
-            return True
-    return False
+    return "sqlite3" in names and not quoted_chunks(segment) and not {".schema", ".tables"} & set(words)
 
 
 def changes_app_data(segment, text):
-    if REDIRECT.search(quoted_text(segment)) or "\\>" in segment:
+    if REDIRECT.search("".join(quoted_chunks(segment))) or "\\>" in segment:
         return True
-    words = words_of(text)
-    if "sqlite3" in words and SQL_WRITE.search(text):
-        return True
-    return any(writes_data(words_of(piece)) for piece in re.split(r"[;|&\n(){}`$]", text))
+    return "sqlite3" in words_of(text) and bool(SQL_WRITE.search(text))
 
 
 def data_violation(command):
     for piped, segment in split_outside_quotes(command):
         for text in (QUOTES.sub("", segment), QUOTES.sub(" ", segment)):
             text = text.replace("\\", "")
-            if targets_app_data(text, words_of(text)) and (
-                piped or reads_indirectly(segment, text) or changes_app_data(segment, text)
+            if not targets_app_data(text, words_of(text)):
+                continue
+            chunks = quoted_chunks(segment)
+            if piped or reads_indirectly(segment, text) or changes_app_data(segment, text) or not all(
+                piece_allowed(words_of(piece), chunks) for piece in re.split(r"[;|&\n]", text)
             ):
                 return True
+    return False
+
+
+def package_violation(command):
+    for piece in re.split(r"[;|&\n`(){}]", QUOTES.sub("", command).replace("\\", "")):
+        words = words_of(piece)
+        index = command_index(words)
+        if index is None or program(words[index]) not in PACKAGE_TOOLS:
+            continue
+        if PACKAGE.search(piece) and {program(word) for word in words} & PACKAGE_ACTIONS:
+            return True
     return False
 
 
@@ -216,24 +252,18 @@ def mark_boundaries(command):
     return "".join(marked)
 
 
-def words_of(text):
-    return [word for word in WORD_BREAKS.split(text) if word]
-
-
 def violation(command):
     command = CONTINUATION.sub("", command.lower().replace(BOUNDARY, ""))
     joined = mark_boundaries(command)
     unquoted = QUOTES.sub("", joined)
     spaced = QUOTES.sub(" ", joined)
     texts = (unquoted.replace("\\", ""), spaced.replace("\\", ""), spaced.replace("\\", "/"))
-    readings = tuple(words_of(text) for text in texts)
-    if any(commits_all(words) for words in readings):
+    if any(commits_all(words_of(text)) for text in texts):
         return COMMIT_MESSAGE + REWORD
-    if PACKAGE.search(texts[0]):
-        names = {program(word) for words in readings for word in words}
-        if names & PACKAGE_TOOLS and names & PACKAGE_ACTIONS:
-            return PACKAGE_MESSAGE + REWORD
-    if data_violation(command):
+    prepared = CAT_HEREDOC.sub(r"\1", command)
+    if package_violation(prepared):
+        return PACKAGE_MESSAGE + REWORD
+    if data_violation(prepared):
         return DATA_MESSAGE + REWORD
     return None
 

@@ -13,6 +13,8 @@ DATA_VERBS = {"rm", "rmdir", "truncate", "mv", "cp", "dd", "tee", "chmod", "ln"}
 COMMAND_PREFIXES = {"then", "do", "else", "-c", "-exec", "-execdir", "shell", "su", "sudo", "exec", "xargs", "env",
                     "nohup", "time", "busybox", "0", APP_PACKAGE}
 IN_PLACE = re.compile(r"-[a-z]*i.*|--in-place.*")
+DENY_WORDS = {"eval", "xargs", "source"}
+SHELLS = {"sh", "bash", "zsh", "ksh", "dash", "ash", "mksh"}
 SQL_WRITE = re.compile(r"\b(?:delete|drop|update|insert|replace|alter|vacuum\s+into)\b")
 REDIRECT = re.compile(r">(?!&)(?!\s*/dev/null\b)")
 RAW_PACKAGE = re.compile(r"dev\.paperreader\.app(?!\.uitest)")
@@ -78,7 +80,7 @@ def commits_all(words):
 
 
 def split_outside_quotes(command):
-    segments, current, quote, index = [], [], None, 0
+    segments, current, quote, index, piped = [], [], None, 0, False
     while index < len(command):
         char = command[index]
         if char == "\\" and quote != "'" and index + 1 < len(command):
@@ -91,14 +93,28 @@ def split_outside_quotes(command):
         elif char in "'\"":
             quote = char
         elif char in ";|&\n":
-            segments.append("".join(current))
+            segments.append((piped, "".join(current)))
             current = []
+            piped = char == "|"
             index += 1
             continue
         current.append(char)
         index += 1
-    segments.append("".join(current))
+    segments.append((piped, "".join(current)))
     return segments
+
+
+def unquoted_text(segment):
+    chars, quote = [], None
+    for char in segment:
+        if quote:
+            if char == quote:
+                quote = None
+        elif char in "'\"":
+            quote = char
+        else:
+            chars.append(char)
+    return "".join(chars)
 
 
 def quoted_text(segment):
@@ -115,9 +131,26 @@ def quoted_text(segment):
 
 
 def targets_app_data(text, words):
-    return bool(APP_DATA_PATH.search(text)) or any(
-        words[index] == "run-as" and words[index + 1] == APP_PACKAGE for index in range(len(words) - 1)
+    return (
+        bool(APP_DATA_PATH.search(text))
+        or "su" in {program(word) for word in words}
+        or any(words[index] == "run-as" and words[index + 1] == APP_PACKAGE for index in range(len(words) - 1))
     )
+
+
+def reads_indirectly(segment, text):
+    if any(token in segment for token in ("$(", "`", "<<")) or "<" in unquoted_text(segment):
+        return True
+    words = words_of(text)
+    names = {program(word) for word in words}
+    if names & DENY_WORDS or "-c" not in words and names & SHELLS:
+        return True
+    for piece in re.split(r"[;|&\n(){}`$]", text):
+        piece_words = words_of(piece)
+        if any(word == "." and (index == 0 or piece_words[index - 1] in COMMAND_PREFIXES)
+               for index, word in enumerate(piece_words)):
+            return True
+    return "sqlite3" in names and not quoted_text(segment)
 
 
 def writes_data(words):
@@ -144,10 +177,12 @@ def changes_app_data(segment, text):
 
 
 def data_violation(command):
-    for segment in split_outside_quotes(command):
+    for piped, segment in split_outside_quotes(command):
         for text in (QUOTES.sub("", segment), QUOTES.sub(" ", segment)):
             text = text.replace("\\", "")
-            if targets_app_data(text, words_of(text)) and changes_app_data(segment, text):
+            if targets_app_data(text, words_of(text)) and (
+                piped or reads_indirectly(segment, text) or changes_app_data(segment, text)
+            ):
                 return True
     return False
 

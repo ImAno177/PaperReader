@@ -81,10 +81,13 @@ Update the document that owns a decision when the decision changes. Link to a co
 - Claude Code runs [`.claude/hooks/guard_shell.py`](.claude/hooks/guard_shell.py) through
   [`.claude/settings.json`](.claude/settings.json). The hook blocks `git commit -a`, uninstalling or clearing
   `dev.paperreader.app`, and changing its app data through `adb shell`, `run-as`, or `su`. It checks each command
-  segment that targets the app data path or `run-as dev.paperreader.app`, for verbs such as `rm`, `rmdir`, `truncate`,
-  `mv`, `cp`, `dd`, `tee`, `chmod`, `ln`, `sed -i`, `find -delete`, `sqlite3` writes, and `>` inside the quoted device
-  payload. The verb list is not exhaustive. The package holds the user's library. Reads, `adb pull`, host-side
-  redirects, and `screencap` stay allowed. If it blocks a command
+  segment that targets the app data path, `run-as dev.paperreader.app`, or `su`, for verbs such as `rm`, `rmdir`,
+  `truncate`, `mv`, `cp`, `dd`, `tee`, `chmod`, `ln`, `sed -i`, `find -delete`, `sqlite3` writes, and `>` inside the
+  quoted device payload. The verb list is not exhaustive. Indirect or dynamic commands against app data are blocked:
+  `eval`, `$(`, backticks, `<<`, `xargs`, `source` or `.`, shell interpreters without `-c`, `sqlite3` without a quoted
+  SQL argument, and input piped or redirected with `<` into the adb command. Names built at run time outside the command
+  text pass the hook. The package holds the user's library. Reads, `adb pull`, host-side redirects, and `screencap` stay
+  allowed. If it blocks a command
   that only mentions one of these, such as a commit message containing `-a`, reword or split the command. A name or flag
   that the shell builds at run time, such as through a variable, `xargs`, or `$'\x..'` escapes, passes the hook. After
   changing the hook, run `python -I .claude/hooks/test_guard_shell.py`.

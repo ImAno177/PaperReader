@@ -294,7 +294,7 @@ internal class RoomLocalPdfImportRepository(
                     Files.newInputStream(path).use {
                         it.sha256Hex(checkActive = { currentCoroutineContext().ensureActive() })
                     } == documentSha256
-            }.getOrDefault(false)
+            }.onFailure { if (it is CancellationException) throw it }.getOrDefault(false)
         }
         if (valid) return row.toImportedLocalPdf()
         dao.deleteFile(row.manifestationId)

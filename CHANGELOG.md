@@ -7,6 +7,7 @@ current branch. Released sections correspond to Git tags.
 
 ### Added
 
+- Library search also finds papers by the quotes and notes of their highlights.
 - Selecting text in the mobile reader offers Share quote beside Highlight. It shares the quote in
   quotation marks with a citation line of the title, authors, year, and DOI or arXiv link when known.
 - More > Highlights lists every saved highlight across the library, newest first, with its paper title,

@@ -1,8 +1,12 @@
 package dev.paperreader.app.ui.model
 
+import dev.paperreader.logic.domain.Annotation
 import dev.paperreader.logic.domain.IdentifierType
+import dev.paperreader.logic.domain.LibraryAnnotation
+import dev.paperreader.logic.domain.LibraryPaper
 import dev.paperreader.logic.domain.ManifestationType
 import dev.paperreader.logic.domain.PaperIdentifier
+import dev.paperreader.logic.domain.PaperWork
 import dev.paperreader.logic.domain.ReadingStatus
 import dev.paperreader.logic.domain.WorkId
 import dev.paperreader.logic.provider.RemotePaper
@@ -294,6 +298,49 @@ class LibraryPresentationTest {
     }
 
     @Test
+    fun `query matching includes highlight quotes and notes case-insensitively`() {
+        val papers = listOf(libraryPaper("attention", "Attention"), libraryPaper("other", "Other"))
+        val annotations = listOf(
+            highlight("ann-1", "attention", quote = "Scaled dot-product attention"),
+            highlight("ann-2", "attention", quote = "residual connections", note = "Key idea: skip paths"),
+            highlight("ann-3", "other", quote = "unrelated sentence"),
+        )
+
+        fun queryIds(q: String): List<String> = papers.toPaperUis(annotations).filterLibrary(
+            query = q,
+            statusFilter = LibraryStatusFilter.ALL,
+        ).map(PaperUi::id)
+
+        assertEquals(listOf("attention"), queryIds("DOT-PRODUCT"))
+        assertEquals(listOf("attention"), queryIds("residual"))
+        assertEquals(listOf("attention"), queryIds("key IDEA"))
+        assertEquals(listOf("attention"), queryIds("skip"))
+        assertEquals(listOf("attention"), queryIds("skip paths"))
+        assertEquals(listOf("other"), queryIds("unrelated"))
+        assertEquals(emptyList<String>(), queryIds("missing phrase"))
+        assertEquals(emptyList<String>(), queryIds("unmatched-query"))
+    }
+
+    @Test
+    fun `search follows added and removed highlights on each paper`() {
+        val papers = listOf(libraryPaper("attention", "Attention"))
+        val dotProduct = highlight("ann-1", "attention", quote = "Scaled dot-product attention")
+        val residual = highlight("ann-2", "attention", quote = "residual connections", note = "Revisit later")
+
+        fun queryIds(annotations: List<LibraryAnnotation>, q: String): List<String> =
+            papers.toPaperUis(annotations).filterLibrary(q, LibraryStatusFilter.ALL).map(PaperUi::id)
+
+        assertEquals(emptyList<String>(), queryIds(emptyList(), "dot-product"))
+        assertEquals(listOf("attention"), queryIds(listOf(dotProduct), "dot-product"))
+        assertEquals(listOf("attention"), queryIds(listOf(dotProduct, residual), "dot-product"))
+        assertEquals(listOf("attention"), queryIds(listOf(dotProduct, residual), "residual"))
+        assertEquals(listOf("attention"), queryIds(listOf(residual), "revisit"))
+        assertEquals(emptyList<String>(), queryIds(listOf(residual), "dot-product"))
+        assertEquals(emptyList<String>(), queryIds(emptyList(), "residual"))
+        assertEquals(emptyList<String>(), queryIds(emptyList(), "revisit"))
+    }
+
+    @Test
     fun `saved paper index matches versioned results and handles empty inputs`() {
         val arxivId = PaperIdentifier(IdentifierType.ARXIV, "2401.12345")
         val matchingResult = SearchResultCluster(
@@ -322,6 +369,36 @@ class LibraryPresentationTest {
         )
         assertEquals("A. Li, B. Tran (2020). Example doi:10.1000/example", cited.citationText())
     }
+
+    private fun libraryPaper(id: String, title: String) = LibraryPaper(
+        work = PaperWork(
+            id = WorkId(id),
+            title = title,
+            createdAt = Instant.parse("2026-01-01T00:00:00Z"),
+            updatedAt = Instant.parse("2026-01-01T00:00:00Z"),
+        ),
+        manifestations = emptyList(),
+    )
+
+    private fun highlight(id: String, workId: String, quote: String, note: String? = null) = LibraryAnnotation(
+        annotation = Annotation(
+            id = id,
+            workId = WorkId(workId),
+            documentSha256 = "a".repeat(64),
+            blockId = "prx-b00001",
+            startOffset = 0,
+            endOffset = quote.length,
+            quotePrefix = "",
+            quoteExact = quote,
+            quoteSuffix = "",
+            pageIndex = null,
+            note = note,
+            color = "highlight",
+            createdAt = Instant.parse("2026-01-02T00:00:00Z"),
+            updatedAt = Instant.parse("2026-01-02T00:00:00Z"),
+        ),
+        paperTitle = workId,
+    )
 
     private fun manifestation(id: String, localCopy: LocalCopyUi? = null) = ManifestationUi(
         id = id,

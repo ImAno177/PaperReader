@@ -3,6 +3,7 @@ package dev.paperreader.app.ui.model
 import java.time.Instant
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.state.asLoadState
+import dev.paperreader.logic.domain.LibraryAnnotation
 import dev.paperreader.logic.domain.LibraryPaper
 import dev.paperreader.logic.domain.ReadingStatus
 import dev.paperreader.logic.domain.WorkId
@@ -13,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
@@ -21,10 +23,20 @@ internal fun Flow<Map<WorkId, String>>.asTaskTitlesState(scope: CoroutineScope):
         .flowOn(Dispatchers.Default)
         .asLoadState(scope) { it }
 
-internal fun Flow<List<LibraryPaper>>.asLibraryState(scope: CoroutineScope): StateFlow<LoadState<List<PaperUi>>> =
-    map { papers -> papers.map { it.toPaperUi() } }
+internal fun Flow<List<LibraryPaper>>.asLibraryState(
+    highlights: Flow<List<LibraryAnnotation>>,
+    scope: CoroutineScope,
+): StateFlow<LoadState<List<PaperUi>>> =
+    combine(this, highlights) { papers, annotations -> papers.toPaperUis(annotations) }
         .flowOn(Dispatchers.Default)
         .asLoadState(scope) { it }
+
+internal fun List<LibraryPaper>.toPaperUis(annotations: List<LibraryAnnotation>): List<PaperUi> {
+    val highlightTextsByWork = annotations.groupBy({ it.annotation.workId.value }) { row ->
+        listOfNotNull(row.annotation.quoteExact, row.annotation.note)
+    }
+    return map { paper -> paper.toPaperUi(highlightTextsByWork[paper.work.id.value].orEmpty().flatten()) }
+}
 
 enum class LibraryLayout(
     val storageKey: String,
@@ -109,10 +121,12 @@ private fun PaperUi.matchesLibraryQuery(query: String): Boolean {
     val year = publishedDate?.year ?: publicationYear
     if (year != null && year.toString().contains(query)) return true
     if (abstractText?.contains(query, ignoreCase = true) == true) return true
+    if (highlightTexts.any { it.contains(query, ignoreCase = true) }) return true
     if (query.none(Char::isWhitespace)) return false
     return authors.joinToString(" ").contains(query, ignoreCase = true) ||
         subjects.joinToString(" ").contains(query, ignoreCase = true) ||
-        identifiers.joinToString(" ") { it.displayValue() }.contains(query, ignoreCase = true)
+        identifiers.joinToString(" ") { it.displayValue() }.contains(query, ignoreCase = true) ||
+        highlightTexts.joinToString(" ").contains(query, ignoreCase = true)
 }
 
 private fun LibraryStatusFilter.toReadingStatus(): ReadingStatus? = when (this) {

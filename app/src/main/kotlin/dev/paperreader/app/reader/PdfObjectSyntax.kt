@@ -13,9 +13,8 @@ internal interface PdfByteSource {
 internal fun Number.exactLong(range: LongRange = Long.MIN_VALUE..Long.MAX_VALUE): Long {
     val value = when (this) {
         is Double, is Float -> toDouble().let { d ->
-            if (d.isNaN() || d != floor(d) || abs(d) >= EXACT_DOUBLE_LIMIT) {
-                throw PdfFormatException("Number is not an integer")
-            }
+            if (d.isNaN() || d != floor(d)) throw PdfFormatException("Number is not an integer")
+            if (abs(d) >= EXACT_DOUBLE_LIMIT) throw PdfFormatException("Number is too large")
             d.toLong()
         }
         else -> toLong()
@@ -32,6 +31,7 @@ internal class PdfByteArraySource(private val bytes: ByteArray) : PdfByteSource 
     override val size: Long = bytes.size.toLong()
 
     override fun read(offset: Long, length: Int): ByteArray {
+        if (offset < 0L) throw PdfFormatException("Negative source offset")
         val start = offset.coerceIn(0L, size)
         val wanted = length.coerceAtLeast(0).toLong()
         val end = if (offset > size - wanted) size else (offset + wanted).coerceAtLeast(start)
@@ -103,6 +103,7 @@ internal class PdfLexer(private val source: PdfByteSource) {
         while (true) {
             val b = peek()
             if (b < 0 || isDelimiterOrWhitespace(b)) break
+            if (out.length >= MAX_TOKEN_LENGTH) throw PdfFormatException("Token is too long")
             out.append(b.toChar())
             position++
         }
@@ -292,6 +293,7 @@ internal class PdfLexer(private val source: PdfByteSource) {
 
     private companion object {
         const val WINDOW_BYTES = 64 * 1024
+        const val MAX_TOKEN_LENGTH = 256
         val INTEGER_WORD = Regex("[+-]?[0-9]+")
         val REAL_WORD = Regex("[+-]?(?:[0-9]+\\.?[0-9]*|\\.[0-9]+)")
         const val MAX_NESTING = 64

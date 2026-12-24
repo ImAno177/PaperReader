@@ -2,7 +2,7 @@ package dev.paperreader.app.reader
 
 import android.content.Context
 import android.net.Uri
-import java.io.FileInputStream
+import android.os.ParcelFileDescriptor
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.util.concurrent.CancellationException
@@ -65,8 +65,10 @@ internal suspend fun readPdfOutline(source: PdfByteSource): PdfOutline {
 
 internal suspend fun loadPdfOutline(context: Context, uri: Uri): PdfOutline = withContext(Dispatchers.IO) {
     try {
-        context.contentResolver.openFileDescriptor(uri, "r")?.use { descriptor ->
-            readPdfOutline(PdfFileChannelSource(FileInputStream(descriptor.fileDescriptor).channel))
+        context.contentResolver.openFileDescriptor(uri, "r")?.let { descriptor ->
+            ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
+                readPdfOutline(PdfFileChannelSource(input.channel))
+            }
         } ?: PdfOutline.Unreadable
     } catch (cancelled: CancellationException) {
         throw cancelled

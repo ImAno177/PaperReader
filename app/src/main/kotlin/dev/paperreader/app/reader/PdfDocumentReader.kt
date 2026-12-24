@@ -14,6 +14,8 @@ internal class PdfDocumentReader(
     private val objectStreams = LinkedHashMap<Int, PdfObjectStreamData>(16, 0.75f, true)
     private var cachedObjectStreamBytes = 0L
     private var resolveDepth = 0
+    private var workRemaining = MAX_WORK_UNITS
+    private val namedDestinations = HashMap<String, Any?>()
     private var trailer: PdfDictionary? = null
 
     private sealed interface PdfXrefEntry {
@@ -385,7 +387,18 @@ internal class PdfDocumentReader(
         }
     }
 
+    private fun spend(units: Int): Boolean {
+        if (workRemaining <= 0) return false
+        workRemaining -= units
+        return true
+    }
+
     private fun namedDestination(name: String): Any? {
+        if (namedDestinations.containsKey(name)) return namedDestinations[name]
+        return resolveNamedDestination(name).also { namedDestinations[name] = it }
+    }
+
+    private fun resolveNamedDestination(name: String): Any? {
         val catalog = catalog()
         (dereference(catalog["Dests"]) as? PdfDictionary)?.get(name)?.let { return dereference(it) }
         val names = dereference(catalog["Names"]) as? PdfDictionary
@@ -394,17 +407,17 @@ internal class PdfDocumentReader(
 
     private inner class NameTreeSearch(private val name: String) {
         private val visited = HashSet<Int>()
-        private var budget = MAX_NAME_TREE_NODES
 
         fun find(reference: Any?, depth: Int): Any? {
             checkActive()
-            if (depth > MAX_NAME_TREE_DEPTH || budget <= 0) return null
+            if (depth > MAX_NAME_TREE_DEPTH || !spend(1)) return null
             if (reference is PdfRef && !visited.add(reference.number)) return null
-            budget--
             val node = dereference(reference) as? PdfDictionary ?: return null
             val pairs = dereference(node["Names"]) as? List<*>
             if (pairs != null) {
                 for (index in 0 until pairs.size - 1 step 2) {
+                    checkActive()
+                    if (!spend(1)) return null
                     val key = dereference(pairs[index]) as? PdfString ?: continue
                     if (decodePdfText(key.bytes) == name) return dereference(pairs[index + 1])
                 }
@@ -431,7 +444,7 @@ internal class PdfDocumentReader(
         const val MAX_DESTINATION_DEPTH = 4
         const val MAX_PAGE_TREE_DEPTH = 32
         const val MAX_NAME_TREE_DEPTH = 32
-        const val MAX_NAME_TREE_NODES = 10_000
+        const val MAX_WORK_UNITS = 200_000
         const val MAX_XREF_ENTRIES = 1_000_000L
         const val MAX_OBJECT_STREAM_ENTRIES = 100_000
         const val MIN_OBJECT_STREAM_ENTRY_BYTES = 3L

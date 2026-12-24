@@ -6,6 +6,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 class PdfOutlineReaderTest {
@@ -196,6 +197,70 @@ class PdfOutlineReaderTest {
     }
 
     @Test
+    fun sharedNameArrayAcrossManyNodesFinishesQuickly() {
+        val pairs = (0 until 99_999).joinToString(" ") { "(k$it) $it" }
+        val objects = nestedOutlineObjects() + mapOf(
+            7 to "<< /Title (Introduction) /Parent 5 0 R /Next 8 0 R /Dest (missing) >>",
+            11 to "<< /Kids [${(20..10_019).joinToString(" ") { "$it 0 R" }}] >>",
+            12 to "[$pairs]",
+        ) + (20..10_019).associateWith { "<< /Names 12 0 R >>" }
+        val catalog = "<< /Type /Catalog /Pages 2 0 R /Outlines 5 0 R /Names << /Dests 11 0 R >> >>"
+
+        val (outcome, millis) = timed(classicPdf(objects, catalogOverride = catalog))
+
+        assertTrue(outcome is PdfOutline.Available || outcome == PdfOutline.Unreadable)
+        assertTrue("took $millis ms", millis < 1_000)
+    }
+
+    @Test
+    fun manyMissingNamedDestinationsFinishQuickly() {
+        val pairs = (0 until 99_999).joinToString(" ") { "(k$it) $it" }
+        val items = (0 until 5_000).associate { index ->
+            val next = if (index < 4_999) " /Next ${8 + index} 0 R" else ""
+            (7 + index) to "<< /Title (Item $index) /Parent 5 0 R$next /Dest (missing$index) >>"
+        }
+        val objects = mapOf(
+            2 to "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            3 to "<< /Type /Page /Parent 2 0 R >>",
+            5 to "<< /Type /Outlines /First 7 0 R /Last 5011 0 R /Count 5000 >>",
+            6000 to "<< /Names [$pairs] >>",
+        ) + items
+        val catalog = "<< /Type /Catalog /Pages 2 0 R /Outlines 5 0 R /Names << /Dests 6000 0 R >> >>"
+
+        val (outcome, millis) = timed(classicPdf(objects, catalogOverride = catalog))
+
+        val available = outcome as PdfOutline.Available
+        assertEquals(5_000, available.nodes.size)
+        assertTrue("took $millis ms", millis < 1_000)
+    }
+
+    @Test
+    fun namedDestinationInASecondKidResolves() {
+        val objects = nestedOutlineObjects() + mapOf(
+            7 to "<< /Title (Introduction) /Parent 5 0 R /Next 8 0 R /Dest (chapter2) >>",
+            11 to "<< /Kids [12 0 R 13 0 R] >>",
+            12 to "<< /Limits [(a) (b)] /Names [(a1) [3 0 R /Fit]] >>",
+            13 to "<< /Names [(chapter2) [4 0 R /Fit]] >>",
+        )
+        val catalog = "<< /Type /Catalog /Pages 2 0 R /Outlines 5 0 R /Names << /Dests 11 0 R >> >>"
+
+        val available = read(classicPdf(objects, catalogOverride = catalog)) as PdfOutline.Available
+
+        assertEquals(1, available.nodes.first().pageIndex)
+    }
+
+    @Test
+    fun negativeByteSourceOffsetIsRejected() {
+        val source = PdfByteArraySource("abcdef".toByteArray(Charsets.ISO_8859_1))
+        try {
+            source.read(-1, 4)
+            fail("A negative offset must not read")
+        } catch (expected: PdfFormatException) {
+            assertTrue(expected.message.orEmpty().isNotEmpty())
+        }
+    }
+
+    @Test
     fun outOfMemoryWhileReadingIsUnreadable() {
         assertEquals(PdfOutline.Unreadable, read(throwingSource(OutOfMemoryError("test"))))
     }
@@ -319,6 +384,12 @@ class PdfOutlineReaderTest {
 
     private fun readWithin(bytes: ByteArray): PdfOutline = runBlocking {
         withTimeout(5_000) { readPdfOutline(PdfByteArraySource(bytes)) }
+    }
+
+    private fun timed(bytes: ByteArray): Pair<PdfOutline, Long> {
+        val started = System.nanoTime()
+        val outcome = readWithin(bytes)
+        return outcome to (System.nanoTime() - started) / 1_000_000
     }
 
     private fun read(source: PdfByteSource): PdfOutline = runBlocking {

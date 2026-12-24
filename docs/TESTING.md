@@ -193,9 +193,10 @@ Semgrep runs `semgrep --test` on the project rules in `.semgrep/rules/paperreade
 tree with those rules and the registry rulesets `p/kotlin`, `p/java`, `p/secrets`,
 `p/github-actions`, and `p/android`. It fails on ERROR findings and uploads SARIF to Code Scanning.
 Registry rules are fetched at run time and are not vendored, because the Semgrep Rules License v1.0
-allows internal use only. The scan covers the current tree, not git history. Suppress a false positive
-with an inline `nosemgrep` comment that names the rule and gives the reason. The only path exclusions
-are `external/`, `.semgrep/`, and build outputs.
+allows internal use only. The scan covers the current tree, not git history. Source comments are not
+allowed, so a reviewed false positive gets a rule-scoped `pattern-not-inside` in
+`.semgrep/rules/paperreader.yml` and is listed in SECURITY.md. The only path exclusions are `external/`,
+`.semgrep/`, and build outputs.
 
 Only main runs of `android-ci.yml` write Gradle's enhanced cache. Runs on other branches and the
 release gate read it without writing. CodeQL and the release job are read-only consumers too.

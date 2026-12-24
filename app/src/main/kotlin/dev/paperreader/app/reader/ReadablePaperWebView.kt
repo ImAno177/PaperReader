@@ -211,7 +211,6 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
     private fun runAppOwnedCommand(script: String, onResult: (String?) -> Unit) {
         cancelAppOwnedCommand()
         val serial = ++appCommandSerial
-        // nosemgrep: paperreader-webview-javascript-enabled -- JavaScript is enabled only for app-owned scripts and is reset when the command finishes.
         settings.javaScriptEnabled = true
         val timeout = Runnable { finishAppOwnedCommand(serial, null, onResult) }
         appCommandTimeout = timeout

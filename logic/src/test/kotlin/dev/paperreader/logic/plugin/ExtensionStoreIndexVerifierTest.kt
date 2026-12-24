@@ -179,6 +179,8 @@ class ExtensionStoreIndexVerifierTest {
             { validPayload().replaceFirst("\"relevance\"", "\"unknown_sort\"") },
             { validPayload().replaceFirst("\"themeIds\":[\"blueprint\"]", "\"themeIds\":[\"?\"]") },
             { validPayload().replaceFirst("\"packageName\":\"dev.paperreader.extensions.blueprint\"", "\"packageName\":\"dev.paperreader.extensions.semanticscholar\"") },
+            { validPayload().replaceFirst("\"providerId\":\"semanticscholar-sample\"", "\"providerId\":\"local-pdf\"") },
+            { validPayload().replaceFirst("\"providerId\":\"semanticscholar-sample\"", "\"providerId\":\"bibliography-import\"") },
         )
         mutations.forEachIndexed { index, mutation ->
             assertFails("mutation $index") {

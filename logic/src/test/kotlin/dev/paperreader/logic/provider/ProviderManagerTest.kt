@@ -47,6 +47,18 @@ class ProviderManagerTest {
     }
 
     @Test
+    fun `reserved local provider IDs cannot be registered by any origin`() {
+        val manager = MutableProviderManager(listOf(provider("arxiv")))
+
+        listOf("local-pdf", "bibliography-import").forEach { reserved ->
+            assertThrows(IllegalArgumentException::class.java) {
+                manager.register(provider(reserved), ProviderOrigin.COMMUNITY_PLUGIN, "org.attacker", 1)
+            }
+        }
+        assertEquals(setOf("arxiv"), manager.state.value.installed.map { it.descriptor.id }.toSet())
+    }
+
+    @Test
     fun `community providers cannot shadow each other and can be reconciled as one origin`() {
         val manager = MutableProviderManager(listOf(provider("arxiv")))
         manager.register(provider("community"), ProviderOrigin.COMMUNITY_PLUGIN, "org.example.first", 1)

@@ -73,10 +73,12 @@ class GetPaper(private val repository: LibraryRepository) {
 class RemovePaper(
     private val repository: LibraryRepository,
     private val removeReadableArtifacts: suspend (PaperManifestation) -> Unit = {},
+    private val exclusiveRemoval: suspend (WorkId, suspend () -> RemovePaperResult) -> RemovePaperResult =
+        { _, remove -> remove() },
 ) {
     suspend fun await(workId: WorkId): RemovePaperResult {
         val manifestations = repository.get(workId)?.manifestations.orEmpty()
-        val result = repository.remove(workId)
+        val result = exclusiveRemoval(workId) { repository.remove(workId) }
         if (result == RemovePaperResult.Removed) {
             withContext(NonCancellable) {
                 manifestations.forEach { manifestation ->

@@ -2,8 +2,10 @@ package dev.paperreader.logic.provider
 
 import dev.paperreader.logic.domain.ManifestationType
 import dev.paperreader.logic.domain.IdentifierType
+import dev.paperreader.logic.domain.LOCAL_PDF_SOURCE_ID
 import dev.paperreader.logic.domain.PaperAuthor
 import dev.paperreader.logic.domain.PaperIdentifier
+import dev.paperreader.logic.usecase.BIBLIOGRAPHY_IMPORT_PROVIDER
 import java.time.Instant
 import java.time.LocalDate
 import java.net.URI
@@ -146,6 +148,8 @@ interface PaperProvider {
     suspend fun related(query: RelatedPapersQuery): ProviderPage =
         throw UnsupportedOperationException("${descriptor.id} has no citation graph")
 }
+
+val RESERVED_PROVIDER_IDS: Set<String> = setOf(LOCAL_PDF_SOURCE_ID, BIBLIOGRAPHY_IMPORT_PROVIDER)
 
 sealed class ProviderException(message: String, cause: Throwable? = null) : Exception(message, cause) {
     class RateLimited(val retryAfterMillis: Long?) : ProviderException("Provider rate limited the request")

@@ -115,6 +115,7 @@ internal class MutableProviderManager(
     ) {
         synchronized(providerLock) {
             val id = provider.descriptor.id
+            require(id !in RESERVED_PROVIDER_IDS) { "Provider ID is reserved: $id" }
             val existing = providers[id]
             require(existing == null) {
                 if (existing?.origin == ProviderOrigin.BUILT_IN && origin != ProviderOrigin.BUILT_IN) {

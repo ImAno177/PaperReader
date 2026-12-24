@@ -77,7 +77,8 @@ before promoting the host.
 A source APK exports one service for `dev.paperreader.extensions.api.action.PAPER_SOURCE`. Its manifest metadata declares
 API version 2 and kind `source`. The descriptor contains:
 
-- a stable provider ID and display name;
+- a stable provider ID and display name, which may not be `local-pdf` or `bibliography-import`, because the host reserves
+  them for its own records;
 - a minimum request interval;
 - capabilities: `search`, `details`, `pdf_link`, `readable_document`, and `citation_graph`;
 - roles: `search_engine`, `content_source`, and `metadata_engine`;

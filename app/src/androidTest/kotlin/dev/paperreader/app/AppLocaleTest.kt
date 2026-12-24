@@ -31,6 +31,13 @@ class AppLocaleTest {
                     "1 bài báo đã lưu",
                     activity.resources.getQuantityString(R.plurals.saved_papers_count, 1, 1),
                 )
+                assertEquals(
+                    "3 giờ trước",
+                    activity.getString(
+                        R.string.relative_time_ago,
+                        activity.resources.getQuantityString(R.plurals.relative_time_hours, 3, 3),
+                    ),
+                )
             }
         }
     }

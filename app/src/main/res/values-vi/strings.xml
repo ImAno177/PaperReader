@@ -834,22 +834,22 @@
     <string name="relative_time_ago">%1$s trước</string>
     <string name="relative_time_in">sau %1$s</string>
     <plurals name="relative_time_minutes">
-        <item quantity="other">None</item>
+        <item quantity="other">%1$d phút</item>
     </plurals>
     <plurals name="relative_time_hours">
-        <item quantity="other">None</item>
+        <item quantity="other">%1$d giờ</item>
     </plurals>
     <plurals name="relative_time_days">
-        <item quantity="other">None</item>
+        <item quantity="other">%1$d ngày</item>
     </plurals>
     <plurals name="relative_time_weeks">
-        <item quantity="other">None</item>
+        <item quantity="other">%1$d tuần</item>
     </plurals>
     <plurals name="relative_time_months">
-        <item quantity="other">None</item>
+        <item quantity="other">%1$d tháng</item>
     </plurals>
     <plurals name="relative_time_years">
-        <item quantity="other">None</item>
+        <item quantity="other">%1$d năm</item>
     </plurals>
     <string name="restore_conflict_alias">Mã định danh chính xác khớp với nhiều bài báo cục bộ</string>
     <string name="restore_conflict_work_id">Danh tính bài báo trùng với dữ liệu cục bộ khác</string>

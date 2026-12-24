@@ -135,6 +135,31 @@ class FederatedPaperSearchTest {
     }
 
     @Test
+    fun `chained merges keep the earliest group and append alternatives in group order`() {
+        fun pmid(id: Int) = PaperIdentifier(IdentifierType.PMID, id.toString())
+        val first = remote("one", "1", setOf(pmid(1)))
+        val separate = remote("two", "1")
+        val second = remote("two", "2", setOf(pmid(2)))
+        val third = remote("three", "3", setOf(pmid(3)))
+        val fourth = remote("four", "4", setOf(pmid(4)))
+        val joinLast = remote("links", "a", setOf(pmid(4), pmid(3)))
+        val joinAll = remote("links", "b", setOf(pmid(4), pmid(2), pmid(3), pmid(1)))
+        val byProvider = remote("FOUR", "4")
+        val byAlias = remote("other", "5", setOf(pmid(4)))
+        val input = listOf(first, separate, second, third, fourth, joinLast, joinAll, byProvider, byAlias)
+
+        val clusters = SearchResultClusterer.cluster(input)
+
+        assertEquals(
+            listOf(
+                listOf(first, joinAll, second, third, joinLast, fourth, byProvider, byAlias),
+                listOf(separate),
+            ),
+            clusters.map { it.records },
+        )
+    }
+
+    @Test
     fun `generic provider failures become unavailable events and unsupported sorts are skipped`() = runTest {
         val genericFailure = provider("generic") { error("offline") }
         val newestOnly = provider("newest", supportedSorts = setOf(SearchSort.NEWEST)) {

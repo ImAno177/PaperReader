@@ -25,10 +25,12 @@ object IdentifierNormalizer {
 
     fun doi(raw: String): String {
         var candidate = raw.trim()
-        candidate = candidate.replace(doiLabel, "")
-        val resolverUrl = doiResolverPrefix.containsMatchIn(candidate)
-        candidate = candidate.replace(doiResolverPrefix, "")
-        if (resolverUrl) candidate = candidate.substringBefore('?').substringBefore('#')
+        if (!candidate.startsWith("10.")) {
+            candidate = candidate.replace(doiLabel, "")
+            doiResolverPrefix.find(candidate)?.let { prefix ->
+                candidate = candidate.drop(prefix.value.length).substringBefore('?').substringBefore('#')
+            }
+        }
         candidate = decodePercentEscapes(candidate).trim().lowercase()
         require(doiPattern.matches(candidate)) { "Invalid DOI: $raw" }
         return candidate
@@ -69,15 +71,17 @@ object IdentifierNormalizer {
 }
 
 object IdentityResolver {
-    fun exactKeys(identifiers: Iterable<PaperIdentifier>): Set<String> = identifiers
-        .mapTo(linkedSetOf()) { raw ->
-            val identifier = IdentifierNormalizer.canonical(raw)
-            when (identifier.type) {
-                IdentifierType.PROVIDER ->
-                    "provider:${identifier.authority}:${identifier.value}"
-                else -> "${identifier.type.name.lowercase()}:${identifier.value}"
-            }
+    fun exactKeys(identifiers: Iterable<PaperIdentifier>): Set<String> =
+        identifiers.mapTo(linkedSetOf(), ::exactKey)
+
+    internal fun exactKey(raw: PaperIdentifier): String {
+        val identifier = IdentifierNormalizer.canonical(raw)
+        return when (identifier.type) {
+            IdentifierType.PROVIDER ->
+                "provider:${identifier.authority}:${identifier.value}"
+            else -> "${identifier.type.name.lowercase()}:${identifier.value}"
         }
+    }
 
     fun hasExactMatch(
         first: Iterable<PaperIdentifier>,

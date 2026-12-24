@@ -17,8 +17,16 @@ class IdentifierNormalizerTest {
             IdentifierNormalizer.doi("https://doi.org/10.1038%2Fs41586-020-2649-2"),
         )
         assertEquals(
+            "10.1000/xyz",
+            IdentifierNormalizer.doi("DOI: https://dx.doi.org/10.1000/XYZ?query#part"),
+        )
+        assertEquals(
             "10.1000/xyz?literal",
             IdentifierNormalizer.doi("10.1000/XYZ?literal"),
+        )
+        assertEquals(
+            "10.1000/xyz?literal#part",
+            IdentifierNormalizer.doi("10.1000%2FXYZ?literal#part"),
         )
         assertEquals(
             "10.1000/xyz",

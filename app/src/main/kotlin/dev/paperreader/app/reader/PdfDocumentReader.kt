@@ -30,7 +30,9 @@ internal class PdfDocumentReader(
         val size: Long,
         val firstOffset: Long,
         val offsets: Map<Int, Long>,
-    )
+    ) {
+        val lexer = PdfLexer(bytes)
+    }
 
     fun open() {
         trailer = loadXrefChain()
@@ -339,7 +341,7 @@ internal class PdfDocumentReader(
     private fun readCompressedObject(streamNumber: Int, number: Int): Any? {
         val data = objectStreamData(streamNumber)
         val offset = data.offsets[number] ?: return null
-        val reader = PdfLexer(data.bytes)
+        val reader = data.lexer
         reader.position = Math.addExact(data.firstOffset, offset)
         return reader.parseValue()
     }

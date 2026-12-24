@@ -349,6 +349,14 @@ class PdfOutlineReaderTest {
     }
 
     @Test
+    fun missingNameAmongLargeObjectStreamKidsFinishesQuickly() {
+        val (outcome, elapsedMillis) = timed(nameTreeObjectStreamPdf(kids = 99_994))
+
+        assertEquals(PdfOutline.Available(listOf(PdfOutlineNode("Missing", null, emptyList()))), outcome)
+        assertTrue("took $elapsedMillis ms", elapsedMillis < 500)
+    }
+
+    @Test
     fun malformedBytesAreUnreadable() {
         assertEquals(PdfOutline.Unreadable, read("not a pdf at all".toByteArray(Charsets.ISO_8859_1)))
     }
@@ -564,6 +572,60 @@ class PdfOutlineReaderTest {
         val rowBytes = rows.toByteArray()
         out.write(
             ("7 0 obj\n<< /Type /XRef /Size 8 /W [1 4 1] /Root 1 0 R /Length ${rowBytes.size} >>\nstream\n")
+                .toByteArray(Charsets.ISO_8859_1),
+        )
+        out.write(rowBytes)
+        out.write("\nendstream\nendobj\nstartxref\n$xrefOffset\n%%EOF\n".toByteArray(Charsets.ISO_8859_1))
+        return out.toByteArray()
+    }
+
+    private fun nameTreeObjectStreamPdf(kids: Int): ByteArray {
+        val kidNumbers = (7 until 7 + kids).toList()
+        val members = listOf(
+            1 to "<< /Type /Catalog /Pages 2 0 R /Outlines 4 0 R /Names << /Dests 6 0 R >> >>",
+            2 to "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            3 to "<< /Type /Page /Parent 2 0 R >>",
+            4 to "<< /Type /Outlines /First 5 0 R /Last 5 0 R /Count 1 >>",
+            5 to "<< /Title (Missing) /Parent 4 0 R /Dest (missing) >>",
+            6 to "<< /Kids [${kidNumbers.joinToString(" ") { "$it 0 R" }}] >>",
+        ) + kidNumbers.map { it to "<< >>" }
+        val header = StringBuilder()
+        val body = StringBuilder()
+        for ((number, text) in members) {
+            header.append("$number ${body.length} ")
+            body.append(text).append('\n')
+        }
+        val compressed = deflate((header.toString() + body).toByteArray(Charsets.ISO_8859_1))
+        val objectStream = members.size + 1
+        val xrefNumber = members.size + 2
+        fun int32(value: Int) = byteArrayOf((value shr 24).toByte(), (value shr 16).toByte(), (value shr 8).toByte(), value.toByte())
+
+        val out = ByteArrayOutputStream()
+        out.write("%PDF-1.7\n".toByteArray(Charsets.ISO_8859_1))
+        val objectStreamOffset = out.size()
+        out.write(
+            ("$objectStream 0 obj\n<< /Type /ObjStm /N ${members.size} /First ${header.length} " +
+                "/Length ${compressed.size} /Filter /FlateDecode >>\nstream\n").toByteArray(Charsets.ISO_8859_1),
+        )
+        out.write(compressed)
+        out.write("\nendstream\nendobj\n".toByteArray(Charsets.ISO_8859_1))
+        val xrefOffset = out.size()
+        val rows = ByteArrayOutputStream()
+        rows.write(ByteArray(7))
+        for (index in members.indices) {
+            rows.write(2)
+            rows.write(int32(objectStream))
+            rows.write(byteArrayOf((index shr 8).toByte(), index.toByte()))
+        }
+        rows.write(1)
+        rows.write(int32(objectStreamOffset))
+        rows.write(byteArrayOf(0, 0))
+        rows.write(1)
+        rows.write(int32(xrefOffset))
+        rows.write(byteArrayOf(0, 0))
+        val rowBytes = rows.toByteArray()
+        out.write(
+            ("$xrefNumber 0 obj\n<< /Type /XRef /Size ${xrefNumber + 1} /W [1 4 2] /Root 1 0 R /Length ${rowBytes.size} >>\nstream\n")
                 .toByteArray(Charsets.ISO_8859_1),
         )
         out.write(rowBytes)

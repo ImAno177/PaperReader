@@ -8,6 +8,7 @@ import dev.paperreader.logic.domain.PaperIdentifier
 import dev.paperreader.logic.domain.PaperWork
 import dev.paperreader.logic.domain.WorkId
 import dev.paperreader.logic.domain.IdentifierType
+import dev.paperreader.logic.domain.LOCAL_PDF_SOURCE_ID
 import dev.paperreader.logic.domain.PaperAuthor
 import dev.paperreader.logic.domain.PaperCollection
 import dev.paperreader.logic.domain.ReadingState
@@ -47,12 +48,12 @@ class SavedPaperRepairTest {
         )
         val repair = RepairSavedPaper(repository) { paper ->
             requested = paper
-            listOf(paper, resolved)
+            OpenAccessPdfLookup.Found(resolved)
         }
 
         repair.await(WorkId("work-1"))
 
-        assertEquals("1706.03762", requested?.identifiers?.single()?.value)
+        assertEquals("1706.03762", requested?.identifiers?.single { it.type == IdentifierType.ARXIV }?.value)
         assertEquals(listOf(resolved), repository.saved)
     }
 
@@ -71,11 +72,96 @@ class SavedPaperRepairTest {
 
         RepairSavedPaper(repository) { paper ->
             requested = paper
-            listOf(paper, resolved)
+            OpenAccessPdfLookup.Found(resolved)
         }.await(WorkId("work-1"))
 
-        assertEquals(listOf(resolved.identifiers.single()), requested?.identifiers?.toList())
+        assertEquals(listOf(resolved.identifiers.single()), requested?.identifiers?.filterNot { it.type == IdentifierType.PROVIDER })
         assertEquals(listOf(resolved), repository.saved)
+    }
+
+    @Test
+    fun `repeated repair of the same unchanged provider paper looks up once`() = runTest {
+        val repository = FakeLibraryRepository(identifierOnlyPaper())
+        var calls = 0
+        val repair = RepairSavedPaper(repository) {
+            calls += 1
+            OpenAccessPdfLookup.NotFound
+        }
+
+        repair.await(WorkId("work-1"))
+        assertEquals(1, calls)
+
+        repair.await(WorkId("work-1"))
+        assertEquals(1, calls)
+    }
+
+    @Test
+    fun `offline repair is retried on the next open and saves the found pdf`() = runTest {
+        val repository = FakeLibraryRepository(identifierOnlyPaper())
+        val match = RemotePaper(
+            providerId = "openalex",
+            providerRecordId = "W7",
+            title = "Attention Is All You Need",
+            identifiers = setOf(PaperIdentifier(IdentifierType.ARXIV, "1706.03762")),
+            manifestations = listOf(RemoteManifestation(type = ManifestationType.PREPRINT, pdfUrl = "https://example.org/a.pdf")),
+        )
+        val answers = ArrayDeque(
+            listOf<OpenAccessPdfLookup>(
+                OpenAccessPdfLookup.Failed(OpenAccessPdfFailure.OFFLINE),
+                OpenAccessPdfLookup.Found(match),
+            ),
+        )
+        var calls = 0
+        val repair = RepairSavedPaper(repository) {
+            calls += 1
+            answers.removeFirst()
+        }
+
+        repair.await(WorkId("work-1"))
+        assertEquals(1, calls)
+        assertTrue(repository.saved.isEmpty())
+
+        repair.await(WorkId("work-1"))
+        assertEquals(2, calls)
+        assertEquals(listOf(match), repository.saved)
+    }
+
+    @Test
+    fun `bibliography import with a doi is never looked up`() = runTest {
+        val existing = identifierOnlyPaper().copy(
+            work = identifierOnlyPaper().work.copy(
+                identifiers = setOf(
+                    PaperIdentifier(IdentifierType.DOI, "10.1000/xyz123"),
+                    PaperIdentifier(IdentifierType.PROVIDER, "bib-1", BIBLIOGRAPHY_IMPORT_PROVIDER),
+                ),
+            ),
+        )
+        var calls = 0
+
+        val result = RepairSavedPaper(FakeLibraryRepository(existing)) {
+            calls += 1
+            OpenAccessPdfLookup.NotFound
+        }.await(WorkId("work-1"))
+
+        assertEquals(0, calls)
+        assertEquals(existing, result)
+    }
+
+    @Test
+    fun `locally imported pdf is never looked up`() = runTest {
+        val existing = LibraryPaper(
+            work = identifierOnlyPaper().work.copy(identifiers = emptySet()),
+            manifestations = listOf(manifestation(pdfUrl = null).copy(sourceProvider = LOCAL_PDF_SOURCE_ID)),
+        )
+        var calls = 0
+
+        val result = RepairSavedPaper(FakeLibraryRepository(existing)) {
+            calls += 1
+            OpenAccessPdfLookup.NotFound
+        }.await(WorkId("work-1"))
+
+        assertEquals(0, calls)
+        assertEquals(existing, result)
     }
 
     @Test
@@ -87,7 +173,7 @@ class SavedPaperRepairTest {
 
         RepairSavedPaper(FakeLibraryRepository(existing)) {
             calls += 1
-            listOf(it)
+            OpenAccessPdfLookup.NotFound
         }.await(WorkId("work-1"))
 
         assertEquals(1, calls)
@@ -183,7 +269,10 @@ class SavedPaperRepairTest {
             title = "Attention Is All You Need",
             abstractText = "Abstract",
             authors = listOf(PaperAuthor("A. Author")),
-            identifiers = setOf(PaperIdentifier(IdentifierType.ARXIV, "1706.03762")),
+            identifiers = setOf(
+                PaperIdentifier(IdentifierType.ARXIV, "1706.03762"),
+                PaperIdentifier(IdentifierType.PROVIDER, "1706.03762v2", "arxiv"),
+            ),
             createdAt = Instant.EPOCH,
             updatedAt = Instant.EPOCH,
         ),

@@ -10,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.paperreader.app.MainActivity
 import dev.paperreader.app.PaperReaderApplication
 import dev.paperreader.app.extensions.ExtensionNotificationPublisher
+import leakcanary.DetectLeaksAfterTestSuccess
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -17,6 +18,9 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class SavedSearchNotificationNavigationTest {
+    @get:Rule(order = Int.MIN_VALUE)
+    val detectLeaks = DetectLeaksAfterTestSuccess()
+
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 

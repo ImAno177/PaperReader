@@ -1,5 +1,7 @@
 package dev.paperreader.logic.storage
 
+import java.io.IOException
+import java.io.InputStream
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
@@ -7,6 +9,10 @@ import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
+
+internal const val STREAM_BUFFER_BYTES = 64 * 1024
+
+internal class EmptyStreamReadException : IOException("Stream returned an empty read")
 
 private val HEX_DIGITS = "0123456789abcdef".toCharArray()
 
@@ -22,6 +28,23 @@ internal fun ByteArray.toLowerHex(): String {
 
 internal fun sha256Hex(bytes: ByteArray): String =
     MessageDigest.getInstance("SHA-256").digest(bytes).toLowerHex()
+
+internal inline fun InputStream.sha256Hex(
+    checkActive: () -> Unit = {},
+    onChunk: (buffer: ByteArray, length: Int) -> Unit = { _, _ -> },
+): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    val buffer = ByteArray(STREAM_BUFFER_BYTES)
+    while (true) {
+        checkActive()
+        val read = read(buffer)
+        if (read < 0) break
+        if (read == 0) throw EmptyStreamReadException()
+        digest.update(buffer, 0, read)
+        onChunk(buffer, read)
+    }
+    return digest.digest().toLowerHex()
+}
 
 internal fun sha256Hex(value: String): String =
     sha256Hex(value.toByteArray(Charsets.UTF_8))

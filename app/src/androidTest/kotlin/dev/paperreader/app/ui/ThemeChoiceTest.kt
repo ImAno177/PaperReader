@@ -31,6 +31,7 @@ import dev.paperreader.logic.domain.CollectionId
 import dev.paperreader.logic.domain.PaperCollection
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
+import leakcanary.DetectLeaksAfterTestSuccess
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -38,6 +39,9 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ThemeChoiceTest {
+    @get:Rule(order = Int.MIN_VALUE)
+    val detectLeaks = DetectLeaksAfterTestSuccess()
+
     @get:Rule
     val composeRule = createComposeRule()
 

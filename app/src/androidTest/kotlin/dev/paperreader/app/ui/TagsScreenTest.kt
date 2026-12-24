@@ -21,6 +21,7 @@ import dev.paperreader.logic.domain.TagId
 import dev.paperreader.logic.domain.repository.DeleteTagResult
 import dev.paperreader.logic.domain.repository.RenameTagResult
 import java.time.Instant
+import leakcanary.DetectLeaksAfterTestSuccess
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -28,6 +29,9 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class TagsScreenTest {
+    @get:Rule(order = Int.MIN_VALUE)
+    val detectLeaks = DetectLeaksAfterTestSuccess()
+
     @get:Rule
     val composeRule = createComposeRule()
 

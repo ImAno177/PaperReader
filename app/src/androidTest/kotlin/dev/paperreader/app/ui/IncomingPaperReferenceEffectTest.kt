@@ -7,6 +7,7 @@ import dev.paperreader.app.importer.IncomingPaperReferencePayload
 import dev.paperreader.logic.domain.IdentifierType
 import dev.paperreader.logic.domain.PaperIdentifier
 import dev.paperreader.logic.domain.identity.PaperReferenceQuery
+import leakcanary.DetectLeaksAfterTestSuccess
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -14,6 +15,9 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class IncomingPaperReferenceEffectTest {
+    @get:Rule(order = Int.MIN_VALUE)
+    val detectLeaks = DetectLeaksAfterTestSuccess()
+
     @get:Rule
     val composeRule = createComposeRule()
 

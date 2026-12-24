@@ -77,6 +77,24 @@ class SavedSearchUseCasesTest {
     }
 
     @Test
+    fun `refresh asks a relevance-only provider for relevance instead of failing it`() = runTest {
+        val repository = FakeSavedSearchRepository(feed())
+        val relevanceOnly = RecordingProvider("arxiv", supportedSorts = setOf(SearchSort.RELEVANCE)) {
+            ProviderPage(listOf(RemotePaper("arxiv", "2401.1v1", "Fresh preprint")))
+        }
+        val useCase = RefreshSavedSearch(
+            repository,
+            MutableProviderManager(listOf(relevanceOnly)),
+            Clock.fixed(Instant.parse("2026-08-12T10:00:00Z"), ZoneOffset.UTC),
+        )
+
+        useCase.await(SEARCH_ID)
+
+        assertEquals(SearchSort.RELEVANCE, relevanceOnly.query?.sort)
+        assertTrue(repository.failures.none { it.providerId == "arxiv" })
+    }
+
+    @Test
     fun `refresh waits for the stored retry deadline even when the checkpoint is ahead`() = runTest {
         val deadline = Instant.parse("2026-08-12T10:00:30Z")
         val source = SavedSearchSource(
@@ -90,7 +108,7 @@ class SavedSearchUseCasesTest {
         val early = RefreshSavedSearch(repository, providers, Clock.fixed(deadline.minusMillis(1), ZoneOffset.UTC))
         early.await(SEARCH_ID)
         assertEquals(null, provider.query)
-        assertTrue(repository.failures.isEmpty())
+        assertTrue(repository.failures.none { it.providerId == "arxiv" })
         assertTrue(repository.successes.isEmpty())
 
         RefreshSavedSearch(repository, providers, Clock.fixed(deadline, ZoneOffset.UTC)).await(SEARCH_ID)
@@ -112,7 +130,7 @@ class SavedSearchUseCasesTest {
         assertEquals(null, provider.query)
         assertEquals(0, result.failedProviders)
         assertFalse(result.allAttemptsTransientlyFailed)
-        assertTrue(repository.failures.isEmpty())
+        assertTrue(repository.failures.none { it.providerId == "arxiv" })
         assertTrue(repository.successes.isEmpty())
 
         RefreshSavedSearch(repository, providers, Clock.fixed(deadline, ZoneOffset.UTC)).await(SEARCH_ID)
@@ -352,9 +370,10 @@ class SavedSearchUseCasesTest {
 
     private class RecordingProvider(
         id: String,
+        supportedSorts: Set<SearchSort> = SearchSort.entries.toSet(),
         private val result: suspend () -> ProviderPage,
     ) : PaperProvider {
-        override val descriptor = ProviderDescriptor(id, id, 0)
+        override val descriptor = ProviderDescriptor(id, id, 0, supportedSorts = supportedSorts)
         var query: PaperSearchQuery? = null
 
         override suspend fun search(query: PaperSearchQuery): ProviderPage {

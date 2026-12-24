@@ -20,16 +20,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  gate:
-    name: Test, lint, and build
+  changes:
+    name: Detect changes
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 5
+    outputs:
+      docs-only: ${{ steps.scope.outputs.docs-only }}
 
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
 
       - name: Detect documentation-only changes
         id: scope
@@ -43,31 +47,142 @@ jobs:
             echo "::notice::Only documentation changed, so only the repository rules run."
           fi
 
+  unit-test:
+    name: Unit tests
+    needs: changes
+    if: ${{ needs.changes.outputs.docs-only != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
       - name: Set up Android build
+        id: android_build
         uses: ./.github/actions/setup-android
         with:
           cache-read-only: ${{ inputs.release-gate || github.ref != 'refs/heads/main' }}
 
-      - name: Run host gate
-        id: host_gate
-        run: |
-          if [ "${{ steps.scope.outputs.docs-only }}" = "true" ]; then
-            ./gradlew checkRepoRules --stacktrace
-          else
-            ./gradlew hostUnitTest hostLint :app:assembleDebug --stacktrace
-          fi
+      - name: Restore configuration cache
+        id: configuration_cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: .gradle/configuration-cache
+          key: gradle-configuration-cache-unit-test-${{ runner.os }}-jdk${{ steps.android_build.outputs.java-version }}-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}
 
-      - name: Upload verification reports on failure
+      - name: Run unit tests
+        id: host_gate
+        run: ./gradlew hostUnitTest --stacktrace
+
+      - name: Save configuration cache
+        if: ${{ github.ref == 'refs/heads/main' && !inputs.release-gate && steps.configuration_cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: .gradle/configuration-cache
+          key: ${{ steps.configuration_cache.outputs.cache-primary-key }}
+
+      - name: Upload test reports on failure
         if: failure() && steps.host_gate.outcome == 'failure'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: verification-reports-${{ github.sha }}
+          name: unit-test-reports-${{ github.sha }}
           path: |
             */build/reports/tests/testDebugUnitTest
             */build/test-results/testDebugUnitTest/TEST-*.xml
+          if-no-files-found: warn
+          retention-days: 14
+
+  lint:
+    name: Lint
+    needs: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Set up Android build
+        id: android_build
+        uses: ./.github/actions/setup-android
+        with:
+          cache-read-only: ${{ inputs.release-gate || github.ref != 'refs/heads/main' }}
+
+      - name: Restore configuration cache
+        id: configuration_cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: .gradle/configuration-cache
+          key: gradle-configuration-cache-lint-${{ runner.os }}-jdk${{ steps.android_build.outputs.java-version }}-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}
+
+      - name: Run host lint
+        id: host_gate
+        env:
+          DOCS_ONLY: ${{ needs.changes.outputs.docs-only }}
+        run: |
+          if [ "$DOCS_ONLY" = "true" ]; then
+            ./gradlew checkRepoRules --stacktrace
+          else
+            ./gradlew hostLint --stacktrace
+          fi
+
+      - name: Save configuration cache
+        if: ${{ github.ref == 'refs/heads/main' && !inputs.release-gate && steps.configuration_cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: .gradle/configuration-cache
+          key: ${{ steps.configuration_cache.outputs.cache-primary-key }}
+
+      - name: Upload lint reports on failure
+        if: failure() && steps.host_gate.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: lint-reports-${{ github.sha }}
+          path: |
             */build/reports/lint-results-debug.*
           if-no-files-found: warn
           retention-days: 14
+
+  assemble:
+    name: Assemble debug
+    needs: changes
+    if: ${{ needs.changes.outputs.docs-only != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Set up Android build
+        id: android_build
+        uses: ./.github/actions/setup-android
+        with:
+          cache-read-only: ${{ inputs.release-gate || github.ref != 'refs/heads/main' }}
+
+      - name: Restore configuration cache
+        id: configuration_cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: .gradle/configuration-cache
+          key: gradle-configuration-cache-assemble-${{ runner.os }}-jdk${{ steps.android_build.outputs.java-version }}-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}
+
+      - name: Assemble debug APK
+        run: ./gradlew :app:assembleDebug --stacktrace
+
+      - name: Save configuration cache
+        if: ${{ github.ref == 'refs/heads/main' && !inputs.release-gate && steps.configuration_cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: .gradle/configuration-cache
+          key: ${{ steps.configuration_cache.outputs.cache-primary-key }}
 
   documentation:
     name: Markdown and workflows
@@ -78,6 +193,11 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c
 
       - name: Lint Markdown
         uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7

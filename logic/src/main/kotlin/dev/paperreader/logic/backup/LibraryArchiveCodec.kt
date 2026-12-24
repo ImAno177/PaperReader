@@ -2,6 +2,9 @@ package dev.paperreader.logic.backup
 
 import dev.paperreader.logic.domain.SHA256_HEX
 import dev.paperreader.logic.local.hasPdfMagic
+import dev.paperreader.logic.storage.EmptyStreamReadException
+import dev.paperreader.logic.storage.STREAM_BUFFER_BYTES
+import dev.paperreader.logic.storage.sha256Hex
 import java.io.ByteArrayOutputStream
 import java.io.FilterOutputStream
 import java.io.IOException
@@ -16,7 +19,6 @@ import java.nio.file.Path
 import java.nio.file.Paths
 import java.nio.file.StandardOpenOption.CREATE_NEW
 import java.nio.file.StandardOpenOption.WRITE
-import java.security.MessageDigest
 import java.util.Enumeration
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
@@ -47,7 +49,6 @@ internal object LibraryArchiveCodec {
     private const val MAX_MANIFEST_BYTES = 512L * 1024
     private const val MAX_METADATA_BYTES = 10L * 1024 * 1024
     private const val MAX_ARCHIVE_BYTES = 2L * 1024 * 1024 * 1024
-    private const val BUFFER_BYTES = 64 * 1024
 
     private val PDF_MAGIC = "%PDF-".toByteArray(StandardCharsets.US_ASCII)
     private val manifestKeys = setOf("formatMarker", "version", "createdAtEpochMillis", "documents")
@@ -91,19 +92,12 @@ internal object LibraryArchiveCodec {
                 currentCoroutineContext().ensureActive()
                 zip.putNextEntry(ZipEntry(document.entryName))
                 openDocument(document).use { input ->
-                    val digest = MessageDigest.getInstance("SHA-256")
                     val prefix = ByteArray(PDF_MAGIC.size)
                     var prefixLength = 0
                     var total = 0L
-                    val buffer = ByteArray(BUFFER_BYTES)
-                    while (true) {
-                        currentCoroutineContext().ensureActive()
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        if (count == 0) throw IOException("Document stream stalled")
+                    val sha256 = input.sha256Hex(checkActive = { currentCoroutineContext().ensureActive() }) { buffer, count ->
                         if (total > document.byteLength - count) archiveFailure(LibraryArchiveFailure.EXPORT_FAILED)
                         total += count
-                        digest.update(buffer, 0, count)
                         if (prefixLength < prefix.size) {
                             val copyLength = minOf(prefix.size - prefixLength, count)
                             buffer.copyInto(prefix, prefixLength, 0, copyLength)
@@ -112,7 +106,7 @@ internal object LibraryArchiveCodec {
                         zip.write(buffer, 0, count)
                     }
                     if (total != document.byteLength || prefixLength != prefix.size ||
-                        !prefix.contentEquals(PDF_MAGIC) || digest.digest().toHexString() != document.sha256
+                        !prefix.contentEquals(PDF_MAGIC) || sha256 != document.sha256
                     ) {
                         archiveFailure(LibraryArchiveFailure.EXPORT_FAILED)
                     }
@@ -246,7 +240,7 @@ internal object LibraryArchiveCodec {
 
     private suspend fun copyInputBounded(input: InputStream, output: OutputStream) {
         var total = 0L
-        val buffer = ByteArray(BUFFER_BYTES)
+        val buffer = ByteArray(STREAM_BUFFER_BYTES)
         while (true) {
             currentCoroutineContext().ensureActive()
             val count = input.read(buffer)
@@ -299,28 +293,25 @@ internal object LibraryArchiveCodec {
         expectedBytes: Long,
         digestDocuments: Boolean,
     ) {
-        val digest = if (digestDocuments) MessageDigest.getInstance("SHA-256") else null
         val crc = CRC32()
         var total = 0L
-        val buffer = ByteArray(BUFFER_BYTES)
         val input = zip.getInputStream(entry) ?: archiveFailure(LibraryArchiveFailure.INVALID_ARCHIVE)
-        input.use {
-            while (true) {
-                currentCoroutineContext().ensureActive()
-                val count = it.read(buffer)
-                if (count < 0) break
-                if (count == 0) archiveFailure(LibraryArchiveFailure.INVALID_ARCHIVE)
-                if (total > expectedBytes - count) archiveFailure(LibraryArchiveFailure.INVALID_ARCHIVE)
-                total += count
-                crc.update(buffer, 0, count)
-                digest?.update(buffer, 0, count)
-                output.write(buffer, 0, count)
+        val sha256 = input.use {
+            try {
+                it.sha256Hex(checkActive = { currentCoroutineContext().ensureActive() }) { buffer, count ->
+                    if (total > expectedBytes - count) archiveFailure(LibraryArchiveFailure.INVALID_ARCHIVE)
+                    total += count
+                    crc.update(buffer, 0, count)
+                    output.write(buffer, 0, count)
+                }
+            } catch (_: EmptyStreamReadException) {
+                archiveFailure(LibraryArchiveFailure.INVALID_ARCHIVE)
             }
         }
         if (total != expectedBytes || total != entry.size || crc.value != entry.crc) {
             archiveFailure(LibraryArchiveFailure.INVALID_ARCHIVE)
         }
-        if (digest != null && digest.digest().toHexString() != entry.name.documentSha256()) {
+        if (digestDocuments && sha256 != entry.name.documentSha256()) {
             archiveFailure(LibraryArchiveFailure.INVALID_ARCHIVE)
         }
     }

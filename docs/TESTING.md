@@ -33,6 +33,19 @@ it, the run uninstalls `dev.paperreader.app` and wipes the user's library, so Gr
 any `:app` connected task starts. Connected XML results are kept under each module's
 `build/outputs/androidTest-results/connected` directory.
 
+### Device and screenshot checks
+
+In Git Bash, prefix `adb` with `MSYS_NO_PATHCONV=1`. Without it, Git Bash converts arguments that start
+with `/`, such as `/sdcard/x.png`, into Windows paths. Capture a screenshot on the device with
+`screencap -p /sdcard/x.png`, then copy it to the host with `adb pull`. Do not redirect `exec-out` output
+in PowerShell, because the redirect corrupts the binary PNG. Tap an element by its `uiautomator` text,
+not by coordinates, because coordinates change with the layout and device.
+
+Before you trust a light or dark screenshot, check `theme_mode` in
+`files/datastore/paper-reader-settings.preferences_pb` in the app's files directory. A screenshot shows
+the mode in effect when it was taken, so this check confirms which mode you captured. Restore any setting
+you change.
+
 ### Readable-paper asset audit
 
 For readable-paper asset changes, the local audit must confirm that the fresh APK can open
@@ -144,8 +157,11 @@ from the Gradle catalog. Third-party actions remain pinned by commit.
 
 | Workflow or job | Owns |
 | --- | --- |
-| `android-ci.yml` / `gate` | `hostUnitTest hostLint :app:assembleDebug`, with JUnit XML, unit-test HTML and lint reports uploaded on failure |
-| `android-ci.yml` / `documentation` | Markdown and GitHub Actions lint |
+| `android-ci.yml` / `changes` | Documentation-only detection that gates the three code jobs |
+| `android-ci.yml` / `unit-test` | `hostUnitTest`, with JUnit XML and unit-test HTML reports uploaded on failure; 20-minute limit |
+| `android-ci.yml` / `lint` | `hostLint`, or `checkRepoRules` for documentation-only changes, with lint reports uploaded on failure; 20-minute limit |
+| `android-ci.yml` / `assemble` | `:app:assembleDebug`; 20-minute limit |
+| `android-ci.yml` / `documentation` | Gradle wrapper validation, Markdown lint, and GitHub Actions lint |
 | `security.yml` / `dependency-review` | Dependency diff between `main` and the dispatched commit |
 | `security.yml` / `secret-scan` | Full-history Gitleaks scan |
 | `security.yml` / `mobsfscan` | MobSF source scan and SARIF upload |
@@ -211,6 +227,13 @@ release gate read it without writing. CodeQL and the release job are read-only c
 A weekly scheduled run on `main` (Monday 02:17 UTC) runs the gate so the cache is written before
 GitHub's seven-day idle limit removes it. Successful writes run Gradle's built-in cleanup. GitHub evicts
 least-recently-used entries at the repository quota.
+
+The unit-test, lint, and assemble jobs each restore their own `.gradle/configuration-cache` entry on
+every run, so Gradle can skip task-graph calculation when the build is unchanged. Only successful
+main runs of `android-ci.yml` save it, and only when the exact key is missing. Each key combines the
+job name, the runner OS, the catalog JDK version, and a hash of the Gradle build, wrapper, and
+property files. The release gate restores these entries without saving them. The configuration cache
+is separate from the Gradle user home cache above.
 
 ## Test-case policy
 

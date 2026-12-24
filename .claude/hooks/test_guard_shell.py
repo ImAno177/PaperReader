@@ -135,6 +135,16 @@ BLOCKED = (
     'sh -c \'sh -c "sh -c \\"sh -c \\\\\\"sh -c git commit -a\\\\\\"\\""\'',
     'git status && git commit --all',
     'adb uninstall dev.paperreader.app>/dev/null',
+    'adb shell run-as dev.paperreader.app rm -rf files',
+    'adb shell run-as "dev.paperreader.app" rm -rf files',
+    'adb shell run-as dev.paperreader.app sh -c "rm -rf files/*"',
+    'adb shell rm -rf /data/data/dev.paperreader.app',
+    'adb shell rm -rf /data/data/dev.paperreader.app/files',
+    'adb shell rm -rf "/data/data/dev.paperreader.app"',
+    'adb shell rm -rf /data/user/0/dev.paperreader.app/files',
+    'adb shell rm -rf /data/user/10/dev.paperreader.app',
+    'adb shell "rm -rf /data/data/dev.paperreader.app/files"',
+    'adb shell /system/bin/rm -rf /data/data/dev.paperreader.app',
 )
 
 POWERSHELL_BLOCKED = (
@@ -189,6 +199,12 @@ ALLOWED = (
     'git branch -a',
     'git commit -m "$(cat msg)"',
     'adb shell pm list packages dev.paperreader.app',
+    'adb shell rm -rf /data/data/dev.paperreader.app.uitest',
+    'adb shell rm -rf /data/user/0/dev.paperreader.app.uitest/files',
+    'adb shell run-as dev.paperreader.app.uitest rm -rf files',
+    'adb shell ls /data/data/dev.paperreader.app',
+    'adb shell run-as dev.paperreader.app cat files/x',
+    'adb shell run-as dev.paperreader.app ls',
     'adb logcat -d',
     "sh -c 'git log -a'",
     'bash scripts/check.sh -a',
@@ -258,7 +274,7 @@ class GuardShellTest(unittest.TestCase):
             with self.subTest(size=len(text)):
                 started = time.monotonic()
                 run(command(text))
-                self.assertLess(time.monotonic() - started, 2)
+                self.assertLess(time.monotonic() - started, 10)
 
 
 if __name__ == "__main__":

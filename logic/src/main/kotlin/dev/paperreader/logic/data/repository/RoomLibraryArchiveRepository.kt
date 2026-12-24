@@ -7,11 +7,10 @@ import dev.paperreader.logic.data.LibraryDatabase
 import dev.paperreader.logic.domain.SHA256_HEX
 import dev.paperreader.logic.local.hasPdfMagic
 import dev.paperreader.logic.storage.moveAtomically
-import dev.paperreader.logic.storage.toLowerHex
+import dev.paperreader.logic.storage.sha256Hex
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.file.Files
-import java.security.MessageDigest
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
 import java.nio.file.Paths
@@ -99,17 +98,7 @@ internal class RoomLibraryArchiveRepository(
     }
 
     private suspend fun sha256Of(path: Path): String? = runCatching {
-        val digest = MessageDigest.getInstance("SHA-256")
-        Files.newInputStream(path).use { input ->
-            val buffer = ByteArray(64 * 1024)
-            while (true) {
-                currentCoroutineContext().ensureActive()
-                val count = input.read(buffer)
-                if (count < 0) break
-                digest.update(buffer, 0, count)
-            }
-        }
-        digest.digest().toLowerHex()
+        Files.newInputStream(path).use { it.sha256Hex(checkActive = { currentCoroutineContext().ensureActive() }) }
     }.onFailure { if (it is CancellationException) throw it }.getOrNull()
 
     suspend fun writeExport(token: String, output: OutputStream) = operation(LibraryArchiveFailure.EXPORT_FAILED) {

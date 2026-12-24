@@ -3,12 +3,10 @@ package dev.paperreader.logic.reader
 import dev.paperreader.logic.domain.SHA256_HEX
 import dev.paperreader.logic.storage.moveAtomically
 import dev.paperreader.logic.storage.sha256Hex
-import dev.paperreader.logic.storage.toLowerHex
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
-import java.security.MessageDigest
 import java.nio.file.attribute.FileTime
 
 internal class ReadablePaperAssetCache(
@@ -188,7 +186,7 @@ internal class ReadablePaperAssetCache(
         return runCatching {
             Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) &&
                 Files.size(path) == asset.byteLength &&
-                fileSha256(path) == asset.sha256
+                Files.newInputStream(path).use { it.sha256Hex() } == asset.sha256
         }.getOrDefault(false)
     }
 
@@ -296,17 +294,4 @@ internal class ReadablePaperAssetCache(
         private fun isValidGroupKey(value: String): Boolean = value.matches(SHA256_HEX)
         private fun isValidAssetId(value: String): Boolean = value.matches(SHA256_HEX)
     }
-}
-
-private fun fileSha256(path: Path): String {
-    val digest = MessageDigest.getInstance("SHA-256")
-    Files.newInputStream(path).use { input ->
-        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-        while (true) {
-            val read = input.read(buffer)
-            if (read < 0) break
-            if (read > 0) digest.update(buffer, 0, read)
-        }
-    }
-    return digest.digest().toLowerHex()
 }

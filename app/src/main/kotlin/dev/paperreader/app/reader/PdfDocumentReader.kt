@@ -342,7 +342,8 @@ internal class PdfDocumentReader(
         val data = objectStreamData(streamNumber)
         val offset = data.offsets[number] ?: return null
         val reader = data.lexer
-        reader.position = Math.addExact(data.firstOffset, offset)
+        if (data.firstOffset > Long.MAX_VALUE - offset) throw PdfFormatException("Object stream offset is out of range")
+        reader.position = data.firstOffset + offset
         return reader.parseValue()
     }
 
@@ -365,7 +366,9 @@ internal class PdfDocumentReader(
         val offsets = HashMap<Int, Long>()
         for (i in 0 until count.exactInt(0..MAX_OBJECT_STREAM_ENTRIES)) {
             val number = header.readInteger()
-            offsets.putIfAbsent(number, header.readLong())
+            val offset = header.readLong()
+            if (offset < 0L || offset > bytes.size) throw PdfFormatException("Object stream offset is out of range")
+            offsets.putIfAbsent(number, offset)
         }
         val accountedSize = bytes.size + offsets.size * ESTIMATED_OFFSET_ENTRY_BYTES
         return PdfObjectStreamData(bytes, accountedSize, first, offsets).also { cacheObjectStream(streamNumber, it) }

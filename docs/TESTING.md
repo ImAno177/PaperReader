@@ -135,8 +135,7 @@ from the Gradle catalog. Third-party actions remain pinned by commit.
 | `android-ci.yml` / `gate` | `hostUnitTest hostLint :app:assembleDebug`, with JUnit XML, unit-test HTML and lint reports uploaded on failure |
 | `android-ci.yml` / `documentation` | Markdown and GitHub Actions lint |
 | `security.yml` / `dependency-review` | Dependency diff between `main` and the dispatched commit |
-| `security.yml` / `secret-scan` | Full-history Gitleaks scan |
-| `security.yml` / `mobsfscan` | MobSF source scan and SARIF upload |
+| `security.yml` / `semgrep` | Pinned Semgrep 1.190.0 runs `semgrep --test` on `.semgrep/`, then scans the tracked tree with the project rules and pinned registry rulesets, fails on ERROR findings, and uploads SARIF |
 | `security.yml` / `codeql` | Java/Kotlin CodeQL extraction and analysis |
 | `security.yml` / `sbom` | SPDX SBOM for the dispatched commit |
 | `release.yml` | Input validation, `android-ci.yml` and `security.yml` (both required), then release lint, signed APK, signature verification, release SBOM, and publishing |
@@ -190,9 +189,13 @@ Java/Kotlin build only in `security.yml`, so each release commit is
 scanned before it is published. GitHub's Default setup remains disabled so it cannot replace that
 pinned build-and-query policy. Code Scanning alerts update when `security.yml` runs.
 
-MobSF scans Kotlin, Java, and Android XML and uploads a SARIF report to GitHub Code Scanning. The
-scan uses `--no-fail` so existing findings stay visible for triage without turning an informational
-baseline into a false-green security waiver. Repository configuration suppresses no findings.
+Semgrep runs `semgrep --test` on the project rules in `.semgrep/paperreader.yml`, then scans the tracked
+tree with those rules and the registry rulesets `p/kotlin`, `p/java`, `p/secrets`,
+`p/github-actions`, and `p/android`. It fails on ERROR findings and uploads SARIF to Code Scanning.
+Registry rules are fetched at run time and are not vendored, because the Semgrep Rules License v1.0
+allows internal use only. The scan covers the current tree, not git history. Suppress a false positive
+with an inline `nosemgrep` comment that names the rule and gives the reason. The only path exclusions
+are `external/`, `.semgrep/`, and build outputs.
 
 Only main runs of `android-ci.yml` write Gradle's enhanced cache. Runs on other branches and the
 release gate read it without writing. CodeQL and the release job are read-only consumers too.

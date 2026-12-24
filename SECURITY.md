@@ -33,10 +33,14 @@ PaperReader cannot publish `arxiv.org/.well-known/assetlinks.json`. To prevent s
 not claim arXiv HTTPS URLs as Android App Links. Use in-app Google search or Android share and
 import actions.
 
-## MobSF triage
+## Semgrep triage
 
-`security.yml` runs MobSF on demand and before each release. Review findings against the host's
-local-first threat model. The following exceptions apply.
+`security.yml` runs Semgrep on demand and before each release. Review findings against the host's
+local-first threat model. Inline `nosemgrep` comments name the rule and give the reason, and the
+following exceptions apply.
+
+- The mobile reader enables JavaScript only for app-owned scripts and resets it when each command ends.
+- Google search enables JavaScript on Google pages only. Navigation and subresources are limited to Google hosts.
 
 - Database migrations use fixed, compile-time schema DDL without user input.
 - `VISIBLE`, `INVISIBLE`, and `GONE` toggle only loading, search, and reader controls. They never hide secrets.

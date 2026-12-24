@@ -23,28 +23,11 @@ jobs:
           base-ref: main
           head-ref: ${{ github.sha }}
 
-  secret-scan:
-    name: Secret scan
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-
-    steps:
-      - name: Check out full history
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 0
-
-      - name: Scan with Gitleaks
-        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  mobsfscan:
-    name: MobSF source scan
+  semgrep:
+    name: Semgrep
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
-      actions: read
       contents: read
       security-events: write
 
@@ -57,19 +40,38 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run MobSF static analysis
-        uses: MobSF/mobsfscan@e48f780d04c4fdd38ec07c1de3d2210513f48ecd
-        with:
-          args: >-
-            . --type android --sarif --output mobsfscan.sarif --no-fail
+      - name: Install pinned Semgrep
+        run: python3 -m pip install --disable-pip-version-check semgrep==1.190.0
 
-      - name: Upload MobSF SARIF
+      - name: Test project rules
+        run: semgrep --test --metrics=off .semgrep
+
+      - name: Scan with Semgrep
+        run: >-
+          semgrep scan
+          --metrics=off
+          --config .semgrep/paperreader.yml
+          --config p/kotlin
+          --config p/java
+          --config p/secrets
+          --config p/github-actions
+          --config p/android
+          --exclude external
+          --exclude .semgrep
+          --exclude "**/build"
+          --severity ERROR
+          --error
+          --sarif
+          --output semgrep.sarif
+          .
+
+      - name: Upload Semgrep SARIF
         if: always()
         continue-on-error: true
         uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
         with:
-          sarif_file: mobsfscan.sarif
-          category: mobsfscan
+          sarif_file: semgrep.sarif
+          category: semgrep
 
   codeql:
     name: CodeQL (java-kotlin)

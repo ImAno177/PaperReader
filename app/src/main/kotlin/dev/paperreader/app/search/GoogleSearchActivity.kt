@@ -65,6 +65,7 @@ class GoogleSearchActivity : ComponentActivity() {
         }
         val searchWebView = WebView(this).apply { setBackgroundColor(canvasColor) }
         val webSettings: WebSettings = searchWebView.settings
+        // nosemgrep: paperreader-webview-javascript-enabled -- navigation and subresources are limited to Google hosts by isAllowedGoogleNavigation and isAllowedGoogleResource.
         webSettings.setJavaScriptEnabled(true)
         webSettings.setDomStorageEnabled(true)
         webSettings.setDatabaseEnabled(false)

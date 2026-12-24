@@ -63,6 +63,28 @@ retained objects and fails the test with the leak trace if one remains. Add the 
 UI test class. Mark a known third-party leak with `@SkipLeakDetection` and the reason, never by
 removing the rule.
 
+## JVM bibliography benchmark
+
+Run [BibliographyBenchmark.kt](../tools/BibliographyBenchmark.kt) from the repository root with
+Bash, JDK 21 and the Kotlin compiler version in the [version catalog](../gradle/libs.versions.toml).
+The benchmark times complete BibTeX encoding and RIS byte parsing in memory. It excludes fixture
+creation, database access and file I/O.
+
+```bash
+src=logic/src/main/kotlin/dev/paperreader/logic
+mkdir -p build
+kotlinc -jvm-target 17 -include-runtime -d build/bibliography.jar \
+  "$src"/domain/{Paper,PaperTag,PaperCollection,Reading,ReadingBookmark,LocalPaperArtifact,identity/IdentifierNormalizer}.kt \
+  "$src"/interop/{BibTeXCodec,RisCodec,Bibliography}.kt tools/BibliographyBenchmark.kt
+for run in 1 2 3; do java -Xms512m -Xmx512m -jar build/bibliography.jar; done
+```
+
+Use the same benchmark file for both revisions. Each JVM warms up each input for at least one second
+and prints the median of nine calls and an output hash. Check that hashes agree and compare the
+median of the three runs for each input separately. The authorless records share the generated key
+`paper`, and the long RIS abstract stresses continuation handling. Keep the distinct-author and
+short-abstract cases as controls.
+
 ## Baseline profile
 
 The release APK ships the Baseline and Startup Profiles in `app/src/release/generated/baselineProfiles`. `profileinstaller` installs

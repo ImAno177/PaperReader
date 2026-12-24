@@ -3,25 +3,33 @@ package dev.paperreader.logic.interop
 import dev.paperreader.logic.domain.IdentifierType
 import dev.paperreader.logic.domain.PaperIdentifier
 
+private const val ABSTRACT_INDENT = "      "
+
 internal class RisParser(private val source: String) {
     fun parse(): List<BibliographyEntry> {
         val entries = mutableListOf<BibliographyEntry>()
         var fields: LinkedHashMap<String, MutableList<String>>? = null
         var recordFieldCount = 0
-        var previousTag: String? = null
+        var abstractField: MutableList<String>? = null
+        val abstractBuffer = StringBuilder()
         source.lineSequence().forEach { line ->
-            if (line.startsWith("      ") && previousTag in setOf("AB", "N2")) {
-                val values = fields?.get(previousTag) ?: malformed("RIS continuation has no field")
-                val combined = values.last() + "\n" + line.drop(6)
-                if (combined.length > MAX_FIELD_CHARACTERS) limit("RIS field is too long")
-                values[values.lastIndex] = combined
+            val field = abstractField
+            if (field != null && line.startsWith(ABSTRACT_INDENT)) {
+                if (abstractBuffer.isEmpty()) abstractBuffer.append(field.single())
+                val extra = 1 + line.length - ABSTRACT_INDENT.length
+                if (abstractBuffer.length + extra > MAX_FIELD_CHARACTERS) limit("RIS field is too long")
+                abstractBuffer.append('\n').append(line, ABSTRACT_INDENT.length, line.length)
                 return@forEach
             }
             if (line.isBlank()) return@forEach
+            if (field != null && abstractBuffer.isNotEmpty()) {
+                field[0] = abstractBuffer.toString()
+                abstractBuffer.clear()
+            }
+            abstractField = null
             val match = TAG.matchEntire(line) ?: malformed("RIS input must contain a tagged field or indented abstract continuation")
             val tag = match.groupValues[1]
             val value = match.groupValues[2]
-            previousTag = tag
             val currentFields = fields
             if (currentFields == null) {
                 if (tag != "TY") malformed("RIS record must begin with TY")
@@ -47,6 +55,7 @@ internal class RisParser(private val source: String) {
             if (values.size >= MAX_FIELDS_PER_RECORD) limit("Too many RIS fields")
             if (value.length > MAX_FIELD_CHARACTERS) limit("RIS field is too long")
             values += value
+            if (tag == "AB" || tag == "N2") abstractField = values
         }
         if (fields != null) malformed("RIS record is missing ER")
         return entries
@@ -138,7 +147,7 @@ internal object RisWriter {
             entry.abstractText?.let { text ->
                 val lines = text.replace("\r\n", "\n").replace('\r', '\n').split('\n')
                 appendTag("AB", safeLine(lines.first()))
-                lines.drop(1).forEach { append("      ").append(safeLine(it)).append("\r\n") }
+                lines.drop(1).forEach { append(ABSTRACT_INDENT).append(safeLine(it)).append("\r\n") }
             }
             entry.sourceUrl?.let { appendTag("UR", safeLine(it)) }
             appendTag("ER", "")

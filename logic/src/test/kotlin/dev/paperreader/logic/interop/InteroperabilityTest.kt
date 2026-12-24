@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -107,6 +108,40 @@ class InteroperabilityTest {
 
         assertTrue(encoded.contains("doi = {10.1234/journal.5}"))
         assertFalse(encoded.contains("10.48550"))
+    }
+
+    @Test
+    fun `BibTeX generated keys skip reserved suffixes and preserve case in input order`() {
+        val paper = BibliographyEntry("Study")
+        val entries = listOf(
+            paper.copy(citationKey = "PAPER-2"),
+            paper,
+            paper.copy(authors = listOf("Paper, Jane")),
+            paper.copy(citationKey = "paper-5"),
+            paper,
+            paper,
+        )
+        val encoded = BibliographyCodec.encode(BibliographyFormat.BIBTEX, entries)
+        val decoded = success(BibliographyCodec.parse(BibliographyFormat.BIBTEX, encoded))
+
+        assertEquals(listOf("PAPER-2", "paper", "Paper-3", "paper-5", "paper-4", "paper-6"), decoded.map { it.citationKey })
+        assertThrows(IllegalArgumentException::class.java) {
+            BibliographyCodec.encode(BibliographyFormat.BIBTEX, entries + paper.copy(citationKey = "PAPER-3"))
+        }
+    }
+
+    @Test
+    fun `RIS continuations keep abstract aliases and records separate and count newlines toward the limit`() {
+        val first = "TY  - JOUR\nTI  - One\nAB  - a\n      b\nN2  - a\n      b\nER  - \n"
+        val prefix = "TY  - JOUR\nTI  - Two\nN2  - x\n      "
+        val text = "é".repeat(MAX_FIELD_CHARACTERS - 2)
+        val parsed = success(BibliographyCodec.parse(BibliographyFormat.RIS, first + prefix + text + "\nER  - \n"))
+
+        assertEquals(listOf("a\nb", "x\n$text"), parsed.map { it.abstractText })
+        assertEquals(
+            BibliographyErrorCode.LIMIT_EXCEEDED,
+            failure(prefix + text + "y\nER  - \n", BibliographyFormat.RIS).code,
+        )
     }
 
     @Test

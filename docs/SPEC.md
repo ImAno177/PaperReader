@@ -1,7 +1,7 @@
 # PaperReader product specification
 
 Status: pre-1.0 product contract. The [implemented features](#implemented-features) table is the release
-scope. Nothing under [Planned and deferred](#planned-and-deferred) ships or appears as available.
+scope. Nothing under [Planned and deferred](#planned-and-deferred) ships or may appear as available in the UI or README.
 
 ## Product statement
 
@@ -309,7 +309,7 @@ never renders the mutable copy.
   same. Highlights are not enlarged.
 - Every successful jump records its origin on a stack of up to 20 positions. The toolbar and system Back return one
   position at a time, most recent first, before leaving the reader. A visible, full-width "Back to reading" action
-  stays while positions remain. The stack survives recreation. An in-page link to a figure, table, equation, or
+  stays while positions remain. The stack survives recreation with its progressions. An in-page link to a figure, table, equation, or
   section is a jump too.
 - Stable block and source anchors, selectable text, and exact-hash annotations. Tapping a highlight opens one
   mobile editor for its note or deletion. Note-bearing highlights look different, and their anchor does not change.
@@ -411,7 +411,7 @@ appears only when the streak is at least one day, and it counts every recorded d
 ### Highlights
 
 More > Highlights lists every saved highlight, newest first by the time it was made. Each entry shows the paper title, the
-quote, and the note when one exists. It shows "No highlights yet" when none exist.
+quote, and the note when one exists. The screen only reads annotations, and it shows "No highlights yet" when none exist.
 
 Tapping an entry opens the paper in the mobile reader at the highlight, using the same return point as other jumps. A
 highlight is bound to its exact document hash. When the reader opens a different version, or the highlight is no longer in
@@ -448,7 +448,7 @@ a document provider's file atomically. Remove it before retrying. Backup archive
 
 BibTeX and RIS exchange titles, authors, canonical DOI, arXiv, PMID, and PMCID identifiers, abstracts, publication dates, and safe
 HTTP(S) source links. Exports write paper tags as the BibTeX `keywords` field and as repeated RIS `KW` lines. Imports do not read
-keywords. Imports and exports are bounded to 8 MiB and 20,000 records. They transfer no PDFs, annotations, or tags.
+keywords. Imports and exports are bounded to 8 MiB and 20,000 records. They transfer no PDFs, annotations, or tags on import.
 
 The BibTeX subset uses literal field values. It does not execute TeX or expand macros, string concatenation, or external resources.
 Malformed, conflicting, oversized, or unsupported input fails before import. RIS supports repeated authors, multiline abstracts, and

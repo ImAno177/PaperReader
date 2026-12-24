@@ -229,10 +229,11 @@ current branch. Released sections correspond to Git tags.
   Gitleaks, MobSF, CodeQL, and the SPDX SBOM move to the on-demand `security.yml`, which the release
   workflow still requires. CI no longer builds coverage reports, an unsigned release APK, or APK
   artifacts on every run.
-- `android-ci.yml` restores Gradle's configuration cache on every run and saves it on successful main
-  runs, so main runs can reuse it. The gate has a 20-minute limit, fetches blobless history for its
-  documentation-only check, and does not persist Git credentials. The documentation job validates the
-  Gradle wrapper, and the release checkout does not persist Git credentials.
+- `android-ci.yml` runs unit tests, lint, and the debug build as parallel jobs after a documentation-only
+  check, and restores each job's Gradle configuration cache on every run. Successful main runs save the
+  cache, so main runs can reuse it. Each job has a 20-minute limit, the scope check fetches blobless
+  history, and the gate and release checkouts do not persist Git credentials. The documentation job
+  validates the Gradle wrapper.
 
 ## [0.2.1] - 2026-11-14
 

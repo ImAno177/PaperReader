@@ -203,11 +203,12 @@ A weekly scheduled run on `main` (Monday 02:17 UTC) runs the gate so the cache i
 GitHub's seven-day idle limit removes it. Successful writes run Gradle's built-in cleanup. GitHub evicts
 least-recently-used entries at the repository quota.
 
-The gate also restores `.gradle/configuration-cache` on every run, so Gradle can skip task-graph
-calculation when the build is unchanged. Only successful main runs of `android-ci.yml` save it, and
-only when the exact key is missing. The key combines the runner OS, the catalog JDK version, and a
-hash of the Gradle build, wrapper, and property files. The release gate restores it without saving.
-The configuration cache is separate from the Gradle user home cache above.
+The unit-test, lint, and assemble jobs each restore their own `.gradle/configuration-cache` entry on
+every run, so Gradle can skip task-graph calculation when the build is unchanged. Only successful
+main runs of `android-ci.yml` save it, and only when the exact key is missing. Each key combines the
+job name, the runner OS, the catalog JDK version, and a hash of the Gradle build, wrapper, and
+property files. The release gate restores these entries without saving them. The configuration cache
+is separate from the Gradle user home cache above.
 
 ## Test-case policy
 

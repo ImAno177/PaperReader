@@ -391,7 +391,8 @@ The provider repository must publish:
 - Saving a search result is explicit. Opening a preview does not write to Room.
 - Discover keeps the action to clear an active source filter outside the horizontally scrolling row.
 - Collections are many-to-many. Deleting a collection never deletes papers.
-- Library search matches titles, authors, subjects, identifiers, abstracts, and publication years.
+- Library search matches titles, authors, subjects, identifiers, abstracts, publication years, and the
+  quotes and notes of a paper's highlights. Text matching ignores case, and the query is trimmed.
 - Paper details can copy or share a plain-text citation with available authors, publication year,
   title, and primary identifier. Sharing opens the Android chooser without attaching files or notes.
 - Saved searches persist the exact provider snapshot and isolate per-provider failures. Refresh reads

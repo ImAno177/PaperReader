@@ -83,6 +83,34 @@ to 375), faster in all ten rounds, and later launches from 385 ms to 356 ms. Lib
 2,000 papers stayed at p90 18 ms and p99 19 ms. AndroidX libraries ship
 their own profiles either way.
 
+## JVM search clustering benchmark
+
+[SearchClusterBenchmark.kt](../tools/SearchClusterBenchmark.kt) times grouping by exact aliases.
+The page cases model three sources with overlapping DOIs. The stress cases add records that connect
+pairs of groups in reverse order, so each merge joins a growing group to an earlier one. These are
+synthetic inputs. The timing excludes provider requests, ranking and rendering.
+
+Use Bash, HotSpot JDK 21 with thread allocation tracking, and the Kotlin compiler from the
+[version catalog](../gradle/libs.versions.toml). Set `COROUTINES_JAR` to the matching
+`kotlinx-coroutines-core-jvm` JAR. From the repository root, run the same benchmark file against
+each revision.
+
+```bash
+src=logic/src/main/kotlin/dev/paperreader/logic
+mkdir -p build
+kotlinc -jvm-target 17 -classpath "$COROUTINES_JAR" -include-runtime -d build/clusters.jar \
+  "$src"/domain/{Paper,PaperTag,PaperCollection,Reading,ReadingBookmark,LocalPaperArtifact,identity/IdentifierNormalizer}.kt \
+  "$src"/provider/{ProviderContract,ProviderManager}.kt \
+  "$src"/usecase/FederatedPaperSearch.kt tools/SearchClusterBenchmark.kt
+for run in 1 2 3; do
+  java -Xms1g -Xmx1g -cp "build/clusters.jar:$COROUTINES_JAR" SearchClusterBenchmarkKt
+done
+```
+
+Each JVM warms up each case for two seconds and reports the median of 11 batches of at least
+5 ms each. Compare the median time and bytes allocated per call across the three JVMs.
+Check that the hash of the ordered groups of provider and record IDs matches between revisions.
+
 ## Coverage
 
 Generate deterministic JVM coverage, or run connected tests and enforce merged coverage:

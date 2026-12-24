@@ -98,36 +98,64 @@ data class SearchResultCluster(val records: List<RemotePaper>) {
 
 object SearchResultClusterer {
     fun cluster(records: Iterable<RemotePaper>): List<SearchResultCluster> {
-        class MutableCluster(
-            val order: Int,
-            val records: MutableList<RemotePaper> = mutableListOf(),
-            val keys: MutableSet<String> = linkedSetOf(),
-            var active: Boolean = true,
-        )
+        val clusters = mutableListOf<Node>()
+        val firstByKey = HashMap<String, Node>()
+        val matches = ArrayList<Node>()
+        records.forEachIndexed { index, record ->
+            val node = Node(index, record)
+            matches.clear()
+            fun match(key: String) {
+                val first = firstByKey.putIfAbsent(key, node) ?: return
+                if (first !== node) matches.add(first.root())
+            }
 
-        val clusters = mutableListOf<MutableCluster>()
-        val clustersByKey = mutableMapOf<String, MutableCluster>()
-        records.forEach { record ->
-            val recordKeys = identityKeys(record)
-            val matching = recordKeys.mapNotNullTo(mutableListOf(), clustersByKey::get)
-            matching.sortBy { it.order }
-            val target = matching.firstOrNull()
-                ?: MutableCluster(order = clusters.size).also { clusters += it }
-            target.records += record
-            target.keys += recordKeys
-            recordKeys.forEach { key -> clustersByKey[key] = target }
-            for (extra in matching) {
-                if (extra === target || !extra.active) continue
-                target.records += extra.records
-                target.keys += extra.keys
-                extra.active = false
-                extra.keys.forEach { key -> clustersByKey[key] = target }
+            match("provider:${record.providerId.lowercase()}:${record.providerRecordId}")
+            for (identifier in record.identifiers) match(IdentityResolver.exactKey(identifier))
+            if (matches.isEmpty()) {
+                clusters.add(node)
+            } else {
+                matches.sortBy { it.order }
+                val target = matches.first()
+                target.append(node)
+                for (other in matches) {
+                    if (other !== target && other.isRoot) target.append(other)
+                }
             }
         }
-        return clusters.mapNotNull { if (it.active) SearchResultCluster(it.records) else null }
+        return clusters.mapNotNull { if (it.isRoot) it.toCluster() else null }
     }
 
-    private fun identityKeys(record: RemotePaper): Set<String> =
-        IdentityResolver.exactKeys(record.identifiers) +
-            "provider:${record.providerId.lowercase()}:${record.providerRecordId}"
+    private class Node(val order: Int, val record: RemotePaper) {
+        private var parent = this
+        private var last = this
+        private var next: Node? = null
+
+        val isRoot: Boolean get() = parent === this
+
+        fun root(): Node {
+            var node = this
+            while (!node.isRoot) {
+                node.parent = node.parent.parent
+                node = node.parent
+            }
+            return node
+        }
+
+        fun append(other: Node) {
+            last.next = other
+            last = other.last
+            other.parent = this
+        }
+
+        fun toCluster(): SearchResultCluster {
+            if (next == null) return SearchResultCluster(listOf(record))
+            val records = mutableListOf<RemotePaper>()
+            var node: Node? = this
+            while (node != null) {
+                records.add(node.record)
+                node = node.next
+            }
+            return SearchResultCluster(records)
+        }
+    }
 }

@@ -12,9 +12,11 @@ DATA_MESSAGE = "Blocked: changing dev.paperreader.app data wipes the user's libr
 COMMIT_MESSAGE = "Blocked: git commit -a stages external/ submodule pointers. Stage paths explicitly."
 REWORD = " The guard matches text, so if the command only mentions this, reword it or split it."
 WRAPPERS = {
-    "run-as", APP_PACKAGE, "su", "0", "-c", "env", "nohup", "exec", "command", "busybox", "toybox", "sh", "bash",
-    "sudo", "time", "if", "then", "else", "do", "while", "until", "fi", "done", "!",
+    "run-as", APP_PACKAGE, "su", "-c", "env", "nohup", "exec", "command", "busybox", "toybox", "sh", "bash",
+    "sudo", "time", "timeout", "nice", "ionice", "stdbuf", "setsid", "strace", "watch", "if", "then", "else", "do",
+    "while", "until", "fi", "done", "!",
 }
+NUMBER = re.compile(r"\d+(?:\.\d+)?[smhd]?")
 READ_ONLY = {
     "ls", "cat", "head", "tail", "stat", "du", "df", "wc", "grep", "md5sum", "sha256sum", "file", "od", "xxd", "id",
     "pwd", "echo", "cd",
@@ -22,8 +24,9 @@ READ_ONLY = {
 FIND_WRITES = {"-delete", "-exec", "-execdir", "-ok", "-okdir"}
 SHELLS = {"sh", "bash", "zsh", "ksh", "dash", "ash", "mksh"}
 DENY_WORDS = {"eval", "xargs", "source"}
+DOT_ALLOWED = {".schema", ".tables", ".dump", ".indexes", ".headers", ".mode"}
+SQL_FORBIDDEN = ("writefile", "load_extension", "edit(", "fts3_tokenizer", "attach", "vacuum")
 SQL_WRITE = re.compile(r"\b(?:delete|drop|update|insert|replace|alter|vacuum\s+into)\b")
-SQL_READ = re.compile(r"\s*(?:select\b|pragma\b(?![^;]*=)|\.schema\b|\.tables\b|\.dump\b)")
 REDIRECT = re.compile(r">(?!&)(?!\s*/dev/null\b)")
 CAT_HEREDOC = re.compile(
     r"(\bcat\b[^\n]{0,300}?<<-?\s*['\"]?(\w{1,64})['\"]?[^\n]{0,300}\n).*?\n\2[ \t]*(?=\n|$)", re.DOTALL
@@ -148,8 +151,9 @@ def words_of(text):
 
 def command_index(words):
     for index, word in enumerate(words):
-        if program(word) not in WRAPPERS:
-            return index
+        if program(word) in WRAPPERS or word.startswith("-") or NUMBER.fullmatch(word):
+            continue
+        return index
     return None
 
 
@@ -161,41 +165,65 @@ def targets_app_data(text, words):
     )
 
 
-def piece_allowed(words, chunks):
+def piece_allowed(words):
     if not words:
         return True
-    if program(words[0]) == "adb":
-        for marker in ("shell", "exec-out"):
-            if marker in words:
-                return piece_allowed(words[words.index(marker) + 1:], chunks)
-        return "pull" in words
     index = command_index(words)
     if index is None:
         return False
-    name, args = program(words[index]), words[index + 1:]
-    if name in READ_ONLY:
+    words = words[index:]
+    if program(words[0]) == "adb":
+        for marker in ("shell", "exec-out"):
+            if marker in words:
+                return piece_allowed(words[words.index(marker) + 1:])
+        return "pull" in words
+    name, args = program(words[0]), words[1:]
+    if name in READ_ONLY or name == "sqlite3":
         return True
     if name == "find":
         return not FIND_WRITES & set(args) and not any(arg.startswith(("-fprint", "-fls")) for arg in args)
-    if name == "sqlite3":
-        return bool({"-readonly", ".schema", ".tables"} & set(args)) or any(SQL_READ.match(c) for c in chunks)
     return False
+
+
+def sql_allowed(chunk):
+    if any(token in chunk for token in SQL_FORBIDDEN) or ("readfile" in chunk and "insert" in chunk):
+        return False
+    if SQL_WRITE.search(chunk):
+        return False
+    statements = [part.strip() for part in chunk.split(";") if part.strip()]
+    return bool(statements) and all(
+        re.match(r"(?:select|with)\b", statement)
+        or (re.match(r"pragma\b", statement) and "=" not in statement)
+        for statement in statements
+    )
+
+
+def sqlite_allowed(segment):
+    chunks = quoted_chunks(segment)
+    tokens = words_of(unquoted_text(segment))
+    if any("sqlite3" in chunk for chunk in chunks):
+        return False
+    if "sqlite3" not in tokens:
+        return True
+    rest = tokens[tokens.index("sqlite3") + 1:]
+    while rest and rest[0].startswith("-"):
+        rest.pop(0)
+    if not rest or not (rest[1:] or chunks):
+        return False
+    if any(arg not in DOT_ALLOWED for arg in rest[1:]):
+        return False
+    return all(chunk.strip() in DOT_ALLOWED or sql_allowed(chunk) for chunk in chunks)
 
 
 def reads_indirectly(segment, text):
     if any(token in segment for token in ("$(", "`", "<<")) or "<" in unquoted_text(segment):
         return True
-    words = words_of(text)
-    names = {program(word) for word in words}
-    if names & DENY_WORDS or "-c" not in words and names & SHELLS:
-        return True
-    return "sqlite3" in names and not quoted_chunks(segment) and not {".schema", ".tables"} & set(words)
+    names = {program(word) for word in words_of(text)}
+    return bool(names & DENY_WORDS) or "-c" not in words_of(text) and bool(names & SHELLS)
 
 
-def changes_app_data(segment, text):
-    if REDIRECT.search("".join(quoted_chunks(segment))) or "\\>" in segment:
-        return True
-    return "sqlite3" in words_of(text) and bool(SQL_WRITE.search(text))
+def changes_app_data(segment):
+    return bool(REDIRECT.search("".join(quoted_chunks(segment))) or "\\>" in segment)
 
 
 def data_violation(command):
@@ -204,21 +232,31 @@ def data_violation(command):
             text = text.replace("\\", "")
             if not targets_app_data(text, words_of(text)):
                 continue
-            chunks = quoted_chunks(segment)
-            if piped or reads_indirectly(segment, text) or changes_app_data(segment, text) or not all(
-                piece_allowed(words_of(piece), chunks) for piece in re.split(r"[;|&\n]", text)
-            ):
+            if piped or reads_indirectly(segment, text) or changes_app_data(segment) or not sqlite_allowed(segment):
+                return True
+            source = unquoted_text(segment) if "sqlite3" in words_of(unquoted_text(segment)) else text
+            if not all(piece_allowed(words_of(piece)) for piece in re.split(r"[;|&\n]", source)):
                 return True
     return False
 
 
+def package_text(command):
+    texts = []
+    for _, segment in split_outside_quotes(command):
+        plain = unquoted_text(segment)
+        words = words_of(plain)
+        if "git" in words and ("commit" in words or "tag" in words):
+            texts.append(plain)
+        else:
+            texts.append(QUOTES.sub("", segment))
+    return "\n".join(texts).replace("\\", "")
+
+
 def package_violation(command):
-    for piece in re.split(r"[;|&\n`(){}]", QUOTES.sub("", command).replace("\\", "")):
+    for piece in re.split(r"[;|&\n`(){}]", package_text(command)):
         words = words_of(piece)
-        index = command_index(words)
-        if index is None or program(words[index]) not in PACKAGE_TOOLS:
-            continue
-        if PACKAGE.search(piece) and {program(word) for word in words} & PACKAGE_ACTIONS:
+        names = {program(word) for word in words}
+        if names & PACKAGE_TOOLS and names & PACKAGE_ACTIONS and PACKAGE.search(piece):
             return True
     return False
 

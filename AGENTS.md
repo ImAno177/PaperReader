@@ -82,10 +82,12 @@ Update the document that owns a decision when the decision changes. Link to a co
   [`.claude/settings.json`](.claude/settings.json). The hook blocks `git commit -a`, uninstalling or clearing
   `dev.paperreader.app`, and changing its app data through `adb shell`, `run-as`, or `su`. In a command segment that
   targets app data (the app data path, `run-as dev.paperreader.app`, or `su`), the hook allows only read-only commands
-  from an allowlist, such as `ls`, `cat`, `head`, `grep`, `find` without write actions, and `sqlite3` read queries. It
+  from an allowlist, such as `ls`, `cat`, `head`, `grep`, `find` without write actions, and `sqlite3` only with a dot command from `.schema`, `.tables`, `.dump`, `.indexes`, `.headers`, or `.mode`, or with a quoted read-only SQL list (`SELECT`, `WITH` without write verbs, or `PRAGMA` without `=`). `-readonly` exempts nothing. It
   blocks every other command word there, and it blocks indirect or dynamic forms such as `eval`, `$(`, backticks, `<<`,
   `xargs`, `source`, shell interpreters without `-c`, and input piped or redirected into adb. Reads, `adb pull`,
-  host-side redirects, and `screencap` stay allowed. The package holds the user's library. If the hook blocks a command
+  host-side redirects, and `screencap` stay allowed. The package holds the user's library. Uninstalling or clearing `dev.paperreader.app` is blocked in any command that
+  mentions `adb`, `pm`, or `cmd`, even behind wrappers such as `timeout` or `nice`, except inside `cat` heredoc bodies and
+  `git commit -m` or `git tag -m` messages. If the hook blocks a command
   that only mentions one of these, such as a commit message containing `-a`, reword or split the command. A name or flag
   that the shell builds at run time, such as through a variable or `$'\x..'` escapes, passes the hook. After changing
   the hook, run `python -I .claude/hooks/test_guard_shell.py`.

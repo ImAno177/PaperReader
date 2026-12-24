@@ -10,6 +10,9 @@ outputs:
   build-tools-version:
     description: Build-Tools version selected by the Gradle catalog.
     value: ${{ steps.versions.outputs.build-tools-version }}
+  java-version:
+    description: JDK major version selected by the Gradle catalog.
+    value: ${{ steps.versions.outputs.java }}
 
 runs:
   using: composite

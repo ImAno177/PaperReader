@@ -8,6 +8,7 @@ import dev.paperreader.logic.domain.repository.LibraryRepository
 import dev.paperreader.logic.domain.repository.LocalFileRepository
 import dev.paperreader.logic.network.PdfDownloadException
 import dev.paperreader.logic.network.PdfDownloader
+import dev.paperreader.logic.storage.sha256Hex
 import java.io.IOException
 import java.net.URI
 import java.nio.file.Files
@@ -20,6 +21,8 @@ import java.util.concurrent.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -317,7 +320,9 @@ class PaperDownloadCoordinator internal constructor(
                     !Files.exists(path) -> throw IOException("Cannot tell whether the stored PDF exists")
                     !Files.isRegularFile(path) -> false
                     else -> Files.size(path) == artifact.byteLength &&
-                        fileSha256(path).equals(artifact.sha256, ignoreCase = true)
+                        Files.newInputStream(path).use {
+                            it.sha256Hex(checkActive = { currentCoroutineContext().ensureActive() })
+                        }.equals(artifact.sha256, ignoreCase = true)
                 }
             } catch (_: NoSuchFileException) {
                 false
@@ -464,16 +469,3 @@ private fun String?.safeHttpUrlOrNull(): String? = this?.takeIf { value ->
 private fun stableHash(value: String): String = MessageDigest.getInstance("SHA-256")
     .digest(value.toByteArray(Charsets.UTF_8))
     .toHexString()
-
-private fun fileSha256(path: Path): String {
-    val digest = MessageDigest.getInstance("SHA-256")
-    Files.newInputStream(path).use { input ->
-        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-        while (true) {
-            val read = input.read(buffer)
-            if (read < 0) break
-            if (read > 0) digest.update(buffer, 0, read)
-        }
-    }
-    return digest.digest().toHexString()
-}

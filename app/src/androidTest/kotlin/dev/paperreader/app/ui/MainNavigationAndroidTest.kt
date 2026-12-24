@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.paperreader.app.MainActivity
+import leakcanary.DetectLeaksAfterTestSuccess
 import org.junit.Rule
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,6 +26,9 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class MainNavigationAndroidTest {
+    @get:Rule(order = Int.MIN_VALUE)
+    val detectLeaks = DetectLeaksAfterTestSuccess()
+
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 

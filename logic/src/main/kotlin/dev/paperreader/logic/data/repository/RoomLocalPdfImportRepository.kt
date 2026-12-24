@@ -22,16 +22,14 @@ import dev.paperreader.logic.local.LocalPdfIngestException
 import dev.paperreader.logic.local.LocalPdfSessionStore
 import dev.paperreader.logic.local.LocalPdfSourceException
 import dev.paperreader.logic.local.LocalPdfSourceResolver
-import dev.paperreader.logic.local.sha256
 import dev.paperreader.logic.storage.moveAtomically
-import dev.paperreader.logic.storage.toLowerHex
+import dev.paperreader.logic.storage.sha256Hex
 import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.Paths
-import java.security.MessageDigest
 import java.time.Clock
 import java.util.concurrent.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -137,7 +135,9 @@ internal class RoomLocalPdfImportRepository(
             val destinationAlreadyValid = withContext(Dispatchers.IO) {
                 Files.isRegularFile(destination) &&
                     Files.size(destination) == pending.candidate.byteLength &&
-                    destination.sha256() == pending.documentSha256
+                    Files.newInputStream(destination).use {
+                        it.sha256Hex(checkActive = { currentCoroutineContext().ensureActive() })
+                    } == pending.documentSha256
             }
             if (!destinationAlreadyValid) {
                 try {
@@ -291,8 +291,10 @@ internal class RoomLocalPdfImportRepository(
             runCatching {
                 Files.isRegularFile(path) &&
                     Files.size(path) == row.byteLength &&
-                    path.sha256() == documentSha256
-            }.getOrDefault(false)
+                    Files.newInputStream(path).use {
+                        it.sha256Hex(checkActive = { currentCoroutineContext().ensureActive() })
+                    } == documentSha256
+            }.onFailure { if (it is CancellationException) throw it }.getOrDefault(false)
         }
         if (valid) return row.toImportedLocalPdf()
         dao.deleteFile(row.manifestationId)
@@ -336,27 +338,21 @@ internal class RoomLocalPdfImportRepository(
         Files.createDirectories(destinationDirectory)
         val temporary = Files.createTempFile(destinationDirectory, ".local-pdf-", ".part")
         try {
-            val digest = MessageDigest.getInstance("SHA-256")
             var total = 0L
-            Files.newInputStream(source).buffered().use { input ->
+            val sha256 = Files.newInputStream(source).use { input ->
                 FileOutputStream(temporary.toFile()).use { fileOutput ->
                     val output = fileOutput.buffered()
-                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                    while (true) {
-                        currentCoroutineContext().ensureActive()
-                        val read = input.read(buffer)
-                        if (read < 0) break
-                        if (read == 0) throw IOException("Staged PDF returned an empty read")
+                    val hex = input.sha256Hex(checkActive = { currentCoroutineContext().ensureActive() }) { buffer, read ->
                         total += read
                         if (total > expectedByteLength) throw IOException("Staged PDF size changed")
                         output.write(buffer, 0, read)
-                        digest.update(buffer, 0, read)
                     }
                     output.flush()
                     fileOutput.fd.sync()
+                    hex
                 }
             }
-            if (total != expectedByteLength || digest.digest().toLowerHex() != expectedSha256) {
+            if (total != expectedByteLength || sha256 != expectedSha256) {
                 throw IOException("Staged PDF identity changed")
             }
             temporary

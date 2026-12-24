@@ -330,7 +330,11 @@ internal fun AppNavHost(
             val workId = entry.arguments?.getString("workId").orEmpty()
             val relation = PaperRelation.entries.firstOrNull {
                 it.name.equals(entry.arguments?.getString("relation"), ignoreCase = true)
-            } ?: PaperRelation.REFERENCES
+            }
+            if (relation == null) {
+                LaunchedEffect(Unit) { navController.popBackStack() }
+                return@composable
+            }
             val relatedViewModel: RelatedPapersViewModel = viewModel(
                 factory = remember(screenViewModelFactory, workId, relation) {
                     screenViewModelFactory.related(workId, relation)

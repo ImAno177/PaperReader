@@ -214,7 +214,7 @@
     <string name="related_empty_body">%1$s has no records for this paper yet.</string>
     <string name="related_not_saved">This paper is no longer in your library.</string>
     <string name="related_no_provider_title">No citation source is on</string>
-    <string name="related_no_provider_body">Install or turn on Semantic Scholar in Sources and extensions to see references and citing papers.</string>
+    <string name="related_no_provider_body">Install or turn on a citation source, such as Semantic Scholar, in Sources and extensions.</string>
     <string name="related_no_identifier_title">Citations can\'t be looked up</string>
     <string name="related_no_identifier_body">This paper has no DOI, arXiv ID, PMID, or PMCID.</string>
     <string name="related_load_more">Load more</string>

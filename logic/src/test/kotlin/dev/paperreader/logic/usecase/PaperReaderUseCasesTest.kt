@@ -408,6 +408,7 @@ class PaperReaderUseCasesTest {
         val repository = FakeLibraryRepository()
         val queries = mutableListOf<RelatedPapersQuery>()
         var failNext = false
+        val cursors = ArrayDeque(listOf("20", "40", "20"))
         val graph = object : PaperProvider {
             override val descriptor = ProviderDescriptor(
                 id = "semanticscholar",
@@ -423,7 +424,7 @@ class PaperReaderUseCasesTest {
                 if (failNext) throw dev.paperreader.logic.provider.ProviderException.RateLimited(1_000)
                 return ProviderPage(
                     listOf(RemotePaper("semanticscholar", "c-${queries.size}", "Cited ${queries.size}")),
-                    nextCursor = if (query.cursor == null) "20" else "20",
+                    nextCursor = cursors.removeFirstOrNull() ?: "20",
                 )
             }
         }
@@ -463,7 +464,21 @@ class PaperReaderUseCasesTest {
         assertEquals("c-1", first.papers.single().providerRecordId)
         val second = related.await(requireNotNull(first.next)) as RelatedPapersResult.Loaded
         assertEquals("20", queries.last().cursor)
-        assertEquals(null, second.next)
+        val third = related.await(requireNotNull(second.next)) as RelatedPapersResult.Loaded
+        assertEquals("40", queries.last().cursor)
+        assertEquals("a cursor cycle ends the list", null, third.next)
+        val disabling = dev.paperreader.logic.provider.MutableProviderManager(listOf(graph))
+        val pausable = paperReaderUseCases(
+            repository = repository,
+            historyRepository = FakeReadingHistoryRepository(),
+            bookmarkRepository = FakeReadingBookmarkRepository(),
+            search = FederatedPaperSearch(disabling),
+            providerManager = disabling,
+        ).loadRelatedPapers
+        cursors.addAll(listOf("60"))
+        val resumable = pausable.await(workId, PaperRelation.CITATIONS) as RelatedPapersResult.Loaded
+        disabling.setDisabledProviderIds(setOf("semanticscholar"))
+        assertEquals(RelatedPapersResult.NoProvider, pausable.await(requireNotNull(resumable.next)))
 
         repository.paper = saved(
             PaperIdentifier(IdentifierType.ARXIV, "1706.03762"),

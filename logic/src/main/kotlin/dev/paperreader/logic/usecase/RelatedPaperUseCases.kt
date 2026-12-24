@@ -19,6 +19,7 @@ data class RelatedPapersPageKey internal constructor(
     val relation: PaperRelation,
     val paper: PaperIdentifier,
     val cursor: String,
+    internal val seenCursors: Set<String> = setOf(cursor),
 )
 
 sealed interface RelatedPapersResult {
@@ -49,13 +50,18 @@ class LoadRelatedPapers(
     }
 
     suspend fun await(next: RelatedPapersPageKey): RelatedPapersResult {
-        val provider = providerManager.get(next.providerId)
+        val provider = providerManager.getAll()
+            .firstOrNull { it.descriptor.id == next.providerId }
             ?.takeIf { ProviderCapability.CITATION_GRAPH in it.descriptor.capabilities }
             ?: return RelatedPapersResult.NoProvider
-        return load(provider, RelatedPapersQuery(next.relation, next.paper, PAGE_SIZE, next.cursor))
+        return load(provider, RelatedPapersQuery(next.relation, next.paper, PAGE_SIZE, next.cursor), next.seenCursors)
     }
 
-    private suspend fun load(provider: PaperProvider, query: RelatedPapersQuery): RelatedPapersResult {
+    private suspend fun load(
+        provider: PaperProvider,
+        query: RelatedPapersQuery,
+        seenCursors: Set<String> = emptySet(),
+    ): RelatedPapersResult {
         val providerId = provider.descriptor.id
         return try {
             val page = provider.related(query)
@@ -63,8 +69,8 @@ class LoadRelatedPapers(
                 providerId = providerId,
                 papers = page.items,
                 next = page.nextCursor
-                    ?.takeIf { page.items.isNotEmpty() && it != query.cursor }
-                    ?.let { RelatedPapersPageKey(providerId, query.relation, query.paper, it) },
+                    ?.takeIf { page.items.isNotEmpty() && it != query.cursor && it !in seenCursors }
+                    ?.let { RelatedPapersPageKey(providerId, query.relation, query.paper, it, seenCursors + it) },
             )
         } catch (cancelled: CancellationException) {
             throw cancelled

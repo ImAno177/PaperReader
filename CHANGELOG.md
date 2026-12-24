@@ -211,6 +211,8 @@ current branch. Released sections correspond to Git tags.
 
 ### Build
 
+- Added LeakCanary 2.14 to debug builds, and a `DetectLeaksAfterTestSuccess` rule to every app UI
+  test class so a retained activity, view, or view model fails the connected run.
 - `CLAUDE.md` imports `AGENTS.md`, and `.claude/settings.json` runs a shell guard hook that blocks
   `git commit -a` and uninstalling or clearing `dev.paperreader.app`.
 - Added `checkMaxFileLines` to `hostLint` enforcing the 600-line ceiling on production Kotlin

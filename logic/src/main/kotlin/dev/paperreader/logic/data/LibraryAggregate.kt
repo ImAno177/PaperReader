@@ -42,6 +42,16 @@ data class LibraryPaperAggregate(
         ),
     )
     val collections: List<CollectionEntity>,
+    @Relation(
+        parentColumn = "id",
+        entityColumn = "id",
+        associateBy = Junction(
+            value = WorkTagEntity::class,
+            parentColumn = "workId",
+            entityColumn = "tagId",
+        ),
+    )
+    val tags: List<TagEntity>,
 )
 
 data class ManifestationWithFiles(

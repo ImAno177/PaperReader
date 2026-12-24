@@ -19,7 +19,7 @@ Providers install separately. A provider is unavailable until its signed extensi
 | --- | --- |
 | Discovery | Semantic Scholar, arXiv, and Europe PMC free-text search; Crossref exact DOI enrichment; exact-identifier routing; citation-aware ranking; references and citing papers from a citation graph source. |
 | Google handoff | Hardened in-app `site:arxiv.org/abs` search. `/abs/`, `/html/`, or `/pdf/` URLs resolve to an exact arXiv ID and version. |
-| Library | Room-backed papers, versions, and files; list and grid layouts; collections; reading status; history; bookmarks; annotations; saved searches; update snapshots; downloads; local PDF import; metadata and PDF backup; BibTeX and RIS exchange; Markdown notes export. |
+| Library | Room-backed papers, versions, and files; list and grid layouts; collections; tags; reading status; history; bookmarks; annotations; saved searches; update snapshots; downloads; local PDF import; metadata and PDF backup; BibTeX and RIS exchange; Markdown notes export. |
 | Mobile reader | Verified arXiv HTML cache; bounded offline artifacts; sanitization; offline WebView rendering; table of contents; in-document search; a return to the reading position after citation, contents, section-step, and highlight jumps; text and layout controls; figures; MathML; horizontal table scrolling; read aloud with the on-device text-to-speech engine. |
 | Paper files | Per-version PDF download and readable HTML export from Paper Detail. After export, the exact verified artifact that Read uses is retained when possible. |
 | Original documents | Bounded PDF download; in-app PDF reader with search, page navigation, progress, and bookmarks. |
@@ -32,8 +32,8 @@ Providers install separately. A provider is unavailable until its signed extensi
 ### Navigation
 
 Root destinations are Library, Search, Updates, History, and More. More groups settings into branches
-rather than one long page: Appearance, Collections, Reading & imports, Updates & notifications, Data &
-backup, Sources & extensions, Download queue, and About.
+rather than one long page: Appearance, Collections, Tags, Reading & imports, Updates & notifications,
+Data & backup, Sources & extensions, Download queue, and About.
 
 Root titles are large, left aligned, and near the top safe area, with no decorative divider. Bottom
 navigation outlines align with the content grid.
@@ -122,12 +122,14 @@ accessible accent.
 - Grid cards wrap full titles, omit authors, and use one compact state row with no reserved empty rows.
 - List cards show at most two authors and a compact remainder count. Reading-status filters show counts.
 - The Downloaded filter shows papers with a stored local PDF, so they can be read offline.
+- The tag chips filter the library to papers that have any selected tag. Tag filters combine with the
+  status, collection, and search filters. Tags listed in the chips are those attached to saved papers.
 - While browsing the whole library with two or more papers, a Continue reading card above the list
   resumes the most recently read paper that is in progress and not finished. Searching or filtering
   hides it.
 - The Recently read sort orders papers by their last reading-state change. Papers never opened and
   still unread come last, newest saved first.
-- When no saved paper matches, one action clears the query, status, and collection filters. The sort
+- When no saved paper matches, one action clears the query, status, collection, and tag filters. The sort
   order and layout stay unchanged.
 - Back closes library search.
 - List and grid keep the first visible paper when the layout changes. Filtering has its own scroll
@@ -399,8 +401,16 @@ The provider repository must publish:
 - Saving a search result is explicit. Opening a preview does not write to Room.
 - Discover keeps the action to clear an active source filter outside the horizontally scrolling row.
 - Collections are many-to-many. Deleting a collection never deletes papers.
-- Library search matches titles, authors, subjects, identifiers, abstracts, publication years, and the
-  quotes and notes of a paper's highlights. Text matching ignores case, and the query is trimmed.
+- Tags are many-to-many labels that are separate from collections. A tag name is 1 to 64 characters
+  after trimming, has no control characters, and is unique ignoring case. A paper has at most 50
+  tags. Adding a name that matches an existing tag attaches that tag. Renaming a tag to the name of
+  another tag merges the two. Deleting a tag removes it from every paper and never deletes papers.
+- Paper details show a Tags section. Edit tags adds a tag by typing a name or choosing an existing tag,
+  and removes a tag by tapping it again. More > Tags renames and deletes tags, and deleting asks for
+  confirmation first.
+- Library search matches titles, authors, subjects, identifiers, abstracts, publication years, tag
+  names, and the quotes and notes of a paper's highlights. Text matching ignores case, and the query is
+  trimmed.
 - Paper details can copy or share a plain-text citation with available authors, publication year,
   title, and primary identifier. Sharing opens the Android chooser without attaching files or notes.
 - Saved searches persist the exact provider snapshot and isolate per-provider failures. Refresh reads
@@ -463,8 +473,9 @@ confirmation.
 
 #### Backup formats
 
-Metadata backup holds library metadata, collections, reading state, bookmarks, and annotations, and
-its existing format stays supported. It excludes PDFs, readable HTML caches, extension APKs,
+Metadata backup holds library metadata, collections, tags, reading state, bookmarks, and annotations,
+and its existing format stays supported. Each work lists its tag names. A backup without tag data
+restores with no tags. A restore reuses an existing tag whose name matches ignoring case. It excludes PDFs, readable HTML caches, extension APKs,
 credentials, and local filesystem paths.
 
 Full library backup contains `library.json`, `metadata.backup`, and generated `documents/*.pdf`
@@ -487,8 +498,10 @@ Backup archives are not encrypted.
 #### Bibliographies
 
 BibTeX and RIS exchange titles, authors, canonical DOI/arXiv/PMID/PMCID identifiers, abstracts,
-publication dates, and safe HTTP(S) source links. Imports and exports are bounded to 8 MiB and
-20,000 records. These are metadata exchanges; they do not transfer PDFs or annotations.
+publication dates, and safe HTTP(S) source links. Exports write paper tags as the BibTeX `keywords`
+field and as repeated RIS `KW` lines. Imports do not read keywords. Imports and exports are bounded to
+8 MiB and 20,000 records. These are metadata exchanges; they do not transfer PDFs, annotations, or tags
+on import.
 
 The supported BibTeX subset uses literal field values. It does not execute TeX or expand macros,
 string concatenation, or external resources. Malformed, conflicting, oversized, or unsupported input

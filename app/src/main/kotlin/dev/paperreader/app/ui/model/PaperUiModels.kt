@@ -3,6 +3,7 @@ package dev.paperreader.app.ui.model
 import androidx.compose.runtime.Immutable
 import dev.paperreader.logic.domain.IdentifierType
 import dev.paperreader.logic.domain.PaperCollection
+import dev.paperreader.logic.domain.TagSummary
 import dev.paperreader.logic.domain.LibraryPaper
 import dev.paperreader.logic.domain.ManifestationType
 import dev.paperreader.logic.domain.PaperIdentifier
@@ -64,6 +65,7 @@ data class PaperUi(
     val subjects: List<String>,
     val manifestations: List<ManifestationUi>,
     val collectionIds: Set<Long> = emptySet(),
+    val tags: List<PaperTagUi> = emptyList(),
     val annotationCount: Int = 0,
     val highlightTexts: List<String> = emptyList(),
     val publicationYear: Int? = null,
@@ -74,6 +76,19 @@ data class PaperUi(
 data class PaperCollectionUi(
     val id: Long,
     val name: String,
+)
+
+@Immutable
+data class PaperTagUi(
+    val id: Long,
+    val name: String,
+)
+
+@Immutable
+data class TagSummaryUi(
+    val id: Long,
+    val name: String,
+    val paperCount: Int,
 )
 
 @Immutable
@@ -170,6 +185,7 @@ fun LibraryPaper.toPaperUi(highlightTexts: List<String> = emptyList()): PaperUi 
         subjects = work.subjects.sorted(),
         manifestations = orderedManifestations,
         collectionIds = collectionIds.map { it.value }.toSet(),
+        tags = tags.map { PaperTagUi(it.id.value, it.name) },
         annotationCount = annotationCount,
         highlightTexts = highlightTexts,
         lastReadAt = readingState
@@ -179,6 +195,8 @@ fun LibraryPaper.toPaperUi(highlightTexts: List<String> = emptyList()): PaperUi 
 }
 
 fun PaperCollection.toPaperCollectionUi() = PaperCollectionUi(id.value, name)
+
+fun TagSummary.toTagSummaryUi() = TagSummaryUi(tag.id.value, tag.name, paperCount)
 
 fun SearchResultCluster.toSearchPaperUi(providerNames: Map<String, String> = emptyMap()): SearchPaperUi {
     val orderedRecords = records.sortedWith(

@@ -52,6 +52,56 @@ class LibraryPresentationTest {
     }
 
     @Test
+    fun `tag filter matches any selected tag and combines with status and search`() {
+        val methods = PaperTagUi(1L, "Methods")
+        val toRead = PaperTagUi(2L, "To read")
+        val papers = listOf(
+            paper(id = "methods", title = "Methods paper").copy(tags = listOf(methods)),
+            paper(id = "both", title = "Both paper", status = ReadingStatus.READING)
+                .copy(tags = listOf(methods, toRead)),
+            paper(id = "untagged", title = "Untagged paper"),
+        )
+
+        fun ids(tagIds: Set<Long>, query: String = "", status: LibraryStatusFilter = LibraryStatusFilter.ALL) =
+            papers.filterLibrary(query, status, tagIds = tagIds).map(PaperUi::id)
+
+        assertEquals(listOf("methods", "both"), ids(setOf(1L)))
+        assertEquals(listOf("both"), ids(setOf(2L)))
+        assertEquals(listOf("methods", "both"), ids(setOf(1L, 2L)))
+        assertEquals(listOf("both"), ids(setOf(2L), status = LibraryStatusFilter.READING))
+        assertEquals(emptyList<String>(), ids(setOf(1L), status = LibraryStatusFilter.FINISHED))
+        assertEquals(listOf("both"), ids(setOf(2L), query = "both"))
+        assertEquals(emptyList<String>(), ids(setOf(1L), query = "untagged"))
+        assertEquals(papers.map(PaperUi::id), ids(emptySet()))
+
+        var results = LibraryResults(papers)
+        results = results.filter("", LibraryStatusFilter.ALL, null, setOf(1L))
+        assertEquals(listOf("methods", "both"), results.visible.map(PaperUi::id))
+        assertTrue(results.matches("", LibraryStatusFilter.ALL, null, setOf(1L)))
+        results = results.filter("", LibraryStatusFilter.ALL, null, emptySet())
+        assertEquals(papers, results.visible)
+    }
+
+    @Test
+    fun `library search matches paper tag names case insensitively`() {
+        val tagged = paper(id = "tagged", title = "Unrelated title").copy(tags = listOf(PaperTagUi(2L, "To read")))
+        val plain = paper(id = "plain", title = "Another title")
+
+        assertEquals(listOf("tagged"), listOf(tagged, plain).filterLibrary("TO READ", LibraryStatusFilter.ALL).map(PaperUi::id))
+        assertEquals(listOf("tagged"), listOf(tagged, plain).filterLibrary("read", LibraryStatusFilter.ALL).map(PaperUi::id))
+    }
+
+    @Test
+    fun `tag choices list each tag once in name order`() {
+        val papers = listOf(
+            paper(id = "a", title = "A").copy(tags = listOf(PaperTagUi(3L, "zeta"), PaperTagUi(1L, "Alpha"))),
+            paper(id = "b", title = "B").copy(tags = listOf(PaperTagUi(1L, "Alpha"))),
+        )
+
+        assertEquals(listOf("Alpha", "zeta"), papers.tagChoices().map(PaperTagUi::name))
+    }
+
+    @Test
     fun `provider ids use product display names without changing unknown ids`() {
         assertEquals("arXiv", "arxiv".displayProviderName())
         assertEquals("Semantic Scholar", "semanticscholar".displayProviderName())

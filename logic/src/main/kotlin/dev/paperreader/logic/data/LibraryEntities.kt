@@ -54,6 +54,41 @@ data class WorkCollectionEntity(
 )
 
 @Entity(
+    tableName = "tags",
+    indices = [Index(value = ["nameKey"], unique = true)],
+)
+data class TagEntity(
+    @androidx.room.PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val nameKey: String,
+    val createdAtEpochMillis: Long,
+)
+
+@Entity(
+    tableName = "work_tags",
+    primaryKeys = ["workId", "tagId"],
+    foreignKeys = [
+        ForeignKey(
+            entity = WorkEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["workId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = TagEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["tagId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("workId"), Index("tagId")],
+)
+data class WorkTagEntity(
+    val workId: String,
+    val tagId: Long,
+)
+
+@Entity(
     tableName = "authors",
     primaryKeys = ["workId", "position"],
     indices = [Index("workId")],

@@ -58,6 +58,7 @@ import dev.paperreader.app.ui.components.paperAuthorSummary
 import dev.paperreader.app.ui.components.paperTopRule
 import dev.paperreader.app.ui.model.ManifestationUi
 import dev.paperreader.app.ui.model.PaperCollectionUi
+import dev.paperreader.app.ui.model.TagSummaryUi
 import dev.paperreader.app.ui.model.PaperUi
 import dev.paperreader.app.ui.model.displayProviderName
 import dev.paperreader.app.ui.model.displayValue
@@ -71,6 +72,8 @@ import dev.paperreader.logic.domain.IdentifierType
 import dev.paperreader.logic.domain.ReadingStatus
 import dev.paperreader.logic.domain.repository.RemovePaperResult
 import dev.paperreader.logic.domain.repository.SetPaperCollectionsResult
+import dev.paperreader.logic.domain.repository.AddPaperTagResult
+import dev.paperreader.logic.domain.repository.RemovePaperTagResult
 import dev.paperreader.logic.reader.ReadablePaperDocument
 import dev.paperreader.logic.reader.ReadablePaperFailure
 import dev.paperreader.logic.reader.ReadablePaperResult
@@ -107,6 +110,9 @@ fun DetailScreen(
     onSetCollections: suspend (Set<Long>) -> SetPaperCollectionsResult = {
         SetPaperCollectionsResult.PaperNotFound
     },
+    tags: LoadState<List<TagSummaryUi>> = LoadState.Loading,
+    onAddTag: suspend (String) -> AddPaperTagResult = { AddPaperTagResult.PaperNotFound },
+    onRemoveTag: suspend (Long) -> RemovePaperTagResult = { RemovePaperTagResult.NotFound },
     onRemoved: () -> Unit,
     showCitations: Boolean = false,
     onOpenRelated: (PaperRelation) -> Unit = {},
@@ -115,6 +121,7 @@ fun DetailScreen(
     var removing by remember { mutableStateOf(false) }
     var removalErrorRes by rememberSaveable { mutableStateOf<Int?>(null) }
     var showCollectionDialog by rememberSaveable { mutableStateOf(false) }
+    var showTagDialog by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
@@ -219,6 +226,7 @@ fun DetailScreen(
                     readableCacheReadiness = readableCacheReadiness,
                     onStatusChange = onStatusChange,
                     onManageCollections = { showCollectionDialog = true },
+                    onEditTags = { showTagDialog = true },
                     onRepairSavedPaper = onRepairSavedPaper,
                     onRequestDownload = onRequestDownload,
                     onGetDownloadedPaper = onGetDownloadedPaper,
@@ -307,6 +315,15 @@ fun DetailScreen(
             onSave = onSetCollections,
         )
     }
+    if (showTagDialog && paper != null) {
+        PaperTagEditorDialog(
+            paperTags = paper.tags,
+            allTags = tags,
+            onDismiss = { showTagDialog = false },
+            onAdd = onAddTag,
+            onRemove = onRemoveTag,
+        )
+    }
 }
 
 @Composable
@@ -324,6 +341,7 @@ private fun PaperDetailContent(
     readableCacheReadiness: Map<String, dev.paperreader.logic.reader.ReadablePaperCacheReadiness>,
     onStatusChange: (ReadingStatus) -> Unit,
     onManageCollections: () -> Unit,
+    onEditTags: () -> Unit,
     onRepairSavedPaper: (String) -> Unit,
     onRequestDownload: (String) -> Unit,
     onGetDownloadedPaper: suspend (String) -> DownloadedPaper?,
@@ -400,6 +418,9 @@ private fun PaperDetailContent(
                     color = PaperTheme.tokens.inkMuted,
                 )
             }
+        }
+        item(contentType = "tags") {
+            PaperDetailTags(tags = paper.tags, onEdit = onEditTags)
         }
         item(contentType = "abstract") {
             PaperSurface {

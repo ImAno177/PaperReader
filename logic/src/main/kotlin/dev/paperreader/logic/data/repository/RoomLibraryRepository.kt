@@ -104,6 +104,7 @@ internal class RoomLibraryRepository(
             dao.getManifestations(work.id), dao.getReadingState(work.id),
             dao.getFilesForWork(work.id),
             dao.getCollectionsForWork(work.id),
+            tags = database.tagDao().getTagsForWork(work.id),
         )
     }
 

@@ -134,6 +134,7 @@ internal object RisWriter {
                     }
                     appendTag("AN", "$label:${safeLine(identifier.value)}")
                 }
+            entry.keywords.forEach { appendTag("KW", safeLine(it)) }
             entry.abstractText?.let { text ->
                 val lines = text.replace("\r\n", "\n").replace('\r', '\n').split('\n')
                 appendTag("AB", safeLine(lines.first()))

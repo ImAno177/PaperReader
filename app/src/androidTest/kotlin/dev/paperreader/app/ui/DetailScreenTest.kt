@@ -23,12 +23,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.paperreader.app.ui.model.PaperUi
 import dev.paperreader.app.ui.model.PaperCollectionUi
+import dev.paperreader.app.ui.model.PaperTagUi
+import dev.paperreader.app.ui.model.TagSummaryUi
 import dev.paperreader.app.ui.model.ManifestationUi
 import dev.paperreader.app.ui.model.LocalCopyUi
 import dev.paperreader.app.ui.screen.DetailScreen
 import dev.paperreader.app.ui.theme.PaperReaderTheme
 import dev.paperreader.app.ui.theme.PaperThemePreset
 import dev.paperreader.logic.domain.IdentifierType
+import dev.paperreader.logic.domain.PaperTag
+import dev.paperreader.logic.domain.TagId
+import dev.paperreader.logic.domain.repository.AddPaperTagResult
 import dev.paperreader.logic.domain.PaperIdentifier
 import dev.paperreader.logic.domain.ReadingStatus
 import dev.paperreader.logic.provider.PaperRelation
@@ -468,6 +473,38 @@ class DetailScreenTest {
         composeRule.onNodeWithText("Save").performClick()
         composeRule.waitUntil { attempts == 2 }
         composeRule.runOnIdle { assertTrue(retriedIds == setOf(11L)) }
+    }
+
+    @Test
+    fun tagEditorAddsASuggestedTagAndShowsTheAttachedTagsRow() {
+        composeRule.enableAccessibilityChecks()
+        val added = mutableListOf<String>()
+        composeRule.setContent {
+            PaperReaderTheme(PaperThemePreset.NEOBRUTALISM) {
+                DetailScreen(
+                    state = LoadState.Ready(paper().copy(tags = listOf(PaperTagUi(1L, "Methods")))),
+                    tags = LoadState.Ready(
+                        listOf(TagSummaryUi(1L, "Methods", 1), TagSummaryUi(2L, "To read", 3)),
+                    ),
+                    onBack = {},
+                    onStatusChange = {},
+                    onRemove = { RemovePaperResult.Removed },
+                    onRemoved = {},
+                    onAddTag = { name ->
+                        added += name
+                        AddPaperTagResult.Added(PaperTag(TagId(2L), name, Instant.EPOCH))
+                    },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Tags").assertExists()
+        composeRule.onNodeWithText("Methods").assertExists()
+        composeRule.onNodeWithText("Edit tags").performClick()
+        composeRule.onNodeWithText("Existing tags").assertExists()
+        composeRule.onNodeWithText("To read").performClick()
+
+        composeRule.runOnIdle { assertEquals(listOf("To read"), added) }
     }
 
     private fun paper(manifestations: List<ManifestationUi> = emptyList()): PaperUi {

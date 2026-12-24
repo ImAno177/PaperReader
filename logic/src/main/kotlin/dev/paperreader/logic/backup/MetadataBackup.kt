@@ -105,6 +105,7 @@ internal data class BackupWorkProto(
     @ProtoNumber(9) val identifiers: List<BackupIdentifierProto> = emptyList(),
     @ProtoNumber(10) val manifestations: List<BackupManifestationProto> = emptyList(),
     @ProtoNumber(11) val publicationYear: Int? = null,
+    @ProtoNumber(12) val tags: List<String> = emptyList(),
 )
 
 @Serializable

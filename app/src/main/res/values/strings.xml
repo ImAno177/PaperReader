@@ -917,4 +917,34 @@
     <string name="extension_store_verification_failed">Extension store verification failed</string>
     <string name="extension_store_add_failed">Extension store could not be added</string>
     <string name="extension_store_operation_failed">Extension store operation failed</string>
+
+    <string name="library_tags_all">All tags</string>
+    <string name="tags_title">Tags</string>
+    <string name="tags_loading">Loading tags</string>
+    <string name="tags_load_failed_short">Tags unavailable</string>
+    <string name="tags_load_failed">Tags could not be loaded.</string>
+    <string name="tags_empty_title">No tags yet</string>
+    <string name="tags_empty">Add tags to a paper from its detail page. They appear here so you can rename or delete them.</string>
+    <plurals name="tag_paper_count">
+        <item quantity="one">%1$d paper</item>
+        <item quantity="other">%1$d papers</item>
+    </plurals>
+    <string name="rename_tag">Rename tag</string>
+    <string name="rename_tag_accessibility">Rename tag %1$s</string>
+    <string name="delete_tag_title">Delete tag?</string>
+    <string name="delete_tag_body">%1$s will be removed from every paper. The papers stay in your library.</string>
+    <string name="delete_tag_accessibility">Delete tag %1$s</string>
+    <string name="tag_delete_failed">The tag could not be deleted.</string>
+    <string name="tag_save_failed">The tag could not be saved.</string>
+    <string name="tag_name">Tag name</string>
+    <string name="tag_name_limit">%1$d of 64 characters</string>
+    <string name="tag_name_invalid">Use 1 to 64 characters without control characters.</string>
+    <string name="tag_limit_reached">A paper can have at most 50 tags.</string>
+    <string name="tag_not_found">This tag no longer exists.</string>
+    <string name="tag_add">Add</string>
+    <string name="paper_tags_title">Tags</string>
+    <string name="paper_tags_empty">No tags yet. Tap Edit tags to add one.</string>
+    <string name="paper_tags_edit">Edit tags</string>
+    <string name="paper_tags_dialog_title">Edit tags</string>
+    <string name="paper_tags_suggestions">Existing tags</string>
 </resources>

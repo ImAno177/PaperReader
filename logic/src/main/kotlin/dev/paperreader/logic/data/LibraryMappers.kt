@@ -10,10 +10,12 @@ import dev.paperreader.logic.domain.PaperAuthor
 import dev.paperreader.logic.domain.PaperCollection
 import dev.paperreader.logic.domain.PaperIdentifier
 import dev.paperreader.logic.domain.PaperManifestation
+import dev.paperreader.logic.domain.PaperTag
 import dev.paperreader.logic.domain.PaperWork
 import dev.paperreader.logic.domain.ReadingLocator
 import dev.paperreader.logic.domain.ReadingState
 import dev.paperreader.logic.domain.ReadingStatus
+import dev.paperreader.logic.domain.TagId
 import dev.paperreader.logic.domain.WorkId
 import dev.paperreader.logic.domain.identity.IdentifierNormalizer
 import dev.paperreader.logic.domain.identity.IdentityResolver
@@ -29,6 +31,7 @@ internal fun WorkEntity.toDomain(
     readingState: ReadingStateEntity?,
     files: List<FileEntity> = emptyList(),
     collections: List<CollectionEntity> = emptyList(),
+    tags: List<TagEntity> = emptyList(),
     annotationCount: Int = 0,
 ): LibraryPaper = LibraryPaper(
     work = toDomain(authors, identifiers),
@@ -36,6 +39,7 @@ internal fun WorkEntity.toDomain(
     readingState = readingState?.toDomain(),
     localArtifacts = files.mapNotNull(FileEntity::toDomain).associateBy { it.manifestationId },
     collectionIds = collections.map { CollectionId(it.id) }.toSet(),
+    tags = tags.sortedBy(TagEntity::nameKey).map(TagEntity::toDomain),
     annotationCount = annotationCount,
 )
 
@@ -46,7 +50,14 @@ internal fun LibraryPaperAggregate.toDomain(): LibraryPaper = work.toDomain(
     readingState = readingState,
     files = manifestations.flatMap { it.files },
     collections = collections,
+    tags = tags,
     annotationCount = annotationCount,
+)
+
+internal fun TagEntity.toDomain() = PaperTag(
+    id = TagId(id),
+    name = name,
+    createdAt = Instant.ofEpochMilli(createdAtEpochMillis),
 )
 
 internal fun CollectionEntity.toDomain() = PaperCollection(

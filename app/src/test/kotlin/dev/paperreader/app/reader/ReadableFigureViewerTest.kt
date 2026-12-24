@@ -1,17 +1,28 @@
 package dev.paperreader.app.reader
 
+import android.app.Activity
 import android.app.Application
 import android.graphics.Bitmap
 import android.net.Uri
+import android.view.ViewGroup
+import android.widget.ImageView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import dev.paperreader.app.ui.theme.PaperIconFamily
+import dev.paperreader.app.ui.theme.PaperIconSet
 import java.io.ByteArrayOutputStream
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
@@ -60,6 +71,34 @@ class ReadableFigureViewerTest {
         assertNull(readableFigureAssetFromScriptResult("{\"src\":\"$localUrl\"}"))
         assertNull(readableFigureAssetFromScriptResult(null))
         assertTrue(readableFigureAtPointScript(10f, 20f).contains("elementFromPoint"))
+    }
+
+    @Test
+    fun dismissedFiguresReleaseTheirBitmapsAndObservers() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val owner = TestOwner().apply { registry.currentState = Lifecycle.State.RESUMED }
+        val baseline = owner.registry.observerCount
+
+        repeat(5) {
+            val figure = Bitmap.createBitmap(40, 20, Bitmap.Config.ARGB_8888)
+            val dialog = showReadableFigure(activity, figure, PaperIconSet(PaperIconFamily.MATERIAL_SYMBOLS), owner)
+            val figureView = (dialog.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup)
+                .getChildAt(0) as ImageView
+            assertNotNull(figureView.drawable)
+
+            dialog.dismiss()
+            ShadowLooper.idleMainLooper()
+
+            assertNull(figureView.drawable)
+            assertTrue(figure.isRecycled)
+        }
+
+        assertEquals(baseline, owner.registry.observerCount)
+    }
+
+    private class TestOwner : LifecycleOwner {
+        val registry = LifecycleRegistry.createUnsafe(this)
+        override val lifecycle get() = registry
     }
 
     private fun png(width: Int, height: Int): ByteArray {

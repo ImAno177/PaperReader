@@ -138,6 +138,8 @@ current branch. Released sections correspond to Git tags.
 
 ### Fixed
 
+- Closing a figure or a citation preview in the mobile reader releases its memory. Reopening figures no
+  longer keeps each decoded image and dialog alive until the reader closes.
 - Refreshing a saved search asks each source for newest results only when it supports that order, and
   relevance otherwise. Sources such as Semantic Scholar no longer fail every refresh.
 - Links in the mobile reader, such as citation markers like "[6]", footnote marks, and cross-references,

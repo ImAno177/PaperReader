@@ -45,10 +45,13 @@ internal fun showReadableCitationPreview(activity: Activity, text: String, onGoT
     return dialog
 }
 
-internal fun <T : Dialog> T.dismissOnDestroy(owner: LifecycleOwner): T = apply {
-    owner.lifecycle.addObserver(
-        LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_DESTROY) dismiss() },
-    )
+internal fun <T : Dialog> T.dismissOnDestroy(owner: LifecycleOwner, onDismissed: () -> Unit = {}): T = apply {
+    val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_DESTROY) dismiss() }
+    owner.lifecycle.addObserver(observer)
+    setOnDismissListener {
+        owner.lifecycle.removeObserver(observer)
+        onDismissed()
+    }
 }
 
 internal fun String.clipWithEllipsis(max: Int): String =

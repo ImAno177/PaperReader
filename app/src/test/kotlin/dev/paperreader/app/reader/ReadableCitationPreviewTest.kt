@@ -6,6 +6,7 @@ import android.app.Dialog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
+import dev.paperreader.app.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -15,6 +16,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
@@ -62,5 +64,29 @@ class ReadableCitationPreviewTest {
         owner.registry.currentState = Lifecycle.State.DESTROYED
 
         assertFalse(dialog.isShowing)
+    }
+
+    @Test
+    fun reopeningAndDismissingPreviewsReturnsTheLifecycleObserversToBaseline() {
+        val owner = TestOwner().apply { registry.currentState = Lifecycle.State.RESUMED }
+        val controller = Robolectric.buildActivity(Activity::class.java)
+        val activity = controller.get().apply { setTheme(R.style.Theme_PaperReader_PdfReader) }
+        controller.setup()
+        val baseline = owner.registry.observerCount
+
+        repeat(5) {
+            val dialog = showReadableCitationPreview(activity, "Vaswani et al. Attention is all you need.") {}
+                .dismissOnDestroy(owner)
+            assertTrue(dialog.isShowing)
+            dialog.dismiss()
+            ShadowLooper.idleMainLooper()
+        }
+
+        assertEquals(baseline, owner.registry.observerCount)
+    }
+
+    private class TestOwner : LifecycleOwner {
+        val registry = LifecycleRegistry.createUnsafe(this)
+        override val lifecycle get() = registry
     }
 }

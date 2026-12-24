@@ -140,6 +140,10 @@ current branch. Released sections correspond to Git tags.
 
 - Closing a figure or a citation preview in the mobile reader releases its memory. Reopening figures no
   longer keeps each decoded image and dialog alive until the reader closes.
+- Paper details look up an open-access PDF on open only for papers that came from a provider. Papers
+  imported from a local PDF or a bibliography file are never looked up. A lookup that finds nothing is
+  not repeated until the app restarts, so reopening a provider paper no longer repeats up to 12
+  provider calls. A failed lookup is retried on the next open.
 - Refreshing a saved search asks each source for newest results only when it supports that order, and
   relevance otherwise. Sources such as Semantic Scholar no longer fail every refresh.
 - Links in the mobile reader, such as citation markers like "[6]", footnote marks, and cross-references,

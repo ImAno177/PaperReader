@@ -17,11 +17,11 @@ Providers install separately. A provider is unavailable until its signed extensi
 
 | Area | Implemented behavior |
 | --- | --- |
-| Discovery | Semantic Scholar, arXiv, and Europe PMC free-text search; Crossref exact DOI enrichment; exact-identifier routing; citation-aware ranking; references and citing papers from a citation graph source. |
+| Discovery | Semantic Scholar, arXiv, and Europe PMC free-text search; Crossref exact DOI enrichment; exact-identifier routing; citation-aware ranking; references and citing papers from a citation graph source; open-access PDF lookup by exact DOI or PMID from enabled content sources, never by title. |
 | Google handoff | Hardened in-app `site:arxiv.org/abs` search. `/abs/`, `/html/`, or `/pdf/` URLs resolve to an exact arXiv ID and version. |
 | Library | Room-backed papers, versions, and files; list and grid layouts; collections; reading status; history; bookmarks; annotations; saved searches; update snapshots; downloads; local PDF import; metadata and PDF backup; BibTeX and RIS exchange; Markdown notes export. |
 | Mobile reader | Verified arXiv HTML cache; bounded offline artifacts; sanitization; offline WebView rendering; table of contents; in-document search; a return to the reading position after citation, contents, section-step, and highlight jumps; text and layout controls; figures; MathML; horizontal table scrolling; read aloud with the on-device text-to-speech engine. |
-| Paper files | Per-version PDF download and readable HTML export from Paper Detail. After export, the exact verified artifact that Read uses is retained when possible. |
+| Paper files | Per-version PDF download and readable HTML export from Paper Detail. A saved paper without a PDF at an `https` URL is looked up once when Paper Detail opens, and Find open-access PDF retries on demand. A found PDF is saved as a new manifestation beside the existing ones, with the license the source returned or none. After export, the exact verified artifact that Read uses is retained when possible. |
 | Original documents | Bounded PDF download; in-app PDF reader with search, page navigation, progress, and bookmarks. |
 | Extensions | Separate source and theme APKs over versioned AIDL; signed stores; package verification; user-confirmed PackageInstaller flows; update, orphaned, and untrusted states; community discovery. |
 | Appearance and access | English and Vietnamese UI in `values/` and `values-vi/`; App language under Appearance, with Default following the system; Warm paper default preset; Neobrutalism preset; five built-in color themes; complete community themes; System, Light, and Dark mode; adaptive navigation; 48 dp semantic touch targets. |

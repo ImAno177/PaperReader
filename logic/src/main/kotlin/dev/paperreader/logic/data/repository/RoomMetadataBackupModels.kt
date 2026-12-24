@@ -11,7 +11,6 @@ import dev.paperreader.logic.backup.MetadataRestoreIssue
 import dev.paperreader.logic.data.AnnotationEntity
 import dev.paperreader.logic.data.AuthorEntity
 import dev.paperreader.logic.data.IdentifierEntity
-import dev.paperreader.logic.data.LocalDocumentAnchorRow
 import dev.paperreader.logic.data.ManifestationEntity
 import dev.paperreader.logic.data.SavedSearchEntity
 import dev.paperreader.logic.data.SavedSearchHitEntity
@@ -194,8 +193,6 @@ internal fun BackupAnnotationProto.toEntity(targetWorkId: String) = AnnotationEn
     createdAtEpochMillis = createdAtEpochMillis,
     updatedAtEpochMillis = updatedAtEpochMillis,
 )
-
-internal fun LocalDocumentAnchorRow.toAnchor() = LocalAnchor(manifestationId, documentSha256)
 
 internal fun summary(proto: MetadataBackupProto) = MetadataBackupSummary(
     works = proto.works.size,

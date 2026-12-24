@@ -108,7 +108,7 @@ class SavedSearchUseCasesTest {
         val early = RefreshSavedSearch(repository, providers, Clock.fixed(deadline.minusMillis(1), ZoneOffset.UTC))
         early.await(SEARCH_ID)
         assertEquals(null, provider.query)
-        assertTrue(repository.failures.none { it.providerId == "arxiv" })
+        assertTrue(repository.failures.isEmpty())
         assertTrue(repository.successes.isEmpty())
 
         RefreshSavedSearch(repository, providers, Clock.fixed(deadline, ZoneOffset.UTC)).await(SEARCH_ID)
@@ -130,7 +130,7 @@ class SavedSearchUseCasesTest {
         assertEquals(null, provider.query)
         assertEquals(0, result.failedProviders)
         assertFalse(result.allAttemptsTransientlyFailed)
-        assertTrue(repository.failures.none { it.providerId == "arxiv" })
+        assertTrue(repository.failures.isEmpty())
         assertTrue(repository.successes.isEmpty())
 
         RefreshSavedSearch(repository, providers, Clock.fixed(deadline, ZoneOffset.UTC)).await(SEARCH_ID)

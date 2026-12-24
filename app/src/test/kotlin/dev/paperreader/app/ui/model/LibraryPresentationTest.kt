@@ -15,6 +15,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.Locale
+import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -89,6 +90,18 @@ class LibraryPresentationTest {
 
         assertEquals(listOf("tagged"), listOf(tagged, plain).filterLibrary("TO READ", LibraryStatusFilter.ALL).map(PaperUi::id))
         assertEquals(listOf("tagged"), listOf(tagged, plain).filterLibrary("read", LibraryStatusFilter.ALL).map(PaperUi::id))
+    }
+
+    @Test
+    fun `library search matches the same titles as ignore case contains`() {
+        val alphabet = "aAßẞİıiIŞşÉéÅåǅǆΣσςµμΜĐđÿŸ学ệỆộỘĂăƠơ"
+        val random = Random(7)
+        repeat(2_000) {
+            val title = String(CharArray(1 + random.nextInt(6)) { alphabet[random.nextInt(alphabet.length)] })
+            val query = String(CharArray(1 + random.nextInt(3)) { alphabet[random.nextInt(alphabet.length)] })
+            val matched = listOf(paper(id = "paper", title = title)).filterLibrary(query, LibraryStatusFilter.ALL).isNotEmpty()
+            assertEquals("title=$title query=$query", title.contains(query, ignoreCase = true), matched)
+        }
     }
 
     @Test

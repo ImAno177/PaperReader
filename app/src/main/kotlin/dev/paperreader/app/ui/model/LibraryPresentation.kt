@@ -112,34 +112,64 @@ internal fun List<PaperUi>.filterLibrary(
         return this
     }
 
+    return map(::LibrarySearchEntry)
+        .filterEntries(needle, statusFilter, collectionId, tagIds, context)
+        .map { it.paper }
+}
+
+private class LibrarySearchEntry(val paper: PaperUi) {
+    private val title = paper.title.foldCase()
+    private val tagNames = paper.tags.map { it.name.foldCase() }
+    private val authors = paper.authors.map { it.foldCase() }
+    private val subjects = paper.subjects.map { it.foldCase() }
+    private val identifiers = paper.identifiers.map { it.displayValue().foldCase() }
+    private val abstractText = paper.abstractText?.foldCase()
+    private val highlightTexts = paper.highlightTexts.map { it.foldCase() }
+    private val year = paper.publishedDate?.year ?: paper.publicationYear
+    private val joinedAuthors by lazy { authors.joinToString(" ") }
+    private val joinedSubjects by lazy { subjects.joinToString(" ") }
+    private val joinedIdentifiers by lazy { identifiers.joinToString(" ") }
+    private val joinedHighlightTexts by lazy { highlightTexts.joinToString(" ") }
+
+    fun matches(query: String, foldedQuery: String): Boolean {
+        if (title.contains(foldedQuery)) return true
+        if (tagNames.any { it.contains(foldedQuery) }) return true
+        if (authors.any { it.contains(foldedQuery) }) return true
+        if (subjects.any { it.contains(foldedQuery) }) return true
+        if (identifiers.any { it.contains(foldedQuery) }) return true
+        if (year != null && year.toString().contains(query)) return true
+        if (abstractText?.contains(foldedQuery) == true) return true
+        if (highlightTexts.any { it.contains(foldedQuery) }) return true
+        if (query.none(Char::isWhitespace)) return false
+        return joinedAuthors.contains(foldedQuery) ||
+            joinedSubjects.contains(foldedQuery) ||
+            joinedIdentifiers.contains(foldedQuery) ||
+            joinedHighlightTexts.contains(foldedQuery)
+    }
+}
+
+private fun List<LibrarySearchEntry>.filterEntries(
+    needle: String,
+    statusFilter: LibraryStatusFilter,
+    collectionId: Long?,
+    tagIds: Set<Long>,
+    context: CoroutineContext,
+): List<LibrarySearchEntry> {
     val status = statusFilter.toReadingStatus()
-    return filterIndexed { index, paper ->
+    val foldedNeedle = needle.foldCase()
+    return filterIndexed { index, entry ->
         if (index % 64 == 0) context.ensureActive()
+        val paper = entry.paper
         (status == null || paper.status == status) &&
             (statusFilter != LibraryStatusFilter.ANNOTATED || paper.annotationCount > 0) &&
             (statusFilter != LibraryStatusFilter.DOWNLOADED || paper.isDownloaded()) &&
             (collectionId == null || collectionId in paper.collectionIds) &&
             (tagIds.isEmpty() || paper.tags.any { it.id in tagIds }) &&
-            (needle.isEmpty() || paper.matchesLibraryQuery(needle))
+            (needle.isEmpty() || entry.matches(needle, foldedNeedle))
     }
 }
 
-private fun PaperUi.matchesLibraryQuery(query: String): Boolean {
-    if (title.contains(query, ignoreCase = true)) return true
-    if (tags.any { it.name.contains(query, ignoreCase = true) }) return true
-    if (authors.any { it.contains(query, ignoreCase = true) }) return true
-    if (subjects.any { it.contains(query, ignoreCase = true) }) return true
-    if (identifiers.any { it.displayValue().contains(query, ignoreCase = true) }) return true
-    val year = publishedDate?.year ?: publicationYear
-    if (year != null && year.toString().contains(query)) return true
-    if (abstractText?.contains(query, ignoreCase = true) == true) return true
-    if (highlightTexts.any { it.contains(query, ignoreCase = true) }) return true
-    if (query.none(Char::isWhitespace)) return false
-    return authors.joinToString(" ").contains(query, ignoreCase = true) ||
-        subjects.joinToString(" ").contains(query, ignoreCase = true) ||
-        identifiers.joinToString(" ") { it.displayValue() }.contains(query, ignoreCase = true) ||
-        highlightTexts.joinToString(" ").contains(query, ignoreCase = true)
-}
+private fun String.foldCase(): String = String(CharArray(length) { this[it].uppercaseChar().lowercaseChar() })
 
 private fun LibraryStatusFilter.toReadingStatus(): ReadingStatus? = when (this) {
     LibraryStatusFilter.ALL -> null
@@ -184,14 +214,16 @@ internal fun List<PaperUi>.statusCounts(): Map<LibraryStatusFilter, Int> {
 }
 
 internal class LibraryResults private constructor(
-    private val sorted: List<PaperUi>,
+    private val sorted: List<LibrarySearchEntry>,
     private val query: String,
     private val status: LibraryStatusFilter,
     private val collectionId: Long?,
     private val tagIds: Set<Long>,
-    val visible: List<PaperUi>,
+    private val visibleEntries: List<LibrarySearchEntry> = sorted,
 ) {
-    constructor(sorted: List<PaperUi>) : this(sorted, "", LibraryStatusFilter.ALL, null, emptySet(), sorted)
+    constructor(sorted: List<PaperUi>) : this(sorted.map(::LibrarySearchEntry), "", LibraryStatusFilter.ALL, null, emptySet())
+
+    val visible: List<PaperUi> = visibleEntries.map { it.paper }
 
     fun matches(text: String, filter: LibraryStatusFilter, collection: Long?, tags: Set<Long> = emptySet()): Boolean =
         query == text.trim() && status == filter && collectionId == collection && tagIds == tags
@@ -205,11 +237,11 @@ internal class LibraryResults private constructor(
     ): LibraryResults {
         val needle = text.trim()
         val candidates = if (filter == status && collection == collectionId && tags == tagIds && needle.startsWith(query)) {
-            visible
+            visibleEntries
         } else {
             sorted
         }
-        val matches = candidates.filterLibrary(needle, filter, collection, tags, context)
+        val matches = candidates.filterEntries(needle, filter, collection, tags, context)
         return LibraryResults(sorted, needle, filter, collection, tags, matches)
     }
 }

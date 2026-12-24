@@ -23,9 +23,9 @@ For pre-1.0 `main`, open a focused issue before large UI, schema, provider, read
 3. For persistence changes, bump the Room version by one, write an explicit migration (never a destructive one), commit the
    exported schema, and add a migration test. Reflect changed decisions in `docs/SPEC.md`, `docs/ARCHITECTURE.md`, or
    `docs/EXTENSIONS.md`.
-4. Record user-visible, public API, schema, security, build, or CI changes in `CHANGELOG.md`.
-   Under `Unreleased`, group entries by Added, Changed, Fixed, Removed, Security, or Build.
-   Use dated semantic-version headings only after tagging a release.
+4. Write the squash-merge title as a Conventional Commit that a user can read, for example
+   `fix(reader): keep the page when rotating`. The repository keeps no changelog file: `release.yml` builds release notes
+   from the merged PR titles.
 5. Run the [local gates](docs/TESTING.md#local-gate). For Android runtime or UI changes, also run the connected gate and
    report the device and API level.
 6. Describe user-visible changes, public facade and schema impact, tests, and deferred behavior in the PR. Merge only after

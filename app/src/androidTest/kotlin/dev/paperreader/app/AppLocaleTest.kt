@@ -1,10 +1,13 @@
 package dev.paperreader.app
 
 import android.content.Context
+import android.content.res.Resources
 import android.os.LocaleList
+import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -21,9 +24,8 @@ class AppLocaleTest {
 
     @Test
     fun chosenAppLanguageSelectsVietnameseResourcesAndPlurals() {
+        useAppLanguage("vi", expectedLanguage = "vi")
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            scenario.onActivity { activity -> activity.setAppLanguage("vi") }
-            scenario.recreate()
             scenario.onActivity { activity ->
                 assertEquals("vi", activity.currentAppLanguageTag())
                 assertEquals("vi", activity.resources.configuration.locales[0].language)
@@ -44,11 +46,14 @@ class AppLocaleTest {
 
     @Test
     fun defaultChoiceFollowsTheSystemLocale() {
+        useAppLanguage("vi", expectedLanguage = "vi")
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            scenario.onActivity { activity -> activity.setAppLanguage("vi") }
-            scenario.recreate()
-            scenario.onActivity { activity -> activity.setAppLanguage(null) }
-            scenario.recreate()
+            scenario.onActivity { activity ->
+                assertEquals("vi", activity.resources.configuration.locales[0].language)
+            }
+        }
+        useAppLanguage(null, expectedLanguage = Resources.getSystem().configuration.locales[0].language)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 assertNull(activity.currentAppLanguageTag())
                 assertEquals(
@@ -64,5 +69,24 @@ class AppLocaleTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val tags = context.resources.supportedAppLanguageTags()
         assertTrue(tags.toString(), tags.containsAll(listOf("en-US", "vi")))
+    }
+
+    private fun useAppLanguage(tag: String?, expectedLanguage: String) {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.setAppLanguage(tag)
+        val deadline = SystemClock.uptimeMillis() + LOCALE_CHANGE_TIMEOUT_MILLIS
+        while (
+            context.currentAppLanguageTag() != tag ||
+            context.resources.configuration.locales[0].language != expectedLanguage
+        ) {
+            check(SystemClock.uptimeMillis() < deadline) { "App language did not change to $tag" }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            SystemClock.sleep(LOCALE_POLL_MILLIS)
+        }
+    }
+
+    private companion object {
+        const val LOCALE_CHANGE_TIMEOUT_MILLIS = 10_000L
+        const val LOCALE_POLL_MILLIS = 50L
     }
 }

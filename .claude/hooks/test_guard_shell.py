@@ -8,6 +8,9 @@ from pathlib import Path
 HOOK = Path(__file__).with_name("guard_shell.py")
 
 BLOCKED = (
+    "adb shell 'cd /data/data/dev.paperreader.app && rm -rf *'",
+    "adb shell \"run-as dev.paperreader.app sh -c 'cd files && rm -rf x'\"",
+    "adb shell 'cd /data/user/0/dev.paperreader.app; rm -r databases'",
     'git commit -m "$(echo "a;b")" -a',
     'git commit -m "fix: $(echo "a && b")" -a',
     'git commit -m "`"fix; x`"" -a',
@@ -176,6 +179,8 @@ MENTIONS_BLOCKED = (
 )
 
 ALLOWED = (
+    "adb shell 'cd /data/data/dev.paperreader.app.uitest && rm -rf *'",
+    "adb shell 'cd /data/data/dev.paperreader.app && ls'",
     'git commit -m "x" && ls -la',
     'git commit -m "x"; ls -la',
     'git commit -m "x" && grep -a pattern file',

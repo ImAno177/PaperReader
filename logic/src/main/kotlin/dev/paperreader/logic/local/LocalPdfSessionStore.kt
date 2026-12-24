@@ -4,6 +4,7 @@ import dev.paperreader.logic.domain.LocalPdfCandidate
 import dev.paperreader.logic.domain.MAX_LOCAL_PDF_TITLE_LENGTH
 import dev.paperreader.logic.domain.SHA256_HEX
 import dev.paperreader.logic.storage.moveAtomically
+import dev.paperreader.logic.storage.sha256Hex
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -125,7 +126,7 @@ internal class LocalPdfSessionStore(
             if (!Files.isRegularFile(document, LinkOption.NOFOLLOW_LINKS) ||
                 Files.size(document) != stored.byteLength ||
                 !document.hasPdfMagic() ||
-                document.sha256() != stored.documentSha256
+                Files.newInputStream(document).use { it.sha256Hex() } != stored.documentSha256
             ) {
                 return@runCatching null
             }

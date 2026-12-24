@@ -56,7 +56,7 @@ Gradle writes `app/build/outputs/apk/debug/app-debug.apk`. Unit tests, lint, and
 - [Extension contracts, installation, and trust](docs/EXTENSIONS.md)
 - [Source, theme, and site checkouts](docs/EXTENSIONS.md#workspace-checkouts)
 - [Development workflow](CONTRIBUTING.md)
-- [Release history and unreleased changes](CHANGELOG.md)
+- [Release history](https://github.com/ImAno177/PaperReader/releases)
 - [Bugs and questions](https://github.com/ImAno177/PaperReader/issues)
 - [Private vulnerability reports](SECURITY.md)
 

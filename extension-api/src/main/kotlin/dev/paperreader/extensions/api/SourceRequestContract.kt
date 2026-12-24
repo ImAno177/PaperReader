@@ -59,6 +59,71 @@ data class SourceGetPaperRequest(
     }
 }
 
+enum class SourcePaperRelation(val wireValue: String) {
+    REFERENCES("references"),
+    CITATIONS("citations"),
+}
+
+data class SourceRelatedPapersRequest(
+    val requestId: String,
+    val relation: SourcePaperRelation,
+    val limit: Int,
+    val providerRecordId: String? = null,
+    val identifierType: SourceIdentifierType? = null,
+    val identifier: String? = null,
+    val cursor: String? = null,
+) {
+    init {
+        requireValidRequestId(requestId)
+        require(limit in 1..PaperExtensionContract.MAX_RESULTS_PER_PAGE)
+        require(cursor == null || cursor.length <= PaperExtensionContract.MAX_CURSOR_CHARACTERS)
+        require((identifierType == null) == (identifier == null))
+        require((providerRecordId == null) != (identifier == null)) {
+            "Name the paper by a provider record ID or by one exact identifier"
+        }
+        require(providerRecordId == null || providerRecordId.isNotBlank() && providerRecordId.length <= 256)
+        if (identifierType != null && identifier != null) {
+            val pattern = when (identifierType) {
+                SourceIdentifierType.DOI -> DOI
+                SourceIdentifierType.ARXIV -> ARXIV_ID
+                SourceIdentifierType.PMID -> PMID
+                SourceIdentifierType.PMCID -> PMCID
+            }
+            require(identifier.length <= 256 && pattern.matches(identifier)) { "Malformed paper identifier" }
+        }
+    }
+
+    fun toBundle(): Bundle = Bundle().apply {
+        putString(Keys.REQUEST_ID, requestId)
+        putString(Keys.RELATION, relation.wireValue)
+        putInt(Keys.LIMIT, limit)
+        putString(Keys.RECORD_ID, providerRecordId)
+        putString(Keys.IDENTIFIER_TYPE, identifierType?.wireValue)
+        putString(Keys.IDENTIFIER, identifier)
+        putString(Keys.CURSOR, cursor)
+    }
+
+    companion object {
+        fun fromBundle(bundle: Bundle): SourceRelatedPapersRequest = SourceRelatedPapersRequest(
+            requestId = bundle.requiredString(Keys.REQUEST_ID),
+            relation = bundle.requiredString(Keys.RELATION).let { wire ->
+                requireNotNull(SourcePaperRelation.entries.firstOrNull { it.wireValue == wire }) {
+                    "Unknown paper relation"
+                }
+            },
+            limit = bundle.getInt(Keys.LIMIT, -1),
+            providerRecordId = bundle.getString(Keys.RECORD_ID),
+            identifierType = bundle.getString(Keys.IDENTIFIER_TYPE)?.let { wire ->
+                requireNotNull(SourceIdentifierType.entries.firstOrNull { it.wireValue == wire }) {
+                    "Unknown source identifier type"
+                }
+            },
+            identifier = bundle.getString(Keys.IDENTIFIER),
+            cursor = bundle.getString(Keys.CURSOR),
+        )
+    }
+}
+
 data class SourceManifestation(
     val type: String,
     val version: String? = null,

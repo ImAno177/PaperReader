@@ -41,6 +41,24 @@ enum class ProviderCapability {
     METADATA_RESOLUTION,
 
     READABLE_DOCUMENT,
+
+    CITATION_GRAPH,
+}
+
+enum class PaperRelation {
+    REFERENCES,
+    CITATIONS,
+}
+
+data class RelatedPapersQuery(
+    val relation: PaperRelation,
+    val paper: PaperIdentifier,
+    val limit: Int = 20,
+    val cursor: String? = null,
+) {
+    init {
+        require(limit in 1..50)
+    }
 }
 
 enum class SearchSort {
@@ -124,6 +142,9 @@ interface PaperProvider {
     suspend fun search(query: PaperSearchQuery): ProviderPage
 
     suspend fun get(recordId: String): RemotePaper?
+
+    suspend fun related(query: RelatedPapersQuery): ProviderPage =
+        throw UnsupportedOperationException("${descriptor.id} has no citation graph")
 }
 
 sealed class ProviderException(message: String, cause: Throwable? = null) : Exception(message, cause) {

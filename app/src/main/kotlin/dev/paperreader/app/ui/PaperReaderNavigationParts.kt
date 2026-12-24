@@ -1,5 +1,6 @@
 package dev.paperreader.app.ui
 
+import dev.paperreader.logic.provider.PaperRelation
 import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
@@ -91,6 +92,9 @@ internal object AppRoutes {
     const val MORE_READER_SETTINGS = "more/settings/reader"
     const val DETAIL = "detail/{workId}"
     fun detail(workId: String): String = "detail/${Uri.encode(workId)}"
+    const val RELATED = "detail/{workId}/related/{relation}"
+    fun related(workId: String, relation: PaperRelation): String =
+        "detail/${Uri.encode(workId)}/related/${relation.name.lowercase()}"
     const val READ = "read/{workId}?annotationId={annotationId}"
     fun read(workId: String, annotationId: String? = null): String =
         "read/${Uri.encode(workId)}" + annotationId?.let { "?annotationId=${Uri.encode(it)}" }.orEmpty()

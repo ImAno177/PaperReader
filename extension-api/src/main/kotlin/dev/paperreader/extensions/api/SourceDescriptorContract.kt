@@ -7,6 +7,7 @@ enum class SourceCapability(val wireValue: String) {
     DETAILS("details"),
     PDF_LINK("pdf_link"),
     READABLE_DOCUMENT("readable_document"),
+    CITATION_GRAPH("citation_graph"),
 }
 
 enum class SourceRole(val wireValue: String) {

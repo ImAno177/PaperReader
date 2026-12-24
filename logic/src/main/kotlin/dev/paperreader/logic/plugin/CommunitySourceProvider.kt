@@ -10,6 +10,8 @@ import dev.paperreader.extensions.api.SourceSearchRequest
 import dev.paperreader.extensions.api.SourceSearchSort
 import dev.paperreader.extensions.api.SourceIdentifierType
 import dev.paperreader.extensions.api.SourceRole
+import dev.paperreader.extensions.api.SourcePaperRelation
+import dev.paperreader.extensions.api.SourceRelatedPapersRequest
 import dev.paperreader.logic.domain.IdentifierType
 import dev.paperreader.logic.domain.ManifestationType
 import dev.paperreader.logic.domain.PaperAuthor
@@ -17,6 +19,8 @@ import dev.paperreader.logic.domain.PaperIdentifier
 import dev.paperreader.logic.provider.PaperProvider
 import dev.paperreader.logic.provider.CitationMetrics
 import dev.paperreader.logic.provider.PaperSearchQuery
+import dev.paperreader.logic.provider.PaperRelation
+import dev.paperreader.logic.provider.RelatedPapersQuery
 import dev.paperreader.logic.provider.ProviderDescriptor
 import dev.paperreader.logic.provider.ProviderCapability
 import dev.paperreader.logic.provider.ProviderRole
@@ -40,6 +44,8 @@ internal interface SourceExtensionTransport {
     suspend fun getPaper(request: SourceGetPaperRequest): SourcePaperRecord?
 
     suspend fun getReadableDocument(request: dev.paperreader.extensions.api.SourceGetReadableDocumentRequest): RemoteReadableDocument
+
+    suspend fun getRelatedPapers(request: SourceRelatedPapersRequest): SourceSearchPage
 }
 
 internal data class RemoteReadableDocument(
@@ -64,6 +70,9 @@ internal class CommunitySourceProvider(
             }
             if (dev.paperreader.extensions.api.SourceCapability.READABLE_DOCUMENT in transport.descriptor.capabilities) {
                 add(ProviderCapability.READABLE_DOCUMENT)
+            }
+            if (dev.paperreader.extensions.api.SourceCapability.CITATION_GRAPH in transport.descriptor.capabilities) {
+                add(ProviderCapability.CITATION_GRAPH)
             }
         },
         identifierLookupTypes = transport.descriptor.identifierLookupTypes.mapTo(linkedSetOf()) {
@@ -95,6 +104,34 @@ internal class CommunitySourceProvider(
                 providerRecordId = recordId,
             ),
         )?.let(::toRemotePaper)
+    }
+
+    override suspend fun related(query: RelatedPapersQuery): ProviderPage {
+        if (ProviderCapability.CITATION_GRAPH !in descriptor.capabilities) {
+            throw UnsupportedOperationException("${descriptor.id} has no citation graph")
+        }
+        val paper = query.paper
+        val byRecord = paper.type == IdentifierType.PROVIDER
+        require(!byRecord || paper.authority == descriptor.id) { "Record belongs to another provider" }
+        val request = SourceRelatedPapersRequest(
+            requestId = newRequestId(),
+            relation = when (query.relation) {
+                PaperRelation.REFERENCES -> SourcePaperRelation.REFERENCES
+                PaperRelation.CITATIONS -> SourcePaperRelation.CITATIONS
+            },
+            limit = query.limit,
+            providerRecordId = paper.value.takeIf { byRecord },
+            identifierType = if (byRecord) null else paper.type.toSourceIdentifierType(),
+            identifier = paper.value.takeUnless { byRecord },
+            cursor = query.cursor,
+        )
+        return translateFailures {
+            val response = transport.getRelatedPapers(request)
+            ProviderPage(
+                items = response.records.map(::toRemotePaper),
+                nextCursor = response.nextCursor,
+            )
+        }
     }
 
     private fun toRemotePaper(record: SourcePaperRecord): RemotePaper {
@@ -199,6 +236,14 @@ private fun SourceRole.toProviderRole(): ProviderRole = when (this) {
     SourceRole.SEARCH_ENGINE -> ProviderRole.SEARCH_ENGINE
     SourceRole.CONTENT_SOURCE -> ProviderRole.CONTENT_SOURCE
     SourceRole.METADATA_ENGINE -> ProviderRole.METADATA_ENGINE
+}
+
+private fun IdentifierType.toSourceIdentifierType(): SourceIdentifierType = when (this) {
+    IdentifierType.DOI -> SourceIdentifierType.DOI
+    IdentifierType.ARXIV -> SourceIdentifierType.ARXIV
+    IdentifierType.PMID -> SourceIdentifierType.PMID
+    IdentifierType.PMCID -> SourceIdentifierType.PMCID
+    IdentifierType.PROVIDER -> throw IllegalArgumentException("Provider records are not exact identifiers")
 }
 
 private fun SourceIdentifierType.toIdentifierType(): IdentifierType = when (this) {

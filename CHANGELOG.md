@@ -10,6 +10,12 @@ current branch. Released sections correspond to Git tags.
 - The app has a Vietnamese translation of its UI in `values-vi`, including plurals. More > Appearance >
   App language chooses English or Tiếng Việt. Default follows the system language, and the choice
   applies at once.
+- Paper details show References and Cited by when a citation graph source such as Semantic Scholar is
+  installed. Each list loads 20 papers at a time, opens the same preview as Search, and can save a
+  paper to the library.
+- The source extension contract adds the `citation_graph` capability and
+  `IPaperSourceService.getRelatedPapers()`.
+- Library search also finds papers by the quotes and notes of their highlights.
 - Selecting text in the mobile reader offers Share quote beside Highlight. It shares the quote in
   quotation marks with a citation line of the title, authors, year, and DOI or arXiv link when known.
 - More > Highlights lists every saved highlight across the library, newest first, with its paper title,

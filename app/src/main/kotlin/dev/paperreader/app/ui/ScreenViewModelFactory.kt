@@ -1,5 +1,6 @@
 package dev.paperreader.app.ui
 
+import dev.paperreader.app.ui.screen.RelatedPapersViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -56,6 +57,11 @@ internal class ScreenViewModelFactory(
     internal fun detail(workId: String): ViewModelProvider.Factory = viewModelFactory {
         initializer { PaperDetailViewModel(logic, downloadWorkScheduler, workId) }
     }
+
+    internal fun related(workId: String, relation: dev.paperreader.logic.provider.PaperRelation): ViewModelProvider.Factory =
+        viewModelFactory {
+            initializer { RelatedPapersViewModel(logic, workId, relation) }
+        }
 
     internal fun collections(): ViewModelProvider.Factory = viewModelFactory {
         initializer { CollectionsViewModel(logic) }

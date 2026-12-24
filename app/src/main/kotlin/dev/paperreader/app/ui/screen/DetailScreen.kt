@@ -1,5 +1,8 @@
 package dev.paperreader.app.ui.screen
 
+import dev.paperreader.logic.provider.PaperRelation
+import androidx.compose.material3.HorizontalDivider
+import dev.paperreader.app.ui.components.PaperPreferenceRow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -105,6 +108,8 @@ fun DetailScreen(
         SetPaperCollectionsResult.PaperNotFound
     },
     onRemoved: () -> Unit,
+    showCitations: Boolean = false,
+    onOpenRelated: (PaperRelation) -> Unit = {},
 ) {
     var showRemovalDialog by rememberSaveable { mutableStateOf(false) }
     var removing by remember { mutableStateOf(false) }
@@ -220,6 +225,8 @@ fun DetailScreen(
                     onLoadReadablePaper = onLoadReadablePaper,
                     onReadReadableAsset = onReadReadableAsset,
                     onDeleteDownload = onDeleteDownload,
+                    showCitations = showCitations,
+                    onOpenRelated = onOpenRelated,
                 )
             }
         }
@@ -323,6 +330,8 @@ private fun PaperDetailContent(
     onLoadReadablePaper: suspend (String, String?) -> ReadablePaperResult,
     onReadReadableAsset: suspend (ReadablePaperDocument, String) -> ByteArray?,
     onDeleteDownload: suspend (String) -> DeleteDownloadResult,
+    showCitations: Boolean,
+    onOpenRelated: (PaperRelation) -> Unit,
 ) {
     var abstractExpanded by rememberSaveable(paper.id) { mutableStateOf(false) }
     val tasksByManifestation = remember(downloadTasks) {
@@ -427,6 +436,22 @@ private fun PaperDetailContent(
                 progress = paper.progress,
                 onStatusChange = onStatusChange,
             )
+        }
+        if (showCitations) {
+            item(contentType = "section-header") { PaperSectionHeader(stringResource(R.string.related_section_title)) }
+            item(contentType = "citations") {
+                PaperSurface(contentPadding = PaddingValues(0.dp)) {
+                    PaperPreferenceRow(
+                        title = stringResource(R.string.related_references_title),
+                        onClick = { onOpenRelated(PaperRelation.REFERENCES) },
+                    )
+                    HorizontalDivider(thickness = 1.dp, color = PaperTheme.tokens.border.copy(alpha = 0.24f))
+                    PaperPreferenceRow(
+                        title = stringResource(R.string.related_citations_title),
+                        onClick = { onOpenRelated(PaperRelation.CITATIONS) },
+                    )
+                }
+            }
         }
         item(contentType = "section-header") { PaperSectionHeader(stringResource(R.string.manifestations_title)) }
         if (paper.manifestations.isEmpty()) {

@@ -1,5 +1,7 @@
 package dev.paperreader.app.ui.screen
 
+import kotlinx.coroutines.flow.map
+import dev.paperreader.logic.provider.ProviderCapability
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -89,6 +91,15 @@ class PaperDetailViewModel(
         started = SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000),
         initialValue = PaperDetailUiState(),
     )
+
+    val citationGraphAvailable: StateFlow<Boolean> = logic.providers.state
+        .map { state ->
+            state.installed.any {
+                it.descriptor.id !in state.disabledProviderIds &&
+                    ProviderCapability.CITATION_GRAPH in it.descriptor.capabilities
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     fun onAction(action: PaperDetailAction) {
         when (action) {

@@ -100,7 +100,7 @@ manifest metadata declares API version 2 and kind `source`. The descriptor conta
 
 - a stable provider ID and display name;
 - a minimum request interval;
-- capabilities: `search`, `details`, `pdf_link`, and `readable_document`;
+- capabilities: `search`, `details`, `pdf_link`, `readable_document`, and `citation_graph`;
 - roles: `search_engine`, `content_source`, and `metadata_engine`;
 - supported exact identifiers: DOI, arXiv, PMID, and PMCID;
 - supported search sorts: relevance, newest, and oldest.
@@ -123,6 +123,19 @@ The source owns structural HTML parsing and provider-specific cleanup. The host 
 gate, app-private cache publication, and a separate asset lane. The arXiv source returns opaque
 `paperreader-asset://` references. The host independently fetches only validated same-document HTTPS
 assets. A missing asset keeps its caption as a warning. The contract sets no figure-count limit.
+
+### Citation graph capability
+
+`citation_graph` is opt-in. The host calls `IPaperSourceService.getRelatedPapers()` with a
+`SourceRelatedPapersRequest`: the relation (`references` or `citations`), a page limit of at most 50,
+an optional cursor, and either the source's own record ID or exactly one DOI, arXiv, PMID, or PMCID
+identifier. The source answers with a `SourceSearchPage` of neutral records under the same limits as
+search, and reports rate limits through `retryAfterMillis`. An unknown paper is an empty page.
+
+The method is appended after `cancel`, so the transaction numbers of earlier methods are unchanged.
+The host calls it only for a source whose verified descriptor declares the capability. A host built
+before the capability existed rejects a descriptor that declares it, so publish a source with
+`citation_graph` only for hosts at or after this contract.
 
 ## Theme extensions
 

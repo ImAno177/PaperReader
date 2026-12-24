@@ -16,6 +16,7 @@ data class LibraryUiState(
     val query: String = "",
     val statusFilter: LibraryStatusFilter = LibraryStatusFilter.ALL,
     val selectedCollectionId: Long? = null,
+    val selectedTagIds: Set<Long> = emptySet(),
     val sortOrder: LibrarySortOrder = LibrarySortOrder.RECENTLY_SAVED,
 )
 
@@ -25,5 +26,6 @@ sealed interface LibraryAction {
     data class SetQuery(val query: String) : LibraryAction
     data class SetStatusFilter(val filter: LibraryStatusFilter) : LibraryAction
     data class SetCollection(val id: Long?) : LibraryAction
+    data class SetTagFilter(val ids: Set<Long>) : LibraryAction
     data class SetSortOrder(val sortOrder: LibrarySortOrder) : LibraryAction
 }

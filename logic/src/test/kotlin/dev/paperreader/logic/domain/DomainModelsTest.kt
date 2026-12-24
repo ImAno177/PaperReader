@@ -1,6 +1,8 @@
 package dev.paperreader.logic.domain
 
 import dev.paperreader.logic.provider.RemotePaper
+import dev.paperreader.logic.domain.normalizeTagName
+import dev.paperreader.logic.domain.tagNameKey
 import java.time.Instant
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -14,6 +16,17 @@ class DomainModelsTest {
     private val workId = WorkId("work-1")
     private val manifestationId = ManifestationId("manifestation-1")
     private val sha = "a".repeat(64)
+
+    @Test
+    fun `tag names compare equal in composed and decomposed Unicode forms`() {
+        val composed = "Nguy\u1ec5n"
+        val decomposed = "Nguye\u0302\u0303n"
+
+        assertTrue(composed != decomposed)
+        assertEquals(composed, normalizeTagName(decomposed))
+        assertEquals(tagNameKey(composed), tagNameKey(decomposed))
+        assertEquals(tagNameKey("NGUY\u1ec4N"), tagNameKey(decomposed.uppercase()))
+    }
 
     @Test
     fun `paper model invariants reject malformed values`() {

@@ -5,6 +5,7 @@ import dev.paperreader.logic.domain.LibraryPaper
 import dev.paperreader.logic.domain.ManifestationType
 import dev.paperreader.logic.domain.PaperAuthor
 import dev.paperreader.logic.domain.PaperIdentifier
+import dev.paperreader.logic.domain.PaperTag
 import dev.paperreader.logic.domain.PaperWork
 import dev.paperreader.logic.domain.WorkId
 import dev.paperreader.logic.domain.identity.IdentifierNormalizer
@@ -243,6 +244,7 @@ private fun LibraryPaper.toBibliographyEntry(): BibliographyEntry {
         publishedAt = date,
         sourceUrl = url,
         entryType = "misc",
+        keywords = tags.map(PaperTag::name),
     )
 }
 

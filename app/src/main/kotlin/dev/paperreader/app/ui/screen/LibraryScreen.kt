@@ -1,27 +1,16 @@
 package dev.paperreader.app.ui.screen
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -30,17 +19,11 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
@@ -58,34 +41,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.paperreader.app.R
 import dev.paperreader.app.ui.components.PaperAppBarTitle
-import dev.paperreader.app.ui.components.PaperFilterChip
 import dev.paperreader.app.ui.components.PaperLabel
 import dev.paperreader.app.ui.components.PaperSectionHeader
 import dev.paperreader.app.ui.components.PaperStatePanel
-import dev.paperreader.app.ui.components.paperTextFieldColors
-import dev.paperreader.app.ui.components.paperTrailingScrollFade
 import dev.paperreader.app.ui.model.LibraryLayout
 import dev.paperreader.app.ui.model.LibrarySortOrder
 import dev.paperreader.app.ui.model.LibraryStatusFilter
 import dev.paperreader.app.ui.model.LibraryResults
-import dev.paperreader.app.ui.model.PaperCollectionUi
 import dev.paperreader.app.ui.model.PaperUi
 import dev.paperreader.app.ui.model.continueReadingCandidate
 import dev.paperreader.app.ui.model.filterLibrary
-import dev.paperreader.app.ui.model.statusCounts
 import dev.paperreader.app.ui.model.sortedLibrary
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.theme.PaperIcon
@@ -111,17 +84,18 @@ fun LibraryScreen(
     var sortMenuExpanded by remember { mutableStateOf(false) }
     val papers = (state.papers as? LoadState.Ready)?.value.orEmpty()
     val visiblePapers = visibleLibraryPapers(papers, state)
-    val continuePaper = remember(papers, state.query, state.statusFilter, state.selectedCollectionId) {
-        val browsing = state.query.isBlank() && state.statusFilter == LibraryStatusFilter.ALL && state.selectedCollectionId == null
+    val continuePaper = remember(papers, state.query, state.statusFilter, state.selectedCollectionId, state.selectedTagIds) {
+        val browsing = state.query.isBlank() && state.statusFilter == LibraryStatusFilter.ALL &&
+            state.selectedCollectionId == null && state.selectedTagIds.isEmpty()
         papers.takeIf { browsing && it.size > 1 }?.continueReadingCandidate()
     }
     val (browsingList, browsingGrid) = key(state.sortOrder) {
         rememberLazyListState() to rememberLazyGridState()
     }
     val filtered = state.query.isNotBlank() || state.statusFilter != LibraryStatusFilter.ALL ||
-        state.selectedCollectionId != null
+        state.selectedCollectionId != null || state.selectedTagIds.isNotEmpty()
     val (listState, gridState) = if (filtered) {
-        key(state.query.trim(), state.statusFilter, state.selectedCollectionId, state.sortOrder) {
+        key(state.query.trim(), state.statusFilter, state.selectedCollectionId, state.selectedTagIds, state.sortOrder) {
             rememberLazyListState() to rememberLazyGridState()
         }
     } else {
@@ -260,6 +234,8 @@ fun LibraryScreen(
                         collections = state.collections,
                         selectedCollectionId = state.selectedCollectionId,
                         onCollectionChange = { onAction(LibraryAction.SetCollection(it)) },
+                        selectedTagIds = state.selectedTagIds,
+                        onTagFilterChange = { onAction(LibraryAction.SetTagFilter(it)) },
                     )
                     if (visiblePapers == null) {
                         PaperStatePanel(
@@ -308,136 +284,14 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun LibraryControls(
-    papers: List<PaperUi>,
-    searchVisible: Boolean,
-    query: String,
-    onQueryChange: (String) -> Unit,
-    statusFilter: LibraryStatusFilter,
-    onStatusFilterChange: (LibraryStatusFilter) -> Unit,
-    collections: LoadState<List<PaperCollectionUi>>,
-    selectedCollectionId: Long?,
-    onCollectionChange: (Long?) -> Unit,
-) {
-    val counts = remember(papers) { papers.statusCounts() }
-    val focusRequester = remember { FocusRequester() }
-    val focusManager = LocalFocusManager.current
-    val statusRowState = rememberLazyListState()
-    val collectionRowState = rememberLazyListState()
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        AnimatedVisibility(
-            visible = searchVisible,
-            enter = expandVertically(tween(180, easing = FastOutSlowInEasing)) + fadeIn(tween(160)),
-            exit = shrinkVertically(tween(160, easing = FastOutSlowInEasing)) + fadeOut(tween(120)),
-        ) {
-            LaunchedEffect(Unit) {
-                focusRequester.requestFocus()
-            }
-            OutlinedTextField(
-                colors = paperTextFieldColors(),
-                value = query,
-                onValueChange = onQueryChange,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focusRequester),
-                singleLine = true,
-                label = { Text(stringResource(R.string.library_search_label)) },
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.None,
-                    autoCorrectEnabled = false,
-                    keyboardType = KeyboardType.Uri,
-                    imeAction = ImeAction.Done,
-                ),
-                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                leadingIcon = { PaperIcon(PaperIconKey.SEARCH, contentDescription = null) },
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { onQueryChange("") }) {
-                            PaperIcon(PaperIconKey.CLOSE, contentDescription = stringResource(R.string.search_clear))
-                        }
-                    }
-                },
-            )
-        }
-        LazyRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .selectableGroup()
-                .paperTrailingScrollFade(statusRowState, PaperTheme.tokens.canvas),
-            state = statusRowState,
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(
-                items = LibraryStatusFilter.entries,
-                key = { it.name },
-                contentType = { "status-chip" },
-            ) { option ->
-                PaperFilterChip(
-                    text = stringResource(
-                        R.string.library_filter_with_count,
-                        libraryStatusFilterLabel(option),
-                        counts.getValue(option),
-                    ),
-                    selected = option == statusFilter,
-                    onClick = { onStatusFilterChange(option) },
-                )
-            }
-        }
-        when (collections) {
-            LoadState.Loading -> LibraryCollectionsStateRow(
-                text = stringResource(R.string.collections_loading),
-                loading = true,
-            )
-
-            LoadState.Failed -> LibraryCollectionsStateRow(
-                text = stringResource(R.string.library_collections_unavailable),
-                error = true,
-            )
-
-            is LoadState.Ready -> if (collections.value.isNotEmpty()) {
-                LazyRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .selectableGroup()
-                        .paperTrailingScrollFade(collectionRowState, PaperTheme.tokens.canvas),
-                    state = collectionRowState,
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    item(key = "all-collections", contentType = "collection-chip") {
-                        PaperFilterChip(
-                            text = stringResource(R.string.all_collections),
-                            selected = selectedCollectionId == null,
-                            onClick = { onCollectionChange(null) },
-                        )
-                    }
-                    items(
-                        items = collections.value,
-                        key = PaperCollectionUi::id,
-                        contentType = { "collection-chip" },
-                    ) { collection ->
-                        PaperFilterChip(
-                            text = collection.name,
-                            selected = selectedCollectionId == collection.id,
-                            onClick = { onCollectionChange(collection.id) },
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun visibleLibraryPapers(papers: List<PaperUi>, state: LibraryUiState): List<PaperUi>? {
     val query = state.query
     val status = state.statusFilter
     val collection = state.selectedCollectionId
+    val tags = state.selectedTagIds
     if (papers.size < 128) {
         val sorted = remember(papers, state.sortOrder) { papers.sortedLibrary(state.sortOrder) }
-        return remember(sorted, query, status, collection) { sorted.filterLibrary(query, status, collection) }
+        return remember(sorted, query, status, collection, tags) { sorted.filterLibrary(query, status, collection, tags) }
     }
 
     var base by remember(papers, state.sortOrder) { mutableStateOf<LibraryResults?>(null) }
@@ -445,43 +299,15 @@ private fun visibleLibraryPapers(papers: List<PaperUi>, state: LibraryUiState): 
         base = withContext(Dispatchers.Default) { LibraryResults(papers.sortedLibrary(state.sortOrder)) }
     }
     val source = base ?: return null
-    if (source.matches(query, status, collection)) return source.visible
-    var results by remember(source, status, collection) { mutableStateOf<LibraryResults?>(null) }
-    LaunchedEffect(source, query, status, collection) {
+    if (source.matches(query, status, collection, tags)) return source.visible
+    var results by remember(source, status, collection, tags) { mutableStateOf<LibraryResults?>(null) }
+    LaunchedEffect(source, query, status, collection, tags) {
         val previous = results ?: source
-        results = if (previous.matches(query, status, collection)) previous
-        else withContext(Dispatchers.Default) { previous.filter(query, status, collection, coroutineContext) }
+        results = if (previous.matches(query, status, collection, tags)) previous
+        else withContext(Dispatchers.Default) { previous.filter(query, status, collection, tags, coroutineContext) }
     }
     val page = results ?: return null
-    return page.visible.takeIf { page.matches(query, status, collection) }
-}
-
-@Composable
-private fun LibraryCollectionsStateRow(
-    text: String,
-    loading: Boolean = false,
-    error: Boolean = false,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (loading) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(18.dp),
-                color = PaperTheme.tokens.ink,
-                strokeWidth = 2.dp,
-            )
-        } else if (error) {
-            PaperIcon(PaperIconKey.ERROR, contentDescription = null, tint = PaperTheme.tokens.danger)
-        }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (error) PaperTheme.tokens.danger else PaperTheme.tokens.inkMuted,
-        )
-    }
+    return page.visible.takeIf { page.matches(query, status, collection, tags) }
 }
 
 @Composable
@@ -588,7 +414,7 @@ private fun librarySortLabel(sortOrder: LibrarySortOrder): String = stringResour
 )
 
 @Composable
-private fun libraryStatusFilterLabel(filter: LibraryStatusFilter): String = stringResource(
+internal fun libraryStatusFilterLabel(filter: LibraryStatusFilter): String = stringResource(
     when (filter) {
         LibraryStatusFilter.ALL -> R.string.filter_all
         LibraryStatusFilter.UNREAD -> R.string.status_unread

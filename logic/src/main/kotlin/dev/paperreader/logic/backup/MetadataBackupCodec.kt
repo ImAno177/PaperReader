@@ -9,7 +9,10 @@ import dev.paperreader.logic.domain.SHA256_HEX
 import dev.paperreader.logic.domain.SavedSearchFailureKind
 import dev.paperreader.logic.domain.identity.IdentifierNormalizer
 import dev.paperreader.logic.domain.identity.IdentityResolver
+import dev.paperreader.logic.domain.MAX_TAGS_PER_PAPER
 import dev.paperreader.logic.domain.normalizeCollectionName
+import dev.paperreader.logic.domain.normalizeTagName
+import dev.paperreader.logic.domain.tagNameKey
 import dev.paperreader.logic.domain.normalizeSavedSearchQuery
 import dev.paperreader.logic.data.SavedSearchRecordCodec
 import java.io.ByteArrayInputStream
@@ -186,6 +189,13 @@ internal object MetadataBackupCodec {
                 LocalDate.ofEpochDay(work.publishedDateEpochDay).year == work.publicationYear)
             work.subjects.forEach(::checkString)
             require(work.subjects.size == work.subjects.toSet().size)
+            require(work.tags.size <= MAX_TAGS_PER_PAPER)
+            val tagKeys = HashSet<String>()
+            work.tags.forEach { tag ->
+                checkString(tag)
+                require(normalizeTagName(tag) == tag)
+                if (!tagKeys.add(tagNameKey(tag))) return invalid("duplicate_tag", "Duplicate tag on a work")
+            }
             val authorPositions = HashSet<Int>()
             work.authors.forEach { author ->
                 require(author.position >= 0 && authorPositions.add(author.position))

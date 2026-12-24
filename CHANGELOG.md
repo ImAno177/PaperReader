@@ -11,6 +11,10 @@ current branch. Released sections correspond to Git tags.
   that match its DOI or PMID exactly. Find open-access PDF shows searching, found, not found, no source,
   and retryable offline, rate-limited, unavailable, and invalid-response states. A found PDF is saved
   beside the existing versions, and its Download control appears on the new card.
+- Papers can have tags, up to 50 per paper. Paper details edit a paper's tags with suggestions from
+  existing tags, the library filters by any selected tag, and library search matches tag names.
+  More > Tags renames, merges, and deletes tags. Metadata backups carry tags, and BibTeX and RIS
+  exports write them as keywords. Schema 7 adds the `tags` and `work_tags` tables.
 - The app has a Vietnamese translation of its UI in `values-vi`, including plurals. More > Appearance >
   App language chooses English or Tiếng Việt. Default follows the system language, and the choice
   applies at once.

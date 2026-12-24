@@ -267,6 +267,7 @@ internal object BibTeXWriter {
             }
             entry.identifiers.firstOrNull { it.type == IdentifierType.PMID }?.let { appendField("pmid", it.value) }
             entry.identifiers.firstOrNull { it.type == IdentifierType.PMCID }?.let { appendField("pmcid", it.value) }
+            if (entry.keywords.isNotEmpty()) appendField("keywords", entry.keywords.joinToString(", "))
             entry.abstractText?.let { appendField("abstract", it) }
             entry.sourceUrl?.let { appendField("url", it) }
             append("}\n")

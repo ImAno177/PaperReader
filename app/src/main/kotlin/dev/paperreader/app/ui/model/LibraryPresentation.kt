@@ -1,6 +1,7 @@
 package dev.paperreader.app.ui.model
 
 import java.time.Instant
+import java.util.Locale
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.state.asLoadState
 import dev.paperreader.logic.domain.LibraryAnnotation
@@ -93,14 +94,23 @@ internal fun List<PaperUi>.sortedLibrary(sortOrder: LibrarySortOrder): List<Pape
     }
 }
 
+internal fun List<PaperUi>.tagChoices(): List<PaperTagUi> = asSequence()
+    .flatMap { it.tags.asSequence() }
+    .distinctBy { it.id }
+    .sortedBy { it.name.lowercase(Locale.ROOT) }
+    .toList()
+
 internal fun List<PaperUi>.filterLibrary(
     query: String,
     statusFilter: LibraryStatusFilter,
     collectionId: Long? = null,
+    tagIds: Set<Long> = emptySet(),
     context: CoroutineContext = EmptyCoroutineContext,
 ): List<PaperUi> {
     val needle = query.trim()
-    if (needle.isEmpty() && statusFilter == LibraryStatusFilter.ALL && collectionId == null) return this
+    if (needle.isEmpty() && statusFilter == LibraryStatusFilter.ALL && collectionId == null && tagIds.isEmpty()) {
+        return this
+    }
 
     val status = statusFilter.toReadingStatus()
     return filterIndexed { index, paper ->
@@ -109,12 +119,14 @@ internal fun List<PaperUi>.filterLibrary(
             (statusFilter != LibraryStatusFilter.ANNOTATED || paper.annotationCount > 0) &&
             (statusFilter != LibraryStatusFilter.DOWNLOADED || paper.isDownloaded()) &&
             (collectionId == null || collectionId in paper.collectionIds) &&
+            (tagIds.isEmpty() || paper.tags.any { it.id in tagIds }) &&
             (needle.isEmpty() || paper.matchesLibraryQuery(needle))
     }
 }
 
 private fun PaperUi.matchesLibraryQuery(query: String): Boolean {
     if (title.contains(query, ignoreCase = true)) return true
+    if (tags.any { it.name.contains(query, ignoreCase = true) }) return true
     if (authors.any { it.contains(query, ignoreCase = true) }) return true
     if (subjects.any { it.contains(query, ignoreCase = true) }) return true
     if (identifiers.any { it.displayValue().contains(query, ignoreCase = true) }) return true
@@ -176,26 +188,28 @@ internal class LibraryResults private constructor(
     private val query: String,
     private val status: LibraryStatusFilter,
     private val collectionId: Long?,
+    private val tagIds: Set<Long>,
     val visible: List<PaperUi>,
 ) {
-    constructor(sorted: List<PaperUi>) : this(sorted, "", LibraryStatusFilter.ALL, null, sorted)
+    constructor(sorted: List<PaperUi>) : this(sorted, "", LibraryStatusFilter.ALL, null, emptySet(), sorted)
 
-    fun matches(text: String, filter: LibraryStatusFilter, collection: Long?): Boolean =
-        query == text.trim() && status == filter && collectionId == collection
+    fun matches(text: String, filter: LibraryStatusFilter, collection: Long?, tags: Set<Long> = emptySet()): Boolean =
+        query == text.trim() && status == filter && collectionId == collection && tagIds == tags
 
     fun filter(
         text: String,
         filter: LibraryStatusFilter,
         collection: Long?,
+        tags: Set<Long> = emptySet(),
         context: CoroutineContext = EmptyCoroutineContext,
     ): LibraryResults {
         val needle = text.trim()
-        val candidates = if (filter == status && collection == collectionId && needle.startsWith(query)) {
+        val candidates = if (filter == status && collection == collectionId && tags == tagIds && needle.startsWith(query)) {
             visible
         } else {
             sorted
         }
-        val matches = candidates.filterLibrary(needle, filter, collection, context)
-        return LibraryResults(sorted, needle, filter, collection, matches)
+        val matches = candidates.filterLibrary(needle, filter, collection, tags, context)
+        return LibraryResults(sorted, needle, filter, collection, tags, matches)
     }
 }

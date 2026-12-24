@@ -31,6 +31,8 @@ import dev.paperreader.logic.domain.history.ReadingDay
 import dev.paperreader.logic.domain.history.ReadingHistoryRepository
 import dev.paperreader.logic.provider.PaperProvider
 import dev.paperreader.logic.provider.PaperSearchQuery
+import dev.paperreader.logic.provider.PaperRelation
+import dev.paperreader.logic.provider.RelatedPapersQuery
 import dev.paperreader.logic.provider.ProviderCapability
 import dev.paperreader.logic.provider.ProviderDescriptor
 import dev.paperreader.logic.provider.ProviderPage
@@ -399,6 +401,96 @@ class PaperReaderUseCasesTest {
             ReadablePaperResult.Unavailable(ReadablePaperFailure.PAPER_NOT_FOUND),
             useCases.loadReadablePaper.await(WorkId("missing"), ManifestationId("missing")),
         )
+    }
+
+    @Test
+    fun `related papers use the saved paper's citation graph record and page on`() = runTest {
+        val repository = FakeLibraryRepository()
+        val queries = mutableListOf<RelatedPapersQuery>()
+        var failNext = false
+        val cursors = ArrayDeque(listOf("20", "40", "20"))
+        val graph = object : PaperProvider {
+            override val descriptor = ProviderDescriptor(
+                id = "semanticscholar",
+                displayName = "Semantic Scholar",
+                minimumRequestIntervalMillis = 0,
+                roles = setOf(ProviderRole.SEARCH_ENGINE),
+                capabilities = setOf(ProviderCapability.DISCOVERY, ProviderCapability.CITATION_GRAPH),
+            )
+            override suspend fun search(query: PaperSearchQuery) = ProviderPage(emptyList())
+            override suspend fun get(recordId: String): RemotePaper? = null
+            override suspend fun related(query: RelatedPapersQuery): ProviderPage {
+                queries += query
+                if (failNext) throw dev.paperreader.logic.provider.ProviderException.RateLimited(1_000)
+                return ProviderPage(
+                    listOf(RemotePaper("semanticscholar", "c-${queries.size}", "Cited ${queries.size}")),
+                    nextCursor = cursors.removeFirstOrNull() ?: "20",
+                )
+            }
+        }
+        val plain = object : PaperProvider {
+            override val descriptor = ProviderDescriptor("arxiv", "arXiv", 0)
+            override suspend fun search(query: PaperSearchQuery) = ProviderPage(emptyList())
+            override suspend fun get(recordId: String): RemotePaper? = null
+        }
+        fun useCases(vararg providers: PaperProvider) = paperReaderUseCases(
+            repository = repository,
+            historyRepository = FakeReadingHistoryRepository(),
+            bookmarkRepository = FakeReadingBookmarkRepository(),
+            search = FederatedPaperSearch(dev.paperreader.logic.provider.MutableProviderManager(providers.toList())),
+            providerManager = dev.paperreader.logic.provider.MutableProviderManager(providers.toList()),
+        ).loadRelatedPapers
+        val workId = WorkId("w-related")
+        fun saved(vararg identifiers: PaperIdentifier) = LibraryPaper(
+            work = PaperWork(workId, "Saved", identifiers = identifiers.toSet(), createdAt = Instant.EPOCH, updatedAt = Instant.EPOCH),
+            manifestations = emptyList(),
+        )
+
+        assertEquals(RelatedPapersResult.PaperNotFound, useCases(graph).await(workId, PaperRelation.REFERENCES))
+        repository.paper = saved(PaperIdentifier(IdentifierType.DOI, "10.1234/x"))
+        assertEquals(RelatedPapersResult.NoProvider, useCases(plain).await(workId, PaperRelation.REFERENCES))
+        repository.paper = saved(PaperIdentifier(IdentifierType.PROVIDER, "r-1", "arxiv"))
+        assertEquals(RelatedPapersResult.NoIdentifier, useCases(plain, graph).await(workId, PaperRelation.REFERENCES))
+
+        repository.paper = saved(
+            PaperIdentifier(IdentifierType.ARXIV, "1706.03762"),
+            PaperIdentifier(IdentifierType.DOI, "10.1234/x"),
+            PaperIdentifier(IdentifierType.PROVIDER, "s2-1", "semanticscholar"),
+        )
+        val related = useCases(plain, graph)
+        val first = related.await(workId, PaperRelation.CITATIONS) as RelatedPapersResult.Loaded
+        assertEquals(PaperIdentifier(IdentifierType.PROVIDER, "s2-1", "semanticscholar"), queries.last().paper)
+        assertEquals(PaperRelation.CITATIONS, queries.last().relation)
+        assertEquals("c-1", first.papers.single().providerRecordId)
+        val second = related.await(requireNotNull(first.next)) as RelatedPapersResult.Loaded
+        assertEquals("20", queries.last().cursor)
+        val third = related.await(requireNotNull(second.next)) as RelatedPapersResult.Loaded
+        assertEquals("40", queries.last().cursor)
+        assertEquals("a cursor cycle ends the list", null, third.next)
+        val disabling = dev.paperreader.logic.provider.MutableProviderManager(listOf(graph))
+        val pausable = paperReaderUseCases(
+            repository = repository,
+            historyRepository = FakeReadingHistoryRepository(),
+            bookmarkRepository = FakeReadingBookmarkRepository(),
+            search = FederatedPaperSearch(disabling),
+            providerManager = disabling,
+        ).loadRelatedPapers
+        cursors.addAll(listOf("60"))
+        val resumable = pausable.await(workId, PaperRelation.CITATIONS) as RelatedPapersResult.Loaded
+        disabling.setDisabledProviderIds(setOf("semanticscholar"))
+        assertEquals(RelatedPapersResult.NoProvider, pausable.await(requireNotNull(resumable.next)))
+
+        repository.paper = saved(
+            PaperIdentifier(IdentifierType.ARXIV, "1706.03762"),
+            PaperIdentifier(IdentifierType.DOI, "10.1234/x"),
+        )
+        related.await(workId, PaperRelation.REFERENCES)
+        assertEquals(PaperIdentifier(IdentifierType.DOI, "10.1234/x"), queries.last().paper)
+
+        failNext = true
+        val failed = related.await(workId, PaperRelation.REFERENCES) as RelatedPapersResult.Failed
+        assertEquals("semanticscholar", failed.providerId)
+        assertTrue(failed.error is dev.paperreader.logic.provider.ProviderException.RateLimited)
     }
 
     private class FakeLibraryRepository : LibraryRepository {

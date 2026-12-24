@@ -98,6 +98,24 @@ class ExtensionBundleContractTest {
         assertNull(defaults.cursor)
         assertEquals(SourceSearchSort.RELEVANCE, defaults.sort)
 
+        val related = SourceRelatedPapersRequest(
+            requestId = "related:1",
+            relation = SourcePaperRelation.REFERENCES,
+            limit = 20,
+            identifierType = SourceIdentifierType.DOI,
+            identifier = "10.1234/example",
+            cursor = "40",
+        )
+        assertEquals(related, SourceRelatedPapersRequest.fromBundle(related.toBundle()))
+        val byRecord = SourceRelatedPapersRequest("related:2", SourcePaperRelation.CITATIONS, 5, providerRecordId = "abc")
+        assertEquals(byRecord, SourceRelatedPapersRequest.fromBundle(byRecord.toBundle()))
+        expectIllegal {
+            SourceRelatedPapersRequest.fromBundle(related.toBundle().apply { putString("relation", "siblings") })
+        }
+        expectIllegal {
+            SourceRelatedPapersRequest.fromBundle(related.toBundle().apply { putString("identifier_type", "isbn") })
+        }
+
         val details = SourceGetPaperRequest("details:1", "record-1")
         assertEquals(details, SourceGetPaperRequest.fromBundle(details.toBundle()))
         expectIllegal {

@@ -24,6 +24,7 @@ import dev.paperreader.extensions.api.SourcePaperRecord
 import dev.paperreader.extensions.api.SourcePaperResponse
 import dev.paperreader.extensions.api.SourceSearchPage
 import dev.paperreader.extensions.api.SourceSearchRequest
+import dev.paperreader.extensions.api.SourceRelatedPapersRequest
 import dev.paperreader.extensions.api.SourceGetReadableDocumentRequest
 import dev.paperreader.extensions.api.SourceReadableDocumentChunk
 import dev.paperreader.extensions.api.SourceReadableDocumentMetadata
@@ -133,6 +134,15 @@ internal class AndroidSourceExtensionTransport(
                 throw SourceExtensionProtocolException("Mismatched source response request ID")
             }
         }.record
+
+    override suspend fun getRelatedPapers(request: SourceRelatedPapersRequest): SourceSearchPage =
+        execute(request.requestId, SourceSearchPage::fromBundle) { service, callback ->
+            service.getRelatedPapers(request.toBundle(), callback)
+        }.also { response ->
+            if (response.requestId != request.requestId) {
+                throw SourceExtensionProtocolException("Mismatched source response request ID")
+            }
+        }
 
     override suspend fun getReadableDocument(request: SourceGetReadableDocumentRequest): RemoteReadableDocument =
         withSourceRequestTimeout(timeoutMillis) {

@@ -16,6 +16,11 @@ import dev.paperreader.extensions.api.SourceIdentifierType
 import dev.paperreader.logic.domain.IdentifierType
 import dev.paperreader.logic.domain.ManifestationType
 import dev.paperreader.logic.provider.PaperSearchQuery
+import dev.paperreader.logic.provider.PaperRelation
+import dev.paperreader.logic.provider.RelatedPapersQuery
+import dev.paperreader.logic.domain.PaperIdentifier
+import dev.paperreader.extensions.api.SourcePaperRelation
+import dev.paperreader.extensions.api.SourceRelatedPapersRequest
 import dev.paperreader.logic.provider.ProviderException
 import dev.paperreader.logic.provider.ProviderRole
 import dev.paperreader.logic.provider.ProviderCapability
@@ -49,6 +54,75 @@ class CommunitySourceProviderTest {
         }.exceptionOrNull()
 
         assertTrue(failure is IllegalArgumentException)
+    }
+
+    @Test
+    fun `asks a citation graph source for related papers by record or exact identifier`() = runTest {
+        val transport = FakeTransport(
+            page = SourceSearchPage("ignored-by-fake", listOf(record()), nextCursor = "20"),
+            descriptor = SourceExtensionDescriptor(
+                packageName = "dev.paperreader.sample.source",
+                providerId = "sample",
+                displayName = "Sample source",
+                capabilities = setOf(SourceCapability.SEARCH, SourceCapability.CITATION_GRAPH),
+            ),
+        )
+        val provider = CommunitySourceProvider(transport)
+        assertTrue(ProviderCapability.CITATION_GRAPH in provider.descriptor.capabilities)
+
+        val byRecord = provider.related(
+            RelatedPapersQuery(
+                PaperRelation.REFERENCES,
+                PaperIdentifier(IdentifierType.PROVIDER, "record-9", "sample"),
+            ),
+        )
+        val byDoi = provider.related(
+            RelatedPapersQuery(PaperRelation.CITATIONS, PaperIdentifier(IdentifierType.DOI, "10.1234/x"), cursor = "20"),
+        )
+
+        assertEquals("sample-1", byRecord.items.single().providerRecordId)
+        assertEquals("20", byRecord.nextCursor)
+        val (first, second) = transport.relatedRequests
+        assertEquals(SourcePaperRelation.REFERENCES, first.relation)
+        assertEquals("record-9", first.providerRecordId)
+        assertNull(first.identifier)
+        assertEquals(SourcePaperRelation.CITATIONS, second.relation)
+        assertEquals(SourceIdentifierType.DOI, second.identifierType)
+        assertEquals("10.1234/x", second.identifier)
+        assertEquals("20", second.cursor)
+        assertEquals(1, byDoi.items.size)
+        val foreign = runCatching {
+            provider.related(
+                RelatedPapersQuery(PaperRelation.REFERENCES, PaperIdentifier(IdentifierType.PROVIDER, "r", "other")),
+            )
+        }.exceptionOrNull()
+        assertTrue(foreign is IllegalArgumentException)
+        assertEquals(2, transport.relatedRequests.size)
+    }
+
+    @Test
+    fun `related papers fail closed without the capability and map source failures`() = runTest {
+        val plain = CommunitySourceProvider(FakeTransport(page = SourceSearchPage("x", emptyList())))
+        val unsupported = runCatching {
+            plain.related(RelatedPapersQuery(PaperRelation.REFERENCES, PaperIdentifier(IdentifierType.DOI, "10.1234/x")))
+        }.exceptionOrNull()
+        assertTrue(unsupported is UnsupportedOperationException)
+
+        val limited = CommunitySourceProvider(
+            FakeTransport(
+                searchFailure = ExtensionFailure("request-1", ExtensionFailureCode.RATE_LIMITED, "Slow down", 5_000),
+                descriptor = SourceExtensionDescriptor(
+                    packageName = "dev.paperreader.sample.source",
+                    providerId = "sample",
+                    displayName = "Sample source",
+                    capabilities = setOf(SourceCapability.CITATION_GRAPH),
+                ),
+            ),
+        )
+        val failure = runCatching {
+            limited.related(RelatedPapersQuery(PaperRelation.CITATIONS, PaperIdentifier(IdentifierType.ARXIV, "1706.03762")))
+        }.exceptionOrNull()
+        assertEquals(5_000L, (failure as ProviderException.RateLimited).retryAfterMillis)
     }
 
     @Test
@@ -153,6 +227,7 @@ class CommunitySourceProviderTest {
                 ProviderCapability.DISCOVERY,
                 ProviderCapability.METADATA_RESOLUTION,
                 ProviderCapability.READABLE_DOCUMENT,
+                ProviderCapability.CITATION_GRAPH,
             ),
             provider.descriptor.capabilities,
         )
@@ -309,6 +384,14 @@ class CommunitySourceProviderTest {
 
         override suspend fun getReadableDocument(request: SourceGetReadableDocumentRequest): RemoteReadableDocument {
             throw UnsupportedOperationException("Readable documents are not part of this fake transport")
+        }
+
+        val relatedRequests = mutableListOf<SourceRelatedPapersRequest>()
+
+        override suspend fun getRelatedPapers(request: SourceRelatedPapersRequest): SourceSearchPage {
+            relatedRequests += request
+            searchFailure?.let { throw SourceExtensionRequestException(it) }
+            return requireNotNull(page)
         }
     }
 }

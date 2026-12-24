@@ -46,6 +46,9 @@ import dev.paperreader.app.ui.screen.LibraryScreen
 import dev.paperreader.app.ui.screen.LibraryViewModel
 import dev.paperreader.app.ui.screen.PaperDetailAction
 import dev.paperreader.app.ui.screen.PaperDetailViewModel
+import dev.paperreader.app.ui.screen.RelatedPapersScreen
+import dev.paperreader.app.ui.screen.RelatedPapersViewModel
+import dev.paperreader.logic.provider.PaperRelation
 import dev.paperreader.app.ui.screen.ReadingImportsAction
 import dev.paperreader.app.ui.screen.ReadingImportsViewModel
 import dev.paperreader.app.ui.screen.UpdatesAction
@@ -285,6 +288,7 @@ internal fun AppNavHost(
                 factory = remember(screenViewModelFactory, workId) { screenViewModelFactory.detail(workId) },
             )
             val detailState by detailViewModel.uiState.collectAsStateWithLifecycle()
+            val citationGraphAvailable by detailViewModel.citationGraphAvailable.collectAsStateWithLifecycle()
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
                 detailViewModel.refreshReadablePaperCacheReadiness()
             }
@@ -312,6 +316,36 @@ internal fun AppNavHost(
                 onRemove = detailViewModel::remove,
                 onSetCollections = detailViewModel::setCollections,
                 onRemoved = navController::popBackStack,
+                showCitations = citationGraphAvailable,
+                onOpenRelated = { relation -> navController.navigate(AppRoutes.related(workId, relation)) },
+            )
+        }
+        composable(
+            AppRoutes.RELATED,
+            arguments = listOf(
+                navArgument("workId") { type = NavType.StringType },
+                navArgument("relation") { type = NavType.StringType },
+            ),
+        ) { entry ->
+            val workId = entry.arguments?.getString("workId").orEmpty()
+            val relation = PaperRelation.entries.firstOrNull {
+                it.name.equals(entry.arguments?.getString("relation"), ignoreCase = true)
+            }
+            if (relation == null) {
+                LaunchedEffect(Unit) { navController.popBackStack() }
+                return@composable
+            }
+            val relatedViewModel: RelatedPapersViewModel = viewModel(
+                factory = remember(screenViewModelFactory, workId, relation) {
+                    screenViewModelFactory.related(workId, relation)
+                },
+            )
+            val relatedState by relatedViewModel.uiState.collectAsStateWithLifecycle()
+            RelatedPapersScreen(
+                state = relatedState,
+                onAction = relatedViewModel::onAction,
+                onOpenPaper = { navController.navigate(AppRoutes.detail(it)) },
+                onBack = navController::popBackStack,
             )
         }
     }

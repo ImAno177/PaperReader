@@ -17,6 +17,7 @@ import dev.paperreader.app.ui.theme.PaperThemePreset
 import dev.paperreader.logic.provider.PaperRelation
 import dev.paperreader.logic.provider.RemotePaper
 import dev.paperreader.logic.usecase.SearchResultCluster
+import leakcanary.DetectLeaksAfterTestSuccess
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -24,6 +25,9 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class RelatedPapersScreenTest {
+    @get:Rule(order = Int.MIN_VALUE)
+    val detectLeaks = DetectLeaksAfterTestSuccess()
+
     @get:Rule
     val composeRule = createComposeRule()
 

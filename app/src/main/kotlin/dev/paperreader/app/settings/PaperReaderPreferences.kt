@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import dev.paperreader.app.reader.PdfPageLayout
 import dev.paperreader.app.ui.TabletUiMode
 import dev.paperreader.app.ui.model.LibraryLayout
 import dev.paperreader.app.ui.model.PaperDateFormat
@@ -58,6 +59,10 @@ class PaperReaderPreferences(context: Context) {
 
     val automaticSavedSearchRefreshEnabled: Flow<Boolean> = preferences.map { values ->
         values[AUTOMATIC_SAVED_SEARCH_REFRESH_KEY] ?: false
+    }.distinctUntilChanged()
+
+    val pdfPageLayout: Flow<PdfPageLayout> = preferences.map { values ->
+        PdfPageLayout.fromStorageKey(values[PDF_PAGE_LAYOUT_KEY])
     }.distinctUntilChanged()
 
     val disabledProviderIds: Flow<Set<String>> = preferences.map { values ->
@@ -114,6 +119,10 @@ class PaperReaderPreferences(context: Context) {
         dataStore.edit { values -> values[AUTOMATIC_SAVED_SEARCH_REFRESH_KEY] = enabled }
     }
 
+    suspend fun setPdfPageLayout(layout: PdfPageLayout) {
+        dataStore.edit { values -> values[PDF_PAGE_LAYOUT_KEY] = layout.storageKey }
+    }
+
     suspend fun setProviderEnabled(providerId: String, enabled: Boolean) {
         require(providerId.isNotBlank())
         dataStore.edit { values ->
@@ -147,6 +156,7 @@ class PaperReaderPreferences(context: Context) {
         val TABLET_UI_MODE_KEY = stringPreferencesKey("tablet_ui_mode")
         val SHOW_IMAGES_IN_DESCRIPTION_KEY = booleanPreferencesKey("show_images_in_description")
         val AUTOMATIC_SAVED_SEARCH_REFRESH_KEY = booleanPreferencesKey("automatic_saved_search_refresh")
+        val PDF_PAGE_LAYOUT_KEY = stringPreferencesKey("pdf_page_layout")
         val DISABLED_PROVIDER_IDS_KEY = stringSetPreferencesKey("disabled_provider_ids")
         val RECENT_SEARCH_QUERIES_KEY = stringPreferencesKey("recent_search_queries")
         val COMMUNITY_THEME_KEY_PATTERN = Regex("community:[a-zA-Z0-9._-]+:[a-z0-9][a-z0-9._-]{1,63}")

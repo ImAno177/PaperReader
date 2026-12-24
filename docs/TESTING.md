@@ -1,64 +1,67 @@
 # Testing
 
-Status: current. This file defines the verification contract: toolchain, local gate, connected
-tests, CI, release checks, and the test-case policy. Results of past runs live in pull requests, not
-here. Coverage counters support review but do not define product readiness.
+This file defines the verification contract: toolchain, local gate, connected tests, CI, release checks, and the
+test-case policy. Results of past runs belong in pull requests. Coverage counters support review but do not define
+product readiness.
 
 ## Local gate
 
-Versions are pinned in [`gradle/libs.versions.toml`](../gradle/libs.versions.toml). Use the Gradle
-wrapper with JDK 21, Android SDK Platform 37.1, and Build-Tools 36.1.0. Java and Kotlin bytecode
-target 17.
+Use the Gradle wrapper. Toolchain versions, including JDK 21, Android SDK Platform 37.1, and Build-Tools 36.1.0, are pinned in
+[`gradle/libs.versions.toml`](../gradle/libs.versions.toml). Java and Kotlin bytecode targets 17.
 
 ```powershell
 .\gradlew.bat hostUnitTest hostLint :app:assembleDebug
 ```
 
-A documentation change also needs the Markdown gate to report `Summary: 0 issues`:
+A documentation change runs the Markdown gate instead. It must report `Summary: 0 issues`:
 
 ```powershell
 npx --yes markdownlint-cli2 --config .markdownlint-cli2.jsonc
 ```
 
-For Android-runtime, Room, reader, or UI changes, reuse an already connected emulator. Do not wipe
-it, factory-reset it, or start a duplicate instance. Record its AVD name, Android version, API
-level, and the exact actions performed, with the results.
+For Android-runtime, Room, reader, or UI changes, reuse an already connected emulator. Do not wipe it, factory-reset it, or
+start a duplicate instance. Record its AVD name, Android version, API level, and the exact actions performed, with the results.
 
 ```powershell
 .\gradlew.bat hostConnectedTest '-PpaperReaderConnectedTestApplicationIdSuffix=.uitest'
 ```
 
-The isolated suffix keeps the connected run away from a production-signed installation. Without
-it, the run uninstalls `dev.paperreader.app` and wipes the user's library, so Gradle stops before
-any `:app` connected task starts. Connected XML results are kept under each module's
-`build/outputs/androidTest-results/connected` directory.
+The isolated suffix keeps the connected run away from a production-signed installation. Without it, the run uninstalls
+`dev.paperreader.app` and wipes the user's library, so Gradle stops before any `:app` connected task starts. Connected XML
+results are written under each module's `build/outputs/androidTest-results/connected` directory.
 
 ### Device and screenshot checks
 
-In Git Bash, prefix `adb` with `MSYS_NO_PATHCONV=1`. Without it, Git Bash converts arguments that start
-with `/`, such as `/sdcard/x.png`, into Windows paths. Capture a screenshot on the device with
-`screencap -p /sdcard/x.png`, then copy it to the host with `adb pull`. Do not redirect `exec-out` output
-in PowerShell, because the redirect corrupts the binary PNG. Tap an element by its `uiautomator` text,
-not by coordinates, because coordinates change with the layout and device.
+In Git Bash, prefix `adb` with `MSYS_NO_PATHCONV=1`. Otherwise Git Bash converts arguments that start with `/`, such as
+`/sdcard/x.png`, into Windows paths. Capture a screenshot with `screencap -p /sdcard/x.png`, then copy it with `adb pull`. Do not
+redirect `exec-out` output in PowerShell, because the redirect corrupts the PNG. Tap an element by its `uiautomator` text, not
+by coordinates.
 
-Before you trust a light or dark screenshot, check `theme_mode` in
-`files/datastore/paper-reader-settings.preferences_pb` in the app's files directory. A screenshot shows
-the mode in effect when it was taken, so this check confirms which mode you captured. Restore any setting
-you change.
+Before you trust a light or dark screenshot, check `theme_mode` in `files/datastore/paper-reader-settings.preferences_pb` in the
+app's files directory. A screenshot shows the mode in effect when it was taken. Restore any setting you change.
 
 ### Readable-paper asset audit
 
-For readable-paper asset changes, the local audit must confirm that the fresh APK can open
-Attention, CGP-Tuning, LoRA, Llama, ResNet, and InstructGPT, including figure captions, reader back,
-find, contents, cache reopen, offline reopen, and one self-contained HTML export.
+For readable-paper asset changes, the local audit must confirm that the fresh APK opens Attention, CGP-Tuning, LoRA, Llama,
+ResNet, and InstructGPT. Cover figure captions, reader back, find, contents, cache reopen, offline reopen, and one self-contained
+HTML export.
 
-Inspect local app-private evidence for separate body and asset files and SHA-256-validated asset
-counts. Include a large image-heavy paper and a self-contained SVG with embedded raster data. Confirm
-that transient 429 and unavailable responses use bounded retries before they are reported.
+Inspect local app-private evidence for separate body and asset files and SHA-256-validated asset counts. Include a large
+image-heavy paper and a self-contained SVG with embedded raster data. Confirm that transient 429 and unavailable responses use
+bounded retries before they are reported. Record any per-asset, SVG-complexity, cache-quota, or network failure as an explicit
+warning. Do not add or modify test sources for this audit, and do not use GitHub as the test runner.
 
-A paper's image count is not capped. Record any per-asset, SVG-complexity, cache-quota, or network
-failure as an explicit warning. Do not add or modify test sources for this audit, and do not use
-GitHub as the test runner.
+## Memory leak detection
+
+Debug builds include [LeakCanary](https://square.github.io/leakcanary/) 2.14. It watches destroyed
+activities, fragments, views, and view models, dumps the heap when an object stays retained, and
+shows the leak trace in its own launcher entry. Release builds do not contain it.
+
+Every Compose and activity test in `app/src/androidTest` declares
+`DetectLeaksAfterTestSuccess` as its outermost rule. After a test passes, the rule checks for
+retained objects and fails the test with the leak trace if one remains. Add the same rule to a new
+UI test class. Mark a known third-party leak with `@SkipLeakDetection` and the reason, never by
+removing the rule.
 
 ## JVM bibliography benchmark
 
@@ -84,86 +87,71 @@ short-abstract cases as controls.
 
 ## Baseline profile
 
-The release APK ships the Baseline and Startup Profiles in
-`app/src/release/generated/baselineProfiles`, and `profileinstaller` installs them on sideloaded
-builds. Regenerate them after a change to startup, Library, navigation, or detail code:
+The release APK ships the Baseline and Startup Profiles in `app/src/release/generated/baselineProfiles`. `profileinstaller` installs
+them on sideloaded builds. Regenerate them after a change to startup, Library, navigation, or detail code:
 
 ```powershell
 $env:ANDROID_SERIAL = 'emulator-5558'
 .\gradlew.bat :app:generateReleaseBaselineProfile
 ```
 
-Use an emulator or device on API 33 or later that does not hold the user's library. The generator
-installs `dev.paperreader.app.benchmark`, imports a synthetic 300-paper BibTeX file through the
-picker, scrolls Library, visits each tab, and opens a paper. On Windows, run it from a short path
-(for example a `subst` drive). `adb pull` fails on output paths over 260 characters, and the task
-then reports that no rules were generated.
+Use an emulator or device on API 33 or later that does not hold the user's library. The generator installs
+`dev.paperreader.app.benchmark`, imports a synthetic 300-paper BibTeX file, scrolls Library, visits each tab, and opens a paper. On
+Windows, run it from a short path, such as a `subst` drive. `adb pull` fails on output paths over 260 characters, and the task then
+reports that no rules were generated.
 
-On the low-end API 36 emulator (two runs of ten alternating rounds, each a fresh install plus eight
-cold launches), the app profile cut the median first launch from 394 ms (364 to 507) to 351 ms (313
-to 375), faster in all ten rounds, and later launches from 385 ms to 356 ms. Library scrolling with
-2,000 papers stayed at p90 18 ms and p99 19 ms. AndroidX libraries ship
-their own profiles either way.
+On the low-end API 36 emulator (two runs of ten alternating rounds, each a fresh install plus eight cold launches), the app profile
+cut the median first launch from 394 ms (364 to 507) to 351 ms (313 to 375), faster in all ten rounds, and later launches from 385 ms
+to 356 ms. Library scrolling with 2,000 papers stayed at p90 18 ms and p99 19 ms. AndroidX libraries ship their own profiles either way.
 
 ## Coverage
-
-Generate deterministic JVM coverage, or run connected tests and enforce merged coverage:
 
 ```powershell
 .\gradlew.bat coverageReport
 .\gradlew.bat coverageConnectedReport '-PpaperReaderConnectedTestApplicationIdSuffix=.uitest'
 ```
 
-Reports are XML, CSV, and HTML under `build/reports/jacoco`. The merged report combines
-deterministic JVM tests with connected Android coverage. Only generated Android classes, Room
-implementation classes, serializers, Composable singleton holders, and AIDL stubs are filtered.
-Handwritten transport, repository, parser, and task code stays in the denominator. A coverage claim
-must cite the exact XML counters and test result files. Do not add a broad exclusion or a
-tautological test to make a percentage pass.
+Reports are XML, CSV, and HTML under `build/reports/jacoco`. The merged report combines deterministic JVM tests with connected
+Android coverage. Only generated Android classes, Room implementation classes, serializers, Composable singleton holders, and AIDL
+stubs are filtered. Each merged report depends on its connected-test task, so tests complete before the report reads
+coverage data. Handwritten transport, repository, parser, and task code stays in the denominator. A coverage claim must cite
+the exact XML counters and test result files. Do not add a broad exclusion or a tautological test to make a percentage pass.
 
-`:extension-api` enforces 100% merged line and branch coverage. That guard stays because the module
-is a versioned public contract. `:logic` and `:app` publish reports and stay report-only until their
-Android framework seams can be measured deterministically. Combined reports fail when connected
-coverage or compiled production classes are missing. Do not treat unit-only execution as merged
-coverage. Each merged report depends on its connected-test task, so tests complete before the report
-reads coverage data. Use the same sources, build variant, and isolated test package for both.
+`:extension-api` enforces 100% merged line and branch coverage, because the module is a versioned public contract. `:logic` and `:app`
+publish reports and stay report-only until their Android framework seams can be measured deterministically. Combined reports fail when
+connected coverage or compiled production classes are missing. Unit-only execution is not merged coverage. Use the same sources, build
+variant, and isolated test package for both.
 
 ## CI responsibilities
 
-PaperReader runs CI on demand. Pushes and pull requests do not start workflows. A pull request
-merges after the local gate in this file passes on its head commit and a code review finds no open
-problems. No GitHub status check is required for merging. To run the CI gate on a branch:
+PaperReader runs CI on demand. Pushes and pull requests do not start workflows. A pull request merges after the local gate passes on its
+head commit and a code review finds no open problems. No GitHub status check is required for merging. To run the CI gate on a branch:
 
 ```powershell
 gh workflow run android-ci.yml --ref <branch>
 gh workflow run security.yml --ref <branch>
 ```
 
-A dispatched run checks out the branch head. Follow it with `gh run watch` or the Actions page, and
-dispatch again after each push that needs CI evidence. A newer run on the same branch cancels the
-older one.
+A dispatched run checks out the branch head. Follow it with `gh run watch` or the Actions page, and dispatch again after each push that
+needs CI evidence. A newer run on the same branch cancels the older one.
 
-On a branch other than `main`, the gate compares the branch with `main`. When only top-level
-Markdown, `docs/`, `.github/*.md`, issue templates, the license, or the Markdown lint configuration
-changed, it runs `checkRepoRules` instead of the unit tests, lint, and build. Runs on `main`, the
-weekly run, and the release gate always run the full gate.
+On a branch other than `main`, the gate compares the branch with `main`. When only top-level Markdown, `docs/`, `.github/*.md`, issue
+templates, the license, or the Markdown lint configuration changed, it runs `checkRepoRules` instead of the unit tests, lint, and build.
+Runs on `main`, the weekly run, and the release gate always run the full gate.
 
-`android-ci.yml` is the everyday gate. `security.yml` holds the slower security and supply-chain
-checks. Run it before merging a dependency, permission, network, or extension-trust change. The
-release workflow always runs it.
+`android-ci.yml` is the everyday gate. `security.yml` holds the slower security and supply-chain checks. Run it before merging a
+dependency, permission, network, or extension-trust change. The release workflow always runs it.
 
-The root Gradle tasks `hostUnitTest` and `hostLint` are the single command definitions for the host
-unit-test and lint gates. `hostLint` first runs three repository checks:
+The root Gradle tasks `hostUnitTest` and `hostLint` are the single command definitions for the host unit-test and lint gates. `hostLint`
+first runs three repository checks:
 
-- `checkNoSourceComments` rejects comments in Kotlin, Kotlin script, Java, and AIDL sources. XML,
-  ProGuard, and catalog files may carry comments.
+- `checkNoSourceComments` rejects comments in Kotlin, Kotlin script, Java, and AIDL sources. XML, ProGuard, and catalog files may carry comments.
 - `checkMaxFileLines` rejects production Kotlin files over 600 lines.
-- `checkRepoRules` rejects `Utils` files, destructive migrations, lint baselines, analytics SDK
-  dependencies, em dashes in Markdown, and broken relative Markdown links.
+- `checkRepoRules` rejects `Utils` files, destructive migrations, lint baselines, analytics SDK dependencies, em dashes in Markdown, and
+  broken relative Markdown links. It checks that link targets exist, not anchors.
 
-All three workflows that build Android code share
-[the Android setup action](../.github/actions/setup-android/action.yml), which reads tool versions
-from the Gradle catalog. Third-party actions remain pinned by commit.
+All three workflows that build Android code share [the Android setup action](../.github/actions/setup-android/action.yml), which reads
+tool versions from the Gradle catalog. Third-party actions remain pinned by commit.
 
 | Workflow or job | Owns |
 | --- | --- |
@@ -173,54 +161,48 @@ from the Gradle catalog. Third-party actions remain pinned by commit.
 | `android-ci.yml` / `assemble` | `:app:assembleDebug`; 20-minute limit |
 | `android-ci.yml` / `documentation` | Gradle wrapper validation, Markdown lint, and GitHub Actions lint |
 | `security.yml` / `dependency-review` | Dependency diff between `main` and the dispatched commit |
-| `security.yml` / `secret-scan` | Full-history Gitleaks scan |
-| `security.yml` / `mobsfscan` | MobSF source scan and SARIF upload |
+| `security.yml` / `semgrep` | Semgrep 1.190.0 in a container pinned by image digest runs `semgrep --test` on `.semgrep/`, then scans the tracked tree with the project rules and the registry rulesets, which are fetched at run time and not pinned, fails on ERROR findings, and uploads SARIF |
 | `security.yml` / `codeql` | Java/Kotlin CodeQL extraction and analysis |
 | `security.yml` / `sbom` | SPDX SBOM for the dispatched commit |
 | `release.yml` | Input validation, `android-ci.yml` and `security.yml` (both required), then release lint, signed APK, signature verification, release SBOM, and publishing |
 
-Releases must be dispatched from `main` with a valid semantic version and an Android version code
-from 1 to 2100000000. Input validation runs first. The release workflow then calls the same Android
-gate as `android-ci.yml` and the same `security.yml` checks. It publishes only when both pass for
-the release commit. The gate runs with `release-gate: true`, so it reads the Gradle cache without
-writing it. Signing material is restored only after both pass, and the keystore is removed even when
-a later step fails.
+Releases must be dispatched from `main` with a valid semantic version and an Android version code from 1 to 2100000000. Input validation
+runs first. The release workflow then calls the same Android gate as `android-ci.yml` and the same `security.yml` checks. It publishes
+only when both pass for the release commit. The gate runs with `release-gate: true`, so it reads the Gradle cache without writing it.
+Signing material is restored only after both pass, and the keystore is removed even when a later step fails.
 
-A dry run (`dry_run=true`) may be dispatched from any branch. It runs input validation, the Android
-gate, and the security checks on the branch head, then skips the release job, so no tag, release,
-asset, or signing secret is used. Pass `0.0.0-dry-run` as `version_name` and `1` as `version_code`.
-The dry run checks their format only.
+A dry run (`dry_run=true`) may be dispatched from any branch. It runs input validation, the Android gate, and the security checks on the
+branch head, then skips the release job, so no tag, release, asset, or signing secret is used. Pass `0.0.0-dry-run` as `version_name` and
+`1` as `version_code`. The dry run checks their format only.
 
 ### Host and source release order
 
-The host workflow creates a GitHub prerelease and leaves the current stable release marked latest.
-It does not promote the candidate automatically. The source workflow then verifies the signed
-candidate before a new contract channel is published.
+The host workflow creates a GitHub prerelease and leaves the current stable release marked latest. It does not promote the candidate
+automatically. The source workflow then verifies the signed candidate before a new contract channel is published.
 
 For an extension contract upgrade:
 
-1. Merge the reviewed host and source changes. Confirm each exact main commit passed the local gate,
-   or dispatch `android-ci.yml` on it, before building a candidate.
-2. Build the host candidate from that main commit. Set the source repository's
-   `PAPERREADER_SDK_REF` variable to the same immutable host commit.
-3. Dispatch the source release with that SDK commit, the candidate's tag, and a version code above
-   all published source and catalog versions. A stale source checkout must be redispatched.
-4. Verify the signed API 2 catalog and its APK URLs, hashes, sizes, certificates, and descriptors.
-   On a fresh test installation, refresh the store, install a source through Android confirmation,
-   search, and open a paper. Also verify upgrading an existing installation and cached offline
-   reading.
+1. Merge the reviewed host and source changes. Confirm each exact main commit passed the local gate, or dispatch `android-ci.yml` on it,
+   before building a candidate.
+2. Build the host candidate from that main commit. Set the source repository's `PAPERREADER_SDK_REF` variable to the same immutable host
+   commit.
+3. Dispatch the source release with that SDK commit, the candidate's tag, and a version code above all published source and catalog
+   versions. A stale source checkout must be redispatched.
+4. Verify the signed API 2 catalog and its APK URLs, hashes, sizes, certificates, and descriptors. On a fresh test installation, refresh the
+   store, install a source through Android confirmation, search, and open a paper. Also verify upgrading an existing installation and cached
+   offline reading.
 5. Promote the exact tested host candidate only after those checks succeed:
 
    ```powershell
    gh release edit $env:PAPERREADER_RELEASE_TAG --repo ImAno177/PaperReader --prerelease=false --latest
    ```
 
-The API 2 public catalog is not yet published. A candidate cannot provide official source
-installation on a fresh device until that catalog exists. Local development-source smoke tests do
-not prove this public delivery path. Never promote a candidate using only those results.
+The API 2 public catalog is not yet published. A candidate cannot provide official source installation on a fresh device until that
+catalog exists. Local development-source smoke tests do not prove this public delivery path. Never promote a candidate using only those
+results.
 
-Coverage reports and connected tests remain local release-readiness checks on the declared
-emulator. CI does not claim device coverage that it does not run.
+Coverage reports and connected tests remain local release-readiness checks on the declared emulator. CI does not claim device coverage
+that it does not run.
 
 Kotlin stays below the newest version CodeQL can extract (below 2.4.30 for CodeQL 2.27), and
 Dependabot ignores newer Kotlin releases until CodeQL supports them. CodeQL Advanced scans the
@@ -228,15 +210,20 @@ Java/Kotlin build only in `security.yml`, so each release commit is
 scanned before it is published. GitHub's Default setup remains disabled so it cannot replace that
 pinned build-and-query policy. Code Scanning alerts update when `security.yml` runs.
 
-MobSF scans Kotlin, Java, and Android XML and uploads a SARIF report to GitHub Code Scanning. The
-scan uses `--no-fail` so existing findings stay visible for triage without turning an informational
-baseline into a false-green security waiver. Repository configuration suppresses no findings.
+Semgrep runs in the `semgrep/semgrep:1.190.0` container image, pinned by digest. It runs `semgrep --test`
+on the project rules in `.semgrep/rules/paperreader.yml`, then scans the tracked tree with those rules and
+the registry rulesets `p/kotlin`, `p/java`, `p/secrets`, and `p/github-actions`. It fails on ERROR findings
+and uploads SARIF to Code Scanning. Registry rules are fetched at run time and are not vendored, because the
+Semgrep Rules License v1.0 allows internal use only. The scan covers the current tree, not git history.
+Semgrep's default `.semgrepignore` skips test source sets such as `src/test/` and `src/androidTest/`, and
+the scan does not override it. Source comments are not allowed, so a reviewed false positive gets a
+rule-scoped `pattern-not-inside` in `.semgrep/rules/paperreader.yml` and is listed in SECURITY.md. The scan
+adds only the path exclusions `external/`, `.semgrep/`, and build outputs.
 
-Only main runs of `android-ci.yml` write Gradle's enhanced cache. Runs on other branches and the
-release gate read it without writing. CodeQL and the release job are read-only consumers too.
-A weekly scheduled run on `main` (Monday 02:17 UTC) runs the gate so the cache is written before
-GitHub's seven-day idle limit removes it. Successful writes run Gradle's built-in cleanup. GitHub evicts
-least-recently-used entries at the repository quota.
+Only main runs of `android-ci.yml` write Gradle's enhanced cache. Runs on other branches and the release gate read it without writing. CodeQL
+and the release job are read-only consumers too. A weekly scheduled run on `main` (Monday 02:17 UTC) runs the gate so the cache is written
+before GitHub's seven-day idle limit removes it. Successful writes run Gradle's built-in cleanup. GitHub evicts least-recently-used entries at
+the repository quota.
 
 The unit-test, lint, and assemble jobs each restore their own `.gradle/configuration-cache` entry on
 every run, so Gradle can skip task-graph calculation when the build is unchanged. Only successful
@@ -247,20 +234,17 @@ is separate from the Gradle user home cache above.
 
 ## Test-case policy
 
-The repository uses a focused suite, not a blanket 100% target. Fast JVM tests cover deterministic
-domain, provider, parser, and state transitions. Connected tests cover Room, Binder, WebView,
-Compose semantics, and real Android lifecycles. Coverage percentages are review evidence, not a
-reason to add getter-only or tautological tests. The 100% gate on `:extension-api` is the one
-exception; see [Coverage](#coverage).
+The repository uses a focused suite, not a blanket 100% target. Fast JVM tests cover deterministic domain, provider, parser, and state
+transitions. Connected tests cover Room, Binder, WebView, Compose semantics, and real Android lifecycles. Coverage percentages are review
+evidence, not a reason to add getter-only or tautological tests. The 100% gate on `:extension-api` is the one exception; see
+[Coverage](#coverage).
 
-Keep the smallest stable contract test for regression-prone domain, persistence, migration, trust,
-and security behavior. Extend the nearest existing test before adding another Kotlin test case or
-test file.
+Keep the smallest stable contract test for regression-prone domain, persistence, migration, trust, and security behavior. Extend the nearest
+existing test before adding another Kotlin test case or test file.
 
-Do not keep one-off tests that mirror an implementation detail or a closed visual bug once the
-durable behavior is covered elsewhere. Remove obsolete, tautological, and duplicate tests during the
-fix. Verify UI polish and device-specific behavior through the connected or local smoke flow in this
-file, not with one Kotlin test per pixel-level defect.
+Do not keep one-off tests that mirror an implementation detail or a closed visual bug once the durable behavior is covered elsewhere. Remove
+obsolete, tautological, and duplicate tests during the fix. Verify UI polish and device-specific behavior through the connected or local smoke
+flow in this file, not with one Kotlin test per pixel-level defect.
 
-Tests use local fixtures and MockWebServer for provider and network behavior. Live provider APIs and
-Play Protect are release smoke checks, never deterministic unit-test dependencies.
+Tests use local fixtures and MockWebServer for provider and network behavior. Live provider APIs and Play Protect are release smoke checks, never
+deterministic unit-test dependencies.

@@ -65,6 +65,7 @@ data class PaperUi(
     val manifestations: List<ManifestationUi>,
     val collectionIds: Set<Long> = emptySet(),
     val annotationCount: Int = 0,
+    val highlightTexts: List<String> = emptyList(),
     val publicationYear: Int? = null,
     val lastReadAt: Instant? = null,
 ) : PaperTitleUi
@@ -122,7 +123,7 @@ data class ReadingHistoryUi(
     val progression: Float,
 )
 
-fun LibraryPaper.toPaperUi(): PaperUi {
+fun LibraryPaper.toPaperUi(highlightTexts: List<String> = emptyList()): PaperUi {
     val orderedIdentifiers = work.identifiers.sortedWith(identifierComparator)
     val orderedManifestations = manifestations
         .sortedWith(
@@ -170,6 +171,7 @@ fun LibraryPaper.toPaperUi(): PaperUi {
         manifestations = orderedManifestations,
         collectionIds = collectionIds.map { it.value }.toSet(),
         annotationCount = annotationCount,
+        highlightTexts = highlightTexts,
         lastReadAt = readingState
             ?.takeIf { it.status != ReadingStatus.UNREAD || (it.locator?.progression ?: 0.0) > 0.0 }
             ?.updatedAt,

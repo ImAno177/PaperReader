@@ -6,6 +6,9 @@ PACKAGE = re.compile(r"dev\.paperreader\.app(?![\w.])")
 PACKAGE_TOOLS = {"adb", "pm", "cmd"}
 PACKAGE_ACTIONS = {"uninstall", "clear"}
 PACKAGE_MESSAGE = "Blocked: dev.paperreader.app holds the user's library. Use the .uitest package instead."
+APP_PACKAGE = "dev.paperreader.app"
+APP_DATA_PATH = re.compile(r"/data/(?:data|user/\d+)/dev\.paperreader\.app(?![\w.])")
+DATA_MESSAGE = "Blocked: deleting dev.paperreader.app data wipes the user's library. Use the .uitest package instead."
 COMMIT_MESSAGE = "Blocked: git commit -a stages external/ submodule pointers. Stage paths explicitly."
 REWORD = " The guard matches text, so if the command only mentions this, reword it or split it."
 CONTINUATION = re.compile(r"[\\`]\r?\n")
@@ -66,6 +69,18 @@ def commits_all(words):
     return False
 
 
+def removes_app_data(words):
+    removals = [index for index, word in enumerate(words) if program(word) == "rm"]
+    if not removals:
+        return False
+    if any(APP_DATA_PATH.search(word) for word in words):
+        return True
+    return any(
+        words[index] == "run-as" and words[index + 1] == APP_PACKAGE and removals[-1] >= index + 2
+        for index in range(len(words) - 1)
+    )
+
+
 def mark_boundaries(command):
     marked = []
     quote = None
@@ -109,6 +124,8 @@ def violation(command):
         names = {program(word) for words in readings for word in words}
         if names & PACKAGE_TOOLS and names & PACKAGE_ACTIONS:
             return PACKAGE_MESSAGE + REWORD
+    if any(removes_app_data(words) for words in readings):
+        return DATA_MESSAGE + REWORD
     return None
 
 

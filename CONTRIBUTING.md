@@ -7,7 +7,9 @@ For pre-1.0 `main`, open a focused issue before large UI, schema, provider, read
 - Module boundaries and dependency direction: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#module-ownership).
 - Domain identity rules (`PaperWork`, `PaperManifestation`, provider records, and exact aliases):
   [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#domain-and-persistence).
-- Safety, dependency, and test rules (never weaken `LogicBoundaryTest`) in [`AGENTS.md`](AGENTS.md#verification).
+- Safety rules, including the ban on weakening `LogicBoundaryTest`, are in
+  [`AGENTS.md`](AGENTS.md#safety-rules). Verification and test rules are in
+  [`AGENTS.md`](AGENTS.md#verification).
 - Keep production UI copy in resource files. Base strings live in `app/src/main/res/values/`. Every
   new string needs an entry in every shipped locale, currently `values-vi/`, and a speaker reviews each
   translation before release. To add a locale, create `values-<tag>/` with its translations; AGP

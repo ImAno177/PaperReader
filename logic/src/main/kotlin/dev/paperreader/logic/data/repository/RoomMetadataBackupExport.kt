@@ -26,6 +26,7 @@ import dev.paperreader.logic.data.SavedSearchHitEntity
 import dev.paperreader.logic.data.SavedSearchRecordCodec
 import dev.paperreader.logic.data.SavedSearchSourceEntity
 import dev.paperreader.logic.data.WorkEntity
+import dev.paperreader.logic.data.WorkTagRow
 import java.time.Clock
 import java.util.Locale
 
@@ -42,6 +43,7 @@ internal suspend fun buildMetadataBackupProto(
     val manifestations = dao.getAllManifestations().groupBy(ManifestationEntity::workId)
     val collections = dao.getAllCollections()
     val collectionNames = collections.associateBy(CollectionEntity::id, CollectionEntity::name)
+    val workTags = database.tagDao().getAllWorkTags().groupBy(WorkTagRow::workId, WorkTagRow::name)
     val workIds = works.mapTo(HashSet(), WorkEntity::id)
     val savedSearchSources = savedSearchDao.getAllSources().groupBy(SavedSearchSourceEntity::searchId)
     val savedSearchHits = savedSearchDao.getAllHits().groupBy(SavedSearchHitEntity::searchId)
@@ -58,6 +60,7 @@ internal suspend fun buildMetadataBackupProto(
                 subjects = work.subjects.split(SUBJECT_SEPARATOR).filter(String::isNotBlank),
                 publishedDateEpochDay = work.publishedDateEpochDay,
                 publicationYear = work.publicationYear,
+                tags = workTags[work.id].orEmpty(),
                 createdAtEpochMillis = work.createdAtEpochMillis,
                 updatedAtEpochMillis = work.updatedAtEpochMillis,
                 authors = authors[work.id].orEmpty().map { author ->

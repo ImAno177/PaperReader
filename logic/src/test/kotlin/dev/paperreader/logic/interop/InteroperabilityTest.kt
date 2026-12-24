@@ -7,6 +7,8 @@ import dev.paperreader.logic.domain.LibraryPaper
 import dev.paperreader.logic.domain.PaperCollection
 import dev.paperreader.logic.domain.PaperAuthor
 import dev.paperreader.logic.domain.PaperIdentifier
+import dev.paperreader.logic.domain.PaperTag
+import dev.paperreader.logic.domain.TagId
 import dev.paperreader.logic.domain.PaperWork
 import dev.paperreader.logic.domain.ReadingState
 import dev.paperreader.logic.domain.WorkId
@@ -18,6 +20,7 @@ import dev.paperreader.logic.domain.repository.RenameCollectionResult
 import dev.paperreader.logic.domain.repository.SetPaperCollectionsResult
 import dev.paperreader.logic.usecase.BibliographyImportDisposition
 import dev.paperreader.logic.usecase.BibliographyImportOutcome
+import dev.paperreader.logic.usecase.ExportBibliography
 import dev.paperreader.logic.usecase.ImportBibliography
 import dev.paperreader.logic.usecase.PreviewBibliographyImport
 import dev.paperreader.logic.domain.identity.IdentifierNormalizer
@@ -54,6 +57,37 @@ class InteroperabilityTest {
 
         assertEquals(listOf(entry), decoded)
         assertTrue(encoded.contains("\\textbackslash{}write18"))
+    }
+
+    @Test
+    fun `exports paper tags as BibTeX keywords and RIS keyword lines`() {
+        val entry = BibliographyEntry(
+            title = "Tagged work",
+            authors = listOf("Doe, Jane"),
+            entryType = "misc",
+            keywords = listOf("Methods", "to read"),
+        )
+
+        val bibtex = BibliographyCodec.encode(BibliographyFormat.BIBTEX, listOf(entry))
+        val ris = BibliographyCodec.encode(BibliographyFormat.RIS, listOf(entry))
+
+        assertTrue(bibtex.contains("keywords = {Methods, to read}"))
+        assertTrue(ris.contains("KW  - Methods\r\n"))
+        assertTrue(ris.contains("KW  - to read\r\n"))
+    }
+
+    @Test
+    fun `library export writes each paper tag as a keyword`() = runTest {
+        val tagged = paper("work-tagged", "Tagged", emptySet()).copy(
+            tags = listOf(PaperTag(TagId(1), "Methods", Instant.EPOCH), PaperTag(TagId(2), "to read", Instant.EPOCH)),
+        )
+        val untagged = paper("work-plain", "Plain", emptySet())
+
+        val bibtex = ExportBibliography(FakeLibraryRepository(listOf(tagged, untagged)))
+            .export(BibliographyFormat.BIBTEX)
+
+        assertTrue(bibtex.contains("keywords = {Methods, to read}"))
+        assertEquals(1, Regex("keywords =").findAll(bibtex).count())
     }
 
     @Test

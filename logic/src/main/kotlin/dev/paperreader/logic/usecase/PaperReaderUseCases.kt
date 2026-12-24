@@ -4,7 +4,15 @@ import dev.paperreader.logic.domain.Annotation
 import dev.paperreader.logic.domain.AnnotationSelection
 import dev.paperreader.logic.domain.LibraryAnnotation
 import dev.paperreader.logic.domain.PaperManifestation
+import dev.paperreader.logic.domain.PaperTag
+import dev.paperreader.logic.domain.TagId
+import dev.paperreader.logic.domain.TagSummary
 import dev.paperreader.logic.domain.WorkId
+import dev.paperreader.logic.domain.repository.AddPaperTagResult
+import dev.paperreader.logic.domain.repository.DeleteTagResult
+import dev.paperreader.logic.domain.repository.RemovePaperTagResult
+import dev.paperreader.logic.domain.repository.RenameTagResult
+import dev.paperreader.logic.domain.repository.TagRepository
 import dev.paperreader.logic.domain.LibraryStats
 import dev.paperreader.logic.domain.repository.LibraryRepository
 import dev.paperreader.logic.domain.repository.LibraryStatsRepository
@@ -45,6 +53,11 @@ data class PaperReaderUseCases(
     val renameCollection: RenameCollection,
     val deleteCollection: DeleteCollection,
     val setPaperCollections: SetPaperCollections,
+    val observeTags: ObserveTags,
+    val addPaperTag: AddPaperTag,
+    val removePaperTag: RemovePaperTag,
+    val renameTag: RenameTag,
+    val deleteTag: DeleteTag,
     val updateReadingState: UpdateReadingState,
     val observeReadingBookmarks: ObserveReadingBookmarks,
     val toggleReadingBookmark: ToggleReadingBookmark,
@@ -100,6 +113,7 @@ internal fun paperReaderUseCases(
     removeReadableArtifacts: suspend (PaperManifestation) -> Unit = {},
     annotationSnapshot: suspend () -> List<dev.paperreader.logic.interop.AnnotatedPaperSnapshot> = { emptyList() },
     libraryStatsRepository: LibraryStatsRepository = UnavailableLibraryStatsRepository,
+    tagRepository: TagRepository = UnavailableTagRepository,
 ) : PaperReaderUseCases {
     val refreshSavedSearch = RefreshSavedSearch(savedSearchRepository, providerManager)
     val savedPaperEnricher = ReadableManifestationResolver(providerManager)
@@ -117,6 +131,11 @@ internal fun paperReaderUseCases(
     renameCollection = RenameCollection(repository),
     deleteCollection = DeleteCollection(repository),
     setPaperCollections = SetPaperCollections(repository),
+    observeTags = ObserveTags(tagRepository),
+    addPaperTag = AddPaperTag(tagRepository),
+    removePaperTag = RemovePaperTag(tagRepository),
+    renameTag = RenameTag(tagRepository),
+    deleteTag = DeleteTag(tagRepository),
     updateReadingState = UpdateReadingState(repository),
     observeReadingBookmarks = ObserveReadingBookmarks(bookmarkRepository),
     toggleReadingBookmark = ToggleReadingBookmark(bookmarkRepository),
@@ -173,6 +192,21 @@ private object UnavailableAnnotationRepository : AnnotationRepository {
         UpdateAnnotationNoteResult.NotFound
 
     override suspend fun remove(id: String): RemoveAnnotationResult = RemoveAnnotationResult.NotFound
+}
+
+private object UnavailableTagRepository : TagRepository {
+    override val summaries: Flow<List<TagSummary>> = kotlinx.coroutines.flow.flowOf(emptyList())
+
+    override fun observePaperTags(workId: WorkId): Flow<List<PaperTag>> = kotlinx.coroutines.flow.flowOf(emptyList())
+
+    override suspend fun addToPaper(workId: WorkId, name: String): AddPaperTagResult = AddPaperTagResult.PaperNotFound
+
+    override suspend fun removeFromPaper(workId: WorkId, tagId: TagId): RemovePaperTagResult =
+        RemovePaperTagResult.NotFound
+
+    override suspend fun rename(id: TagId, name: String): RenameTagResult = RenameTagResult.NotFound
+
+    override suspend fun delete(id: TagId): DeleteTagResult = DeleteTagResult.NotFound
 }
 
 private object UnavailableLibraryStatsRepository : LibraryStatsRepository {

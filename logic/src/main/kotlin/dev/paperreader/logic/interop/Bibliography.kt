@@ -50,9 +50,12 @@ data class BibliographyEntry(
     val sourceUrl: String? = null,
     val entryType: String = "article",
     val citationKey: String? = null,
+    val keywords: List<String> = emptyList(),
 ) {
     init {
         require(title.isNotBlank() && title == title.trim() && title.length <= MAX_FIELD_CHARACTERS)
+        require(keywords.size <= MAX_KEYWORDS_PER_ENTRY)
+        require(keywords.all { it.isNotBlank() && it == it.trim() && it.length <= MAX_FIELD_CHARACTERS })
         require(authors.size <= MAX_AUTHORS_PER_ENTRY)
         require(authors.all { it.isNotBlank() && it == it.trim() && it.length <= MAX_FIELD_CHARACTERS })
         require(abstractText == null || (abstractText.isNotBlank() && abstractText.length <= MAX_FIELD_CHARACTERS))
@@ -140,6 +143,7 @@ internal const val MAX_RECORDS = 20_000
 internal const val MAX_FIELDS_PER_RECORD = 48
 internal const val MAX_FIELD_CHARACTERS = 256_000
 internal const val MAX_AUTHORS_PER_ENTRY = 256
+internal const val MAX_KEYWORDS_PER_ENTRY = 50
 internal const val MAX_BRACE_DEPTH = 24
 
 internal class ParseProblem(val code: BibliographyErrorCode, message: String) : RuntimeException(message)

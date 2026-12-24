@@ -6,6 +6,7 @@ import dev.paperreader.app.settings.PaperReaderPreferences
 import dev.paperreader.app.ui.model.LibraryLayout
 import dev.paperreader.app.ui.model.LibrarySortOrder
 import dev.paperreader.app.ui.model.LibraryStatusFilter
+import dev.paperreader.app.ui.model.tagChoices
 import dev.paperreader.app.ui.model.toPaperCollectionUi
 import dev.paperreader.app.ui.model.asLibraryState
 import dev.paperreader.app.ui.state.LoadState
@@ -25,6 +26,7 @@ private data class LibraryFilterState(
     val query: String = "",
     val statusFilter: LibraryStatusFilter = LibraryStatusFilter.ALL,
     val selectedCollectionId: Long? = null,
+    val selectedTagIds: Set<Long> = emptySet(),
     val sortOrder: LibrarySortOrder = LibrarySortOrder.RECENTLY_SAVED,
 )
 
@@ -54,6 +56,7 @@ class LibraryViewModel(
                 }
             }
         }
+        val availableTagIds = (papers as? LoadState.Ready)?.value?.tagChoices()?.mapTo(hashSetOf()) { it.id }
         LibraryUiState(
             papers = papers,
             collections = collections,
@@ -61,6 +64,8 @@ class LibraryViewModel(
             query = filters.query,
             statusFilter = filters.statusFilter,
             selectedCollectionId = selectedId,
+            selectedTagIds = availableTagIds?.let { available -> filters.selectedTagIds.intersect(available) }
+                ?: filters.selectedTagIds,
             sortOrder = filters.sortOrder,
         )
     }.stateIn(
@@ -72,12 +77,18 @@ class LibraryViewModel(
     fun onAction(action: LibraryAction) {
         when (action) {
             LibraryAction.ClearFilters -> mutableFilters.update {
-                it.copy(query = "", statusFilter = LibraryStatusFilter.ALL, selectedCollectionId = null)
+                it.copy(
+                    query = "",
+                    statusFilter = LibraryStatusFilter.ALL,
+                    selectedCollectionId = null,
+                    selectedTagIds = emptySet(),
+                )
             }
             is LibraryAction.SetLayout -> viewModelScope.launch { preferences.setLibraryLayout(action.layout) }
             is LibraryAction.SetQuery -> mutableFilters.update { it.copy(query = action.query) }
             is LibraryAction.SetStatusFilter -> mutableFilters.update { it.copy(statusFilter = action.filter) }
             is LibraryAction.SetCollection -> mutableFilters.update { it.copy(selectedCollectionId = action.id) }
+            is LibraryAction.SetTagFilter -> mutableFilters.update { it.copy(selectedTagIds = action.ids) }
             is LibraryAction.SetSortOrder -> mutableFilters.update { it.copy(sortOrder = action.sortOrder) }
         }
     }

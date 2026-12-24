@@ -8,7 +8,9 @@ import androidx.lifecycle.viewModelScope
 import dev.paperreader.app.download.DownloadWorkScheduler
 import dev.paperreader.app.ui.model.PaperCollectionUi
 import dev.paperreader.app.ui.model.PaperUi
+import dev.paperreader.app.ui.model.TagSummaryUi
 import dev.paperreader.app.ui.model.toPaperCollectionUi
+import dev.paperreader.app.ui.model.toTagSummaryUi
 import dev.paperreader.app.ui.model.toPaperUi
 import dev.paperreader.app.ui.state.DownloadActionUiState
 import dev.paperreader.app.ui.state.LoadState
@@ -17,8 +19,11 @@ import dev.paperreader.logic.PaperReaderLogic
 import dev.paperreader.logic.domain.CollectionId
 import dev.paperreader.logic.domain.ManifestationId
 import dev.paperreader.logic.domain.ReadingStatus
+import dev.paperreader.logic.domain.TagId
 import dev.paperreader.logic.domain.WorkId
+import dev.paperreader.logic.domain.repository.AddPaperTagResult
 import dev.paperreader.logic.domain.repository.RemovePaperResult
+import dev.paperreader.logic.domain.repository.RemovePaperTagResult
 import dev.paperreader.logic.domain.repository.SetPaperCollectionsResult
 import dev.paperreader.logic.reader.ReadablePaperCacheReadiness
 import dev.paperreader.logic.reader.ReadablePaperDocument
@@ -44,6 +49,7 @@ import kotlinx.coroutines.withContext
 data class PaperDetailUiState(
     val paper: LoadState<PaperUi?> = LoadState.Loading,
     val collections: LoadState<List<PaperCollectionUi>> = LoadState.Loading,
+    val tags: LoadState<List<TagSummaryUi>> = LoadState.Loading,
     val tasks: LoadState<List<PaperTask>> = LoadState.Loading,
     val downloadActions: DownloadActionUiState = DownloadActionUiState(),
     val readableCacheReadiness: Map<String, ReadablePaperCacheReadiness> = emptyMap(),
@@ -82,16 +88,22 @@ class PaperDetailViewModel(
             .subscribe(WorkId(workId))
             .toLoadStateFlow { it?.toPaperUi() }
             .onEach(::handlePaperUpdate),
-        logic.useCases.observeCollections
-            .subscribe()
-            .toLoadStateFlow { collections -> collections.map { it.toPaperCollectionUi() } },
+        combine(
+            logic.useCases.observeCollections
+                .subscribe()
+                .toLoadStateFlow { collections -> collections.map { it.toPaperCollectionUi() } },
+            logic.useCases.observeTags
+                .subscribe()
+                .toLoadStateFlow { tags -> tags.map { it.toTagSummaryUi() } },
+        ) { collections, tags -> collections to tags },
         logic.tasks.tasksForWork(WorkId(workId)).toLoadStateFlow { it },
         mutableDownloadActions,
         mutableReadiness,
-    ) { paper, collections, tasks, downloadActions, readiness ->
+    ) { paper, (collections, tags), tasks, downloadActions, readiness ->
         PaperDetailUiState(
             paper = paper,
             collections = collections,
+            tags = tags,
             tasks = tasks,
             downloadActions = downloadActions,
             readableCacheReadiness = readiness,
@@ -189,6 +201,11 @@ class PaperDetailViewModel(
 
     suspend fun setCollections(collectionIds: Set<Long>): SetPaperCollectionsResult =
         logic.useCases.setPaperCollections.await(WorkId(workId), collectionIds.map(::CollectionId).toSet())
+
+    suspend fun addTag(name: String): AddPaperTagResult = logic.useCases.addPaperTag.await(WorkId(workId), name)
+
+    suspend fun removeTag(id: Long): RemovePaperTagResult =
+        logic.useCases.removePaperTag.await(WorkId(workId), TagId(id))
 
     suspend fun downloadedPaper(manifestationId: String): DownloadedPaper? =
         logic.downloads.downloadedPaper(ManifestationId(manifestationId))

@@ -9,43 +9,48 @@ import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalContext
-import dev.paperreader.app.ui.state.LoadState
-import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.junit4.StateRestorationTester
-import androidx.compose.runtime.mutableStateOf
+import androidx.core.app.ActivityOptionsCompat
+import androidx.core.content.IntentCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import dev.paperreader.app.ui.model.PaperUi
-import dev.paperreader.app.ui.model.PaperCollectionUi
-import dev.paperreader.app.ui.model.ManifestationUi
+import androidx.test.platform.app.InstrumentationRegistry
 import dev.paperreader.app.ui.model.LocalCopyUi
+import dev.paperreader.app.ui.model.ManifestationUi
+import dev.paperreader.app.ui.model.PaperCollectionUi
+import dev.paperreader.app.ui.model.PaperTagUi
+import dev.paperreader.app.ui.model.PaperUi
+import dev.paperreader.app.ui.model.TagSummaryUi
 import dev.paperreader.app.ui.screen.DetailScreen
 import dev.paperreader.app.ui.screen.OpenAccessPdfSection
 import dev.paperreader.app.ui.screen.OpenAccessPdfUiState
+import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.theme.PaperReaderTheme
 import dev.paperreader.app.ui.theme.PaperThemePreset
 import dev.paperreader.logic.domain.IdentifierType
-import dev.paperreader.logic.domain.PaperIdentifier
-import dev.paperreader.logic.domain.ReadingStatus
-import dev.paperreader.logic.provider.PaperRelation
 import dev.paperreader.logic.domain.ManifestationType
+import dev.paperreader.logic.domain.PaperIdentifier
+import dev.paperreader.logic.domain.PaperTag
+import dev.paperreader.logic.domain.ReadingStatus
+import dev.paperreader.logic.domain.TagId
+import dev.paperreader.logic.domain.repository.AddPaperTagResult
 import dev.paperreader.logic.domain.repository.RemovePaperResult
 import dev.paperreader.logic.domain.repository.SetPaperCollectionsResult
-import dev.paperreader.logic.reader.ReadablePaperFailure
-import dev.paperreader.logic.usecase.OpenAccessPdfFailure
+import dev.paperreader.logic.provider.PaperRelation
 import dev.paperreader.logic.reader.ReadablePaperDocument
+import dev.paperreader.logic.reader.ReadablePaperFailure
 import dev.paperreader.logic.reader.ReadablePaperResult
 import dev.paperreader.logic.task.DeleteDownloadResult
-import androidx.core.app.ActivityOptionsCompat
-import androidx.core.content.IntentCompat
-import androidx.test.platform.app.InstrumentationRegistry
+import dev.paperreader.logic.usecase.OpenAccessPdfFailure
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -63,6 +68,38 @@ import org.junit.runner.RunWith
 class DetailScreenTest {
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun tagEditorAddsASuggestedTagAndShowsTheAttachedTagsRow() {
+        composeRule.enableAccessibilityChecks()
+        val added = mutableListOf<String>()
+        composeRule.setContent {
+            PaperReaderTheme(PaperThemePreset.NEOBRUTALISM) {
+                DetailScreen(
+                    state = LoadState.Ready(paper().copy(tags = listOf(PaperTagUi(1L, "Methods")))),
+                    tags = LoadState.Ready(
+                        listOf(TagSummaryUi(1L, "Methods", 1), TagSummaryUi(2L, "To read", 3)),
+                    ),
+                    onBack = {},
+                    onStatusChange = {},
+                    onRemove = { RemovePaperResult.Removed },
+                    onRemoved = {},
+                    onAddTag = { name ->
+                        added += name
+                        AddPaperTagResult.Added(PaperTag(TagId(2L), name, Instant.EPOCH))
+                    },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Tags").assertExists()
+        composeRule.onNodeWithText("Methods").assertExists()
+        composeRule.onNodeWithText("Edit tags").performClick()
+        composeRule.onNodeWithText("Existing tags").assertExists()
+        composeRule.onNodeWithText("To read").performClick()
+
+        composeRule.runOnIdle { assertEquals(listOf("To read"), added) }
+    }
 
     @Test
     fun removalRequiresConfirmationAndReportsCompletion() {

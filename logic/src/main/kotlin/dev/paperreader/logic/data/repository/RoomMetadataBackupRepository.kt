@@ -44,10 +44,13 @@ import dev.paperreader.logic.data.SavedSearchEntity
 import dev.paperreader.logic.data.SavedSearchHitEntity
 import dev.paperreader.logic.data.SavedSearchRecordCodec
 import dev.paperreader.logic.data.SavedSearchSourceEntity
+import dev.paperreader.logic.data.TagEntity
 import dev.paperreader.logic.data.WorkCollectionEntity
+import dev.paperreader.logic.data.WorkTagEntity
 import dev.paperreader.logic.data.WorkEntity
 import dev.paperreader.logic.data.stableWorkId
 import dev.paperreader.logic.domain.LOCAL_PDF_SOURCE_ID
+import dev.paperreader.logic.domain.MAX_TAGS_PER_PAPER
 import dev.paperreader.logic.domain.ManifestationId
 import dev.paperreader.logic.domain.PaperIdentifier
 import dev.paperreader.logic.domain.SavedSearchId
@@ -56,6 +59,7 @@ import dev.paperreader.logic.domain.readingBookmarkId
 import dev.paperreader.logic.domain.identity.IdentifierNormalizer
 import dev.paperreader.logic.domain.identity.IdentityResolver
 import dev.paperreader.logic.domain.normalizeCollectionName
+import dev.paperreader.logic.domain.tagNameKey
 import dev.paperreader.logic.domain.repository.MetadataBackupRepository
 import java.security.MessageDigest
 import java.time.Clock
@@ -523,6 +527,9 @@ internal class RoomMetadataBackupRepository(
                 WorkCollectionEntity(workId.value, collectionId)
             },
         )
+        val tagIssues = eligibleWorks.flatMap { workPlan ->
+            restoreTags(checkNotNull(workPlan.targetId), workPlan.source.tags)
+        }
         dao.upsertReadingStates(plan.readingStates)
         dao.upsertReadingHistory(plan.histories)
         bookmarkDao.upsertAll(plan.bookmarks)
@@ -541,7 +548,7 @@ internal class RoomMetadataBackupRepository(
         }
 
         return MetadataRestoreResult.Applied(
-            preview = plan.preview,
+            preview = plan.preview.copy(conflicts = plan.preview.conflicts + tagIssues),
             appliedWorks = eligibleWorks.size,
             skippedWorks = plan.preview.skippedWorks,
             appliedBookmarks = plan.bookmarks.size,
@@ -550,6 +557,27 @@ internal class RoomMetadataBackupRepository(
             appliedSavedSearchHits = plan.savedSearches.sumOf { it.hits.size },
             skippedRecords = plan.preview.skippedRecords,
         )
+    }
+
+    private suspend fun restoreTags(workId: WorkId, names: List<String>): List<MetadataRestoreIssue> {
+        val tagDao = database.tagDao()
+        val issues = mutableListOf<MetadataRestoreIssue>()
+        names.forEach { name ->
+            val key = tagNameKey(name)
+            val existing = tagDao.findTagByKey(key)
+            if (existing != null && tagDao.countWorkTag(workId.value, existing.id) > 0) return@forEach
+            if (tagDao.countTagsForWork(workId.value) >= MAX_TAGS_PER_PAPER) {
+                issues += MetadataRestoreIssue("tag_limit_reached", name)
+                return@forEach
+            }
+            val tag = existing ?: TagEntity(
+                name = name,
+                nameKey = key,
+                createdAtEpochMillis = clock.millis(),
+            ).let { it.copy(id = tagDao.insertTag(it)) }
+            tagDao.insertWorkTags(listOf(WorkTagEntity(workId.value, tag.id)))
+        }
+        return issues
     }
 
     private companion object {

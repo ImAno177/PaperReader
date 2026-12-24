@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.paperreader.logic.backup.MetadataBackupExport
+import dev.paperreader.logic.backup.MetadataRestoreIssue
 import dev.paperreader.logic.backup.MetadataBackupExportResult
 import dev.paperreader.logic.backup.MetadataRestorePreviewResult
 import dev.paperreader.logic.backup.MetadataRestoreResult
@@ -22,6 +23,7 @@ import dev.paperreader.logic.data.WorkCollectionEntity
 import dev.paperreader.logic.data.WorkEntity
 import dev.paperreader.logic.domain.IdentifierType
 import dev.paperreader.logic.domain.ManifestationId
+import dev.paperreader.logic.domain.MAX_TAGS_PER_PAPER
 import dev.paperreader.logic.domain.ManifestationType
 import dev.paperreader.logic.domain.PaperAuthor
 import dev.paperreader.logic.domain.PaperIdentifier
@@ -33,6 +35,7 @@ import dev.paperreader.logic.provider.RemotePaper
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -367,6 +370,65 @@ class RoomMetadataBackupAndroidTest {
         val result = repository(database).export()
 
         assertTrue(result is MetadataBackupExportResult.Success)
+    }
+
+    @Test
+    fun backupWithoutTagsRestoresAndLeavesExistingTagsAlone() = runBlocking {
+        val sourceDb = newDatabase()
+        RoomLibraryRepository(sourceDb, FIXED_CLOCK).save(paper())
+        val archive = export(sourceDb)
+        val targetDb = newDatabase()
+        val targetLibrary = RoomLibraryRepository(targetDb, FIXED_CLOCK)
+        val targetWork = targetLibrary.save(paper())
+        RoomTagRepository(targetDb, FIXED_CLOCK).addToPaper(targetWork, "Keep")
+
+        val result = repository(targetDb).restore(archive.archiveBytes)
+
+        assertTrue(result is MetadataRestoreResult.Applied)
+        assertEquals(listOf("Keep"), targetLibrary.get(targetWork)?.tags?.map { it.name })
+        assertEquals(1, targetDb.tagDao().getAllWorkTags().size)
+    }
+
+    @Test
+    fun restoredTagReusesExistingTagIgnoringCase() = runBlocking {
+        val sourceDb = newDatabase()
+        val sourceWork = RoomLibraryRepository(sourceDb, FIXED_CLOCK).save(paper())
+        RoomTagRepository(sourceDb, FIXED_CLOCK).addToPaper(sourceWork, "Methods")
+        val archive = export(sourceDb)
+        val targetDb = newDatabase()
+        val targetLibrary = RoomLibraryRepository(targetDb, FIXED_CLOCK)
+        val targetWork = targetLibrary.save(paper())
+        val targetTags = RoomTagRepository(targetDb, FIXED_CLOCK)
+        targetTags.addToPaper(targetWork, "methods")
+
+        val result = repository(targetDb).restore(archive.archiveBytes) as MetadataRestoreResult.Applied
+
+        assertEquals(emptyList<MetadataRestoreIssue>(), result.preview.conflicts)
+        assertEquals(listOf("methods"), targetLibrary.get(targetWork)?.tags?.map { it.name })
+        assertEquals(listOf("methods"), targetTags.summaries.first().map { it.tag.name })
+        assertEquals(listOf(1), targetTags.summaries.first().map { it.paperCount })
+    }
+
+    @Test
+    fun restoreOntoPaperAtTagCapReportsSkippedTagWithoutOrphanRow() = runBlocking {
+        val sourceDb = newDatabase()
+        val sourceWork = RoomLibraryRepository(sourceDb, FIXED_CLOCK).save(paper())
+        RoomTagRepository(sourceDb, FIXED_CLOCK).addToPaper(sourceWork, "extra")
+        val archive = export(sourceDb)
+        val targetDb = newDatabase()
+        val targetLibrary = RoomLibraryRepository(targetDb, FIXED_CLOCK)
+        val targetWork = targetLibrary.save(paper())
+        val targetTags = RoomTagRepository(targetDb, FIXED_CLOCK)
+        (1..MAX_TAGS_PER_PAPER).forEach { index ->
+            targetTags.addToPaper(targetWork, "tag-%02d".format(index))
+        }
+
+        val result = repository(targetDb).restore(archive.archiveBytes) as MetadataRestoreResult.Applied
+
+        assertEquals(listOf(MetadataRestoreIssue("tag_limit_reached", "extra")), result.preview.conflicts)
+        assertEquals(MAX_TAGS_PER_PAPER, targetLibrary.get(targetWork)?.tags?.size)
+        assertEquals(MAX_TAGS_PER_PAPER, targetTags.summaries.first().size)
+        assertTrue(targetTags.summaries.first().none { it.tag.name == "extra" })
     }
 
     private suspend fun populateSource(

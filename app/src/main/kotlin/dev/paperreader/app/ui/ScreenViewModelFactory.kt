@@ -14,6 +14,7 @@ import dev.paperreader.app.ui.screen.HistoryViewModel
 import dev.paperreader.app.ui.screen.UpdatesViewModel
 import dev.paperreader.app.ui.screen.AppearanceViewModel
 import dev.paperreader.app.ui.screen.CollectionsViewModel
+import dev.paperreader.app.ui.screen.TagsViewModel
 import dev.paperreader.app.ui.screen.DataBackupViewModel
 import dev.paperreader.app.ui.screen.DownloadQueueViewModel
 import dev.paperreader.app.ui.screen.HighlightsViewModel
@@ -65,6 +66,10 @@ internal class ScreenViewModelFactory(
 
     internal fun collections(): ViewModelProvider.Factory = viewModelFactory {
         initializer { CollectionsViewModel(logic) }
+    }
+
+    internal fun tags(): ViewModelProvider.Factory = viewModelFactory {
+        initializer { TagsViewModel(logic) }
     }
 
     internal fun readingImports(): ViewModelProvider.Factory = viewModelFactory {

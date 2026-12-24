@@ -887,4 +887,33 @@
     <string name="open_access_failed_rate_limited">Một nguồn đang giới hạn yêu cầu. Thử lại sau.</string>
     <string name="open_access_failed_unavailable">Một nguồn hiện không khả dụng. Thử lại sau.</string>
     <string name="open_access_failed_invalid">Một nguồn trả về dữ liệu mà PaperReader không dùng được.</string>
+
+    <string name="library_tags_all">Tất cả thẻ</string>
+    <string name="tags_title">Thẻ</string>
+    <string name="tags_loading">Đang tải thẻ</string>
+    <string name="tags_load_failed_short">Không tải được thẻ</string>
+    <string name="tags_load_failed">Không thể tải danh sách thẻ.</string>
+    <string name="tags_empty_title">Chưa có thẻ</string>
+    <string name="tags_empty">Thêm thẻ cho bài báo từ trang chi tiết. Thẻ sẽ hiện ở đây để bạn đổi tên hoặc xóa.</string>
+    <plurals name="tag_paper_count">
+        <item quantity="other">%1$d bài báo</item>
+    </plurals>
+    <string name="rename_tag">Đổi tên thẻ</string>
+    <string name="rename_tag_accessibility">Đổi tên thẻ %1$s</string>
+    <string name="delete_tag_title">Xóa thẻ?</string>
+    <string name="delete_tag_body">%1$s sẽ bị gỡ khỏi mọi bài báo. Các bài báo vẫn ở trong thư viện.</string>
+    <string name="delete_tag_accessibility">Xóa thẻ %1$s</string>
+    <string name="tag_delete_failed">Không thể xóa thẻ.</string>
+    <string name="tag_save_failed">Không thể lưu thẻ.</string>
+    <string name="tag_name">Tên thẻ</string>
+    <string name="tag_name_limit">%1$d/64 ký tự</string>
+    <string name="tag_name_invalid">Dùng từ 1 đến 64 ký tự, không chứa ký tự điều khiển.</string>
+    <string name="tag_limit_reached">Một bài báo có tối đa 50 thẻ.</string>
+    <string name="tag_not_found">Thẻ này không còn tồn tại.</string>
+    <string name="tag_add">Thêm</string>
+    <string name="paper_tags_title">Thẻ</string>
+    <string name="paper_tags_empty">Chưa có thẻ. Chạm Sửa thẻ để thêm.</string>
+    <string name="paper_tags_edit">Sửa thẻ</string>
+    <string name="paper_tags_dialog_title">Sửa thẻ</string>
+    <string name="paper_tags_suggestions">Thẻ hiện có</string>
 </resources>

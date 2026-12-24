@@ -225,12 +225,14 @@ class LibraryMappersTest {
             ),
             readingState = null,
             collections = emptyList(),
+            tags = listOf(TagEntity(2, "Zeta", "zeta", 1), TagEntity(1, "Alpha", "alpha", 1)),
         )
 
         val paper = aggregate.toDomain()
         assertNull(paper.readingState)
         assertEquals("/paper.pdf", paper.localArtifacts.values.single().storagePath)
         assertEquals("m-aggregate", paper.manifestations.single().id.value)
+        assertEquals(listOf("Alpha", "Zeta"), paper.tags.map { it.name })
     }
 
     @Test

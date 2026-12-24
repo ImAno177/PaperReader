@@ -127,6 +127,35 @@ class MetadataBackupCodecTest {
     }
 
     @Test
+    fun `paper tags round trip and archives written before tags remain readable`() {
+        val value = fixture().let { it.copy(works = listOf(it.works.single().copy(tags = listOf("Methods", "to read")))) }
+        assertEquals(value, (MetadataBackupCodec.decode(MetadataBackupCodec.encode(value)) as DecodedBackup.Valid).value)
+
+        val legacy = MetadataBackupCodec.decode(MetadataBackupCodec.encode(fixture().copy(schemaVersion = 1)))
+        assertEquals(emptyList<String>(), (legacy as DecodedBackup.Valid).value.works.single().tags)
+    }
+
+    @Test
+    fun `invalid and duplicate paper tags are rejected before restore`() {
+        assertRejected(
+            fixture().copy(works = listOf(fixtureWork().copy(tags = listOf("Methods", "methods")))),
+            "duplicate_tag",
+        )
+        assertRejected(
+            fixture().copy(works = listOf(fixtureWork().copy(tags = listOf(" padded ")))),
+            "invalid_payload",
+        )
+        assertRejected(
+            fixture().copy(works = listOf(fixtureWork().copy(tags = listOf("bad\tname")))),
+            "invalid_payload",
+        )
+        assertRejected(
+            fixture().copy(works = listOf(fixtureWork().copy(tags = (1..51).map { "tag-$it" }))),
+            "invalid_payload",
+        )
+    }
+
+    @Test
     fun `saved searches and bounded snapshots round trip`() {
         val value = fixture().copy(savedSearches = listOf(savedSearch()))
 

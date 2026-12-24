@@ -231,6 +231,7 @@ internal class PdfDocumentReader(
         if (stream.length > MAX_STREAM_BYTES) throw PdfFormatException("Stream is too large")
         val raw = source.read(stream.dataOffset, stream.length.exactInt(0..MAX_STREAM_BYTES.toInt()))
         if (raw.size.toLong() != stream.length) throw PdfFormatException("Stream data is truncated")
+        chargeDecoded(raw.size)
         val filters = when (val filter = dereference(stream.dictionary["Filter"])) {
             null -> emptyList()
             is PdfName -> listOf(filter)
@@ -252,6 +253,11 @@ internal class PdfDocumentReader(
         return data
     }
 
+    private fun chargeDecoded(bytes: Int) {
+        decodedBytesRemaining -= bytes
+        if (decodedBytesRemaining < 0L) throw PdfFormatException("Stream data exceeds the reader budget")
+    }
+
     private fun inflate(data: ByteArray): ByteArray {
         val inflater = Inflater()
         val out = ByteArrayOutputStream()
@@ -263,8 +269,7 @@ internal class PdfDocumentReader(
                 val written = inflater.inflate(buffer)
                 if (written == 0 && (inflater.needsInput() || inflater.needsDictionary())) break
                 if (out.size() + written > MAX_DECODED_BYTES) throw PdfFormatException("Decoded stream is too large")
-                decodedBytesRemaining -= written
-                if (decodedBytesRemaining < 0L) throw PdfFormatException("Decoded data exceeds the reader budget")
+                chargeDecoded(written)
                 out.write(buffer, 0, written)
             }
         } catch (error: DataFormatException) {

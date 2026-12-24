@@ -341,6 +341,14 @@ class PdfOutlineReaderTest {
     }
 
     @Test
+    fun rawObjectStreamBytesCountTowardTheBudget() {
+        val (outcome, elapsedMillis) = timed(cacheThrashingPdf(streams = 9, items = 5000, decodedPadding = 0, rawTail = 2 * 1024 * 1024))
+
+        assertEquals(PdfOutline.Unreadable, outcome)
+        assertTrue("took $elapsedMillis ms", elapsedMillis < 2_000)
+    }
+
+    @Test
     fun malformedBytesAreUnreadable() {
         assertEquals(PdfOutline.Unreadable, read("not a pdf at all".toByteArray(Charsets.ISO_8859_1)))
     }
@@ -563,12 +571,18 @@ class PdfOutlineReaderTest {
         return out.toByteArray()
     }
 
-    private fun cacheThrashingPdf(): ByteArray {
-        val streams = 3
-        val items = 600
+    private fun cacheThrashingPdf(
+        streams: Int = 3,
+        items: Int = 600,
+        decodedPadding: Int = 12 * 1024 * 1024,
+        rawTail: Int = 0,
+    ): ByteArray {
+        val streamBase = 100 + items
+        val xrefNumber = streamBase + streams
         val out = ByteArrayOutputStream()
         val offsets = HashMap<Int, Int>()
         fun write(text: String) = out.write(text.toByteArray(Charsets.ISO_8859_1))
+        fun int32(value: Int) = byteArrayOf((value shr 24).toByte(), (value shr 16).toByte(), (value shr 8).toByte(), value.toByte())
         write("%PDF-1.7\n")
         listOf(
             1 to "<< /Type /Catalog /Pages 2 0 R /Outlines 4 0 R >>",
@@ -582,40 +596,40 @@ class PdfOutlineReaderTest {
         for (stream in 0 until streams) {
             val header = StringBuilder()
             val body = StringBuilder()
+            var count = 0
             for (item in stream until items step streams) {
                 val next = if (item < items - 1) " /Next ${101 + item} 0 R" else ""
                 header.append("${100 + item} ${body.length} ")
                 body.append("<< /Title (I$item) /Dest [3 0 R /Fit]$next >>\n")
+                count++
             }
-            val decoded = (header.toString() + body).toByteArray(Charsets.ISO_8859_1) + ByteArray(12 * 1024 * 1024)
-            val compressed = deflate(decoded)
-            offsets[701 + stream] = out.size()
+            val decoded = (header.toString() + body).toByteArray(Charsets.ISO_8859_1) + ByteArray(decodedPadding)
+            val compressed = deflate(decoded) + ByteArray(rawTail)
+            offsets[streamBase + stream] = out.size()
             write(
-                "${701 + stream} 0 obj\n<< /Type /ObjStm /N ${items / streams} /First ${header.length} " +
+                "${streamBase + stream} 0 obj\n<< /Type /ObjStm /N $count /First ${header.length} " +
                     "/Length ${compressed.size} /Filter /FlateDecode >>\nstream\n",
             )
             out.write(compressed)
             write("\nendstream\nendobj\n")
         }
         val xrefOffset = out.size()
-        offsets[704] = xrefOffset
+        offsets[xrefNumber] = xrefOffset
         val rows = ByteArrayOutputStream()
-        for (number in 0..704) {
+        for (number in 0..xrefNumber) {
             val offset = offsets[number]
             val item = number - 100
             when {
-                offset != null -> rows.write(
-                    byteArrayOf(1, (offset shr 24).toByte(), (offset shr 16).toByte(), (offset shr 8).toByte(), offset.toByte(), 0, 0),
-                )
+                offset != null -> { rows.write(1); rows.write(int32(offset)); rows.write(byteArrayOf(0, 0)) }
                 item in 0 until items -> {
                     val index = item / streams
-                    rows.write(byteArrayOf(2, 0, 0, 2, (189 + item % streams).toByte(), (index shr 8).toByte(), index.toByte()))
+                    rows.write(2); rows.write(int32(streamBase + item % streams)); rows.write(byteArrayOf((index shr 8).toByte(), index.toByte()))
                 }
-                else -> rows.write(byteArrayOf(0, 0, 0, 0, 0, 0, 0))
+                else -> rows.write(ByteArray(7))
             }
         }
         val rowBytes = rows.toByteArray()
-        write("704 0 obj\n<< /Type /XRef /Size 705 /W [1 4 2] /Root 1 0 R /Length ${rowBytes.size} >>\nstream\n")
+        write("$xrefNumber 0 obj\n<< /Type /XRef /Size ${xrefNumber + 1} /W [1 4 2] /Root 1 0 R /Length ${rowBytes.size} >>\nstream\n")
         out.write(rowBytes)
         write("\nendstream\nendobj\nstartxref\n$xrefOffset\n%%EOF\n")
         return out.toByteArray()

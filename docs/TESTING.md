@@ -33,6 +33,19 @@ it, the run uninstalls `dev.paperreader.app` and wipes the user's library, so Gr
 any `:app` connected task starts. Connected XML results are kept under each module's
 `build/outputs/androidTest-results/connected` directory.
 
+### Device and screenshot checks
+
+In Git Bash, prefix `adb` with `MSYS_NO_PATHCONV=1`. Without it, Git Bash converts arguments that start
+with `/`, such as `/sdcard/x.png`, into Windows paths. Capture a screenshot on the device with
+`screencap -p /sdcard/x.png`, then copy it to the host with `adb pull`. Do not redirect `exec-out` output
+in PowerShell, because the redirect corrupts the binary PNG. Tap an element by its `uiautomator` text,
+not by coordinates, because coordinates change with the layout and device.
+
+Before you trust a light or dark screenshot, check `theme_mode` in
+`files/datastore/paper-reader-settings.preferences_pb` in the app's files directory. A screenshot shows
+the mode in effect when it was taken, so this check confirms which mode you captured. Restore any setting
+you change.
+
 ### Readable-paper asset audit
 
 For readable-paper asset changes, the local audit must confirm that the fresh APK can open

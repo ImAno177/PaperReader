@@ -31,9 +31,13 @@ Providers install separately. A provider is unavailable until its signed extensi
 
 ### Navigation
 
-Root destinations are Library, Search, Updates, History, and More. More groups settings into branches
-rather than one long page: Appearance, Collections, Tags, Reading & imports, Updates & notifications,
-Data & backup, Sources & extensions, Download queue, and About.
+Root destinations are Library, Search, Updates, History, and More. More groups settings into
+branches rather than one long page. Its sections and rows are:
+
+- Personalize: Appearance, Collections, and Tags.
+- Reading: Import PDF, Download queue, Stats, and Highlights.
+- Data and sources: Background updates, Backup, and Sources.
+- App: Settings, About, and Help and feedback.
 
 Root titles are large, left aligned, and near the top safe area, with no decorative divider. Bottom
 navigation outlines align with the content grid.
@@ -44,7 +48,7 @@ More and Settings are plain text lists. Section headings are unframed. Each grou
 card, separated by dividers. A row has a title, an optional supporting line, and a trailing chevron,
 and no leading icon.
 
-- The More hub lists Personalize, Reading, Data and sources, and App, then Settings, About, and Help.
+- The More hub rows and sections are listed under [Navigation](#navigation).
 - A supporting line appears only when it reports state or a value, such as the selected theme, On or
   Off, or a count. Descriptive text is not shown.
 - Settings rows keep their descriptions as search terms, so "restore" finds Data and backup.
@@ -82,7 +86,7 @@ The built-in Neobrutalism preset is a flat, warm paper variant modeled on the co
 [codex-resets.com](https://codex-resets.com/) palette. It has no offset shadows.
 
 - Corners are 12 dp. Outlines are 2 dp.
-- Text is DM Sans at its 14 pt optical size. The variable font defaults to the 9 pt caption design.
+- Text is DM Sans with its optical-size axis set to 14.
   Body weight is 500, and headings are 700.
 - Orange marks the main call to action, such as Read. It also marks in-progress or new states, such as
   a paper being read, a running download, or unread saved-search results. Orange text is always ink.
@@ -127,8 +131,8 @@ accessible accent.
 - While browsing the whole library with two or more papers, a Continue reading card above the list
   resumes the most recently read paper that is in progress and not finished. Searching or filtering
   hides it.
-- The Recently read sort orders papers by their last reading-state change. Papers never opened and
-  still unread come last, newest saved first.
+- The Recently read sort orders papers by their last reading-state change. Papers never opened come
+  last, newest saved first.
 - When no saved paper matches, one action clears the query, status, collection, and tag filters. The sort
   order and layout stay unchanged.
 - Back closes library search.
@@ -236,6 +240,15 @@ body size, concurrency, redirects, and retries. Model offline, rate-limited, una
 responses as typed outcomes. Respect `Retry-After`. Never retry a cancellation, and never create a
 request storm.
 
+Named constants in code set these bounds. Source extension requests use a 35 s default timeout
+(`DEFAULT_REQUEST_TIMEOUT_MILLIS` in `AndroidSourceExtensionTransport.kt`). Extension store fetches
+time out after 20 s and follow at most 3 redirects (`FETCH_TIMEOUT_MILLIS` and `MAX_REDIRECTS` in
+`ExtensionStoreRegistry.kt`). APK downloads follow at most 5 redirects (`MAX_REDIRECTS` in
+`VerifiedExtensionApkDownloader.kt`). Readable-paper assets run 4 requests at a time and retry up to
+3 times, with a 3 s backoff that doubles per retry up to 30 s (`MAXIMUM_CONCURRENT_ASSET_REQUESTS`,
+`MAXIMUM_ASSET_RETRIES`, `ASSET_RETRY_BACKOFF_MILLIS`, and `MAXIMUM_ASSET_RETRY_DELAY_MILLIS` in
+`PluginReadablePaperLoader.kt`).
+
 ## Mobile reader
 
 The reader is the primary product surface. The PDF viewer remains the fidelity fallback.
@@ -248,22 +261,29 @@ transparent figures keep their original contrast in dark mode. Pinch and double 
 times; Back or the 48dp close button returns to the same reading position. Figures that cannot be
 decoded as raster images, such as SVG, keep the normal tap behavior.
 
+### Read aloud
+
 The mobile reader's overflow menu starts Listen, which reads the paper aloud with the Android
 `TextToSpeech` engine on the device. No network request and no extra dependency are involved.
 Reading starts at the first paragraph at or below the top of the screen and continues paragraph by
-paragraph to the end of the paper. Each spoken paragraph scrolls into view, and a thin accent bar in
-the left margin marks it until listening stops; the bar does not change the layout. A control bar offers
-Pause or Resume and Stop, and the menu item changes to Stop listening. The bar's speed button cycles
-the speech rate through 0.75×, 1×, 1.25×, 1.5×, and 2×. The rate is kept across reader sessions, and a
-change takes effect from the current paragraph while speaking. A long press on the speed button opens
-the system text-to-speech settings, where the voice and engine are chosen. Back stops listening before it
-leaves the reader. Short inline math reads as its MathML symbols. Display math, and inline math longer
-than 24 characters, reads as the word "equation". TeX source, including LaTeXML `alttext`, is never
-read. Paragraph text is read from the rendered document only. Apart from that mark, the reader does
-not modify the document for playback. A contents, section, figure, citation, or annotation jump while listening restarts
-reading from the new position; if listening was paused, it stays paused there. Back to reading
-stops listening. Speech stops when the reader stops or leaves the foreground. Background
-playback and a media session are not supported; they are deferred.
+paragraph to the end of the paper.
+
+Each spoken paragraph scrolls into view, and a thin accent bar in the left margin marks it until
+listening stops. The bar does not change the layout. A control bar offers Pause or Resume and Stop,
+and the menu item changes to Stop listening. The bar's speed button cycles the speech rate through
+0.75×, 1×, 1.25×, 1.5×, and 2×. The rate is kept across reader sessions, and a change takes effect
+from the current paragraph while speaking. A long press on the speed button opens the system
+text-to-speech settings, where the voice and engine are chosen.
+
+Back stops listening before it leaves the reader. Short inline math reads as its MathML symbols.
+Display math, and inline math longer than 24 characters, reads as the word "equation". TeX source,
+including LaTeXML `alttext`, is never read. Paragraph text is read from the rendered document only.
+Apart from the accent bar, the reader does not modify the document for playback.
+
+A contents, section, figure, citation, or annotation jump while listening restarts reading from the
+new position. If listening was paused, it stays paused there. Back to reading stops listening.
+Speech stops when the reader stops or leaves the foreground. Background playback and a media session
+are not supported; they are deferred.
 
 The text-selection menu in the mobile reader has Share quote beside Highlight. It shares the selected
 passage in quotation marks through the Android share sheet as plain text, followed by a citation line
@@ -291,8 +311,9 @@ URLs, and keep headings, paragraphs, lists, tables, citations, MathML, and same-
 
 The document lane stores opaque asset references. A separate bounded asset lane validates and stores
 each raster file or strictly allowlisted SVG file on its own. The referenced-asset path has no
-image-count limit. Per-asset byte limits, SVG complexity checks, and a global asset-cache quota are the
-safety controls. The offline renderer serves only validated local assets and makes no network request.
+image-count limit. Each asset is capped at 8 MiB (`MAXIMUM_READABLE_ASSET_BYTES`). SVG complexity
+checks and a global asset-cache quota are the other safety controls. The offline renderer serves
+only validated local assets and makes no network request.
 
 Transient throttling or unavailability gets bounded backoff retries. Persistent failures publish a
 caption-preserving unavailable-figure warning. The asset manifest is bounded at 256 KiB, which limits
@@ -307,9 +328,9 @@ After a successful load, the app retains the matching SHA-256-verified app-priva
 opens the optional export picker. Export streams a separate shareable copy to the chosen location.
 Retention is cache-only and never fetches a possibly different source revision.
 
-The retained pool is capped at 120 MiB. A new retention request is rejected rather than evicting a
-retained paper. The UI reports when only the external file was saved. Read never renders the mutable
-copy.
+The retained pool is capped at 120 MiB, three quarters of the 160 MiB cache. A new retention request
+is rejected rather than evicting a retained paper. The UI reports when only the external file was
+saved. Read never renders the mutable copy.
 
 ### Renderer
 
@@ -355,7 +376,8 @@ The layout must provide:
   highlight opens one mobile editor for its optional note or deletion. Note-bearing highlights look
   different, and their anchor does not change. Entries in More > Highlights open the reader at the
   highlight once, with the "Back to reading" action.
-- Offline reopening from the verified cache. Eligible exported versions stay in the bounded offline pool.
+- Offline reopening from the verified cache. Eligible exported versions stay in the bounded offline
+  pool, which [Offline copies](#offline-copies) describes.
 - The original PDF action, always reachable when the file exists.
 
 ### Original PDF
@@ -409,8 +431,9 @@ The provider repository must publish:
   and removes a tag by tapping it again. More > Tags renames and deletes tags, and deleting asks for
   confirmation first.
 - Library search matches titles, authors, subjects, identifiers, abstracts, publication years, tag
-  names, and the quotes and notes of a paper's highlights. Text matching ignores case, and the query is
-  trimmed.
+  names, and the quotes and notes of a paper's highlights. A query with several words also matches a
+  phrase across authors, subjects, identifiers, or highlight text. Text matching ignores case, and
+  the query is trimmed.
 - Paper details can copy or share a plain-text citation with available authors, publication year,
   title, and primary identifier. Sharing opens the Android chooser without attaching files or notes.
 - Saved searches persist the exact provider snapshot and isolate per-provider failures. Refresh reads
@@ -587,6 +610,7 @@ never invents paper text, licenses, successful installs, or provider data.
 - OCR and cross-revision annotation re-anchoring.
 - Publisher signing-key rotation and a public extension review and moderation process.
 - Automatic backup or sync, and user-selectable storage locations.
+- Background playback and a media session for read aloud.
 
 ### Planned topic classification service
 

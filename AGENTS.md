@@ -80,7 +80,9 @@ Update the document that owns a decision when the decision changes. Link to a co
   explicitly, because `git commit -a` would stage `external/` submodule pointers.
 - Claude Code runs [`.claude/hooks/guard_shell.py`](.claude/hooks/guard_shell.py) through
   [`.claude/settings.json`](.claude/settings.json). The hook blocks `git commit -a`, uninstalling or clearing
-  `dev.paperreader.app`, and deleting its app data, because that package holds the user's library. If it blocks a command
+  `dev.paperreader.app`, and changing its app data through `adb shell`, `run-as`, or `su` (`rm`, `find -delete`,
+  `truncate`, `mv`, `cp`, `dd`, `>` redirection, and `sqlite3` `DELETE` or `DROP`), because that package holds the
+  user's library. Reads, `adb pull`, and `screencap` stay allowed. If it blocks a command
   that only mentions one of these, such as a commit message containing `-a`, reword or split the command. A name or flag
   that the shell builds at run time, such as through a variable, `xargs`, or `$'\x..'` escapes, passes the hook. After
   changing the hook, run `python -I .claude/hooks/test_guard_shell.py`.

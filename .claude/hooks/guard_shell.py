@@ -8,7 +8,10 @@ PACKAGE_ACTIONS = {"uninstall", "clear"}
 PACKAGE_MESSAGE = "Blocked: dev.paperreader.app holds the user's library. Use the .uitest package instead."
 APP_PACKAGE = "dev.paperreader.app"
 APP_DATA_PATH = re.compile(r"/data/(?:data|user/\d+)/dev\.paperreader\.app(?![\w.])")
-DATA_MESSAGE = "Blocked: deleting dev.paperreader.app data wipes the user's library. Use the .uitest package instead."
+DATA_MESSAGE = "Blocked: changing dev.paperreader.app data wipes the user's library. Use the .uitest package instead."
+DATA_VERBS = {"rm", "truncate", "mv", "cp", "dd"}
+SQL_WRITE = re.compile(r"\b(?:delete|drop)\b", re.IGNORECASE)
+REDIRECT = re.compile(r">(?!&)(?!\s*/dev/null\b)")
 COMMIT_MESSAGE = "Blocked: git commit -a stages external/ submodule pointers. Stage paths explicitly."
 REWORD = " The guard matches text, so if the command only mentions this, reword it or split it."
 CONTINUATION = re.compile(r"[\\`]\r?\n")
@@ -69,16 +72,24 @@ def commits_all(words):
     return False
 
 
-def removes_app_data(words):
-    removals = [index for index, word in enumerate(words) if program(word) == "rm"]
-    if not removals:
-        return False
-    if any(APP_DATA_PATH.search(word) for word in words):
-        return True
-    return any(
-        words[index] == "run-as" and words[index + 1] == APP_PACKAGE and removals[-1] >= index + 2
-        for index in range(len(words) - 1)
+def targets_app_data(text, words):
+    return bool(APP_DATA_PATH.search(text)) or any(
+        words[index] == "run-as" and words[index + 1] == APP_PACKAGE for index in range(len(words) - 1)
     )
+
+
+def changes_app_data(text, words):
+    names = {program(word) for word in words}
+    return bool(
+        names & DATA_VERBS
+        or "-delete" in words
+        or ("sqlite3" in names and SQL_WRITE.search(text))
+        or REDIRECT.search(text)
+    )
+
+
+def removes_app_data(text, words):
+    return targets_app_data(text, words) and changes_app_data(text, words)
 
 
 def mark_boundaries(command):
@@ -113,18 +124,15 @@ def violation(command):
     joined = mark_boundaries(CONTINUATION.sub("", command.replace(BOUNDARY, "")))
     unquoted = QUOTES.sub("", joined)
     spaced = QUOTES.sub(" ", joined)
-    readings = (
-        words_of(unquoted.replace("\\", "")),
-        words_of(spaced.replace("\\", "")),
-        words_of(spaced.replace("\\", "/")),
-    )
+    texts = (unquoted.replace("\\", ""), spaced.replace("\\", ""), spaced.replace("\\", "/"))
+    readings = tuple(words_of(text) for text in texts)
     if any(commits_all(words) for words in readings):
         return COMMIT_MESSAGE + REWORD
-    if PACKAGE.search(unquoted.replace("\\", "")):
+    if PACKAGE.search(texts[0]):
         names = {program(word) for words in readings for word in words}
         if names & PACKAGE_TOOLS and names & PACKAGE_ACTIONS:
             return PACKAGE_MESSAGE + REWORD
-    if any(removes_app_data(words) for words in readings):
+    if any(removes_app_data(text, words) for text, words in zip(texts, readings)):
         return DATA_MESSAGE + REWORD
     return None
 

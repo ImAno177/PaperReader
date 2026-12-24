@@ -30,7 +30,6 @@ import dev.paperreader.app.ui.theme.PaperThemeMode
 import dev.paperreader.app.ui.theme.CommunityPaperTheme
 import dev.paperreader.app.ui.theme.PaperIconSet
 import dev.paperreader.app.ui.theme.paperIconSet
-import dev.paperreader.app.withEnglishLocale
 import dev.paperreader.logic.domain.WorkId
 import dev.paperreader.logic.task.DownloadedPaper
 import java.util.concurrent.CancellationException
@@ -98,10 +97,6 @@ class PdfReaderActivity : AppCompatActivity() {
             bookmarkController.updateActions()
             if (restorationReady) schedulePositionSave(position)
         }
-    }
-
-    override fun attachBaseContext(newBase: Context) {
-        super.attachBaseContext(newBase.withEnglishLocale())
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

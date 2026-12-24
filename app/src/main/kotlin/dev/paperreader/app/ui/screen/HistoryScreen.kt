@@ -53,6 +53,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -66,10 +67,11 @@ import dev.paperreader.app.ui.components.PaperStatePanel
 import dev.paperreader.app.ui.components.PaperSurface
 import dev.paperreader.app.ui.components.PaperTextButton
 import dev.paperreader.app.ui.components.paperTextFieldColors
+import dev.paperreader.app.ui.model.appLocale
 import dev.paperreader.app.ui.model.PaperDateFormat
 import dev.paperreader.app.ui.model.ReadingHistoryUi
-import dev.paperreader.app.ui.model.toEnglishDisplayDateTime
-import dev.paperreader.app.ui.model.toEnglishRelativeTime
+import dev.paperreader.app.ui.model.toDisplayDateTime
+import dev.paperreader.app.ui.model.toRelativeDisplayTime
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
@@ -298,9 +300,9 @@ private fun HistoryRow(
                 Text(entry.title, style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 Text(
                     text = if (relativeTimeEnabled) {
-                        entry.lastReadAt.toEnglishRelativeTime()
+                        entry.lastReadAt.toRelativeDisplayTime(LocalResources.current)
                     } else {
-                        entry.lastReadAt.toEnglishDisplayDateTime(dateFormat)
+                        entry.lastReadAt.toDisplayDateTime(dateFormat, appLocale())
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = PaperTheme.tokens.inkMuted,

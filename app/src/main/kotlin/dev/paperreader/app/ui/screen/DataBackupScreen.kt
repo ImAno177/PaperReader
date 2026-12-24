@@ -32,13 +32,14 @@ import dev.paperreader.app.ui.components.PaperPrimaryButton
 import dev.paperreader.app.ui.components.PaperSecondaryButton
 import dev.paperreader.app.ui.components.PaperSurface
 import dev.paperreader.app.ui.components.PaperTextButton
+import dev.paperreader.app.ui.model.appLocale
 import dev.paperreader.app.ui.model.LibraryTransferUiState
 import dev.paperreader.app.ui.model.canStartOperation
 import dev.paperreader.logic.interop.BibliographyFormat
 import dev.paperreader.app.ui.model.MetadataBackupFailure
 import dev.paperreader.app.ui.model.MetadataBackupUiState
 import dev.paperreader.app.ui.model.MetadataRestoreIssueUi
-import dev.paperreader.app.ui.model.toEnglishDisplayDateTime
+import dev.paperreader.app.ui.model.toDisplayDateTime
 import dev.paperreader.app.ui.theme.PaperTheme
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
@@ -132,7 +133,7 @@ private fun MetadataRestoreDialog(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(stringResource(R.string.restore_backup_created, it.createdAt.toEnglishDisplayDateTime()))
+                    Text(stringResource(R.string.restore_backup_created, it.createdAt.toDisplayDateTime(appLocale())))
                     val counts = listOf(
                         pluralStringResource(R.plurals.restore_count_papers, it.summary.works, it.summary.works),
                         pluralStringResource(
@@ -216,7 +217,7 @@ private fun MetadataRestoreDialog(
                         )
                         visible.forEach { issue ->
                             Text(
-                                text = "• ${issue.toEnglishRestoreIssue()}",
+                                text = "• ${issue.restoreIssueText()}",
                                 color = PaperTheme.tokens.inkMuted,
                                 style = MaterialTheme.typography.bodySmall,
                             )
@@ -365,19 +366,21 @@ private fun MetadataBackupStatus(
     }
 }
 
-private fun MetadataRestoreIssueUi.toEnglishRestoreIssue(): String {
+@Composable
+private fun MetadataRestoreIssueUi.restoreIssueText(): String {
     val label = when (code) {
-        "alias_conflict" -> "Exact identifier matches multiple local papers"
-        "work_id_conflict" -> "Paper identity collides with different local data"
-        "manifestation_id_conflict" -> "Document identity collides with different local data"
-        "annotation_conflict" -> "Annotation ID belongs to a different local anchor"
+        "alias_conflict" -> stringResource(R.string.restore_conflict_alias)
+        "work_id_conflict" -> stringResource(R.string.restore_conflict_work_id)
+        "manifestation_id_conflict" -> stringResource(R.string.restore_conflict_manifestation_id)
+        "annotation_conflict" -> stringResource(R.string.restore_conflict_annotation)
         else -> code.replace('_', ' ').replaceFirstChar(Char::uppercase)
     }
-    return "$label ($detail)"
+    return stringResource(R.string.restore_issue_with_detail, label, detail)
 }
 
+@Composable
 private fun hiddenItemSuffix(hiddenCount: Int): String =
-    if (hiddenCount > 0) " (+$hiddenCount more)" else ""
+    if (hiddenCount > 0) " " + stringResource(R.string.restore_hidden_items, hiddenCount) else ""
 
 private const val RESTORE_DETAIL_COLLAPSED_LIMIT = 3
 private const val RESTORE_DETAIL_LIMIT = 20

@@ -33,6 +33,7 @@ import dev.paperreader.app.ui.components.PaperPrimaryButton
 import dev.paperreader.app.ui.components.PaperSecondaryButton
 import dev.paperreader.app.ui.components.PaperSurface
 import dev.paperreader.app.ui.components.StatusBadge
+import dev.paperreader.app.ui.model.appLocale
 import dev.paperreader.app.ui.model.LocalPdfImportUiState
 import dev.paperreader.app.ui.model.formatFileSize
 import dev.paperreader.app.ui.theme.PaperTheme
@@ -101,7 +102,7 @@ private fun LocalPdfImportDialog(
                 ) {
                     Text(candidate.displayName, style = MaterialTheme.typography.titleSmall)
                     Text(
-                        stringResource(R.string.local_pdf_selected_size, formatFileSize(candidate.byteLength)),
+                        stringResource(R.string.local_pdf_selected_size, formatFileSize(candidate.byteLength, appLocale())),
                         color = PaperTheme.tokens.inkMuted,
                     )
                     OutlinedTextField(

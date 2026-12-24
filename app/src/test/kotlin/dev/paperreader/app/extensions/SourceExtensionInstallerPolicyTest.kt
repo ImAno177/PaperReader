@@ -110,11 +110,12 @@ class SourceExtensionInstallerPolicyTest {
 
     @Test
     fun `missing installer sessions recover to an honest terminal state`() {
-        assertEquals(ExtensionInstallState.Installed, recoveredInstallState(installedVersionCode = 4, expectedVersionCode = 4))
-        assertEquals(ExtensionInstallState.Installed, recoveredInstallState(installedVersionCode = 5, expectedVersionCode = 4))
-        val failed = ExtensionInstallState.Failed("The previous Android install session ended before completion")
-        assertEquals(failed, recoveredInstallState(installedVersionCode = 3, expectedVersionCode = 4))
-        assertEquals(failed, recoveredInstallState(installedVersionCode = null, expectedVersionCode = 4))
+        val endedMessage = "The previous Android install session ended before completion"
+        assertEquals(ExtensionInstallState.Installed, recoveredInstallState(4, 4, endedMessage))
+        assertEquals(ExtensionInstallState.Installed, recoveredInstallState(5, 4, endedMessage))
+        val failed = ExtensionInstallState.Failed(endedMessage)
+        assertEquals(failed, recoveredInstallState(3, 4, endedMessage))
+        assertEquals(failed, recoveredInstallState(null, 4, endedMessage))
     }
 
     @Test

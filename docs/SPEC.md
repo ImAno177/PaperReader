@@ -24,7 +24,7 @@ Providers install separately. A provider is unavailable until its signed extensi
 | Paper files | Per-version PDF download and readable HTML export from Paper Detail. After export, the exact verified artifact that Read uses is retained when possible. |
 | Original documents | Bounded PDF download; in-app PDF reader with search, page navigation, progress, and bookmarks. |
 | Extensions | Separate source and theme APKs over versioned AIDL; signed stores; package verification; user-confirmed PackageInstaller flows; update, orphaned, and untrusted states; community discovery. |
-| Appearance and access | English and Vietnamese UI copy in `values/` and `values-vi/`; the screens still force English, so the Vietnamese copy is not yet shown on device; Warm paper default preset; Neobrutalism preset; five built-in color themes; complete community themes; System, Light, and Dark mode; adaptive navigation; 48 dp semantic touch targets. |
+| Appearance and access | English and Vietnamese UI in `values/` and `values-vi/`; App language under Appearance, with Default following the system; Warm paper default preset; Neobrutalism preset; five built-in color themes; complete community themes; System, Light, and Dark mode; adaptive navigation; 48 dp semantic touch targets. |
 | Privacy and safety | Local-first metadata and reading state; no analytics or advertising SDK; bounded network access; sanitized remote HTML; provenance and license retention; exact-document annotation anchors. |
 
 ## Information architecture
@@ -48,6 +48,14 @@ and no leading icon.
 - A supporting line appears only when it reports state or a value, such as the selected theme, On or
   Off, or a count. Descriptive text is not shown.
 - Settings rows keep their descriptions as search terms, so "restore" finds Data and backup.
+
+### App language
+
+App language is the first row of More > Appearance, and its supporting line names the current choice.
+The list starts with Default, which follows the system language, then lists every locale generated from
+the `values-<tag>/` folders. Each locale shows its own name, with its name in the current language
+underneath. Choosing a row applies it at once. Dates, times, relative times, and file sizes follow the
+app language. Machine-readable exports such as BibTeX, RIS, and backups do not change with it.
 
 ### Visual preset
 

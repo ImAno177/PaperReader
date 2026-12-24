@@ -28,7 +28,6 @@ import dev.paperreader.app.ui.theme.CommunityPaperTheme
 import dev.paperreader.app.ui.theme.PaperIconSet
 import dev.paperreader.app.ui.theme.PaperIconKey
 import dev.paperreader.app.ui.theme.paperIconSet
-import dev.paperreader.app.withEnglishLocale
 import dev.paperreader.logic.domain.ManifestationId
 import dev.paperreader.logic.domain.WorkId
 import dev.paperreader.logic.reader.ReadablePaperDocument
@@ -69,10 +68,6 @@ class ReadablePaperActivity : AppCompatActivity() {
     private var restoredCitationReturnProgressions: DoubleArray? = null
     private lateinit var progressCoordinator: ReadablePaperProgressCoordinator
     private lateinit var statusAction: ReadablePaperStatusAction
-
-    override fun attachBaseContext(newBase: Context) {
-        super.attachBaseContext(newBase.withEnglishLocale())
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val requestedTheme = PaperThemePreset.fromStorageKey(intent?.getStringExtra(READABLE_EXTRA_THEME_PRESET))

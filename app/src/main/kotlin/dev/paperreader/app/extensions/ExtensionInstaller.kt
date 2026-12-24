@@ -7,6 +7,7 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.os.Build
+import dev.paperreader.app.R
 import dev.paperreader.extensions.api.PaperExtensionContract
 import dev.paperreader.logic.plugin.ExtensionReleaseKind
 import dev.paperreader.logic.plugin.VerifiedExtensionRelease
@@ -71,7 +72,7 @@ class ExtensionInstaller(
                             release.packageName,
                             ExtensionInstallState.Failed(
                                 error.message?.take(200)?.takeIf(String::isNotBlank)
-                                    ?: "Extension installation failed",
+                                    ?: applicationContext.getString(R.string.extension_install_default_failure),
                             ),
                         )
                     }
@@ -89,7 +90,7 @@ class ExtensionInstaller(
         setState(release.packageName, ExtensionInstallState.Pending)
         if (queue.trySend(release).isFailure) {
             queuedPackages.remove(release.packageName)
-            setState(release.packageName, ExtensionInstallState.Failed("Installer queue is unavailable"))
+            setState(release.packageName, ExtensionInstallState.Failed(applicationContext.getString(R.string.extension_install_queue_unavailable)))
         }
     }
 
@@ -99,7 +100,7 @@ class ExtensionInstaller(
                 release.packageName,
                 ExtensionInstallState.Failed(
                     error.message?.take(200)?.takeIf(String::isNotBlank)
-                        ?: "This extension cannot be installed",
+                        ?: applicationContext.getString(R.string.extension_install_not_installable),
                 ),
             )
             return
@@ -135,7 +136,7 @@ class ExtensionInstaller(
                 cancelledPackages.remove(packageName)
                 setState(
                     packageName,
-                    ExtensionInstallState.Failed("Android still owns this install; cancel it in the system confirmation"),
+                    ExtensionInstallState.Failed(applicationContext.getString(R.string.extension_install_still_owned)),
                 )
                 return
             }
@@ -172,12 +173,12 @@ class ExtensionInstaller(
                         intent.getParcelableExtra(Intent.EXTRA_INTENT)
                     }
                     if (confirmation == null) {
-                        failPendingSessionLocked(packageName, "Android did not provide an install confirmation")
+                        failPendingSessionLocked(packageName, applicationContext.getString(R.string.extension_install_no_confirmation))
                     } else {
                         confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         runCatching { applicationContext.startActivity(confirmation) }
                             .onFailure {
-                                failPendingSessionLocked(packageName, "Android install confirmation could not be opened")
+                                failPendingSessionLocked(packageName, applicationContext.getString(R.string.extension_install_confirmation_unopened))
                             }
                     }
                 }
@@ -196,7 +197,7 @@ class ExtensionInstaller(
                         ?.takeIf(String::isNotBlank)
                     setState(
                         packageName,
-                        ExtensionInstallState.Failed(detail ?: "Android rejected the extension installation"),
+                        ExtensionInstallState.Failed(detail ?: applicationContext.getString(R.string.extension_install_rejected)),
                     )
                 }
             }
@@ -221,8 +222,8 @@ class ExtensionInstaller(
         val expectedSize = release.apkSizeBytes
         val serviceClassName = release.serviceClassName
         val signerSha256 = release.signerSha256
-        require(expectedHash.matches(Regex("[0-9a-fA-F]{64}"))) { "The signed APK hash is invalid" }
-        require(expectedSize in 1..MAX_APK_BYTES) { "The signed APK size is invalid" }
+        require(expectedHash.matches(Regex("[0-9a-fA-F]{64}"))) { applicationContext.getString(R.string.extension_package_invalid_hash) }
+        require(expectedSize in 1..MAX_APK_BYTES) { applicationContext.getString(R.string.extension_package_invalid_size) }
 
         val cacheDirectory = File(applicationContext.cacheDir, "extension-apks").apply { mkdirs() }
         val target = File(cacheDirectory, "${release.packageName}-${release.versionCode}.apk")
@@ -268,17 +269,17 @@ class ExtensionInstaller(
         expectedKind: ExtensionReleaseKind,
     ) {
         val flags = PackageManager.GET_SERVICES or PackageManager.GET_META_DATA or PackageManager.GET_SIGNING_CERTIFICATES
-        val archive = getPackageArchiveInfo(apk, flags) ?: error("Downloaded file is not a readable Android package")
-        require(archive.packageName == expectedPackage) { "APK package name does not match the signed registry" }
-        require(archive.longVersionCode == expectedVersionCode) { "APK version does not match the signed registry" }
+        val archive = getPackageArchiveInfo(apk, flags) ?: error(applicationContext.getString(R.string.extension_package_unreadable))
+        require(archive.packageName == expectedPackage) { applicationContext.getString(R.string.extension_package_name_mismatch) }
+        require(archive.longVersionCode == expectedVersionCode) { applicationContext.getString(R.string.extension_package_version_mismatch) }
         require(archive.signerFingerprints().any { it.equals(expectedSignerSha256, ignoreCase = true) }) {
-            "APK signing certificate does not match the signed registry"
+            applicationContext.getString(R.string.extension_package_signer_mismatch)
         }
         val service = archive.services.orEmpty().singleOrNull { it.name == expectedService }
-            ?: error("APK does not contain the signed extension service")
-        require(service.exported) { "Extension service is not exported" }
+            ?: error(applicationContext.getString(R.string.extension_package_service_missing))
+        require(service.exported) { applicationContext.getString(R.string.extension_service_not_exported) }
         require(service.metaData?.getInt(PaperExtensionContract.META_API_VERSION, -1) == PaperExtensionContract.API_VERSION) {
-            "Extension service API version is incompatible"
+            applicationContext.getString(R.string.extension_service_incompatible_api)
         }
         val expectedKindValue = when (expectedKind) {
             ExtensionReleaseKind.SOURCE -> PaperExtensionContract.EXTENSION_KIND_SOURCE
@@ -373,7 +374,7 @@ class ExtensionInstaller(
     private fun rememberSessionLocked(packageName: String, sessionId: Int, versionCode: Long) {
         val session = ActiveInstallSession(sessionId, versionCode)
         check(sessionPreferences.edit().putString(packageName, session.encode()).commit()) {
-            "Install session could not be persisted"
+            applicationContext.getString(R.string.extension_install_session_not_saved)
         }
         activeSessions[packageName] = session
     }
@@ -414,7 +415,7 @@ class ExtensionInstaller(
             synchronized(sessionCommitLock) {
                 if (activeSessions[packageName] != session) return@synchronized
                 forgetSessionLocked(packageName, session.sessionId)
-                setState(packageName, recoveredInstallState(installedVersion, session.versionCode))
+                setState(packageName, recoveredInstallState(installedVersion, session.versionCode, applicationContext.getString(R.string.extension_install_previous_session_ended)))
                 packagesChanged = true
             }
         }

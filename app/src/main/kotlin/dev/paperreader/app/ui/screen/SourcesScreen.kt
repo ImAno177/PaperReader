@@ -275,7 +275,7 @@ fun SourcesScreen(
                     if (extensionStoreAction is ExtensionStoreActionUiState.Failed &&
                         extensionStoreAction.operation == ExtensionStoreOperation.PREVIEW
                     ) {
-                        Text(extensionStoreAction.message, color = PaperTheme.tokens.danger)
+                        Text(extensionStoreAction.displayMessage(), color = PaperTheme.tokens.danger)
                     }
                 }
             },
@@ -365,10 +365,19 @@ fun SourcesScreen(
         AlertDialog(
             onDismissRequest = onDismissStoreAction,
             title = { Text(stringResource(R.string.store_operation_failed)) },
-            text = { Text(failedAction.message) },
+            text = { Text(failedAction.displayMessage()) },
             confirmButton = {
                 PaperPrimaryButton(onClick = onDismissStoreAction) { Text(stringResource(R.string.dismiss)) }
             },
         )
     }
 }
+
+@Composable
+private fun ExtensionStoreActionUiState.Failed.displayMessage(): String = message ?: stringResource(
+    when (operation) {
+        ExtensionStoreOperation.PREVIEW -> R.string.extension_store_verification_failed
+        ExtensionStoreOperation.ADD -> R.string.extension_store_add_failed
+        ExtensionStoreOperation.REFRESH, ExtensionStoreOperation.REMOVE -> R.string.extension_store_operation_failed
+    },
+)

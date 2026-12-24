@@ -35,13 +35,14 @@ import dev.paperreader.app.ui.components.PaperPrimaryButton
 import dev.paperreader.app.ui.components.PaperSecondaryButton
 import dev.paperreader.app.ui.components.PaperSurface
 import dev.paperreader.app.ui.components.PaperTextButton
+import dev.paperreader.app.ui.model.appLocale
 import dev.paperreader.app.ui.model.BibliographyPreviewUi
 import dev.paperreader.app.ui.model.LibraryArchivePreviewUi
 import dev.paperreader.app.ui.model.LibraryTransferFailure
 import dev.paperreader.app.ui.model.LibraryTransferUiState
 import dev.paperreader.app.ui.model.canStartOperation
 import dev.paperreader.app.ui.model.isBusy
-import dev.paperreader.app.ui.model.toEnglishDisplayDateTime
+import dev.paperreader.app.ui.model.toDisplayDateTime
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
 import dev.paperreader.app.ui.theme.PaperTheme
@@ -376,7 +377,7 @@ private fun ArchivePreviewDetails(preview: LibraryArchivePreviewUi) {
         preview.dormantBookmarks,
         preview.dormantAnnotations,
     ).any { it > 0 } || preview.conflicts.isNotEmpty() || preview.missingProviders.isNotEmpty()
-    Text(stringResource(R.string.library_transfer_archive_preview_date, preview.createdAt.toEnglishDisplayDateTime()))
+    Text(stringResource(R.string.library_transfer_archive_preview_date, preview.createdAt.toDisplayDateTime(appLocale())))
     Text(
         stringResource(
             R.string.library_transfer_archive_primary_counts,

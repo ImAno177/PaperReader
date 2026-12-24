@@ -2,17 +2,31 @@ package dev.paperreader.app.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import android.os.Build
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
+import dev.paperreader.app.R
+import dev.paperreader.app.currentAppLanguageTag
+import dev.paperreader.app.findActivity
+import dev.paperreader.app.setAppLanguage
+import dev.paperreader.app.supportedAppLanguageTags
 import dev.paperreader.app.ui.components.openUriSafely
 import dev.paperreader.app.ui.model.LocalPdfImportUiState
+import dev.paperreader.app.ui.model.appLanguageOptions
+import dev.paperreader.app.ui.model.appLanguageSummary
+import dev.paperreader.app.ui.screen.AppLanguageScreen
 import dev.paperreader.app.ui.screen.AboutScreen
 import dev.paperreader.app.ui.screen.AppearanceAction
 import dev.paperreader.app.ui.screen.AppearanceScreen
@@ -104,6 +118,11 @@ internal fun NavGraphBuilder.registerMoreRoutes(
         )
         val appearanceState by appearanceViewModel.uiState.collectAsStateWithLifecycle()
         AppearanceScreen(
+            appLanguageSummary = appLanguageSummary(
+                selectedTag = LocalContext.current.currentAppLanguageTag(),
+                defaultTitle = stringResource(R.string.app_language_default_title),
+            ),
+            onOpenAppLanguage = { navController.navigateToMoreChild(AppRoutes.MORE_APPEARANCE, AppRoutes.MORE_APP_LANGUAGE) },
             selectedThemeKey = appearanceState.themeKey,
             selectedThemeMode = appearanceState.themeMode,
             communityThemes = settings.themeCatalog.themes,
@@ -122,6 +141,31 @@ internal fun NavGraphBuilder.registerMoreRoutes(
             showImagesInDescription = appearanceState.showImagesInDescription,
             onShowImagesInDescriptionChange = {
                 appearanceViewModel.onAction(AppearanceAction.SetShowImagesInDescription(it))
+            },
+            onBack = navController::popBackStack,
+        )
+    }
+    composable(AppRoutes.MORE_APP_LANGUAGE) {
+        val context = LocalContext.current
+        val supportedTags = remember(context) { context.resources.supportedAppLanguageTags() }
+        val currentLocale = LocalConfiguration.current.locales[0]
+        val defaultTitle = stringResource(R.string.app_language_default_title)
+        val defaultSubtitle = stringResource(R.string.app_language_default_summary)
+        val options = remember(supportedTags, currentLocale, defaultTitle, defaultSubtitle) {
+            appLanguageOptions(supportedTags, currentLocale, defaultTitle, defaultSubtitle)
+        }
+        var selectedTag by remember { mutableStateOf(context.currentAppLanguageTag()) }
+        AppLanguageScreen(
+            selectedTag = selectedTag,
+            options = options,
+            onLanguageChange = { tag ->
+                if (tag != selectedTag) {
+                    context.setAppLanguage(tag)
+                    selectedTag = tag
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                        context.findActivity()?.recreate()
+                    }
+                }
             },
             onBack = navController::popBackStack,
         )

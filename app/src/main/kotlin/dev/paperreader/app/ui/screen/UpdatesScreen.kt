@@ -1,5 +1,6 @@
 package dev.paperreader.app.ui.screen
 
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,8 +44,8 @@ import dev.paperreader.app.ui.components.StatusBadge
 import dev.paperreader.app.ui.model.PaperTitleUi
 import dev.paperreader.app.ui.model.PaperDateFormat
 import dev.paperreader.app.ui.model.displayProviderName
-import dev.paperreader.app.ui.model.toEnglishDisplayDateTime
-import dev.paperreader.app.ui.model.toEnglishRelativeTime
+import dev.paperreader.app.ui.model.toDisplayDateTime
+import dev.paperreader.app.ui.model.toRelativeDisplayTime
 import dev.paperreader.app.ui.state.DownloadActionUiState
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.theme.PaperIcon
@@ -344,7 +346,7 @@ private fun SavedSearchHeader(
             feed.search.lastCheckedAt?.let { checkedAt ->
                 stringResource(
                     R.string.saved_search_last_checked,
-                    checkedAt.toPaperTimestamp(dateFormat, relativeTimeEnabled),
+                    checkedAt.toPaperTimestamp(LocalResources.current, dateFormat, relativeTimeEnabled),
                 )
             } ?: stringResource(R.string.saved_search_never_checked),
         )
@@ -415,7 +417,7 @@ private fun SavedSearchHitRow(
 ) {
     val paper = hit.paper
     val workId = hit.linkedWorkId?.value ?: savedWorkId
-    val timestamp = (paper.updatedAt ?: hit.firstSeenAt).toPaperTimestamp(dateFormat, relativeTimeEnabled)
+    val timestamp = (paper.updatedAt ?: hit.firstSeenAt).toPaperTimestamp(LocalResources.current, dateFormat, relativeTimeEnabled)
     PaperSurface {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -509,7 +511,7 @@ private fun savedSearchFailureText(
         stringResource(
             R.string.saved_search_rate_limited_until,
             providerName,
-            it.toPaperTimestamp(dateFormat, relativeTimeEnabled),
+            it.toPaperTimestamp(LocalResources.current, dateFormat, relativeTimeEnabled),
         )
     } ?: stringResource(R.string.provider_rate_limited, providerName)
 
@@ -518,12 +520,13 @@ private fun savedSearchFailureText(
 }
 
 private fun java.time.Instant.toPaperTimestamp(
+    resources: Resources,
     dateFormat: PaperDateFormat,
     relativeTimeEnabled: Boolean,
 ): String = if (relativeTimeEnabled) {
-    toEnglishRelativeTime()
+    toRelativeDisplayTime(resources)
 } else {
-    toEnglishDisplayDateTime(dateFormat)
+    toDisplayDateTime(dateFormat, resources.configuration.locales[0])
 }
 
 internal enum class UpdatesHitFilter { ALL, UNREAD }

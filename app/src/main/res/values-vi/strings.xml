@@ -811,4 +811,56 @@
     <string name="field_mathematics">Toán học</string>
     <string name="field_statistics">Thống kê</string>
     <string name="field_computing">Điện toán</string>
+
+    <string name="app_language_title">Ngôn ngữ ứng dụng</string>
+    <string name="app_language_default_title">Mặc định</string>
+    <string name="app_language_default_summary">Theo ngôn ngữ hệ thống</string>
+    <string name="relative_time_just_now">Vừa xong</string>
+    <string name="relative_time_ago">%1$s trước</string>
+    <string name="relative_time_in">sau %1$s</string>
+    <plurals name="relative_time_minutes">
+        <item quantity="other">None</item>
+    </plurals>
+    <plurals name="relative_time_hours">
+        <item quantity="other">None</item>
+    </plurals>
+    <plurals name="relative_time_days">
+        <item quantity="other">None</item>
+    </plurals>
+    <plurals name="relative_time_weeks">
+        <item quantity="other">None</item>
+    </plurals>
+    <plurals name="relative_time_months">
+        <item quantity="other">None</item>
+    </plurals>
+    <plurals name="relative_time_years">
+        <item quantity="other">None</item>
+    </plurals>
+    <string name="restore_conflict_alias">Mã định danh chính xác khớp với nhiều bài báo cục bộ</string>
+    <string name="restore_conflict_work_id">Danh tính bài báo trùng với dữ liệu cục bộ khác</string>
+    <string name="restore_conflict_manifestation_id">Danh tính tài liệu trùng với dữ liệu cục bộ khác</string>
+    <string name="restore_conflict_annotation">Mã chú thích thuộc về một vị trí neo cục bộ khác</string>
+    <string name="restore_issue_with_detail">%1$s (%2$s)</string>
+    <string name="restore_hidden_items">(+%1$d nữa)</string>
+    <string name="extension_install_default_failure">Cài đặt tiện ích thất bại</string>
+    <string name="extension_install_queue_unavailable">Hàng đợi trình cài đặt không khả dụng</string>
+    <string name="extension_install_not_installable">Tiện ích này không thể cài đặt</string>
+    <string name="extension_install_still_owned">Android vẫn giữ lần cài đặt này; hãy hủy trong hộp xác nhận của hệ thống</string>
+    <string name="extension_install_no_confirmation">Android không cung cấp xác nhận cài đặt</string>
+    <string name="extension_install_confirmation_unopened">Không thể mở xác nhận cài đặt của Android</string>
+    <string name="extension_install_rejected">Android đã từ chối cài đặt tiện ích</string>
+    <string name="extension_install_session_not_saved">Không thể lưu phiên cài đặt</string>
+    <string name="extension_install_previous_session_ended">Phiên cài đặt Android trước đó đã kết thúc trước khi hoàn tất</string>
+    <string name="extension_package_invalid_hash">Mã băm APK đã ký không hợp lệ</string>
+    <string name="extension_package_invalid_size">Kích thước APK đã ký không hợp lệ</string>
+    <string name="extension_package_unreadable">Tệp tải về không phải gói Android đọc được</string>
+    <string name="extension_package_name_mismatch">Tên gói APK không khớp với registry đã ký</string>
+    <string name="extension_package_version_mismatch">Phiên bản APK không khớp với registry đã ký</string>
+    <string name="extension_package_signer_mismatch">Chứng chỉ ký APK không khớp với registry đã ký</string>
+    <string name="extension_package_service_missing">APK không chứa dịch vụ tiện ích đã ký</string>
+    <string name="extension_service_not_exported">Dịch vụ tiện ích chưa được xuất</string>
+    <string name="extension_service_incompatible_api">Phiên bản API của dịch vụ tiện ích không tương thích</string>
+    <string name="extension_store_verification_failed">Xác minh kho tiện ích thất bại</string>
+    <string name="extension_store_add_failed">Không thể thêm kho tiện ích</string>
+    <string name="extension_store_operation_failed">Thao tác với kho tiện ích thất bại</string>
 </resources>

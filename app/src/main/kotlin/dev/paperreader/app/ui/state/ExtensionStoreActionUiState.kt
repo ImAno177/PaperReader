@@ -13,5 +13,5 @@ sealed interface ExtensionStoreActionUiState {
     data object Idle : ExtensionStoreActionUiState
     data class Working(val operation: ExtensionStoreOperation) : ExtensionStoreActionUiState
     data class PreviewReady(val preview: ExtensionStorePreview) : ExtensionStoreActionUiState
-    data class Failed(val operation: ExtensionStoreOperation, val message: String) : ExtensionStoreActionUiState
+    data class Failed(val operation: ExtensionStoreOperation, val message: String?) : ExtensionStoreActionUiState
 }

@@ -161,8 +161,27 @@ BLOCKED = (
     "adb shell 'cd /data/data/dev.paperreader.app && echo x > files/prefs'",
     "adb shell run-as dev.paperreader.app sh -c 'echo x >> files/log'",
     "adb shell run-as dev.paperreader.app sh -c 'echo x &> files/log'",
-    "adb shell run-as dev.paperreader.app cat files/x > /sdcard/x",
+    "adb shell 'run-as dev.paperreader.app cat files/x | tee files/y'",
+    "adb shell 'cd /data/data/dev.paperreader.app && sed -i s/a/b/ databases/x'",
+    "adb shell run-as dev.paperreader.app sed -i.bak s/a/b/ files/x",
+    "adb shell run-as dev.paperreader.app sqlite3 databases/paper.db 'UPDATE papers SET a = 1'",
+    "adb shell run-as dev.paperreader.app sqlite3 databases/paper.db 'INSERT INTO papers VALUES (1)'",
+    "adb shell run-as dev.paperreader.app sqlite3 databases/paper.db 'REPLACE INTO papers VALUES (1)'",
+    "adb shell run-as dev.paperreader.app sqlite3 databases/paper.db 'ALTER TABLE papers ADD c'",
+    "adb shell run-as dev.paperreader.app sqlite3 databases/paper.db \"VACUUM INTO '/sdcard/x.db'\"",
+    "adb shell run-as dev.paperreader.app sqlite3 databases/paper.db 'SELECT 1; DELETE FROM papers'",
+    "adb shell 'cd /data/data/dev.paperreader.app && rmdir files/x'",
+    "adb shell run-as dev.paperreader.app chmod 000 files",
+    "adb shell run-as dev.paperreader.app ln -sf /sdcard/x files/y",
+    "adb shell 'cd /data/data/dev.paperreader.app; ls; rm -rf files'",
+    "adb shell 'run-as dev.paperreader.app sh -c \"echo > files/x\"'",
+    "adb shell 'run-as dev.paperreader.app cat files/x; echo x > files/y'",
+    "adb shell run-as dev.paperreader.app sh -c echo x \\> files/y",
+    "adb shell run-as dev.paperreader.app echo $(rm files/a)",
     "adb shell run-as dev.paperreader.app sqlite3 databases/paper.db 'DELETE FROM papers'",
+    "ADB SHELL RUN-AS DEV.PAPERREADER.APP RM -RF FILES",
+    "adb shell 'CD /DATA/DATA/DEV.PAPERREADER.APP && RM -RF *'",
+    "ADB SHELL 'RUN-AS DEV.PAPERREADER.APP SQLITE3 DATABASES/PAPER.DB \"DROP TABLE PAPERS\"'",
     "adb shell run-as dev.paperreader.app sqlite3 databases/paper.db \"drop table papers\"",
     "adb shell 'sqlite3 /data/data/dev.paperreader.app/databases/paper.db \"DELETE FROM papers\"'",
     "adb shell su -c 'rm -rf /data/data/dev.paperreader.app/files'",
@@ -232,6 +251,13 @@ ALLOWED = (
     'adb shell run-as dev.paperreader.app ls',
     'adb shell run-as dev.paperreader.app ls files',
     'adb shell run-as dev.paperreader.app cat files/x',
+    'run-as dev.paperreader.app ls -la files | grep mv',
+    'adb shell run-as dev.paperreader.app ls files && grep -rn rm docs',
+    "adb shell 'run-as dev.paperreader.app ls files && grep -rn rm docs'",
+    "adb shell 'run-as dev.paperreader.app ls -la files' | grep mv",
+    'adb shell run-as dev.paperreader.app cat files/x > out.txt',
+    'adb shell run-as dev.paperreader.app cat files/x > /sdcard/x',
+    'ADB SHELL RUN-AS DEV.PAPERREADER.APP.UITEST RM -RF FILES',
     'adb shell run-as dev.paperreader.app ls > /dev/null',
     'adb shell run-as dev.paperreader.app ls 2>/dev/null',
     'adb shell run-as dev.paperreader.app cat files/x 2>&1',
@@ -309,6 +335,27 @@ class GuardShellTest(unittest.TestCase):
 
     def test_inspects_list_commands(self):
         self.assertEqual(2, run(json.dumps({"tool_input": {"command": ["git", "commit", "-a"]}})).returncode)
+
+    def test_malformed_payloads_with_app_data_writes_are_blocked(self):
+        for data in (
+            '{"tool_input": {"command": "adb shell run-as dev.paperreader.app rm -rf files"',
+            "not json dev.paperreader.app cp a b",
+            "not json DEV.PAPERREADER.APP sqlite3 db 'DELETE FROM t'",
+            "not json dev.paperreader.app > files/x",
+        ):
+            with self.subTest(data=data):
+                result = run(data)
+                self.assertEqual(2, result.returncode)
+                self.assertTrue(result.stderr.startswith(b"Blocked:"))
+
+    def test_malformed_payloads_without_app_data_writes_are_allowed(self):
+        for data in (
+            "not json dev.paperreader.app ls files",
+            "not json dev.paperreader.app.uitest rm -rf files",
+            "not json rm -rf files",
+        ):
+            with self.subTest(data=data):
+                self.assertEqual(0, run(data).returncode)
 
     def test_large_commands_finish_quickly(self):
         shapes = ("echo " + "a" * 1_000_000, "git commit " + "a" * 1_000_000, "git commit " * 90_000,

@@ -452,7 +452,7 @@ class ReadablePaperActivity : AppCompatActivity() {
             val figure = logic.loadReadableFigure(document, assetId)
             if (isDestroyed || currentDocument != document) return@launch
             if (figure == null) return@launch showReaderChrome()
-            showReadableFigure(this@ReadablePaperActivity, figure, readerIcons).dismissOnDestroy(this@ReadablePaperActivity)
+            showReadableFigure(this@ReadablePaperActivity, figure, readerIcons, this@ReadablePaperActivity)
         }
     }
 

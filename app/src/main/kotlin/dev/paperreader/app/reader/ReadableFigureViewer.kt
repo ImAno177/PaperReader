@@ -18,6 +18,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import androidx.appcompat.widget.AppCompatImageView
+import androidx.lifecycle.LifecycleOwner
 import dev.paperreader.app.R
 import org.json.JSONTokener
 import dev.paperreader.app.ui.theme.PaperIconKey
@@ -67,14 +68,15 @@ internal suspend fun PaperReaderLogic.loadReadableFigure(document: ReadablePaper
         null
     }
 
-internal fun showReadableFigure(context: Context, figure: Bitmap, icons: PaperIconSet): Dialog {
+internal fun showReadableFigure(context: Context, figure: Bitmap, icons: PaperIconSet, owner: LifecycleOwner): Dialog {
     val dialog = Dialog(context, android.R.style.Theme_Light_NoTitleBar_Fullscreen)
     val root = FrameLayout(context).apply { setBackgroundColor(Color.WHITE) }
+    val figureView = ZoomableFigureView(context).apply {
+        setImageBitmap(figure)
+        contentDescription = context.getString(R.string.readable_reader_figure)
+    }
     root.addView(
-        ZoomableFigureView(context).apply {
-            setImageBitmap(figure)
-            contentDescription = context.getString(R.string.readable_reader_figure)
-        },
+        figureView,
         FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
     )
     val size = (48 * context.resources.displayMetrics.density).toInt()
@@ -95,6 +97,10 @@ internal fun showReadableFigure(context: Context, figure: Bitmap, icons: PaperIc
         },
     )
     dialog.setContentView(root)
+    dialog.dismissOnDestroy(owner) {
+        figureView.setImageDrawable(null)
+        figure.recycle()
+    }
     dialog.show()
     return dialog
 }

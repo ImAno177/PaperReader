@@ -169,7 +169,16 @@ private fun List<LibrarySearchEntry>.filterEntries(
     }
 }
 
-private fun String.foldCase(): String = String(CharArray(length) { this[it].uppercaseChar().lowercaseChar() })
+private fun String.foldCase(): String {
+    val folded = StringBuilder(length)
+    var index = 0
+    while (index < length) {
+        val codePoint = codePointAt(index)
+        folded.appendCodePoint(Character.toLowerCase(Character.toUpperCase(codePoint)))
+        index += Character.charCount(codePoint)
+    }
+    return folded.toString()
+}
 
 private fun LibraryStatusFilter.toReadingStatus(): ReadingStatus? = when (this) {
     LibraryStatusFilter.ALL -> null

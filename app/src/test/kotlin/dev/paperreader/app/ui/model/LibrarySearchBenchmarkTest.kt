@@ -23,7 +23,11 @@ class LibrarySearchBenchmarkTest {
         check(queries.size == QUERY_COUNT)
 
         val buildMs = DoubleArray(RUNS) { timeMs { LibraryResults(papers) } }
+        val heapBefore = usedHeapBytes()
         val base = LibraryResults(papers)
+        val heapAfter = usedHeapBytes()
+        check(base.visible.size == PAPER_COUNT)
+        val retainedMiB = (heapAfter - heapBefore) / 1048576.0
         repeat(WARMUP_PASSES) { queries.forEach { base.filter(it, LibraryStatusFilter.ALL, null).visible } }
 
         val timesMs = Array(QUERY_COUNT) { DoubleArray(RUNS) }
@@ -46,6 +50,7 @@ class LibrarySearchBenchmarkTest {
         val lines = mutableListOf(
             "fixture papers=$PAPER_COUNT highlights=$HIGHLIGHT_COUNT notes=$NOTE_COUNT warmup_passes=$WARMUP_PASSES runs=$RUNS",
             String.format(Locale.ROOT, "build median_ms=%.4f", buildMs.median()),
+            String.format(Locale.ROOT, "index retained_mib=%.2f", retainedMiB),
         )
         queries.forEachIndexed { index, query ->
             lines += String.format(
@@ -141,6 +146,12 @@ class LibrarySearchBenchmarkTest {
         "language model", "vision transformer", "data set results", "propose method", "Nguyễn Văn",
         "gradient", "recall", "ablation", "baseline", "cảm ơn",
     )
+
+    private fun usedHeapBytes(): Long {
+        repeat(3) { System.gc() }
+        val runtime = Runtime.getRuntime()
+        return runtime.totalMemory() - runtime.freeMemory()
+    }
 
     private fun timeMs(block: () -> Any): Double {
         val start = System.nanoTime()

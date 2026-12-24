@@ -1,5 +1,7 @@
 package dev.paperreader.logic.network
 
+import dev.paperreader.logic.storage.EmptyStreamReadException
+import dev.paperreader.logic.storage.STREAM_BUFFER_BYTES
 import dev.paperreader.logic.storage.moveAtomically
 import dev.paperreader.logic.storage.toLowerHex
 import java.io.IOException
@@ -130,11 +132,12 @@ internal class PdfDownloader(
             var total = start
             body.byteStream().use { input ->
                 openPartial(transfer.partial, append = start > 0).buffered().use { output ->
-                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    val buffer = ByteArray(STREAM_BUFFER_BYTES)
                     while (true) {
                         currentCoroutineContext().ensureActive()
                         val read = input.read(buffer)
                         if (read < 0) break
+                        if (read == 0) throw EmptyStreamReadException()
                         total += read
                         if (total > maximumBytes) throw PdfDownloadException.TooLarge(maximumBytes)
                         if (range != null && total > range.total) break
@@ -244,11 +247,12 @@ private fun openPartial(path: Path, append: Boolean) = if (append) {
 
 private fun MessageDigest.updateFromFile(path: Path, length: Long) {
     Files.newInputStream(path).buffered().use { input ->
-        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        val buffer = ByteArray(STREAM_BUFFER_BYTES)
         var remaining = length
         while (remaining > 0) {
             val read = input.read(buffer, 0, minOf(remaining, buffer.size.toLong()).toInt())
             if (read < 0) throw IOException("Partial download is shorter than its recorded length")
+            if (read == 0) throw EmptyStreamReadException()
             update(buffer, 0, read)
             remaining -= read
         }

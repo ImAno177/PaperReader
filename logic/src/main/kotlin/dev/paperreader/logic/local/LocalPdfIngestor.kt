@@ -1,11 +1,11 @@
 package dev.paperreader.logic.local
 
-import dev.paperreader.logic.storage.toLowerHex
+import dev.paperreader.logic.storage.EmptyStreamReadException
+import dev.paperreader.logic.storage.sha256Hex
 import java.io.IOException
 import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Path
-import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -36,25 +36,22 @@ internal class LocalPdfIngestor(private val maximumBytes: Long) {
             Files.createDirectories(stagingDirectory)
             val temporary = Files.createTempFile(stagingDirectory, ".paper-import-", ".part")
             try {
-                val digest = MessageDigest.getInstance("SHA-256")
                 var total = 0L
-                Files.newOutputStream(temporary).buffered().use { output ->
-                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                    while (true) {
-                        currentCoroutineContext().ensureActive()
-                        val read = input.read(buffer)
-                        if (read < 0) break
-                        if (read == 0) throw LocalPdfIngestException.StalledStream()
-                        total += read
-                        if (total > maximumBytes) throw LocalPdfIngestException.TooLarge(maximumBytes)
-                        output.write(buffer, 0, read)
-                        digest.update(buffer, 0, read)
+                val sha256 = try {
+                    Files.newOutputStream(temporary).buffered().use { output ->
+                        input.sha256Hex(checkActive = { currentCoroutineContext().ensureActive() }) { buffer, read ->
+                            total += read
+                            if (total > maximumBytes) throw LocalPdfIngestException.TooLarge(maximumBytes)
+                            output.write(buffer, 0, read)
+                        }
                     }
+                } catch (_: EmptyStreamReadException) {
+                    throw LocalPdfIngestException.StalledStream()
                 }
                 if (total <= 0 || !temporary.hasPdfMagic()) throw LocalPdfIngestException.InvalidPdf()
                 StagedLocalPdf(
                     path = temporary,
-                    sha256 = digest.digest().toLowerHex(),
+                    sha256 = sha256,
                     byteLength = total,
                 )
             } catch (error: Throwable) {
@@ -80,20 +77,6 @@ internal fun InputStream.hasPdfMagic(): Boolean {
         }
         prefix.contentEquals(PDF_MAGIC)
     }
-}
-
-internal fun Path.sha256(): String {
-    val digest = MessageDigest.getInstance("SHA-256")
-    Files.newInputStream(this).buffered().use { input ->
-        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-        while (true) {
-            val read = input.read(buffer)
-            if (read < 0) break
-            if (read == 0) throw IOException("File stream returned an empty read")
-            digest.update(buffer, 0, read)
-        }
-    }
-    return digest.digest().toLowerHex()
 }
 
 private val PDF_MAGIC = "%PDF-".toByteArray(Charsets.US_ASCII)

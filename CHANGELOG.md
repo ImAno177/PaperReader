@@ -70,6 +70,8 @@ current branch. Released sections correspond to Git tags.
 
 ### Changed
 
+- File hashing for PDFs, backups, and downloads uses one streaming SHA-256 helper with a shared 64 KiB
+  buffer, and checks for cancellation before every read.
 - Dates, times, relative times, and file sizes follow the app language instead of forced English.
   Restore conflict labels and extension install messages are translated.
 - Tapping a paper in Library, History, or Updates opens the reader directly. Paper details moved to
@@ -138,6 +140,8 @@ current branch. Released sections correspond to Git tags.
 
 ### Fixed
 
+- A file or download stream that returns zero bytes without ending now fails with a read error instead
+  of spinning forever in the readable-paper cache check, the stored-PDF check, or a download resume.
 - Refreshing a saved search asks each source for newest results only when it supports that order, and
   relevance otherwise. Sources such as Semantic Scholar no longer fail every refresh.
 - Links in the mobile reader, such as citation markers like "[6]", footnote marks, and cross-references,

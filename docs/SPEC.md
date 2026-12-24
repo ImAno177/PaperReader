@@ -401,8 +401,8 @@ The provider repository must publish:
 - Saving a search result is explicit. Opening a preview does not write to Room.
 - Discover keeps the action to clear an active source filter outside the horizontally scrolling row.
 - Collections are many-to-many. Deleting a collection never deletes papers.
-- Tags are many-to-many labels that are separate from collections. A tag name is 1 to 64 characters
-  after trimming, has no control characters, and is unique ignoring case. A paper has at most 50
+- Tags are many-to-many labels that are separate from collections. A tag name is normalized to Unicode
+  NFC, then trimmed. It is 1 to 64 characters, has no control characters, and is unique ignoring case. A paper has at most 50
   tags. Adding a name that matches an existing tag attaches that tag. Renaming a tag to the name of
   another tag merges the two. Deleting a tag removes it from every paper and never deletes papers.
 - Paper details show a Tags section. Edit tags adds a tag by typing a name or choosing an existing tag,
@@ -475,7 +475,9 @@ confirmation.
 
 Metadata backup holds library metadata, collections, tags, reading state, bookmarks, and annotations,
 and its existing format stays supported. Each work lists its tag names. A backup without tag data
-restores with no tags. A restore reuses an existing tag whose name matches ignoring case. It excludes PDFs, readable HTML caches, extension APKs,
+restores with no tags. A restore reuses an existing tag whose name matches ignoring case. A paper
+already at 50 tags keeps its tags, and each restored tag that does not fit is reported as a
+`tag_limit_reached` restore conflict instead of being added. It excludes PDFs, readable HTML caches, extension APKs,
 credentials, and local filesystem paths.
 
 Full library backup contains `library.json`, `metadata.backup`, and generated `documents/*.pdf`

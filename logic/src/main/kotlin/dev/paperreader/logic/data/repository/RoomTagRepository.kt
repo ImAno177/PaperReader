@@ -97,7 +97,8 @@ internal class RoomTagRepository(
             if (duplicate != null && duplicate.id != current.id) {
                 dao.moveWorkTags(sourceId = current.id, targetId = duplicate.id)
                 check(dao.deleteTag(current.id) == 1) { "Tag disappeared during merge" }
-                RenameTagResult.Merged(duplicate.toDomain())
+                check(dao.renameTag(duplicate.id, normalized, key) == 1) { "Tag disappeared during merge" }
+                RenameTagResult.Merged(duplicate.copy(name = normalized, nameKey = key).toDomain())
             } else {
                 check(dao.renameTag(current.id, normalized, key) == 1) { "Tag disappeared during rename" }
                 RenameTagResult.Renamed(current.copy(name = normalized, nameKey = key).toDomain())

@@ -527,7 +527,7 @@ internal class RoomMetadataBackupRepository(
                 WorkCollectionEntity(workId.value, collectionId)
             },
         )
-        eligibleWorks.forEach { workPlan ->
+        val tagIssues = eligibleWorks.flatMap { workPlan ->
             restoreTags(checkNotNull(workPlan.targetId), workPlan.source.tags)
         }
         dao.upsertReadingStates(plan.readingStates)
@@ -548,7 +548,7 @@ internal class RoomMetadataBackupRepository(
         }
 
         return MetadataRestoreResult.Applied(
-            preview = plan.preview,
+            preview = plan.preview.copy(conflicts = plan.preview.conflicts + tagIssues),
             appliedWorks = eligibleWorks.size,
             skippedWorks = plan.preview.skippedWorks,
             appliedBookmarks = plan.bookmarks.size,
@@ -559,22 +559,25 @@ internal class RoomMetadataBackupRepository(
         )
     }
 
-    private suspend fun restoreTags(workId: WorkId, names: List<String>) {
+    private suspend fun restoreTags(workId: WorkId, names: List<String>): List<MetadataRestoreIssue> {
         val tagDao = database.tagDao()
+        val issues = mutableListOf<MetadataRestoreIssue>()
         names.forEach { name ->
             val key = tagNameKey(name)
-            val tag = tagDao.findTagByKey(key) ?: TagEntity(
+            val existing = tagDao.findTagByKey(key)
+            if (existing != null && tagDao.countWorkTag(workId.value, existing.id) > 0) return@forEach
+            if (tagDao.countTagsForWork(workId.value) >= MAX_TAGS_PER_PAPER) {
+                issues += MetadataRestoreIssue("tag_limit_reached", name)
+                return@forEach
+            }
+            val tag = existing ?: TagEntity(
                 name = name,
                 nameKey = key,
                 createdAtEpochMillis = clock.millis(),
             ).let { it.copy(id = tagDao.insertTag(it)) }
-            if (
-                tagDao.countWorkTag(workId.value, tag.id) == 0 &&
-                tagDao.countTagsForWork(workId.value) < MAX_TAGS_PER_PAPER
-            ) {
-                tagDao.insertWorkTags(listOf(WorkTagEntity(workId.value, tag.id)))
-            }
+            tagDao.insertWorkTags(listOf(WorkTagEntity(workId.value, tag.id)))
         }
+        return issues
     }
 
     private companion object {

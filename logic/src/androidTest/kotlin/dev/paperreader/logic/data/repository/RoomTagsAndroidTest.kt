@@ -89,6 +89,21 @@ class RoomTagsAndroidTest {
     }
 
     @Test
+    fun composedAndDecomposedTagNamesResolveToOneTag() = runBlocking {
+        val first = library.save(remotePaper("paper-1", "10.1000/nfc-1"))
+        val second = library.save(remotePaper("paper-2", "10.1000/nfc-2"))
+        val composed = "Nguy\u1ec5n"
+        val decomposed = "Nguye\u0302\u0303n"
+
+        val created = tags.addToPaper(first, decomposed) as AddPaperTagResult.Added
+        assertEquals(composed, created.tag.name)
+        assertEquals(AddPaperTagResult.AlreadyAttached(created.tag), tags.addToPaper(first, composed))
+        assertEquals(created.tag.id, (tags.addToPaper(second, composed) as AddPaperTagResult.Added).tag.id)
+        assertEquals(listOf(composed), tags.summaries.first().map { it.tag.name })
+        assertEquals(listOf(2), tags.summaries.first().map { it.paperCount })
+    }
+
+    @Test
     fun renameWithoutCollisionKeepsIdentityAndChangesCase() = runBlocking {
         val workId = library.save(remotePaper("paper-1", "10.1000/rename-1"))
         val tag = (tags.addToPaper(workId, "ml") as AddPaperTagResult.Added).tag

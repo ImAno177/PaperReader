@@ -15,6 +15,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.Locale
+import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -89,6 +90,47 @@ class LibraryPresentationTest {
 
         assertEquals(listOf("tagged"), listOf(tagged, plain).filterLibrary("TO READ", LibraryStatusFilter.ALL).map(PaperUi::id))
         assertEquals(listOf("tagged"), listOf(tagged, plain).filterLibrary("read", LibraryStatusFilter.ALL).map(PaperUi::id))
+    }
+
+    @Test
+    fun `library search matches the same titles as ignore case contains`() {
+        val alphabet = (
+            "aAbBiIıİkKsSßẞςσΣµμΜÅåÅ" +
+                "ﬁǅǆĐđÿŸ学ệỆộỘĂăƠơ" +
+                "\u0065\u0323\u0302\u0301\u0302\u0323" +
+                "Ⴀⴀა" +
+                "Ꭰꭰ" +
+                "\uD801\uDC00\uD801\uDC28\uD801\uDCB0\uD801\uDCD8" +
+                "\uD83A\uDD00\uD83A\uDD22\uD83A\uDD21\uD83A\uDD43"
+            ).codePoints().toArray() + (0x104B0..0x104FB).toList().toIntArray() +
+            (0x118A0..0x118DF).toList().toIntArray() +
+            (0x1E900..0x1E943).toList().toIntArray()
+        val random = Random(7)
+        fun randomText(maximum: Int): String = buildString {
+            repeat(1 + random.nextInt(maximum)) { appendCodePoint(alphabet[random.nextInt(alphabet.size)]) }
+        }
+        repeat(2_000) {
+            val title = randomText(6)
+            val query = randomText(3)
+            val matched = listOf(paper(id = "paper", title = title)).filterLibrary(query, LibraryStatusFilter.ALL).isNotEmpty()
+            assertEquals("title=$title query=$query", title.contains(query, ignoreCase = true), matched)
+        }
+    }
+
+    @Test
+    fun `library search matches every supplementary code point case pair`() {
+        val started = System.nanoTime()
+        for (codePoint in 0x10000..0x1FFFF) {
+            val character = String(Character.toChars(codePoint))
+            val upper = String(Character.toChars(Character.toUpperCase(codePoint)))
+            val lower = String(Character.toChars(Character.toLowerCase(codePoint)))
+            for (query in listOf(character, upper, lower)) {
+                val title = "x${character}y"
+                val matched = listOf(paper(id = "paper", title = title)).filterLibrary(query, LibraryStatusFilter.ALL).isNotEmpty()
+                assertEquals("title=$title query=$query", title.contains(query, ignoreCase = true), matched)
+            }
+        }
+        assertTrue(System.nanoTime() - started < 2_000_000_000L)
     }
 
     @Test

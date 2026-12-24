@@ -230,18 +230,20 @@ internal class BibTeXParser(private val source: String) {
 
 internal object BibTeXWriter {
     fun write(entries: List<BibliographyEntry>): String = BoundedBibliographyText().apply {
-        val usedKeys = mutableSetOf<String>()
+        val usedKeys = HashSet<String>()
+        val nextSuffix = HashMap<String, Int>()
         entries.forEachIndexed { index, entry ->
             if (index > 0) append('\n')
             val baseKey = entry.citationKey ?: stableCitationKey(entry)
-            require(entry.citationKey == null || usedKeys.add(baseKey.lowercase(Locale.ROOT))) {
-                "Duplicate BibTeX citation key"
-            }
-            var key = baseKey
-            var suffix = 2
-            while (entry.citationKey == null && !usedKeys.add(key.lowercase(Locale.ROOT))) {
-                key = "$baseKey-$suffix"
-                suffix++
+            val normalized = baseKey.lowercase(Locale.ROOT)
+            val key = if (usedKeys.add(normalized)) {
+                baseKey
+            } else {
+                require(entry.citationKey == null) { "Duplicate BibTeX citation key" }
+                var suffix = nextSuffix[normalized] ?: 2
+                while (!usedKeys.add("$normalized-$suffix")) suffix++
+                nextSuffix[normalized] = suffix + 1
+                "$baseKey-$suffix"
             }
             append('@').append(entry.entryType).append('{').append(key).append(",\n")
             appendField("title", entry.title)

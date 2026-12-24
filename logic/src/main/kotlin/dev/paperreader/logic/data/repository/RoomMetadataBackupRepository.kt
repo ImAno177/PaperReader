@@ -412,7 +412,7 @@ internal class RoomMetadataBackupRepository(
             )
         }
 
-        val localAnchors = dao.getLocalDocumentAnchors().mapTo(HashSet()) { it.toAnchor() }
+        val localAnchors = dao.getLocalDocumentAnchors().mapTo(HashSet()) { LocalAnchor(it.manifestationId, it.documentSha256) }
         val localWorkHashes = localAnchors.mapNotNullTo(HashSet()) { anchor ->
             localManifestationsById[anchor.manifestationId]?.let { manifestation ->
                 WorkDocumentHash(manifestation.workId, anchor.documentSha256)

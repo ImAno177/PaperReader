@@ -44,7 +44,13 @@ internal class AndroidThemeExtensionTransport(
             verifyInstalledPackage()
             withService { service ->
                 val descriptor = ThemeExtensionDescriptor.fromBundle(service.descriptor)
-                require(descriptor == trustedRelease.descriptor()) { "Theme descriptor does not match the trusted index" }
+                require(
+                    descriptor == ThemeExtensionDescriptor(
+                        packageName = trustedRelease.packageName,
+                        displayName = trustedRelease.displayName,
+                        themeIds = trustedRelease.themeIds,
+                    ),
+                ) { "Theme descriptor does not match the trusted index" }
                 descriptor.themeIds.sorted().map { themeId ->
                     val theme = requestTheme(service, themeId)
                     require(theme.themeId == themeId) { "Theme response ID does not match the request" }

@@ -8,7 +8,6 @@ import androidx.compose.runtime.Immutable
 import dev.paperreader.app.R
 import dev.paperreader.app.ui.theme.CommunityPaperTheme
 import dev.paperreader.extensions.api.PaperExtensionContract
-import dev.paperreader.extensions.api.ThemeExtensionDescriptor
 import dev.paperreader.logic.plugin.ExtensionReleaseKind
 import dev.paperreader.logic.plugin.VerifiedExtensionRelease
 import java.net.URI
@@ -46,12 +45,6 @@ data class TrustedThemeExtension(
         }
         require(minimumVersionCode in 1..versionCode)
     }
-
-    internal fun descriptor() = ThemeExtensionDescriptor(
-        packageName = packageName,
-        displayName = displayName,
-        themeIds = themeIds,
-    )
 }
 
 @Immutable

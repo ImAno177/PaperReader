@@ -252,6 +252,7 @@ internal class PdfLexer(private val source: PdfByteSource) {
         val mark = position
         val generation = readWord().takeIf { it.isNotEmpty() && it.all(Char::isDigit) }?.toIntOrNull()
         if (generation != null && readWord() == "R") {
+            if (number > Int.MAX_VALUE) throw PdfFormatException("Object number is too large")
             return PdfRef(number.toInt(), generation)
         }
         position = mark

@@ -137,6 +137,35 @@ class PdfOutlineReaderTest {
     }
 
     @Test
+    fun oversizedObjectStreamHeaderIsUnreadableQuickly() {
+        val header = (1..1_500_000).joinToString(separator = " ", postfix = " ") { "$it 0" }
+        val pdf = compressedObjectStreamPdf(headerOverride = header, countOverride = 1_500_000)
+        val started = System.nanoTime()
+
+        val outcome = read(pdf)
+
+        assertEquals(PdfOutline.Unreadable, outcome)
+        assertTrue(System.nanoTime() - started < 1_000_000_000L)
+    }
+
+    @Test
+    fun objectNumberAboveIntRangeIsRejected() {
+        val objects = nestedOutlineObjects() + mapOf(
+            10 to "<< /Type /Outlines /First 7 0 R /Last 8 0 R /Count 3 >>",
+        )
+        val catalog = "<< /Type /Catalog /Pages 2 0 R /Outlines 4294967306 0 R >>"
+
+        assertEquals(PdfOutline.Unreadable, read(classicPdf(objects, catalogOverride = catalog)))
+    }
+
+    @Test
+    fun classicXrefSubsectionAboveEntryCapIsUnreadable() {
+        val text = "%PDF-1.7\nxref\n0 2000000\nstartxref\n9\n%%EOF\n"
+
+        assertEquals(PdfOutline.Unreadable, read(text.toByteArray(Charsets.ISO_8859_1)))
+    }
+
+    @Test
     fun outOfMemoryWhileReadingIsUnreadable() {
         assertEquals(PdfOutline.Unreadable, read(throwingSource(OutOfMemoryError("test"))))
     }
@@ -350,7 +379,12 @@ class PdfOutlineReaderTest {
         return text.toString().toByteArray(Charsets.ISO_8859_1)
     }
 
-    private fun compressedObjectStreamPdf(padding: Int = 0, predictorColumns: Int? = null): ByteArray {
+    private fun compressedObjectStreamPdf(
+        padding: Int = 0,
+        predictorColumns: Int? = null,
+        headerOverride: String? = null,
+        countOverride: Int? = null,
+    ): ByteArray {
         val members = listOf(
             1 to "<< /Type /Catalog /Pages 2 0 R /Outlines 4 0 R >>",
             2 to "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
@@ -364,7 +398,8 @@ class PdfOutlineReaderTest {
             header.append("$number ${body.length} ")
             body.append(text).append('\n')
         }
-        val decoded = (header.toString() + body).toByteArray(Charsets.ISO_8859_1) + ByteArray(padding)
+        val headerText = headerOverride ?: header.toString()
+        val decoded = (headerText + body).toByteArray(Charsets.ISO_8859_1) + ByteArray(padding)
         val compressed = deflate(predictorColumns?.let { pngEncode(decoded, it) } ?: decoded)
         val parameters = predictorColumns?.let { " /DecodeParms << /Predictor 12 /Columns $it >>" }.orEmpty()
 
@@ -372,7 +407,7 @@ class PdfOutlineReaderTest {
         out.write("%PDF-1.7\n".toByteArray(Charsets.ISO_8859_1))
         val objectStreamOffset = out.size()
         out.write(
-            ("6 0 obj\n<< /Type /ObjStm /N ${members.size} /First ${header.length} " +
+            ("6 0 obj\n<< /Type /ObjStm /N ${countOverride ?: members.size} /First ${headerText.length} " +
                 "/Length ${compressed.size} /Filter /FlateDecode$parameters >>\nstream\n").toByteArray(Charsets.ISO_8859_1),
         )
         out.write(compressed)

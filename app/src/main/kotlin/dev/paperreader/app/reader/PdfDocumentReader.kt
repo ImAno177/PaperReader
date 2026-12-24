@@ -116,13 +116,19 @@ internal class PdfDocumentReader(
     }
 
     private fun readClassicXrefSection(): PdfDictionary {
+        var entries = 0L
         while (true) {
             checkActive()
             lexer.skipWhitespace()
             if (lexer.peek() == 't'.code) break
             val start = lexer.readLong()
             val count = lexer.readLong()
+            if (start < 0L || count < 0L || count > MAX_XREF_ENTRIES - entries) {
+                throw PdfFormatException("Cross-reference section has too many entries")
+            }
+            entries += count
             for (index in 0L until count) {
+                checkActive()
                 val entryOffset = lexer.readLong()
                 lexer.readLong()
                 val type = lexer.readWord()
@@ -143,17 +149,21 @@ internal class PdfDocumentReader(
         if ((stream.dictionary["Type"] as? PdfName)?.value != "XRef") {
             throw PdfFormatException("Object is not a cross-reference stream")
         }
-        val widths = (stream.dictionary["W"] as? List<*>)?.map { (it as? Number)?.toInt() ?: throw PdfFormatException("Bad W") }
-            ?: throw PdfFormatException("Cross-reference stream has no W")
-        if (widths.size != 3 || widths.any { it !in 0..8 }) throw PdfFormatException("Unsupported W widths")
-        val size = (stream.dictionary["Size"] as? Number)?.toInt() ?: throw PdfFormatException("No Size")
-        val index = (stream.dictionary["Index"] as? List<*>)?.map { (it as? Number)?.toInt() ?: throw PdfFormatException("Bad Index") }
-            ?: listOf(0, size)
+        val widths = (stream.dictionary["W"] as? List<*>)?.map { value ->
+            (value as? Number)?.toLong()?.takeIf { it in 0L..8L }?.toInt() ?: throw PdfFormatException("Unsupported W widths")
+        } ?: throw PdfFormatException("Cross-reference stream has no W")
+        if (widths.size != 3) throw PdfFormatException("Unsupported W widths")
+        val size = (stream.dictionary["Size"] as? Number)?.toLong() ?: throw PdfFormatException("No Size")
+        if (size !in 0L..Int.MAX_VALUE.toLong()) throw PdfFormatException("Cross-reference Size is out of range")
+        val index = (stream.dictionary["Index"] as? List<*>)?.map { (it as? Number)?.toLong() ?: throw PdfFormatException("Bad Index") }
+            ?: listOf(0L, size)
         val rowLength = widths.sum()
         if (rowLength == 0) throw PdfFormatException("Cross-reference rows are empty")
         val ranges = index.chunked(2).map { range ->
-            if (range.size != 2 || range[1] < 0) throw PdfFormatException("Bad Index array")
-            range[0] to range[1]
+            if (range.size != 2 || range[0] < 0L || range[1] < 0L || range[0] + range[1] > Int.MAX_VALUE.toLong()) {
+                throw PdfFormatException("Bad Index array")
+            }
+            range[0].toInt() to range[1].toInt()
         }
         val data = decodeStream(stream)
         val entryCount = ranges.sumOf { it.second.toLong() }
@@ -173,7 +183,10 @@ internal class PdfDocumentReader(
                 xref[number] = when (type) {
                     0L -> PdfXrefEntry.Free
                     1L -> PdfXrefEntry.Offset(second)
-                    2L -> PdfXrefEntry.Compressed(second.toInt())
+                    2L -> PdfXrefEntry.Compressed(
+                        second.takeIf { it <= Int.MAX_VALUE.toLong() }?.toInt()
+                            ?: throw PdfFormatException("Object stream number is too large"),
+                    )
                     else -> PdfXrefEntry.Free
                 }
             }
@@ -336,16 +349,20 @@ internal class PdfDocumentReader(
         if ((stream.dictionary["Type"] as? PdfName)?.value != "ObjStm") {
             throw PdfFormatException("Object is not an object stream")
         }
-        val count = (stream.dictionary["N"] as? Number)?.toInt() ?: throw PdfFormatException("Object stream has no N")
+        val count = (stream.dictionary["N"] as? Number)?.toLong() ?: throw PdfFormatException("Object stream has no N")
         val first = (stream.dictionary["First"] as? Number)?.toLong() ?: throw PdfFormatException("Object stream has no First")
         val bytes = PdfByteArraySource(decodeStream(stream))
+        if (count < 0L || count > minOf(MAX_OBJECT_STREAM_ENTRIES.toLong(), bytes.size / MIN_OBJECT_STREAM_ENTRY_BYTES)) {
+            throw PdfFormatException("Object stream has too many entries")
+        }
         val header = PdfLexer(bytes)
         val offsets = HashMap<Int, Long>()
-        for (i in 0 until count) {
+        for (i in 0 until count.toInt()) {
             val number = header.readInteger()
             offsets.putIfAbsent(number, header.readLong())
         }
-        return PdfObjectStreamData(bytes, bytes.size, first, offsets).also { cacheObjectStream(streamNumber, it) }
+        val accountedSize = bytes.size + offsets.size * ESTIMATED_OFFSET_ENTRY_BYTES
+        return PdfObjectStreamData(bytes, accountedSize, first, offsets).also { cacheObjectStream(streamNumber, it) }
     }
 
     private fun cacheObjectStream(streamNumber: Int, data: PdfObjectStreamData) {
@@ -421,7 +438,10 @@ internal class PdfDocumentReader(
         const val MAX_PAGE_TREE_DEPTH = 32
         const val MAX_NAME_TREE_DEPTH = 32
         const val MAX_NAME_TREE_NODES = 10_000
-        const val MAX_XREF_ENTRIES = 1_000_000
+        const val MAX_XREF_ENTRIES = 1_000_000L
+        const val MAX_OBJECT_STREAM_ENTRIES = 100_000
+        const val MIN_OBJECT_STREAM_ENTRY_BYTES = 3L
+        const val ESTIMATED_OFFSET_ENTRY_BYTES = 64L
         const val MAX_PAGES = 100_000
         const val MAX_CACHED_OBJECT_STREAMS = 8
         const val MAX_CACHED_OBJECT_STREAM_BYTES = 32L * 1024 * 1024

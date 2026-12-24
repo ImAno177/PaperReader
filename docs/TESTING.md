@@ -132,7 +132,10 @@ from the Gradle catalog. Third-party actions remain pinned by commit.
 
 | Workflow or job | Owns |
 | --- | --- |
-| `android-ci.yml` / `gate` | `hostUnitTest hostLint :app:assembleDebug`, or `checkRepoRules` for documentation-only changes, with JUnit XML, unit-test HTML and lint reports uploaded on failure; 20-minute limit |
+| `android-ci.yml` / `changes` | Documentation-only detection that gates the three code jobs |
+| `android-ci.yml` / `unit-test` | `hostUnitTest`, with JUnit XML and unit-test HTML reports uploaded on failure; 20-minute limit |
+| `android-ci.yml` / `lint` | `hostLint`, or `checkRepoRules` for documentation-only changes, with lint reports uploaded on failure; 20-minute limit |
+| `android-ci.yml` / `assemble` | `:app:assembleDebug`; 20-minute limit |
 | `android-ci.yml` / `documentation` | Gradle wrapper validation, Markdown lint, and GitHub Actions lint |
 | `security.yml` / `dependency-review` | Dependency diff between `main` and the dispatched commit |
 | `security.yml` / `secret-scan` | Full-history Gitleaks scan |

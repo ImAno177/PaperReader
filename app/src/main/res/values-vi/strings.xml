@@ -787,6 +787,9 @@
     </plurals>
     <string name="library_transfer_bibliography_exported">Đã lưu %1$s.</string>
     <string name="library_transfer_notes_exported">Đã lưu Markdown.</string>
+    <plurals name="restore_skipped_tags">
+        <item quantity="other">%1$d thẻ không được thêm vì bài báo đã có số thẻ tối đa.</item>
+    </plurals>
     <string name="library_transfer_archive_restored">Đã khôi phục %1$d bài báo và %2$d PDF. Đã bỏ qua %3$d PDF và %4$d bản ghi.</string>
     <string name="library_transfer_archive_restore_counts">%1$d dấu trang &#8226; %2$d chú thích &#8226; %3$d tìm kiếm đã lưu &#8226; %4$d kết quả tìm kiếm</string>
     <string name="library_transfer_bibliography_imported">%1$s: %2$d mới &#8226; %3$d khớp chính xác &#8226; %4$d bỏ qua</string>

@@ -819,6 +819,10 @@
     </plurals>
     <string name="library_transfer_bibliography_exported">%1$s saved.</string>
     <string name="library_transfer_notes_exported">Markdown saved.</string>
+    <plurals name="restore_skipped_tags">
+        <item quantity="one">%1$d tag was not added because its paper already has the maximum number of tags.</item>
+        <item quantity="other">%1$d tags were not added because their papers already have the maximum number of tags.</item>
+    </plurals>
     <string name="library_transfer_archive_restored">Restored %1$d papers and %2$d PDFs. Skipped %3$d PDFs and %4$d records.</string>
     <string name="library_transfer_archive_restore_counts">%1$d bookmarks · %2$d annotations · %3$d saved searches · %4$d search results</string>
     <string name="library_transfer_bibliography_imported">%1$s: %2$d new · %3$d exact matches · %4$d skipped</string>

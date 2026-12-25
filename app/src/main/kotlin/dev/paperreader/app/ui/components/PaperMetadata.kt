@@ -124,6 +124,15 @@ fun PaperIdentityBlock(
 
 @Composable
 fun paperAuthorSummary(authors: List<String>): String {
-    val shown = authors.take(2).joinToString().ifBlank { stringResource(R.string.unknown_authors) }
+    val shown = authors.take(2).joinToString(transform = ::displayAuthorName)
+        .ifBlank { stringResource(R.string.unknown_authors) }
     return if (authors.size > 2) stringResource(R.string.authors_and_more, shown, authors.size - 2) else shown
+}
+
+fun displayAuthorName(name: String): String {
+    val parts = name.split(',')
+    if (parts.size != 2) return name
+    val family = parts[0].trim()
+    val given = parts[1].trim()
+    return if (family.isEmpty() || given.isEmpty()) name else "$given $family"
 }

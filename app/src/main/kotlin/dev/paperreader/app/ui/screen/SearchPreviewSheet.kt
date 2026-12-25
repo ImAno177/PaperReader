@@ -31,6 +31,7 @@ import dev.paperreader.app.ui.components.PaperPrimaryButton
 import dev.paperreader.app.ui.components.PaperSecondaryButton
 import dev.paperreader.app.ui.components.PaperSectionHeader
 import dev.paperreader.app.ui.components.PaperSurface
+import dev.paperreader.app.ui.components.displayAuthorName
 import dev.paperreader.app.ui.components.paperTopRule
 import dev.paperreader.app.ui.model.appLocale
 import dev.paperreader.app.ui.model.SearchManifestationUi
@@ -79,7 +80,7 @@ internal fun SearchPreviewSheet(
                         ?.takeUnless { it.type == IdentifierType.DOI }
                         ?.displayValue(),
                     title = result.title,
-                    authors = result.authors.joinToString().ifBlank {
+                    authors = result.authors.joinToString(transform = ::displayAuthorName).ifBlank {
                         stringResource(R.string.unknown_authors)
                     },
                     doi = result.identifiers.firstOrNull { it.type == IdentifierType.DOI }?.value,

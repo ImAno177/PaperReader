@@ -43,6 +43,7 @@ import dev.paperreader.app.ui.components.PaperMetaRow
 import dev.paperreader.app.ui.components.PaperSecondaryButton
 import dev.paperreader.app.ui.components.PaperSurface
 import dev.paperreader.app.ui.components.PaperTextButton
+import dev.paperreader.app.ui.components.displayAuthorName
 import dev.paperreader.app.ui.components.paperTrailingScrollFade
 import dev.paperreader.app.ui.model.SearchPaperUi
 import dev.paperreader.app.ui.model.displayValue
@@ -117,7 +118,7 @@ internal fun SearchResultCard(
             Text(result.title, style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))
             Text(
-                result.authors.joinToString().ifBlank { stringResource(R.string.unknown_authors) },
+                result.authors.joinToString(transform = ::displayAuthorName).ifBlank { stringResource(R.string.unknown_authors) },
                 style = MaterialTheme.typography.bodyMedium,
                 color = PaperTheme.tokens.inkMuted,
                 maxLines = 2,

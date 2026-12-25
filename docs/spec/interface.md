@@ -29,6 +29,8 @@ title, an optional supporting line, and a trailing chevron, and no leading icon.
 - Grid cards wrap full titles, omit authors, and show one compact state row. List cards show at most two
   authors and a remainder count, with the Paper details button beside the source line. Reading-status filters
   show counts.
+- An author stored as "Family, Given", as BibTeX and RIS write names, displays as "Given Family". A name with
+  no comma or more than one comma, such as "King, Jr., Martin", displays as stored.
 - Cards badge only what differs from the default: Finished, Reading without progress, and the highlight count.
   Unread papers and Reading papers with progress carry no status badge; the progress bar shows progress.
 - The library shows a visible count only while a search or filter hides papers, as "3 of 2000".

@@ -167,6 +167,11 @@ internal data class IncomingNavigationRequests(
 internal fun isMoreRoute(route: String?): Boolean =
     route == AppRoutes.MORE || route?.startsWith("${AppRoutes.MORE}/") == true
 
+internal fun isPrimaryRoute(route: String?): Boolean = AppDestination.entries.any { it.route == route }
+
+internal fun switchesRootTabs(fromRoute: String?, toRoute: String?): Boolean =
+    isPrimaryRoute(fromRoute) && isPrimaryRoute(toRoute)
+
 internal fun shouldShowPrimaryNavigation(route: String?): Boolean =
     route != AppRoutes.DETAIL && route?.startsWith("${AppRoutes.MORE}/") != true
 

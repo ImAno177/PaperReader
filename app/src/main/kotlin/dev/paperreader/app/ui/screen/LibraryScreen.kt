@@ -56,6 +56,7 @@ import dev.paperreader.app.ui.model.LibraryLayout
 import dev.paperreader.app.ui.model.LibrarySortOrder
 import dev.paperreader.app.ui.model.LibraryStatusFilter
 import dev.paperreader.app.ui.model.LibraryResults
+import dev.paperreader.app.ui.model.LibraryResultsCache
 import dev.paperreader.app.ui.model.PaperUi
 import dev.paperreader.app.ui.model.continueReadingCandidate
 import dev.paperreader.app.ui.model.filterLibrary
@@ -77,6 +78,7 @@ fun LibraryScreen(
     onImportPdf: () -> Unit,
     onReadPaper: (PaperUi) -> Unit = { onOpenPaper(it.id) },
     onContinueReading: (PaperUi) -> Unit = onReadPaper,
+    resultsCache: LibraryResultsCache = remember { LibraryResultsCache() },
 ) {
     val grid = state.layout == LibraryLayout.GRID
     val focusManager = LocalFocusManager.current
@@ -84,7 +86,7 @@ fun LibraryScreen(
     var searchVisible by rememberSaveable { mutableStateOf(state.query.isNotEmpty()) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
     val papers = (state.papers as? LoadState.Ready)?.value.orEmpty()
-    val visiblePapers = visibleLibraryPapers(papers, state)
+    val visiblePapers = visibleLibraryPapers(papers, state, resultsCache)
     val continuePaper = remember(papers, state.query, state.statusFilter, state.selectedCollectionId, state.selectedTagIds) {
         val browsing = state.query.isBlank() && state.statusFilter == LibraryStatusFilter.ALL &&
             state.selectedCollectionId == null && state.selectedTagIds.isEmpty()
@@ -227,6 +229,7 @@ fun LibraryScreen(
                 Column(modifier = Modifier.fillMaxSize().padding(padding)) {
                     LibraryControls(
                         papers = papers,
+                        resultsCache = resultsCache,
                         searchVisible = searchVisible,
                         query = state.query,
                         onQueryChange = { onAction(LibraryAction.SetQuery(it)) },
@@ -287,7 +290,7 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun visibleLibraryPapers(papers: List<PaperUi>, state: LibraryUiState): List<PaperUi>? {
+private fun visibleLibraryPapers(papers: List<PaperUi>, state: LibraryUiState, cache: LibraryResultsCache): List<PaperUi>? {
     val query = state.query
     val status = state.statusFilter
     val collection = state.selectedCollectionId
@@ -297,17 +300,23 @@ private fun visibleLibraryPapers(papers: List<PaperUi>, state: LibraryUiState): 
         return remember(sorted, query, status, collection, tags) { sorted.filterLibrary(query, status, collection, tags) }
     }
 
-    var base by remember(papers, state.sortOrder) { mutableStateOf<LibraryResults?>(null) }
+    var base by remember(papers, state.sortOrder) { mutableStateOf(cache.base(papers, state.sortOrder)) }
     LaunchedEffect(papers, state.sortOrder) {
-        base = withContext(Dispatchers.Default) { LibraryResults(papers.sortedLibrary(state.sortOrder)) }
+        if (base != null) return@LaunchedEffect
+        val sorted = withContext(Dispatchers.Default) { LibraryResults(papers.sortedLibrary(state.sortOrder)) }
+        cache.storeBase(papers, state.sortOrder, sorted)
+        base = sorted
     }
     val source = base ?: return null
     if (source.matches(query, status, collection, tags)) return source.visible
-    var results by remember(source, status, collection, tags) { mutableStateOf<LibraryResults?>(null) }
+    var results by remember(source, status, collection, tags) {
+        mutableStateOf(cache.filtered(source)?.takeIf { it.matches(query, status, collection, tags) })
+    }
     LaunchedEffect(source, query, status, collection, tags) {
         val previous = results ?: source
         results = if (previous.matches(query, status, collection, tags)) previous
         else withContext(Dispatchers.Default) { previous.filter(query, status, collection, tags, coroutineContext) }
+        results?.let { cache.storeFiltered(source, it) }
     }
     val page = results ?: return null
     return page.visible.takeIf { page.matches(query, status, collection, tags) }

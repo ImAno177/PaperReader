@@ -6,18 +6,22 @@ import dev.paperreader.app.settings.PaperReaderPreferences
 import dev.paperreader.app.ui.model.LibraryLayout
 import dev.paperreader.app.ui.model.LibrarySortOrder
 import dev.paperreader.app.ui.model.LibraryStatusFilter
-import dev.paperreader.app.ui.model.tagChoices
+import dev.paperreader.app.ui.model.LibraryResultsCache
 import dev.paperreader.app.ui.model.toPaperCollectionUi
 import dev.paperreader.app.ui.model.asLibraryState
+import dev.paperreader.app.ui.model.tagIds
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.state.toLoadStateFlow
 import dev.paperreader.logic.PaperReaderLogic
 import dev.paperreader.logic.domain.ManifestationId
 import dev.paperreader.logic.task.DownloadedPaper
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -35,15 +39,17 @@ class LibraryViewModel(
     private val preferences: PaperReaderPreferences,
 ) : ViewModel() {
     private val mutableFilters = MutableStateFlow(LibraryFilterState())
+    val resultsCache = LibraryResultsCache()
     val uiState: StateFlow<LibraryUiState> = combine(
         logic.useCases.observeLibrary.subscribe()
-            .asLibraryState(logic.useCases.observeLibraryHighlightText.subscribe(), viewModelScope),
+            .asLibraryState(logic.useCases.observeLibraryHighlightText.subscribe(), viewModelScope)
+            .map { papers -> papers to (papers as? LoadState.Ready)?.value?.tagIds() },
         logic.useCases.observeCollections.subscribe().toLoadStateFlow { collections ->
             collections.map { it.toPaperCollectionUi() }
         },
         preferences.libraryLayout,
         mutableFilters,
-    ) { papers, collections, layout, filters ->
+    ) { (papers, availableTagIds), collections, layout, filters ->
         val selectedId = filters.selectedCollectionId?.takeUnless { id ->
             collections is LoadState.Ready && collections.value.none { it.id == id }
         }
@@ -56,7 +62,6 @@ class LibraryViewModel(
                 }
             }
         }
-        val availableTagIds = (papers as? LoadState.Ready)?.value?.tagChoices()?.mapTo(hashSetOf()) { it.id }
         LibraryUiState(
             papers = papers,
             collections = collections,
@@ -68,7 +73,7 @@ class LibraryViewModel(
                 ?: filters.selectedTagIds,
             sortOrder = filters.sortOrder,
         )
-    }.stateIn(
+    }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000),
         initialValue = LibraryUiState(),

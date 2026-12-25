@@ -60,6 +60,23 @@ Run these only when a change reaches them. They are not part of the gate.
   .\gradlew.bat :app:generateReleaseBaselineProfile
   ```
 
+- **UI performance benchmarks.** [UiPerformanceBenchmark.kt](../baselineprofile/src/main/kotlin/dev/paperreader/baselineprofile/UiPerformanceBenchmark.kt)
+  measures cold startup, tab switching, Library scrolling, and opening a paper on `dev.paperreader.app.benchmark`, which the
+  benchmarks and the profile generator seed with 2,000 papers. Install both benchmark APKs, then run one method:
+
+  ```powershell
+  .\gradlew.bat :app:assembleBenchmarkRelease :baselineprofile:assembleBenchmarkRelease
+  adb install -r -t app\build\outputs\apk\benchmarkRelease\app-benchmarkRelease.apk
+  adb install -r -t baselineprofile\build\outputs\apk\benchmarkRelease\baselineprofile-benchmarkRelease.apk
+  adb shell am instrument -w -e class 'dev.paperreader.baselineprofile.UiPerformanceBenchmark#switchTabs' -e androidx.benchmark.suppressErrors EMULATOR -e targetAppId dev.paperreader.app.benchmark dev.paperreader.baselineprofile/androidx.test.runner.AndroidJUnitRunner
+  ```
+
+  Results and Perfetto traces stay in `/storage/emulated/0/Android/media/dev.paperreader.baselineprofile/`. To compare
+  revisions, alternate their APKs (before, after, before, after), discard runs that overlapped a Gradle build, and set the
+  window, transition, and animator duration scales to 1, because a scale of 0 turns Compose animations off. Without host GPU
+  acceleration, RenderThread time is mostly software rendering, so compare frame counts and main-thread sums, not only
+  percentiles.
+
 - **JVM benchmarks.** [BibliographyBenchmark.kt](../tools/BibliographyBenchmark.kt) times BibTeX encoding and RIS parsing, and
   [SearchClusterBenchmark.kt](../tools/SearchClusterBenchmark.kt) times alias clustering (set `COROUTINES_JAR` to the matching
   `kotlinx-coroutines-core-jvm` JAR). Run the same file against both revisions, three JVMs each, and check that the output hashes agree.

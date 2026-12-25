@@ -16,6 +16,8 @@ import java.time.ZoneOffset
 import java.util.Locale
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -49,6 +51,42 @@ class LibraryPresentationTest {
         )
 
         assertEquals(listOf("in-collection"), filtered.map(PaperUi::id))
+    }
+
+    @Test
+    fun `results cache returns stored results only for the same list and sort order`() {
+        val papers = listOf(paper(id = "a", title = "A paper"), paper(id = "b", title = "B paper"))
+        val equalCopy = papers.toList()
+        val cache = LibraryResultsCache()
+        val base = LibraryResults(papers)
+        cache.storeBase(papers, LibrarySortOrder.TITLE, base)
+
+        assertSame(base, cache.base(papers, LibrarySortOrder.TITLE))
+        assertNull(cache.base(equalCopy, LibrarySortOrder.TITLE))
+        assertNull(cache.base(papers, LibrarySortOrder.RECENTLY_SAVED))
+
+        val filtered = base.filter("a", LibraryStatusFilter.ALL, null)
+        cache.storeFiltered(base, filtered)
+        assertSame(filtered, cache.filtered(base))
+
+        val newBase = LibraryResults(equalCopy)
+        cache.storeBase(equalCopy, LibrarySortOrder.TITLE, newBase)
+        assertNull(cache.base(papers, LibrarySortOrder.TITLE))
+        assertNull(cache.filtered(newBase))
+        assertNull(cache.filtered(base))
+        assertEquals(equalCopy.statusCounts(), cache.statusCounts(equalCopy))
+    }
+
+    @Test
+    fun `tag ids collect every tag in the library once`() {
+        val papers = listOf(
+            paper(id = "one", title = "One").copy(tags = listOf(PaperTagUi(1L, "Methods"), PaperTagUi(2L, "To read"))),
+            paper(id = "two", title = "Two").copy(tags = listOf(PaperTagUi(2L, "To read"))),
+            paper(id = "none", title = "None"),
+        )
+
+        assertEquals(setOf(1L, 2L), papers.tagIds())
+        assertEquals(emptySet<Long>(), emptyList<PaperUi>().tagIds())
     }
 
     @Test

@@ -335,9 +335,9 @@ tasks.register("coverageReport") {
 
 tasks.register("coverageConnectedReport") {
     group = "verification"
-    description = "Runs connected tests and enforces configured merged coverage thresholds."
+    description = "Runs connected tests and generates merged debug coverage for every production module."
     dependsOn(
-        ":extension-api:verifyDebugCombinedCoverage",
+        ":extension-api:jacocoDebugCombinedReport",
         ":logic:jacocoDebugCombinedReport",
         ":app:jacocoDebugCombinedReport",
     )

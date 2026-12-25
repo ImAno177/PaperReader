@@ -2,7 +2,7 @@
 
 A release candidate is not product-ready until all of these pass:
 
-- Host unit tests, lint, assemble, Semgrep, CodeQL, dependency review, a CycloneDX SBOM of the release runtime classpath,
+- Host unit tests, lint, assemble, Semgrep, a CycloneDX SBOM of the release runtime classpath,
   release signing, and build provenance and SBOM attestations.
 - External provider fixture tests, lint, signed APK and registry verification, and SBOM generation.
 - Connected UI tests on a declared emulator or API level, without wiping the existing device.

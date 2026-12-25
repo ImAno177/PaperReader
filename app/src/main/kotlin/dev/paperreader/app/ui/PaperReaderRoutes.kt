@@ -32,6 +32,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import dev.paperreader.app.PaperReaderApplication
 import dev.paperreader.app.R
 import dev.paperreader.app.search.GoogleSearchActivity
 import dev.paperreader.app.ui.model.PaperUi
@@ -96,6 +97,7 @@ internal fun AppNavHost(
             Toast.makeText(context, invalidReferenceMessage, Toast.LENGTH_LONG).show()
         },
         onConsumed = incomingRequests.onIncomingPaperReferenceConsumed,
+        awaitSources = { (context.applicationContext as? PaperReaderApplication)?.startupExtensionReconcile?.join() },
     )
 
     LaunchedEffect(incomingRequests.openUpdatesRequestId) {

@@ -129,9 +129,11 @@ internal class MutableProviderManager(
         }
     }
 
-    fun unregisterByOrigin(origin: ProviderOrigin) {
+    fun <T> update(block: MutableProviderManager.() -> T): T = synchronized(providerLock) { block() }
+
+    fun unregisterByOrigin(origin: ProviderOrigin, keepPackages: Set<String> = emptySet()) {
         synchronized(providerLock) {
-            providers.entries.removeAll { it.value.origin == origin }
+            providers.entries.removeAll { it.value.origin == origin && it.value.packageName !in keepPackages }
             publishInstalled()
         }
     }

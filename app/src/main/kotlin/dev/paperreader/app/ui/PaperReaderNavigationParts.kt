@@ -193,11 +193,13 @@ internal fun IncomingPaperReferenceEffect(
     onSearch: (String) -> Unit,
     onInvalid: () -> Unit,
     onConsumed: (Long) -> Unit,
+    awaitSources: suspend () -> Unit = {},
 ) {
     LaunchedEffect(request) {
         val current = request ?: return@LaunchedEffect
         when (val payload = current.payload) {
             is IncomingPaperReferencePayload.Valid -> {
+                awaitSources()
                 onNavigateToDiscover()
                 onSearch(payload.reference.query)
             }

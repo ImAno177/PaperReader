@@ -214,7 +214,11 @@ internal class PaperReaderSearchController(
     fun clearSearch() {
         searchGeneration += 1
         searchJob?.cancel()
-        mutableSearch.value = SearchUiState(recentQueries = mutableSearch.value.recentQueries)
+        val current = mutableSearch.value
+        mutableSearch.value = SearchUiState(
+            recentQueries = current.recentQueries,
+            hasEnabledSources = current.hasEnabledSources,
+        )
     }
 
     fun save(result: SearchPaperUi) {

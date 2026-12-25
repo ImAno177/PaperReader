@@ -25,10 +25,8 @@ internal fun MacrobenchmarkScope.openSeededLibrary() {
 }
 
 internal fun MacrobenchmarkScope.scrollLibrary() {
-    val list = device.findObject(By.scrollable(true)) ?: return
-    list.setGestureMargin(device.displayWidth / 5)
-    repeat(3) { list.fling(Direction.DOWN) }
-    repeat(3) { list.fling(Direction.UP) }
+    repeat(3) { flingList(Direction.DOWN) }
+    repeat(3) { flingList(Direction.UP) }
 }
 
 internal fun MacrobenchmarkScope.visitTabs() {
@@ -42,7 +40,7 @@ internal fun MacrobenchmarkScope.openFirstPaper() {
     val paper = device.wait(Until.findObject(By.textStartsWith("Seed paper")), TIMEOUT_MS) ?: return
     paper.click()
     device.waitForIdle()
-    device.findObject(By.scrollable(true))?.fling(Direction.DOWN)
+    flingList(Direction.DOWN)
     device.pressBack()
     device.waitForIdle()
 }
@@ -90,6 +88,19 @@ private fun writeSeedBibtex() {
     descriptors[1].close()
     drain.join()
     descriptors[0].close()
+}
+
+private fun MacrobenchmarkScope.flingList(direction: Direction) {
+    repeat(CLICK_ATTEMPTS) { attempt ->
+        val list = device.wait(Until.findObject(By.scrollable(true)), TIMEOUT_MS) ?: return
+        try {
+            list.setGestureMargin(device.displayWidth / 5)
+            list.fling(direction)
+            return
+        } catch (stale: StaleObjectException) {
+            if (attempt == CLICK_ATTEMPTS - 1) throw stale
+        }
+    }
 }
 
 private fun MacrobenchmarkScope.clickText(text: String) = click(By.text(text))

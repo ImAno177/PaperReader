@@ -117,6 +117,20 @@ class PdfReaderStateTest {
     }
 
     @Test
+    fun `saved page is read from the stored state alone so restoring needs no open write`() {
+        val stored = ReadingState(
+            workId = workId,
+            manifestationId = manifestationId,
+            locator = ReadingLocator(documentSha256 = sha256, pageIndex = 4, progression = 0.5),
+            status = ReadingStatus.READING,
+            updatedAt = Instant.EPOCH,
+        )
+
+        assertEquals(4, restorableReaderPage(stored, manifestationId, sha256, 10))
+        assertNull(restorableReaderPage(stored, manifestationId, sha256, 4))
+    }
+
+    @Test
     fun `new document starts a new locator and finished status is never downgraded`() {
         val existing = ReadingState(
             workId = workId,

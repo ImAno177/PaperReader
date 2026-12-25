@@ -299,6 +299,7 @@ internal class PdfDocumentReader(
         var previous = ByteArray(rowLength)
         var position = 0
         while (position < data.size) {
+            checkActive()
             val filterType = data[position].toInt() and 0xff
             position++
             val length = minOf(rowLength, data.size - position)

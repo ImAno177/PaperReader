@@ -59,3 +59,7 @@ internal data class CachedReadablePaperEntry(
     val key: String,
     val paper: CachedReadablePaper,
 )
+
+internal data class CachedReadablePaperProbe(
+    val keptForOffline: Boolean,
+)

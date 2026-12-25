@@ -21,7 +21,7 @@ import dev.paperreader.app.ui.theme.PaperIconKey
 import dev.paperreader.app.ui.theme.PaperTheme
 
 private const val PROJECT_URL = "https://github.com/ImAno177/PaperReader"
-private const val NOTICES_URL = "$PROJECT_URL/blob/main/THIRD_PARTY_NOTICES.md"
+private const val NOTICES_URL = "$PROJECT_URL/blob/main/NOTICE"
 
 @Composable
 fun AboutScreen(onBack: () -> Unit) {

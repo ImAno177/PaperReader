@@ -87,7 +87,7 @@ Requests are asynchronous, bounded, and cancellable. Responses use neutral exten
 objects. A source preserves provider record IDs and provenance, validates URLs, returns at most 50 records per page, and
 reports rate limiting through `retryAfterMillis`. When a provider gives only a year, or a year and month, a source sets
 `publicationYear` and leaves `publishedDate` empty, because an invented day would reach citations as fact. Hosts built before
-this optional field ignore it. Official provider roles are in [SPEC.md](SPEC.md#provider-model).
+this optional field ignore it. Official provider roles are in [the provider spec](spec/providers.md).
 
 ### Readable document capability
 

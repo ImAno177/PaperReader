@@ -58,7 +58,7 @@ Search previews drop provider aliases only in the display model. Identity and sa
 
 `logic/interop` owns the bounded BibTeX and RIS codecs and Markdown rendering. Use cases parse and render off the main
 thread. The app owns file pickers, preview, confirmation, and progress. Formats and limits are in
-[SPEC.md](SPEC.md#library-transfer).
+[library transfer](spec/library-transfer.md).
 
 `logic.archives` exposes prepared export and restore tokens. `RoomLibraryArchiveRepository` runs one archive operation at
 a time, takes transactional metadata snapshots, and stages ZIPs in private no-backup storage. Before any metadata change,
@@ -71,7 +71,7 @@ removes a file only when no committed reference points to it. Startup sweeps onl
 
 ## Provider calls
 
-Provider roles, routing, and ranking are in [SPEC.md](SPEC.md#provider-model). Installed providers start enabled. The
+Provider roles, routing, and ranking are in [the provider spec](spec/providers.md). Installed providers start enabled. The
 app persists the enabled or disabled choice. A disabled provider keeps serving saved-record provenance and direct access but leaves new discovery and identifier
 resolution.
 

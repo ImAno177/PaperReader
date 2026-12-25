@@ -200,6 +200,7 @@ androidComponents {
 dependencies {
     add("androidLintTool", platform(libs.bouncycastle.bom))
     add("androidLintTool", platform(libs.guava.bom))
+    androidTestImplementation(platform(libs.guava.bom))
     val composeBom = platform(libs.androidx.compose.bom)
 
     implementation(project(":logic"))

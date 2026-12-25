@@ -2,6 +2,7 @@ buildscript {
     dependencies {
         classpath(platform(libs.bouncycastle.bom))
         classpath(platform(libs.guava.bom))
+        constraints { classpath(libs.jose4j) }
     }
 }
 

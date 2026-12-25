@@ -55,7 +55,8 @@ aggregate indicator shows active progress. Each task shows its own progress and 
 and remove depend on task state. Back is predictable.
 
 Updates lists download tasks under saved searches only while tasks exist or the queue fails to load. An empty
-queue adds no section to Updates; More > Download queue still opens it.
+queue adds no section to Updates; More > Download queue still opens it. With no saved searches and no queue
+section, Updates shows only the empty state, without a Saved searches heading.
 
 ## Accessibility and UX acceptance
 

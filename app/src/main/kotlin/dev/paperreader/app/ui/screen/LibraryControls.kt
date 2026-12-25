@@ -49,10 +49,9 @@ import dev.paperreader.app.ui.components.paperTrailingScrollFade
 import dev.paperreader.app.ui.model.LibraryStatusFilter
 import dev.paperreader.app.ui.model.PaperCollectionUi
 import dev.paperreader.app.ui.model.PaperTagUi
-import dev.paperreader.app.ui.model.tagChoices
+import dev.paperreader.app.ui.model.LibraryResultsCache
 import androidx.compose.ui.semantics.Role
 import dev.paperreader.app.ui.model.PaperUi
-import dev.paperreader.app.ui.model.statusCounts
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
@@ -61,6 +60,7 @@ import dev.paperreader.app.ui.theme.PaperTheme
 @Composable
 internal fun LibraryControls(
     papers: List<PaperUi>,
+    resultsCache: LibraryResultsCache,
     searchVisible: Boolean,
     query: String,
     onQueryChange: (String) -> Unit,
@@ -72,8 +72,8 @@ internal fun LibraryControls(
     selectedTagIds: Set<Long>,
     onTagFilterChange: (Set<Long>) -> Unit,
 ) {
-    val counts = remember(papers) { papers.statusCounts() }
-    val tagChoices = remember(papers) { papers.tagChoices() }
+    val counts = remember(papers) { resultsCache.statusCounts(papers) }
+    val tagChoices = remember(papers) { resultsCache.tagChoices(papers) }
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val statusRowState = rememberLazyListState()

@@ -6,7 +6,8 @@ import dev.paperreader.app.settings.PaperReaderPreferences
 import dev.paperreader.app.ui.model.LibraryLayout
 import dev.paperreader.app.ui.model.LibrarySortOrder
 import dev.paperreader.app.ui.model.LibraryStatusFilter
-import dev.paperreader.app.ui.model.tagChoices
+import dev.paperreader.app.ui.model.LibraryResultsCache
+import dev.paperreader.app.ui.model.PaperUi
 import dev.paperreader.app.ui.model.toPaperCollectionUi
 import dev.paperreader.app.ui.model.asLibraryState
 import dev.paperreader.app.ui.state.LoadState
@@ -14,10 +15,12 @@ import dev.paperreader.app.ui.state.toLoadStateFlow
 import dev.paperreader.logic.PaperReaderLogic
 import dev.paperreader.logic.domain.ManifestationId
 import dev.paperreader.logic.task.DownloadedPaper
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -35,6 +38,9 @@ class LibraryViewModel(
     private val preferences: PaperReaderPreferences,
 ) : ViewModel() {
     private val mutableFilters = MutableStateFlow(LibraryFilterState())
+    private var tagIdsSource: List<PaperUi>? = null
+    private var tagIds: Set<Long> = emptySet()
+    val resultsCache = LibraryResultsCache()
     val uiState: StateFlow<LibraryUiState> = combine(
         logic.useCases.observeLibrary.subscribe()
             .asLibraryState(logic.useCases.observeLibraryAnnotations.subscribe(), viewModelScope),
@@ -56,7 +62,7 @@ class LibraryViewModel(
                 }
             }
         }
-        val availableTagIds = (papers as? LoadState.Ready)?.value?.tagChoices()?.mapTo(hashSetOf()) { it.id }
+        val availableTagIds = (papers as? LoadState.Ready)?.value?.let(::availableTagIds)
         LibraryUiState(
             papers = papers,
             collections = collections,
@@ -68,7 +74,7 @@ class LibraryViewModel(
                 ?: filters.selectedTagIds,
             sortOrder = filters.sortOrder,
         )
-    }.stateIn(
+    }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000),
         initialValue = LibraryUiState(),
@@ -91,6 +97,14 @@ class LibraryViewModel(
             is LibraryAction.SetTagFilter -> mutableFilters.update { it.copy(selectedTagIds = action.ids) }
             is LibraryAction.SetSortOrder -> mutableFilters.update { it.copy(sortOrder = action.sortOrder) }
         }
+    }
+
+    private fun availableTagIds(papers: List<PaperUi>): Set<Long> {
+        if (papers !== tagIdsSource) {
+            tagIds = papers.asSequence().flatMap { it.tags.asSequence() }.mapTo(hashSetOf()) { it.id }
+            tagIdsSource = papers
+        }
+        return tagIds
     }
 
     suspend fun downloadedPaper(manifestationId: String): DownloadedPaper? =

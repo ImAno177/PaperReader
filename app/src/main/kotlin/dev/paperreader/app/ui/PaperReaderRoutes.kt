@@ -156,6 +156,7 @@ internal fun AppNavHost(
                 onDiscover = { navController.navigate(AppRoutes.DISCOVER) },
                 onImportPdf = { navController.navigateToMoreBranch(AppRoutes.MORE_READING_IMPORTS) },
                 onReadPaper = readLibraryPaper,
+                resultsCache = libraryViewModel.resultsCache,
             )
         }
         composable(AppRoutes.DISCOVER) {

@@ -3,11 +3,13 @@ package dev.paperreader.app.ui.state
 import androidx.compose.runtime.Immutable
 import java.util.concurrent.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -22,6 +24,7 @@ internal fun <T, R> Flow<T>.toLoadStateFlow(
     transform: (T) -> R,
 ): Flow<LoadState<R>> = map<T, LoadState<R>> { LoadState.Ready(transform(it)) }
     .distinctUntilChanged()
+    .flowOn(Dispatchers.Default)
     .catch { error ->
         if (error is CancellationException) throw error
         emit(LoadState.Failed)

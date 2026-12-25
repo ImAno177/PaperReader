@@ -31,10 +31,14 @@ enum class PaperDateFormat(
     }
 }
 
-fun LocalDate.toDisplayDate(locale: Locale): String = DateTimeFormatter
-    .ofLocalizedDate(FormatStyle.MEDIUM)
-    .withLocale(locale)
-    .format(this)
+private val mediumDate = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+private val defaultDateTime = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+private val usShortDateTime = DateTimeFormatter.ofPattern("MM/dd/yy HH:mm")
+private val europeanDateTime = DateTimeFormatter.ofPattern("dd/MM/yy HH:mm")
+private val isoDateTime = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+private val longDateTime = DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm")
+
+fun LocalDate.toDisplayDate(locale: Locale): String = mediumDate.withLocale(locale).format(this)
 
 fun Instant.toDisplayDateTime(
     locale: Locale,
@@ -47,11 +51,11 @@ fun Instant.toDisplayDateTime(
     zoneId: ZoneId = ZoneId.systemDefault(),
 ): String {
     val formatter = when (format) {
-        PaperDateFormat.DEFAULT -> DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
-        PaperDateFormat.US_SHORT -> DateTimeFormatter.ofPattern("MM/dd/yy HH:mm")
-        PaperDateFormat.EUROPEAN -> DateTimeFormatter.ofPattern("dd/MM/yy HH:mm")
-        PaperDateFormat.ISO -> DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
-        PaperDateFormat.LONG -> DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm")
+        PaperDateFormat.DEFAULT -> defaultDateTime
+        PaperDateFormat.US_SHORT -> usShortDateTime
+        PaperDateFormat.EUROPEAN -> europeanDateTime
+        PaperDateFormat.ISO -> isoDateTime
+        PaperDateFormat.LONG -> longDateTime
     }
     return formatter.withLocale(locale).format(atZone(zoneId))
 }

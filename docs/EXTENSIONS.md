@@ -13,10 +13,8 @@ The workspace pins related repositories as Git submodules under `external/`. The
 histories, and release permissions. Host-only builds do not need them. Run `git submodule update --init --recursive`
 to fetch them. `.gitmodules` lists the paths and URLs.
 
-- `external/sources`: the [official sources](https://github.com/ImAno177/PaperReader-sources), the source APKs, and the
-  signed registry.
-- `external/source-sample` and `external/theme-sample`: example [source](https://github.com/ImAno177/PaperReader-source-sample)
-  and [theme](https://github.com/ImAno177/PaperReader-theme-sample) extensions.
+- `external/sources`: the [official sources](https://github.com/ImAno177/PaperReader-sources), the source APKs, the
+  signed registry, and the [sample source and theme extensions](https://github.com/ImAno177/PaperReader-sources/tree/main/samples).
 - `external/site`: the [product site](https://github.com/ImAno177/paperreader-site), which has its own package manager
   and deployment workflow.
 
@@ -27,7 +25,7 @@ the host's `settings.gradle.kts`. Host Markdown lint excludes `external/`, becau
 ## Verify Android compatibility
 
 Using the JDK and SDK from [TESTING.md](TESTING.md#local-gate), these scripts run the JVM tests, debug lint, and debug
-assembly in the three extension repositories against this checkout's SDK:
+assembly in `external/sources`, including its sample extensions, against this checkout's SDK:
 
 ```bash
 ./tools/verify-extensions.sh
@@ -48,14 +46,14 @@ The SDK is not published to a Maven repository yet. Extension repositories use a
 named `PaperReader` under the extension repository, then run:
 
 ```powershell
-.\gradlew.bat :app:assembleDebug
+.\gradlew.bat assembleDebug
 ```
 
 For a checkout elsewhere, pass its absolute path:
 
 ```powershell
-.\gradlew.bat :app:assembleDebug `
-  -PpaperReaderSdkPath=$env:PAPERREADER_SDK_PATH
+.\gradlew.bat assembleDebug `
+  "-PpaperReaderSdkPath=$env:PAPERREADER_SDK_PATH"
 ```
 
 The contract requires Android 9 (API 28) or newer and JVM target 17. The composite build needs the host

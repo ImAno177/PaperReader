@@ -5,6 +5,8 @@ buildscript {
         constraints {
             classpath(libs.jose4j)
             classpath(libs.jdom2)
+            classpath(libs.commons.lang3)
+            classpath(libs.httpclient)
         }
     }
 }

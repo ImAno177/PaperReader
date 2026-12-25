@@ -24,6 +24,9 @@
         <item name="colorOnSecondary">@color/reader_on_accent</item>
         <item name="colorSurface">@color/reader_canvas</item>
         <item name="colorOnSurface">@color/reader_ink</item>
+        <item name="colorSurfaceInverse">@color/reader_ink</item>
+        <item name="colorOnSurfaceInverse">@color/reader_canvas</item>
+        <item name="colorPrimaryInverse">@color/reader_canvas</item>
         <item name="colorSurfaceVariant">@color/reader_surface</item>
         <item name="colorOnSurfaceVariant">@color/reader_ink_muted</item>
         <item name="colorSurfaceContainerLowest">@color/reader_canvas</item>

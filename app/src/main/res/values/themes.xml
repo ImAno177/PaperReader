@@ -24,6 +24,9 @@
         <item name="colorOnSecondary">@color/reader_on_accent</item>
         <item name="colorSurface">@color/reader_canvas</item>
         <item name="colorOnSurface">@color/reader_ink</item>
+        <item name="colorSurfaceInverse">@color/reader_ink</item>
+        <item name="colorOnSurfaceInverse">@color/reader_canvas</item>
+        <item name="colorPrimaryInverse">@color/reader_canvas</item>
         <item name="colorSurfaceVariant">@color/reader_surface</item>
         <item name="colorOnSurfaceVariant">@color/reader_ink_muted</item>
         <item name="colorSurfaceContainerLowest">@color/reader_canvas</item>
@@ -56,6 +59,9 @@
         <item name="colorOnSecondaryContainer">@color/reader_warm_ink</item>
         <item name="colorSurface">@color/reader_warm_surface</item>
         <item name="colorOnSurface">@color/reader_warm_ink</item>
+        <item name="colorSurfaceInverse">@color/reader_warm_ink</item>
+        <item name="colorOnSurfaceInverse">@color/reader_warm_canvas</item>
+        <item name="colorPrimaryInverse">@color/reader_warm_canvas</item>
         <item name="colorSurfaceVariant">@color/reader_warm_surface_muted</item>
         <item name="colorOnSurfaceVariant">@color/reader_warm_ink_muted</item>
         <item name="colorOutline">@color/reader_warm_border</item>
@@ -86,6 +92,9 @@
         <item name="colorOnSecondaryContainer">@color/reader_neo_ink</item>
         <item name="colorSurface">@color/reader_neo_surface</item>
         <item name="colorOnSurface">@color/reader_neo_ink</item>
+        <item name="colorSurfaceInverse">@color/reader_neo_ink</item>
+        <item name="colorOnSurfaceInverse">@color/reader_neo_surface</item>
+        <item name="colorPrimaryInverse">@color/reader_neo_surface</item>
         <item name="colorSurfaceVariant">@color/reader_neo_surface_muted</item>
         <item name="colorOnSurfaceVariant">@color/reader_neo_ink_muted</item>
         <item name="colorOutline">@color/reader_neo_border</item>

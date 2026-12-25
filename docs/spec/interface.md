@@ -34,7 +34,8 @@ title, an optional supporting line, and a trailing chevron, and no leading icon.
 - Tag chips filter to papers with any selected tag and show only tags attached to saved papers. Tag filters
   combine with status, collection, and search filters.
 - With two or more papers in the whole library, a Continue reading card resumes the most recently read paper
-  that is in progress and not finished. Searching or filtering hides it.
+  that is in progress and not finished. Searching or filtering hides it, and so does that paper already being the
+  first card in the list.
   The card reopens the version, and the HTML or PDF, that holds the saved progress. If that PDF copy is gone, it opens
   the paper as a normal tap does.
 - Recently read sorts by the last reading-state change. Never-opened papers come last, newest saved first.

@@ -151,6 +151,41 @@ class PluginReadablePaperLoaderTest {
     }
 
     @Test
+    fun `cache readiness checks asset sizes while opening verifies asset hashes`() = runTest {
+        val assetId = "%064x".format(1)
+        val body = "<article><p>${"Readable scholarly content ".repeat(40)}</p>" +
+            "<figure><img src=\"paperreader-asset://$assetId\"></figure></article>"
+        val metadata = metadata(body, assets = listOf(asset(assetId, 0)))
+        val directory = Files.createTempDirectory("plugin-readable-readiness")
+        val transport = FakeTransport(RemoteReadableDocument(metadata, body.toByteArray()))
+        var assetCalls = 0
+        fun loader() = PluginReadablePaperLoader(
+            transportForProvider = { "sample".takeIf { it == transport.descriptor.providerId }?.let { transport } },
+            fetcher = ReadableResourceFetcher { _ ->
+                assetCalls += 1
+                ReadableRemoteResult.Success(ReadableRemoteResource(byteArrayOf(1, 2, 3, 4), "image/png"))
+            },
+            cache = ReadablePaperCache(directory),
+            now = { Instant.parse("2026-09-07T00:00:00Z") },
+        )
+        loader().load("Sample", manifestation(), null)
+        val assetFile = Files.walk(directory.resolveSibling("${directory.fileName}-assets")).use { paths ->
+            paths.filter { it.fileName.toString().endsWith(".asset") }.findFirst().get()
+        }
+
+        assertEquals(ReadablePaperCacheReadiness(cached = true), loader().cacheReadiness(manifestation()))
+
+        Files.write(assetFile, byteArrayOf(9, 9, 9, 9))
+        assertEquals(ReadablePaperCacheReadiness(cached = true), loader().cacheReadiness(manifestation()))
+        val reopened = loader().load("Sample", manifestation(), null) as ReadablePaperResult.Ready
+        assertFalse(reopened.document.servedFromCache)
+        assertEquals(2, assetCalls)
+
+        Files.write(assetFile, byteArrayOf(9))
+        assertEquals(ReadablePaperCacheReadiness.NOT_CACHED, loader().cacheReadiness(manifestation()))
+    }
+
+    @Test
     fun `requires an exact manifestation version without provider-specific parsing`() = runTest {
         val loader = PluginReadablePaperLoader(
             transportForProvider = { error("versionless requests must not reach a provider") },

@@ -347,8 +347,10 @@ It never removes library metadata, annotations, or the user's original PDF. A fa
 discard the verified in-memory document.
 
 Paper Detail shows, per manifestation, whether the HTML is ordinarily cached, explicitly retained offline, or
-unavailable, separately from the original PDF. Inspecting readiness validates artifacts without fetching, retaining,
-deleting, or refreshing their timestamps.
+unavailable, separately from the original PDF. Inspecting readiness checks that each artifact is present with its recorded
+size, without fetching, retaining, deleting, or refreshing their timestamps. It
+does not hash content. Opening a paper still verifies SHA-256 before use, so a
+same-size change shows as cached until the paper opens.
 
 ## Extension ecosystem
 

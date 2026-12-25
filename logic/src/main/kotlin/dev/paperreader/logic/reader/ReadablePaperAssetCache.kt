@@ -54,7 +54,7 @@ internal class ReadablePaperAssetCache(
         val group = runCatching { groupDirectory(groupKey) }.getOrNull() ?: return null
         if (!Files.isDirectory(group, LinkOption.NOFOLLOW_LINKS)) return null
         val path = assetPath(group, asset.id)
-        if (!isValidFile(path, asset)) return null
+        if (!isValidFile(path, asset, verifyContent = true)) return null
         touch(path, group)
         return runCatching {
             ReadablePaperAssetContent(
@@ -89,13 +89,18 @@ internal class ReadablePaperAssetCache(
     }
 
     @Synchronized
-    fun allPresent(groupKey: String?, assets: List<ReadablePaperAsset>, touch: Boolean = true): Boolean {
+    fun allPresent(
+        groupKey: String?,
+        assets: List<ReadablePaperAsset>,
+        touch: Boolean = true,
+        verifyContent: Boolean = true,
+    ): Boolean {
         if (assets.isEmpty()) return true
         if (groupKey == null || !isValidGroupKey(groupKey)) return false
         val group = runCatching { groupDirectory(groupKey) }.getOrNull() ?: return false
         if (!Files.isDirectory(group, LinkOption.NOFOLLOW_LINKS)) return false
         val present = assets.distinctBy(ReadablePaperAsset::id).all { asset ->
-            isValidFile(assetPath(group, asset.id), asset)
+            isValidFile(assetPath(group, asset.id), asset, verifyContent)
         }
         if (present && touch) touch(group = group)
         return present
@@ -135,10 +140,11 @@ internal class ReadablePaperAssetCache(
         assets: List<ReadablePaperAsset>,
         touch: Boolean = true,
         deleteInvalidMarker: Boolean = true,
+        verifyContent: Boolean = true,
     ): Boolean {
         if (assets.isEmpty()) return true
         return groupKey != null && hasValidOfflineMarker(groupKey, deleteInvalidMarker) &&
-            allPresent(groupKey, assets, touch)
+            allPresent(groupKey, assets, touch, verifyContent)
     }
 
     @Synchronized
@@ -181,12 +187,12 @@ internal class ReadablePaperAssetCache(
         return removed
     }
 
-    private fun isValidFile(path: Path, asset: ReadablePaperAsset): Boolean {
+    private fun isValidFile(path: Path, asset: ReadablePaperAsset, verifyContent: Boolean): Boolean {
         if (asset.byteLength > maximumAssetBytes) return false
         return runCatching {
             Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) &&
                 Files.size(path) == asset.byteLength &&
-                Files.newInputStream(path).use { it.sha256Hex() } == asset.sha256
+                (!verifyContent || Files.newInputStream(path).use { it.sha256Hex() } == asset.sha256)
         }.getOrDefault(false)
     }
 

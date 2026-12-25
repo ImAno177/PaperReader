@@ -194,9 +194,9 @@ internal class PluginReadablePaperLoader(
     override suspend fun cacheReadiness(manifestation: PaperManifestation): ReadablePaperCacheReadiness =
         withContext(Dispatchers.IO) {
             val identity = identityFor(manifestation) ?: return@withContext ReadablePaperCacheReadiness.NOT_CACHED
-            val cached = cache.inspectForIdentity(identity, READABLE_RENDERER_CONTRACT_VERSION)
+            val probe = cache.inspectForIdentity(identity, READABLE_RENDERER_CONTRACT_VERSION)
                 ?: return@withContext ReadablePaperCacheReadiness.NOT_CACHED
-            ReadablePaperCacheReadiness(cached = true, keptForOffline = cached.paper.keptForOffline)
+            ReadablePaperCacheReadiness(cached = true, keptForOffline = probe.keptForOffline)
         }
 
     suspend fun removeArtifacts(manifestation: PaperManifestation) {

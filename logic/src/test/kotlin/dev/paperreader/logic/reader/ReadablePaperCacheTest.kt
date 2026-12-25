@@ -6,13 +6,14 @@ import java.security.MessageDigest
 import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReadablePaperCacheTest {
     @Test
-    fun `identity inspection validates without touching or cleaning cache files`() {
+    fun `identity inspection checks sizes without touching or cleaning cache files`() {
         val directory = Files.createTempDirectory("paper-cache-inspect")
         val cache = ReadablePaperCache(directory)
         val rendererVersion = READABLE_RENDERER_CONTRACT_VERSION
@@ -49,8 +50,8 @@ class ReadablePaperCacheTest {
 
         val inspected = cache.inspectForIdentity(identity, rendererVersion)
 
-        assertEquals(key, inspected?.key)
-        assertFalse(inspected?.paper?.keptForOffline ?: true)
+        assertNotNull(inspected)
+        assertFalse(inspected?.keptForOffline ?: true)
         assertEquals(oldTimestamp, Files.getLastModifiedTime(body))
         assertEquals(oldTimestamp, Files.getLastModifiedTime(manifest))
         assertTrue(Files.exists(invalidOfflineMarker))
@@ -64,7 +65,7 @@ class ReadablePaperCacheTest {
         assertNull(cache.inspectForIdentity(identity, rendererVersion))
         assertTrue(Files.exists(body))
         Files.write(manifest, fields)
-        assertEquals(key, cache.inspectForIdentity(identity, rendererVersion)?.key)
+        assertNotNull(cache.inspectForIdentity(identity, rendererVersion))
 
         val replacement = paper("replacement")
         cache.write(key, replacement)
@@ -72,7 +73,7 @@ class ReadablePaperCacheTest {
         assertEquals(replacement.bodyHtml, cache.readForIdentity(identity, rendererVersion)?.paper?.bodyHtml)
 
         write(body, "<article>tampered</article>")
-        assertNull(cache.inspectForIdentity(identity, rendererVersion))
+        assertNotNull(cache.inspectForIdentity(identity, rendererVersion))
         assertTrue(Files.exists(body))
         assertTrue(Files.exists(manifest))
         assertNull(cache.readForIdentity(identity, rendererVersion))
@@ -102,11 +103,11 @@ class ReadablePaperCacheTest {
             return paper
         }
 
-        val original = store(cache, first, "v1-html")
+        store(cache, first, "v1-html")
         val other = store(cache, second, "v2-html")
         val cold = ReadablePaperCache(directory)
-        assertEquals(original, cold.inspectForIdentity(first, renderer)?.paper)
-        assertEquals(other, cold.inspectForIdentity(second, renderer)?.paper)
+        assertNotNull(cold.inspectForIdentity(first, renderer))
+        assertNotNull(cold.inspectForIdentity(second, renderer))
         assertNull(cold.inspectForIdentity(first.copy(providerId = "other"), renderer))
         assertNull(cold.readForIdentity(first, renderer, other.documentSha256))
         val firstKey = ReadablePaperCache.keyFor("provider", "first", "v1", "v1-html", renderer)
@@ -121,7 +122,7 @@ class ReadablePaperCacheTest {
         assertNull(cache.inspectForIdentity(third, renderer))
         assertNull(cache.inspectForIdentity(first, "obsolete-renderer"))
         val added = store(cache, third, "v3-html")
-        assertEquals(added, cache.inspectForIdentity(third, renderer)?.paper)
+        assertNotNull(cache.inspectForIdentity(third, renderer))
         val fourth = first.copy(providerRecordId = "fourth")
         val external = store(cold, fourth, "v4-html")
         Files.setLastModifiedTime(directory, FileTime.fromMillis(123_000))

@@ -25,64 +25,6 @@ class MetadataBackupCodecTest {
     }
 
     @Test
-    fun `wire models preserve optional fields used by every backup section`() {
-        val author = BackupAuthorProto(0, "Ada", "Ada", "Lovelace", "0000-0000")
-        val identifier = BackupIdentifierProto("PROVIDER", "record", "source")
-        val manifestation = BackupManifestationProto(
-            sourceId = "m",
-            type = "PREPRINT",
-            sourceProvider = "arxiv",
-            sourceRecordId = "1",
-            version = "v1",
-            landingPageUrl = "https://example.org/paper",
-            pdfUrl = "https://example.org/paper.pdf",
-            license = "CC-BY",
-            publishedDateEpochDay = 1,
-            updatedAtEpochMillis = 2,
-        )
-        val work = BackupWorkProto(
-            sourceId = "w",
-            title = "Paper",
-            abstractText = "Abstract",
-            subjects = listOf("cs"),
-            publishedDateEpochDay = 1,
-            createdAtEpochMillis = 1,
-            updatedAtEpochMillis = 2,
-            authors = listOf(author),
-            identifiers = listOf(identifier),
-            manifestations = listOf(manifestation),
-        )
-        val collection = BackupCollectionProto("Reading", 1, 1, 2)
-        val membership = BackupMembershipProto("w", "Reading")
-        val state = BackupReadingStateProto("w", "m", "a".repeat(64), "block", 3, 4, 0.5, "READING", 2)
-        val history = BackupHistoryProto("w", 2, 3, 4)
-        val bookmark = BackupBookmarkProto("w", "m", "a".repeat(64), 4, 2)
-        val annotation = BackupAnnotationProto("a", "w", "a".repeat(64), "block", 0, 1, "p", "q", "s", 2, "n", "blue", 1, 2)
-        val source = BackupSavedSearchSourceProto("arxiv", 2, 2, "RATE_LIMITED", 3)
-        val hit = BackupSavedSearchHitProto("arxiv", "1", "a".repeat(64), "payload", "w", 2, 1, 2, true)
-        val search = BackupSavedSearchProto("query", 1, listOf(source), listOf(hit))
-        val value = MetadataBackupProto(
-            FORMAT_MARKER,
-            2,
-            4,
-            1,
-            listOf(work),
-            listOf(collection),
-            listOf(membership),
-            listOf(state),
-            listOf(history),
-            listOf(bookmark),
-            listOf(annotation),
-            listOf(search),
-        )
-
-        assertEquals(0, value.works.single().authors.single().position)
-        assertEquals("CC-BY", value.works.single().manifestations.single().license)
-        assertEquals(3, value.readingStates.single().characterOffset)
-        assertTrue(value.savedSearches.single().hits.single().unread)
-    }
-
-    @Test
     fun `protobuf payload round trips in one entry zip`() {
         val value = fixture()
 

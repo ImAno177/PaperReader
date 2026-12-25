@@ -313,15 +313,6 @@ tasks.register("hostLint") {
     )
 }
 
-tasks.register("hostConnectedTest") {
-    group = "verification"
-    description = "Runs connected Android tests for every production module."
-    dependsOn(
-        ":extension-api:connectedDebugAndroidTest",
-        ":logic:connectedDebugAndroidTest",
-        ":app:connectedDebugAndroidTest",
-    )
-}
 
 tasks.register("coverageReport") {
     group = "verification"
@@ -330,15 +321,5 @@ tasks.register("coverageReport") {
         ":extension-api:jacocoDebugUnitTestReport",
         ":logic:jacocoDebugUnitTestReport",
         ":app:jacocoDebugUnitTestReport",
-    )
-}
-
-tasks.register("coverageConnectedReport") {
-    group = "verification"
-    description = "Runs connected tests and generates merged debug coverage for every production module."
-    dependsOn(
-        ":extension-api:jacocoDebugCombinedReport",
-        ":logic:jacocoDebugCombinedReport",
-        ":app:jacocoDebugCombinedReport",
     )
 }

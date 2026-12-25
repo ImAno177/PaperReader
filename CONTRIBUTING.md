@@ -26,8 +26,8 @@ For pre-1.0 `main`, open a focused issue before large UI, schema, provider, read
 4. Write the squash-merge title as a Conventional Commit that a user can read, for example
    `fix(reader): keep the page when rotating`. The repository keeps no changelog file: `release.yml` builds release notes
    from the merged PR titles.
-5. Run the [local gates](docs/TESTING.md#local-gate). For Android runtime or UI changes, also run the connected gate and
-   report the device and API level.
+5. Run the [local gates](docs/TESTING.md#local-gate). For a change only a device can show, also check it on an emulator
+   and report the device and API level.
 6. Describe user-visible changes, public facade and schema impact, tests, and deferred behavior in the PR. Merge only after
    the gates pass on its head commit and review finds no open issues.
 

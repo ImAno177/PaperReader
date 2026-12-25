@@ -1,6 +1,6 @@
 # Testing
 
-This file defines the verification contract: the local gate, connected tests, manual checks, CI, and the test-case policy.
+This file defines the verification contract: the local gate, manual checks, CI, and the test-case policy.
 Results of past runs belong in pull requests.
 
 ## Local gate
@@ -18,16 +18,9 @@ A documentation change runs the Markdown gate instead. It must report `Summary: 
 npx --yes markdownlint-cli2 --config .markdownlint-cli2.jsonc
 ```
 
-For Android-runtime, Room, reader, or UI changes, reuse an already connected emulator. Do not wipe it, factory-reset it, or
-start a duplicate instance. Record its AVD name, Android version, API level, and the exact actions performed, with the results.
-
-```powershell
-.\gradlew.bat hostConnectedTest '-PpaperReaderConnectedTestApplicationIdSuffix=.uitest'
-```
-
-The isolated suffix keeps the connected run away from a production-signed installation. Without it, the run uninstalls
-`dev.paperreader.app` and wipes the user's library, so Gradle stops before any `:app` connected task starts. Connected XML
-results are written under each module's `build/outputs/androidTest-results/connected` directory.
+Every automated test runs on the JVM, with Robolectric for Android APIs, Room, and Compose, so the gate needs no device. The
+repository has no instrumented `androidTest` suites. For a change that only a device can show, such as reader rendering or a
+system intent, check it by hand on an emulator that does not hold the user's library, and record the AVD, API level, and actions.
 
 ### Device and screenshot checks
 
@@ -48,9 +41,7 @@ and unavailable responses use bounded retries before they are reported.
 
 Run these only when a change reaches them. They are not part of the gate.
 
-- **Leaks.** Debug builds include LeakCanary. Every Compose and activity test in `app/src/androidTest` declares
-  `DetectLeaksAfterTestSuccess` as its outermost rule; add it to a new UI test class. Mark a known third-party leak with
-  `@SkipLeakDetection` and the reason.
+- **Leaks.** Debug builds include LeakCanary, which reports a retained activity or view while you use the app.
 - **Baseline profile.** After a change to startup, Library, navigation, or detail code, regenerate the profiles in
   `app/src/release/generated/baselineProfiles` on an API 33+ emulator that does not hold the user's library. On Windows, run
   from a short path such as a `subst` drive, because `adb pull` fails on paths over 260 characters.
@@ -90,13 +81,6 @@ Run these only when a change reaches them. They are not part of the gate.
   kotlinc -jvm-target 17 -classpath "$COROUTINES_JAR" -include-runtime -d build/clusters.jar $dom \
     "$src"/provider/{ProviderContract,ProviderManager}.kt "$src"/usecase/FederatedPaperSearch.kt tools/SearchClusterBenchmark.kt
   java -Xms1g -Xmx1g -cp "build/clusters.jar:$COROUTINES_JAR" SearchClusterBenchmarkKt
-  ```
-
-- **Concurrency stress.** The Lincheck tests for saved-paper repair take about two minutes, so `hostUnitTest` skips them. Run
-  them after changing `SavedPaperRepair` or its locking:
-
-  ```powershell
-  .\gradlew.bat :logic:testDebugUnitTest -PpaperReaderStress --tests '*LincheckTest'
   ```
 
 - **Fuzzing.** `hostUnitTest` replays the Jazzer fuzz methods in regression mode on the committed seeds and crash inputs under
@@ -173,8 +157,8 @@ results.
 
 ## Test-case policy
 
-The repository uses a focused suite, not a coverage target. Fast JVM tests cover deterministic domain, provider, parser, and state
-transitions. Connected tests cover Room, Binder, WebView, Compose semantics, and real Android lifecycles.
+The repository uses a focused suite, not a coverage target, and keeps only tests that CI runs. JVM tests cover domain, provider,
+parser, and state transitions; Robolectric tests cover Room queries and migrations and Compose screens.
 
 Keep the smallest stable contract test for regression-prone domain, persistence, migration, trust, and security behavior, and for parsers
 of untrusted input. Other changes, such as internal helpers, caches, performance work, and UI wiring, need no dedicated test when the
@@ -183,8 +167,8 @@ behavior they serve is already covered. Extend the nearest existing test before 
 A missing test outside that list is a review note, not a reason to block a merge.
 
 Do not keep one-off tests that mirror an implementation detail or a closed visual bug once the durable behavior is covered elsewhere. Remove
-obsolete, tautological, and duplicate tests during the fix. Verify UI polish and device-specific behavior through the connected or local smoke
-flow in this file, not with one Kotlin test per pixel-level defect.
+obsolete, tautological, and duplicate tests during the fix. Verify UI polish and device-specific behavior by hand on a
+device, not with one Kotlin test per pixel-level defect.
 
 Tests use local fixtures and MockWebServer for provider and network behavior. Live provider APIs and Play Protect are release smoke checks, never
 deterministic unit-test dependencies.

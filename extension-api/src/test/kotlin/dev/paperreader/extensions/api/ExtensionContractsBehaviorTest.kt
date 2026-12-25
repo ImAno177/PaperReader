@@ -128,6 +128,7 @@ class ExtensionContractsBehaviorTest {
             SourceRelatedPapersRequest("req", SourcePaperRelation.CITATIONS, 1, providerRecordId = "r", cursor = "x".repeat(513))
         }
         assertIllegal { SourceManifestation("bad") }
+        assertIllegal { SourceManifestation("preprint", pdfUrl = "file:///private/paper.pdf") }
         assertIllegal { SourceManifestation("preprint", version = "x".repeat(65)) }
         assertIllegal { SourceManifestation("preprint", license = "x".repeat(513)) }
         assertIllegal { SourceManifestation("preprint", publishedDate = "2026-1-1") }

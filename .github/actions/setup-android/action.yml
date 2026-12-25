@@ -3,7 +3,7 @@ description: Install the catalog-pinned JDK, Android SDK, and Gradle cache polic
 
 inputs:
   cache-read-only:
-    description: Set to false only in the Android CI gate on main, which writes the Gradle cache.
+    description: Set to false only when the Android CI gate on main runs the full build, which writes the Gradle cache.
     default: "true"
 
 outputs:

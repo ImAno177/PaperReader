@@ -302,8 +302,8 @@ never renders the mutable copy.
 - Previous section and Next section step through the table of contents from the section at the top of the screen.
   Each step is a jump.
 - Scrollable wide tables and math, and responsive figures.
-- Two-column author metadata at phone widths. Long names wrap inside each column, and long author lists collapse
-  in the rendered view. Cached content, exports, document hashes, and annotation anchors stay unchanged.
+- Two-column author metadata at phone widths. Long names wrap inside each column. An author note with at least 120
+  visible characters collapses in the rendered view, and shorter affiliations and emails stay open. Cached content, exports, document hashes, and annotation anchors stay unchanged.
 - Tapping an inline citation opens a Reference sheet with the bibliography entry as plain text, so the reading
   position does not move. "Go to reference" jumps to the entry. An entry the reader cannot read jumps directly.
 - Inline links, including citation markers, footnote marks, and cross-references, accept taps in a margin of 11 CSS

@@ -55,7 +55,6 @@ class UiPerformanceBenchmark {
         FrameTimingMetric(),
         TraceSectionMetric("Choreographer#doFrame%", Mode.Sum),
         TraceSectionMetric("Recomposer%", Mode.Sum),
-        TraceSectionMetric("%omposition%", Mode.Sum),
         TraceSectionMetric("traversal", Mode.Sum),
         TraceSectionMetric("animation", Mode.Sum),
         TraceSectionMetric("%measure%", Mode.Sum),

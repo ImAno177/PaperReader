@@ -3,6 +3,7 @@ import java.math.BigDecimal
 plugins {
     alias(libs.plugins.android.library)
     id("maven-publish")
+    alias(libs.plugins.detekt)
 }
 
 extra["combinedCoverageMinimum"] = BigDecimal("1.00")
@@ -10,6 +11,12 @@ apply(from = rootProject.file("gradle/jacoco-android.gradle.kts"))
 
 group = "dev.paperreader"
 version = "0.2.0"
+
+detekt {
+    config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+    buildUponDefaultConfig = true
+    source.setFrom("src/main/kotlin")
+}
 
 android {
     buildToolsVersion = libs.versions.buildTools.get()

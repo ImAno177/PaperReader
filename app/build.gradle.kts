@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.androidx.baselineprofile)
+    alias(libs.plugins.detekt)
 }
 
 apply(from = rootProject.file("gradle/jacoco-android.gradle.kts"))
@@ -51,6 +52,12 @@ gradle.taskGraph.whenReady {
                 "Do not remove this guard.",
         )
     }
+}
+
+detekt {
+    config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+    buildUponDefaultConfig = true
+    source.setFrom("src/main/kotlin")
 }
 
 android {

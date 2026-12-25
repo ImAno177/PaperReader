@@ -3,9 +3,16 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
+    alias(libs.plugins.detekt)
 }
 
 apply(from = rootProject.file("gradle/jacoco-android.gradle.kts"))
+
+detekt {
+    config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+    buildUponDefaultConfig = true
+    source.setFrom("src/main/kotlin")
+}
 
 android {
     buildToolsVersion = libs.versions.buildTools.get()

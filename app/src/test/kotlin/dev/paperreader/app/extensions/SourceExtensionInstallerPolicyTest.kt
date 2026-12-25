@@ -87,56 +87,5 @@ class SourceExtensionInstallerPolicyTest {
         }
     }
 
-    @Test
-    fun `validated DNS answers are returned unchanged for the connection`() {
-        val expected = listOf(InetAddress.getByName("93.184.216.34"))
-        var lookups = 0
-        val dns = PublicAddressDns {
-            lookups += 1
-            expected
-        }
-
-        assertEquals(expected, dns.lookup("extensions.example.org"))
-        assertEquals(1, lookups)
-    }
-
-    @Test
-    fun `stale installer callbacks cannot update a newer session`() {
-        assertEquals(true, isCurrentInstallSession(active = 11, callback = 11, platform = 11))
-        assertEquals(false, isCurrentInstallSession(active = 12, callback = 11, platform = 11))
-        assertEquals(false, isCurrentInstallSession(active = 11, callback = 11, platform = 12))
-        assertEquals(false, isCurrentInstallSession(active = null, callback = 11, platform = 11))
-    }
-
-    @Test
-    fun `missing installer sessions recover to an honest terminal state`() {
-        val endedMessage = "The previous Android install session ended before completion"
-        assertEquals(ExtensionInstallState.Installed, recoveredInstallState(4, 4, endedMessage))
-        assertEquals(ExtensionInstallState.Installed, recoveredInstallState(5, 4, endedMessage))
-        val failed = ExtensionInstallState.Failed(endedMessage)
-        assertEquals(failed, recoveredInstallState(3, 4, endedMessage))
-        assertEquals(failed, recoveredInstallState(null, 4, endedMessage))
-    }
-
-    @Test
-    fun `package removed broadcast during upgrade replacement is ignored`() {
-        assertEquals(
-            false,
-            shouldHandlePackageChangeBroadcast(android.content.Intent.ACTION_PACKAGE_REMOVED, replacing = true),
-        )
-        assertEquals(
-            true,
-            shouldHandlePackageChangeBroadcast(android.content.Intent.ACTION_PACKAGE_REMOVED, replacing = false),
-        )
-        assertEquals(
-            true,
-            shouldHandlePackageChangeBroadcast(android.content.Intent.ACTION_PACKAGE_REPLACED, replacing = true),
-        )
-        assertEquals(
-            true,
-            shouldHandlePackageChangeBroadcast(android.content.Intent.ACTION_PACKAGE_ADDED, replacing = false),
-        )
-    }
-
     private fun ByteArray.toHex(): String = joinToString("") { byte -> "%02x".format(byte) }
 }

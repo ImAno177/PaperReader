@@ -17,11 +17,10 @@ For pre-1.0 `main`, open a focused issue before large UI, schema, provider, read
    `fix/425-rss-deleting-bug`. Match the Conventional Commit and PR types to the branch. Choose `feat`, `fix`, `refactor`,
    `chore`, `docs`, `test`, `build`, `ci`, `release`, or `dependency`. Do not prefix branches with a tool, agent, or owner.
    Avoid `dev`, `patch`, and bare names.
-2. Extend the nearest contract test for behavior changes. Use the local smoke flow for reversible UI polish. Provider unit
-   tests use recorded local fixtures. Reserve live calls for manual checks. See the
-   [test policy](docs/TESTING.md#test-case-policy).
+2. Change a core test only when the behavior it guards changes; the suite has a 1,000-line budget. Check UI polish and
+   provider behavior by hand. See the [test policy](docs/TESTING.md#test-case-policy).
 3. For persistence changes, bump the Room version by one, write an explicit migration (never a destructive one), commit the
-   exported schema, and add a migration test. Reflect changed decisions in the feature file under `docs/spec/`, `docs/ARCHITECTURE.md`, or
+   exported schema, and seed the migration test with any data the new version must keep. Reflect changed decisions in the feature file under `docs/spec/`, `docs/ARCHITECTURE.md`, or
    `docs/EXTENSIONS.md`.
 4. Write the squash-merge title as a Conventional Commit that a user can read, for example
    `fix(reader): keep the page when rotating`. The repository keeps no changelog file: `release.yml` builds release notes

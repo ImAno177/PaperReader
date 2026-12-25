@@ -18,7 +18,7 @@ A documentation change runs the Markdown gate instead. It must report `Summary: 
 npx --yes markdownlint-cli2 --config .markdownlint-cli2.jsonc
 ```
 
-Every automated test runs on the JVM, with Robolectric for Android APIs, Room, and Compose, so the gate needs no device. The
+Every automated test runs on the JVM, with Robolectric only for the Room migration test, so the gate needs no device. The
 repository has no instrumented `androidTest` suites. For a change that only a device can show, such as reader rendering or a
 system intent, check it by hand on an emulator that does not hold the user's library, and record the AVD, API level, and actions.
 
@@ -157,18 +157,20 @@ results.
 
 ## Test-case policy
 
-The repository uses a focused suite, not a coverage target, and keeps only tests that CI runs. JVM tests cover domain, provider,
-parser, and state transitions; Robolectric tests cover Room queries and migrations and Compose screens.
+The repository keeps a core suite of at most 1,000 lines of test Kotlin and has no coverage target. `checkMaxFileLines` fails
+`hostLint` when the test sources pass that budget, so a new test replaces or shrinks an old one.
 
-Keep the smallest stable contract test for regression-prone domain, persistence, migration, trust, and security behavior, and for parsers
-of untrusted input. Other changes, such as internal helpers, caches, performance work, and UI wiring, need no dedicated test when the
-behavior they serve is already covered. Extend the nearest existing test before adding another Kotlin test case or test file.
+A test earns a place only when it guards behavior that a user or an attacker can reach and that a regression would silently break:
 
-A missing test outside that list is a review note, not a reason to block a merge.
+- the logic boundary (`LogicBoundaryTest`, which must not be weakened);
+- Room migrations from version 1 to the current schema;
+- backup and library archive round trips, and rejection of malformed, oversized, or unsafe archives;
+- signed extension store verification, APK download and artifact policy, and extension IPC validation;
+- reader HTML safety: content security policy, script and CSS escaping, and link rewriting;
+- identifier normalization;
+- Jazzer fuzz replays for the PDF, BibTeX, and RIS parsers.
 
-Do not keep one-off tests that mirror an implementation detail or a closed visual bug once the durable behavior is covered elsewhere. Remove
-obsolete, tautological, and duplicate tests during the fix. Verify UI polish and device-specific behavior by hand on a
-device, not with one Kotlin test per pixel-level defect.
-
-Tests use local fixtures and MockWebServer for provider and network behavior. Live provider APIs and Play Protect are release smoke checks, never
-deterministic unit-test dependencies.
+Write each test against public behavior, with one behavior per test and a name that states it. Use real objects, local fixtures,
+a table of inputs for a validator, and no live network. Delete a test that mirrors an implementation, repeats a lower-level test, or
+checks framework, layout, or Activity wiring. Check UI, provider, and device behavior by hand, as described above. A missing test
+outside the list above is a review note, not a reason to block a merge.

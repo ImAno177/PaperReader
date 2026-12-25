@@ -1,4 +1,18 @@
+buildscript {
+    dependencies {
+        classpath(platform(libs.bouncycastle.bom))
+        classpath(platform(libs.guava.bom))
+        constraints {
+            classpath(libs.jose4j)
+            classpath(libs.jdom2)
+            classpath(libs.commons.lang3)
+            classpath(libs.httpclient)
+        }
+    }
+}
+
 plugins {
+    alias(libs.plugins.cyclonedx) apply false
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.android.library) apply false
     alias(libs.plugins.android.test) apply false

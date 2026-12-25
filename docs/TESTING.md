@@ -132,6 +132,43 @@ Each JVM warms up each case for two seconds and reports the median of 11 batches
 5 ms each. Compare the median time and bytes allocated per call across the three JVMs.
 Check that the hash of the ordered groups of provider and record IDs matches between revisions.
 
+## Fuzz tests
+
+Coverage-guided fuzz tests use [Jazzer](https://github.com/CodeIntelligenceTesting/jazzer) 0.30.0 through its JUnit integration.
+They run on the JUnit Platform. The JUnit 4 tests in `:logic` and `:app` run through the vintage engine. Each fuzz method asserts
+that an arbitrary input either parses or fails with the parser's typed error. A typed error is a `BibliographyParseResult.Failure`
+for the bibliography codecs and a `PdfFormatException` for the PDF reader. Any other exception fails the test. Each input is capped
+at 64 KiB, and the parsers enforce their own record, field, and nesting limits. A hang is reported by libFuzzer's per-input
+timeout. A JUnit `@Timeout` cannot bound a fuzzing session, because JUnit fails the whole session when the timeout elapses.
+
+| Fuzz method | Parser under test |
+| --- | --- |
+| `logic`: `RisCodecFuzzTest.fuzzRisParse` | RIS import through `BibliographyCodec.parse` |
+| `logic`: `BibTeXCodecFuzzTest.fuzzBibTeXParse` | BibTeX import through `BibliographyCodec.parse` |
+| `app`: `PdfDocumentReaderFuzzTest.fuzzDocumentStructure` | Cross-reference tables, object streams, and page trees in `PdfDocumentReader` |
+| `app`: `PdfDocumentReaderFuzzTest.fuzzOutlineTraversal` | Outline traversal through `readPdfOutline`, which reports every failure as `PdfOutline.Unreadable` |
+
+`hostUnitTest` runs the fuzz methods in regression mode. Each method runs the empty input, every seed under
+`src/test/resources/<package>/<TestClass>Inputs`, and every crash input committed there. The seeds are small PDF, RIS, and BibTeX
+files. Keep crash inputs in the same directories so each one stays a regression test. Regression mode also replays the local
+`.cifuzz-corpus` directories when a coverage agent is attached, and the debug unit-test config attaches JaCoCo. CI starts from a
+clean checkout, so it runs only the seeds. Delete `logic/.cifuzz-corpus` and `app/.cifuzz-corpus` before a local regression run
+that you time.
+
+To fuzz a target for a fixed time, set `JAZZER_FUZZ` and `JAZZER_MAX_DURATION`, then run one method. Fuzzing mode runs a single fuzz
+method per JVM, and `--rerun` forces Gradle to execute the task although its inputs are unchanged:
+
+```powershell
+$env:JAZZER_FUZZ = '1'
+$env:JAZZER_MAX_DURATION = '10m'
+.\gradlew.bat :logic:testDebugUnitTest --rerun --tests 'dev.paperreader.logic.interop.RisCodecFuzzTest.fuzzRisParse'
+Remove-Item Env:JAZZER_FUZZ, Env:JAZZER_MAX_DURATION
+```
+
+Jazzer writes each new coverage-increasing input to `.cifuzz-corpus/` in the module directory, which Git ignores. It writes
+each crashing input under the matching `src/test/resources/.../Inputs` directory. Fix the parser at its root cause, then commit the
+crash input with the fix. Do not commit `.cifuzz-corpus/`.
+
 ## Coverage
 
 ```powershell

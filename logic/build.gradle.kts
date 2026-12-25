@@ -40,7 +40,7 @@ android {
 
     testOptions {
         unitTests.all {
-            it.useJUnit()
+            it.useJUnitPlatform()
         }
     }
 }
@@ -71,7 +71,11 @@ dependencies {
     implementation(libs.jsoup)
     implementation(libs.tink)
 
+    testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit)
+    testImplementation(libs.junit.jupiter)
+    testImplementation(libs.jazzer.junit)
+    testRuntimeOnly(libs.junit.vintage.engine)
     testImplementation(libs.lincheck)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.mockwebserver)

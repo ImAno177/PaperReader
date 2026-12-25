@@ -117,6 +117,7 @@ android {
         animationsDisabled = true
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
+            it.useJUnitPlatform()
             it.systemProperty(
                 "robolectric.dependency.repo.url",
                 providers.gradleProperty("paperreader.mavenCentralMirror").get(),
@@ -217,6 +218,7 @@ dependencies {
     implementation(project(":extension-api"))
     implementation(composeBom)
     testImplementation(composeBom)
+    testImplementation(platform(libs.junit.bom))
     androidTestImplementation(composeBom)
 
     implementation(libs.androidx.activity.compose)
@@ -234,6 +236,9 @@ dependencies {
     baselineProfile(project(":baselineprofile"))
 
     testImplementation(libs.junit)
+    testImplementation(libs.junit.jupiter)
+    testImplementation(libs.jazzer.junit)
+    testRuntimeOnly(libs.junit.vintage.engine)
     testImplementation(libs.robolectric)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.androidx.compose.ui.test.junit4)

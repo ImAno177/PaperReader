@@ -13,6 +13,7 @@ gradlew text eol=lf
 *.toml text eol=lf
 
 *.jar binary
+**/src/test/resources/** binary
 *.png binary
 *.jpg binary
 *.webp binary

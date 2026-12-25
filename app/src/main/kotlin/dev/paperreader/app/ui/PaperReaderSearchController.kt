@@ -23,6 +23,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -63,6 +65,7 @@ data class SearchUiState(
     val providerIds: Set<String> = emptySet(),
     val providerStates: List<ProviderSearchUiState> = emptyList(),
     val recentQueries: List<String> = emptyList(),
+    val hasEnabledSources: Boolean = true,
     val results: List<SearchPaperUi> = emptyList(),
     val failures: List<ProviderSearchFailure> = emptyList(),
     val savingKeys: Set<String> = emptySet(),
@@ -98,6 +101,12 @@ internal class PaperReaderSearchController(
             }
         }
         scope.launch {
+            providers
+                .map { state -> state.installed.any { it.descriptor.id !in state.disabledProviderIds } }
+                .distinctUntilChanged()
+                .collect { enabled -> mutableSearch.value = mutableSearch.value.copy(hasEnabledSources = enabled) }
+        }
+        scope.launch {
             preferences.recentSearchQueries.collect { queries ->
                 mutableSearch.value = mutableSearch.value.copy(recentQueries = queries)
             }
@@ -116,6 +125,7 @@ internal class PaperReaderSearchController(
             submittedQuery = submitted,
             running = true,
             recentQueries = recentQueries.take(8),
+            hasEnabledSources = mutableSearch.value.hasEnabledSources,
         )
         scope.launch { preferences.setRecentSearchQueries(recentQueries) }
         val providerNames = providers.value.installed.associate {

@@ -41,6 +41,9 @@ android {
     testOptions {
         unitTests.all {
             it.useJUnitPlatform()
+            if (!providers.gradleProperty("paperReaderStress").isPresent) {
+                it.exclude("**/*LincheckTest*")
+            }
             it.systemProperty(
                 "robolectric.dependency.repo.url",
                 providers.gradleProperty("paperreader.mavenCentralMirror").get(),

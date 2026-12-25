@@ -321,6 +321,7 @@ never renders the mutable copy.
 - The original PDF action is always reachable when the file exists.
 - Changing spacing or side margins adjusts the existing page and keeps the visible passage anchored when possible.
   If a layout command fails, the reader can reload the verified document.
+- A paper starts below the toolbar, so the toolbar does not cover its first line.
 - Reader chrome hides on a downward scroll and returns on an upward scroll or a tap. Source and system Back stay
   reachable through native reader actions.
 

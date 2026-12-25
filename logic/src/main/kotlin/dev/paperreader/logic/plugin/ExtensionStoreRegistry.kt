@@ -143,7 +143,7 @@ class ExtensionStoreRegistry(
                     val updated = cachedStores + cached
                     persist(updated)
                     cachedStores = updated
-                    publish()
+                    publish(issues = mutableState.value.issues.filterNot { it.storeId == expectedStoreId })
                     cached.toRecord()
                 }
             }

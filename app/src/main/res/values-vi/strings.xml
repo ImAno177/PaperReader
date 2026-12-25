@@ -928,4 +928,18 @@
     <string name="paper_tags_edit">Sửa thẻ</string>
     <string name="paper_tags_dialog_title">Sửa thẻ</string>
     <string name="paper_tags_suggestions">Thẻ hiện có</string>
+    <string name="marketplace_title">Chợ tiện ích</string>
+    <string name="marketplace_search_label">Tìm tiện ích</string>
+    <string name="marketplace_filter_all">Tất cả</string>
+    <string name="marketplace_filter_sources">Nguồn</string>
+    <string name="marketplace_filter_themes">Giao diện</string>
+    <string name="extension_blocked">Bị chặn</string>
+    <string name="extension_kind_theme">Giao diện</string>
+    <string name="marketplace_release_store">Từ %1$s</string>
+    <string name="marketplace_manage_stores">Quản lý kho</string>
+    <string name="marketplace_refresh_all">Làm mới tất cả kho</string>
+    <string name="marketplace_empty_title">Chưa có tiện ích nào</string>
+    <string name="marketplace_empty_body">Hãy làm mới các kho hoặc thêm kho trong mục Nguồn.</string>
+    <string name="marketplace_no_results">Không có tiện ích phù hợp</string>
+    <string name="marketplace_store_issues">Không kiểm tra được một số kho.</string>
 </resources>

@@ -33,7 +33,7 @@ Root destinations are Library, Search, Updates, History, and More. More groups s
 
 - Personalize: Appearance, Collections, and Tags.
 - Reading: Import PDF, Download queue, Stats, and Highlights.
-- Data and sources: Background updates, Backup, and Sources.
+- Data and sources: Background updates, Backup, Sources, and Marketplace.
 - App: Settings, About, and Help and feedback.
 
 Root titles are large, left aligned, and near the top safe area, with no decorative divider.
@@ -362,6 +362,9 @@ Store signing, APK verification, process isolation, and the install lifecycle ar
 [EXTENSIONS.md](EXTENSIONS.md#install-and-update-lifecycle). The app shows installed, available, update, untrusted,
 and orphaned states, with these product rules:
 
+- Marketplace lists every release from all trusted stores in one list, with search by extension or store name and a
+  Sources or Themes filter. Installs use the same verified queue as Sources. Its Manage stores button opens Sources, where
+  stores are added and removed.
 - Compatible updates trigger a notification. The app never installs them automatically.
 - A missing store entry marks an installed extension as orphaned. The app does not silently disable or uninstall it.
 - A signer mismatch is untrusted and cannot be activated.

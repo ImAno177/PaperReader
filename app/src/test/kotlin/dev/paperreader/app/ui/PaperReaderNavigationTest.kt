@@ -15,6 +15,7 @@ class PaperReaderNavigationTest {
         assertTrue(isMoreRoute("more/updates"))
         assertTrue(isMoreRoute("more/data-backup"))
         assertTrue(isMoreRoute("more/sources"))
+        assertTrue(isMoreRoute("more/marketplace"))
         assertFalse(isMoreRoute("moreful"))
         assertFalse(isMoreRoute("history"))
     }

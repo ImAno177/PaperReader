@@ -956,7 +956,7 @@
     <string name="tag_not_found">This tag no longer exists.</string>
     <string name="tag_add">Add</string>
     <string name="paper_tags_title">Tags</string>
-    <string name="paper_tags_empty">No tags yet. Tap Edit tags to add one.</string>
+    <string name="paper_tags_add">Add tags</string>
     <string name="paper_tags_edit">Edit tags</string>
     <string name="paper_tags_dialog_title">Edit tags</string>
     <string name="paper_tags_suggestions">Existing tags</string>

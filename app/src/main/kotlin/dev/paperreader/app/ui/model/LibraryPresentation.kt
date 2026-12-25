@@ -133,22 +133,31 @@ private class LibrarySearchEntry(val paper: PaperUi) {
     private val joinedIdentifiers by lazy { identifiers.joinToString(" ") }
     private val joinedHighlightTexts by lazy { highlightTexts.joinToString(" ") }
 
-    fun matches(query: String, foldedQuery: String): Boolean {
-        if (title.contains(foldedQuery)) return true
-        if (tagNames.any { it.contains(foldedQuery) }) return true
-        if (authors.any { it.contains(foldedQuery) }) return true
-        if (subjects.any { it.contains(foldedQuery) }) return true
-        if (identifiers.any { it.contains(foldedQuery) }) return true
-        if (year != null && year.toString().contains(query)) return true
-        if (abstractText?.contains(foldedQuery) == true) return true
-        if (highlightTexts.any { it.contains(foldedQuery) }) return true
+    fun matches(query: String, foldedQuery: String, terms: List<String>): Boolean {
+        if (matchesTerm(query, foldedQuery)) return true
         if (query.none(Char::isWhitespace)) return false
-        return joinedAuthors.contains(foldedQuery) ||
+        if (joinedAuthors.contains(foldedQuery) ||
             joinedSubjects.contains(foldedQuery) ||
             joinedIdentifiers.contains(foldedQuery) ||
             joinedHighlightTexts.contains(foldedQuery)
+        ) {
+            return true
+        }
+        return terms.size > 1 && terms.all { term -> matchesTerm(term, term) }
     }
+
+    private fun matchesTerm(term: String, foldedTerm: String): Boolean =
+        title.contains(foldedTerm) ||
+            tagNames.any { it.contains(foldedTerm) } ||
+            authors.any { it.contains(foldedTerm) } ||
+            subjects.any { it.contains(foldedTerm) } ||
+            identifiers.any { it.contains(foldedTerm) } ||
+            (year != null && year.toString().contains(term)) ||
+            abstractText?.contains(foldedTerm) == true ||
+            highlightTexts.any { it.contains(foldedTerm) }
 }
+
+private val WHITESPACE = Regex("\\s+")
 
 private fun List<LibrarySearchEntry>.filterEntries(
     needle: String,
@@ -159,6 +168,7 @@ private fun List<LibrarySearchEntry>.filterEntries(
 ): List<LibrarySearchEntry> {
     val status = statusFilter.toReadingStatus()
     val foldedNeedle = needle.foldCase()
+    val terms = foldedNeedle.split(WHITESPACE).filter(String::isNotEmpty)
     return filterIndexed { index, entry ->
         if (index % 64 == 0) context.ensureActive()
         val paper = entry.paper
@@ -167,7 +177,7 @@ private fun List<LibrarySearchEntry>.filterEntries(
             (statusFilter != LibraryStatusFilter.DOWNLOADED || paper.isDownloaded()) &&
             (collectionId == null || collectionId in paper.collectionIds) &&
             (tagIds.isEmpty() || paper.tags.any { it.id in tagIds }) &&
-            (needle.isEmpty() || entry.matches(needle, foldedNeedle))
+            (needle.isEmpty() || entry.matches(needle, foldedNeedle, terms))
     }
 }
 

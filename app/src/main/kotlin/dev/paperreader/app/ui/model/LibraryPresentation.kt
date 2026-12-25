@@ -197,6 +197,20 @@ internal fun List<PaperUi>.continueReadingCandidate(): PaperUi? = asSequence()
     .maxByOrNull { it.second }
     ?.first
 
+internal data class PaperReadingTarget(val manifestationId: String, val pdf: Boolean)
+
+internal fun PaperUi.readingTarget(resume: Boolean): PaperReadingTarget? {
+    val lastRead = manifestations.firstOrNull { resume && it.id == lastReadManifestationId }
+    if (lastRead != null) {
+        if (lastReadInPdf && lastRead.localCopy != null) return PaperReadingTarget(lastRead.id, pdf = true)
+        if (!lastReadInPdf && lastRead.isMobileReadable()) return PaperReadingTarget(lastRead.id, pdf = false)
+    }
+    return manifestations.firstOrNull { it.isMobileReadable() }?.let { PaperReadingTarget(it.id, pdf = false) }
+        ?: manifestations.firstOrNull { it.localCopy != null }?.let { PaperReadingTarget(it.id, pdf = true) }
+}
+
+private fun ManifestationUi.isMobileReadable(): Boolean = source.equals("arxiv", ignoreCase = true)
+
 internal fun List<PaperUi>.statusCounts(): Map<LibraryStatusFilter, Int> {
     var unread = 0
     var reading = 0

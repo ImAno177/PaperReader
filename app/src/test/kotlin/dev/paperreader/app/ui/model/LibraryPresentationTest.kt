@@ -250,6 +250,25 @@ class LibraryPresentationTest {
     }
 
     @Test
+    fun `continue reading returns to the document that holds the progress`() {
+        val copy = LocalCopyUi("a".repeat(64), 10, Instant.EPOCH)
+        val paper = paper(id = "paper", title = "Paper").copy(
+            manifestations = listOf(
+                manifestation("v2").copy(source = "arxiv"),
+                manifestation("v1", localCopy = copy).copy(source = "arxiv"),
+            ),
+        )
+        val pdf = paper.copy(lastReadManifestationId = "v1", lastReadInPdf = true)
+
+        assertEquals(PaperReadingTarget("v1", pdf = true), pdf.readingTarget(resume = true))
+        assertEquals(PaperReadingTarget("v2", pdf = false), pdf.readingTarget(resume = false))
+        assertEquals(PaperReadingTarget("v1", pdf = false), pdf.copy(lastReadInPdf = false).readingTarget(resume = true))
+        val removedCopy = pdf.copy(manifestations = pdf.manifestations.map { it.copy(localCopy = null) })
+        assertEquals(PaperReadingTarget("v2", pdf = false), removedCopy.readingTarget(resume = true))
+        assertEquals(null, paper.copy(manifestations = emptyList()).readingTarget(resume = true))
+    }
+
+    @Test
     fun `continue reading picks the latest unfinished paper in progress`() {
         val older = paper(id = "older", title = "Older", status = ReadingStatus.READING)
             .copy(progress = 0.4f, lastReadAt = Instant.parse("2026-02-01T00:00:00Z"))

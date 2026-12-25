@@ -142,9 +142,9 @@ internal fun AppNavHost(
                 factory = remember(screenViewModelFactory) { screenViewModelFactory.library() },
             )
             val libraryState by libraryViewModel.uiState.collectAsStateWithLifecycle()
-            val readLibraryPaper: (PaperUi) -> Unit = { paper ->
+            val readLibraryPaper: (PaperUi, Boolean) -> Unit = { paper, resume ->
                 scope.launch {
-                    if (!openPaperForReading(context, paper, settings, libraryViewModel::downloadedPaper)) {
+                    if (!openPaperForReading(context, paper, settings, libraryViewModel::downloadedPaper, resume = resume)) {
                         navController.navigate(AppRoutes.detail(paper.id))
                     }
                 }
@@ -155,7 +155,8 @@ internal fun AppNavHost(
                 onOpenPaper = { navController.navigate(AppRoutes.detail(it)) },
                 onDiscover = { navController.navigate(AppRoutes.DISCOVER) },
                 onImportPdf = { navController.navigateToMoreBranch(AppRoutes.MORE_READING_IMPORTS) },
-                onReadPaper = readLibraryPaper,
+                onReadPaper = { readLibraryPaper(it, false) },
+                onContinueReading = { readLibraryPaper(it, true) },
             )
         }
         composable(AppRoutes.DISCOVER) {

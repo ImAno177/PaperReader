@@ -115,6 +115,8 @@ compatibility but is not a built-in preset. Empty-state headlines are unframed a
   combine with status, collection, and search filters.
 - With two or more papers in the whole library, a Continue reading card resumes the most recently read paper
   that is in progress and not finished. Searching or filtering hides it.
+  The card reopens the version, and the HTML or PDF, that holds the saved progress. If that PDF copy is gone, it opens
+  the paper as a normal tap does.
 - Recently read sorts by the last reading-state change. Never-opened papers come last, newest saved first.
 - When no paper matches, one action clears the query, status, collection, and tag filters. Sort and layout stay.
 - Back closes library search. Root tabs restore their state, including the submitted search and scroll position.

@@ -21,6 +21,8 @@ pdf = "1.0.0-beta01"
 material = "1.14.0"
 okhttp = "5.5.1"
 junit = "4.13.2"
+junitJupiter = "5.14.5"
+jazzer = "0.30.0"
 androidxJunit = "1.3.0"
 androidxTest = "1.7.0"
 leakcanary = "2.14"
@@ -49,6 +51,10 @@ androidx-pdf-viewer = { module = "androidx.pdf:pdf-viewer-fragment", version.ref
 material = { module = "com.google.android.material:material", version.ref = "material" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 junit = { module = "junit:junit", version.ref = "junit" }
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junitJupiter" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junit-vintage-engine = { module = "org.junit.vintage:junit-vintage-engine", version.ref = "junitJupiter" }
+jazzer-junit = { module = "com.code-intelligence:jazzer-junit", version.ref = "jazzer" }
 androidx-compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
 androidx-compose-ui-test-accessibility = { module = "androidx.compose.ui:ui-test-junit4-accessibility" }
 androidx-compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }

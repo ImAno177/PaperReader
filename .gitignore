@@ -37,3 +37,6 @@ Thumbs.db
 .claude/settings.local.json
 CLAUDE.local.md
 __pycache__/
+
+# Jazzer generated fuzzing corpus
+.cifuzz-corpus/

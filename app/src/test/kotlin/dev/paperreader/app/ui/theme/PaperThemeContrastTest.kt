@@ -12,6 +12,16 @@ import org.junit.Test
 
 class PaperThemeContrastTest {
     @Test
+    fun `warm navigation selection stays distinct even without labels`() {
+        listOf(false, true).forEach { dark ->
+            val tokens = paperThemeTokens(PaperThemePreset.WARM_PAPER, dark)
+            assertTrue(contrastRatio(tokens.selectedFill, tokens.surface) >= WCAG_AA_NON_TEXT)
+            assertTrue(contrastRatio(tokens.selectedFill, tokens.canvas) >= WCAG_AA_NON_TEXT)
+            assertTrue(contrastRatio(tokens.onSelectedFill, tokens.selectedFill) >= WCAG_AA_NORMAL_TEXT)
+        }
+    }
+
+    @Test
     fun `every text role meets WCAG AA in light and dark palettes`() {
         PaperThemePreset.entries.forEach { preset ->
             listOf(false, true).forEach { dark ->

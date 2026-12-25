@@ -64,7 +64,8 @@ import dev.paperreader.app.ui.model.PaperDateFormat
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
 import dev.paperreader.app.ui.theme.PaperTheme
-import dev.paperreader.app.ui.theme.outlined
+import dev.paperreader.app.ui.theme.selectedFill
+import dev.paperreader.app.ui.theme.onSelectedFill
 import dev.paperreader.app.ui.theme.PaperThemeMode
 import dev.paperreader.app.ui.theme.PaperThemePreset
 import dev.paperreader.logic.plugin.VerifiedExtensionRelease
@@ -312,18 +313,18 @@ private fun PaperDestinationItem(
     val tokens = PaperTheme.tokens
     val hideVisibleLabel = LocalDensity.current.fontScale >= 1.35f
     val borderWidth by animateDpAsState(
-        targetValue = if (selected && tokens.outlined) tokens.borderWidth else 0.dp,
+        targetValue = if (selected && tokens.outlined) tokens.borderWidth.coerceAtLeast(1.dp) else 0.dp,
         animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
         label = "primary navigation border width",
     )
     val borderColor = if (selected) tokens.border else Color.Transparent
     val containerColor by animateColorAsState(
-        targetValue = if (selected) tokens.primaryContainer else Color.Transparent,
+        targetValue = if (selected) tokens.selectedFill else Color.Transparent,
         animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
         label = "primary navigation container color",
     )
     val contentColor by animateColorAsState(
-        targetValue = if (selected) tokens.onPrimaryContainer else tokens.inkMuted,
+        targetValue = if (selected) tokens.onSelectedFill else tokens.inkMuted,
         animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
         label = "primary navigation content color",
     )

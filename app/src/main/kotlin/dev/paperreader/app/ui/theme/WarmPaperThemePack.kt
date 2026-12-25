@@ -42,6 +42,7 @@ internal fun warmPaperThemeTokens(dark: Boolean): PaperThemeTokens {
         labelFont = Figtree,
         decoration = PaperDecoration.NONE,
         divider = neutral.line,
+        outlined = false,
     )
 }
 

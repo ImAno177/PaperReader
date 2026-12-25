@@ -7,9 +7,8 @@ current branch. Released sections correspond to Git tags.
 
 ### Added
 
-- Warm paper is the new default visual preset: warm low-chroma neutrals, Fraunces paper titles,
-  Figtree interface text, 14 dp corners, and research-field colors derived from a paper's arXiv
-  category or subject. Neobrutalism and the color themes stay available in Appearance.
+- Warm paper is the new default visual preset. It uses warm neutrals, Figtree interface text,
+  14 dp corners, and a high-contrast fill for the selected tab. Existing theme choices are preserved.
 - Updates can show only unread saved-search results. Each saved search keeps its header, refresh
   action, and errors. When nothing is unread, Updates says so and offers to show all results.
 - History search filters reading history entries by title, with a clear action and a no-match state.

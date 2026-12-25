@@ -33,7 +33,6 @@ import dev.paperreader.app.ui.theme.PaperTheme
 import dev.paperreader.app.ui.theme.controlBorder
 import dev.paperreader.app.ui.theme.controlFill
 import dev.paperreader.app.ui.theme.onSelectedFill
-import dev.paperreader.app.ui.theme.outlined
 import dev.paperreader.app.ui.theme.selectedFill
 
 @Immutable

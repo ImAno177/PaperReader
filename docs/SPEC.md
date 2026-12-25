@@ -53,20 +53,14 @@ and no leading icon.
 
 Appearance controls the visual preset and System, Light, or Dark mode independently.
 
-Warm paper is the default preset. Its neutrals are warm and low in chroma, so color belongs to
-content: a paper's research field tints its label, its reading progress, and the selected section.
+Warm paper is the default preset. Existing saved theme choices remain in effect.
 
-- Neutrals are defined in OKLCH and converted to sRGB by `ui/theme/Oklch.kt`. Light paper is
-  `oklch(97.5% .012 85)` with ink `oklch(26% .02 55)`; dark paper is `oklch(20.5% .012 60)` with ink
-  `oklch(94% .01 85)`.
-- Selected chips and the primary action use an ink fill with paper-colored text. Raised surfaces,
-  not outlines, separate controls from the page.
-- Corners are 14 dp. Screens use 24 dp side margins and 32 dp between sections.
-- Paper titles use Fraunces. Interface text uses Figtree.
-- `ui/model/ResearchField.kt` maps arXiv categories and subject names to ten research fields, each
-  with one hue. A paper without a known subject has no field color; the app never guesses one.
-- Each field hue yields a container, its text, a progress track, and a label, all checked for 4.5:1
-  contrast in both modes by `OklchTest`.
+- Light and dark palettes use warm neutrals defined in OKLCH and converted to sRGB.
+- Selected tabs, filter chips, and the primary action use an ink fill with paper-colored text.
+  The selected tab stays distinct when large text settings hide navigation labels.
+- The preset uses 14 dp corners, Figtree interface text, and Fraunces display styles.
+- Applying Fraunces to all paper titles, standardizing screen spacing, and tinting content by
+  research field are deferred. The field mapping and palette tests cover ten research fields.
 - The reader uses the `reader_warm_*` color resources, checked by `PaperThemeContrastTest`.
 
 The built-in Neobrutalism preset is a flat, warm paper variant modeled on the color roles of the

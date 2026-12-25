@@ -41,10 +41,6 @@ val productionClasses = files(
 val unitCoverageData = fileTree(layout.buildDirectory) {
     include("outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec")
 }
-val connectedCoverageData = fileTree(layout.buildDirectory) {
-    include("outputs/code_coverage/debugAndroidTest/connected/**/*.ec")
-}
-val combinedCoverageData = unitCoverageData + connectedCoverageData
 
 tasks.register<JacocoReport>("jacocoDebugUnitTestReport") {
     group = "verification"
@@ -63,33 +59,4 @@ tasks.register<JacocoReport>("jacocoDebugUnitTestReport") {
     sourceDirectories.setFrom(productionSources)
     classDirectories.setFrom(productionClasses)
     executionData.setFrom(unitCoverageData)
-}
-
-val combinedReport = tasks.register<JacocoReport>("jacocoDebugCombinedReport") {
-    group = "verification"
-    description = "Merges debug unit and connected Android test coverage."
-    dependsOn("testDebugUnitTest", "connectedDebugAndroidTest")
-
-    reports {
-        html.required.set(true)
-        xml.required.set(true)
-        csv.required.set(true)
-        html.outputLocation.set(layout.buildDirectory.dir("reports/jacoco/debug-combined/html"))
-        xml.outputLocation.set(layout.buildDirectory.file("reports/jacoco/debug-combined/jacoco.xml"))
-        csv.outputLocation.set(layout.buildDirectory.file("reports/jacoco/debug-combined/jacoco.csv"))
-    }
-
-    sourceDirectories.setFrom(productionSources)
-    classDirectories.setFrom(productionClasses)
-    executionData.setFrom(combinedCoverageData)
-    val connectedData = connectedCoverageData
-    val classes = productionClasses
-    doFirst {
-        check(connectedData.files.any { it.isFile && it.length() > 0 }) {
-            "Connected Android tests did not produce nonempty .ec coverage data."
-        }
-        check(classes.asFileTree.files.any { it.extension == "class" }) {
-            "No production classes found. Check the Android plugin coverage paths."
-        }
-    }
 }

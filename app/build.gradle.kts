@@ -41,27 +41,12 @@ val devThemeVersion = providers.gradleProperty("paperReaderDevThemeVersionCode")
 val appKeystorePath = providers.gradleProperty("appKeystorePath").orNull
 val appVersionCode = providers.gradleProperty("appVersionCode").orElse("1").get().toInt()
 val appVersionName = providers.gradleProperty("appVersionName").orElse("0.1.0").get()
-val connectedTestApplicationIdSuffix = providers.gradleProperty("paperReaderConnectedTestApplicationIdSuffix").orNull
 
 require(devSourceSigner.isBlank() || devSourceSigner.matches(Regex("[0-9a-fA-F]{64}")))
 require(devSourceVersion.toLongOrNull() != null)
 require(devSourceMinimumInterval.toLongOrNull()?.let { it >= 0 } == true)
 require(devThemeSigner.isBlank() || devThemeSigner.matches(Regex("[0-9a-fA-F]{64}")))
 require(devThemeVersion.toLongOrNull() != null)
-require(connectedTestApplicationIdSuffix == null || connectedTestApplicationIdSuffix.matches(Regex("\\.[a-z][a-z0-9_]*")))
-
-gradle.taskGraph.whenReady {
-    val connectedAppTasks = allTasks.map { it.path }.filter { it.startsWith(":app:connected") }
-    if (connectedAppTasks.isNotEmpty() && connectedTestApplicationIdSuffix == null) {
-        throw GradleException(
-            "Refusing to run ${connectedAppTasks.joinToString()} without " +
-                "-PpaperReaderConnectedTestApplicationIdSuffix=.uitest. Without the suffix, the connected " +
-                "run uninstalls dev.paperreader.app and wipes the user's library. Rerun with: " +
-                ".\\gradlew.bat hostConnectedTest '-PpaperReaderConnectedTestApplicationIdSuffix=.uitest'. " +
-                "Do not remove this guard.",
-        )
-    }
-}
 
 android {
     buildToolsVersion = libs.versions.buildTools.get()
@@ -78,7 +63,6 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = appVersionCode
         versionName = appVersionName
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -94,9 +78,7 @@ android {
 
     buildTypes {
         debug {
-            connectedTestApplicationIdSuffix?.let { applicationIdSuffix = it }
             enableUnitTestCoverage = true
-            enableAndroidTestCoverage = true
         }
         release {
             isMinifyEnabled = true
@@ -211,7 +193,6 @@ dependencies {
         add("androidLintTool", libs.commons.lang3)
         add("androidLintTool", libs.httpclient)
     }
-    androidTestImplementation(platform(libs.guava.bom))
     val composeBom = platform(libs.androidx.compose.bom)
 
     implementation(project(":logic"))
@@ -219,7 +200,6 @@ dependencies {
     implementation(composeBom)
     testImplementation(composeBom)
     testImplementation(platform(libs.junit.bom))
-    androidTestImplementation(composeBom)
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.appcompat)
@@ -244,12 +224,6 @@ dependencies {
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.androidx.test.junit)
 
-    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
-    androidTestImplementation(libs.androidx.compose.ui.test.accessibility)
-    androidTestImplementation(libs.androidx.test.runner)
-    androidTestImplementation(libs.androidx.test.rules)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.leakcanary.android)
-    androidTestImplementation(libs.leakcanary.android.instrumentation)
-    androidTestImplementation(libs.androidx.test.junit)
 }

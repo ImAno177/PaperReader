@@ -29,8 +29,8 @@ PRs to update and be checked again.
   test-only seams, because the tests would stop exercising the shipped screen.
 - Split a file over the line limit at an existing feature, state-machine, or lifecycle seam, without growing its public or
   package interface.
-- Mirror ownership in tests: presentation logic in `app/src/test`, Android semantics and geometry in `app/src/androidTest`,
-  IPC, trust, and persistence in `logic`, and provider parsers in the source repository.
+- Mirror ownership in tests: presentation and Compose logic in `app/src/test`, IPC, trust, and persistence in `logic`, and
+  provider parsers in the source repository. Every test runs on the JVM; do not add an `androidTest` suite.
 
 ## Safety rules
 
@@ -70,7 +70,7 @@ PRs to update and be checked again.
   cache and build outputs stay warm. Run one verification at a time in it.
 - Add a test only where the [test policy](docs/TESTING.md#test-case-policy) asks for one, and extend the nearest existing
   test first. A verifier blocks a merge for wrong behavior, not for a missing test outside that policy.
-- For connected runs, report the exact device, API level, and actions.
+- For a manual device check, report the exact device, API level, and actions.
 - Describe shipped behavior in present tense. Label planned or deferred work. Never present a mockup, screenshot, or roadmap
   item as shipped, because readers would take it for a shipped feature.
 - Write docs in clear English with sentence-case headings, concrete names, and no placeholders. Keep UI copy in resource
@@ -87,7 +87,7 @@ PRs to update and be checked again.
 - Write generated files with LF, as [`.gitattributes`](.gitattributes) requires, even with `core.autocrlf=true`. Stage paths
   explicitly, because `git commit -a` would stage `external/` submodule pointers.
 - Never uninstall or clear `dev.paperreader.app`, and never change its app data through `adb shell`, `run-as`, or `su`.
-  The package holds the user's library, so use only the `.uitest` package for uninstall, clear, and data deletion. Reads,
+  The package holds the user's library, so use only the `dev.paperreader.app.benchmark` package for uninstall, clear, and data deletion. Reads,
   `adb pull`, and `screencap` stay allowed. A local shell guard may block a command that only mentions one of these, such
   as a commit message containing `-a`; reword or split the command.
 - Keep personal agent settings and instructions out of git.

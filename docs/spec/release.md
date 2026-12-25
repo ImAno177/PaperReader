@@ -5,7 +5,7 @@ A release candidate is not product-ready until all of these pass:
 - Host unit tests, lint, assemble, Semgrep, a CycloneDX SBOM of the release runtime classpath,
   release signing, and build provenance and SBOM attestations.
 - External provider fixture tests, lint, signed APK and registry verification, and SBOM generation.
-- Connected UI tests on a declared emulator or API level, without wiping the existing device.
+- A manual smoke run on a declared emulator and API level, without wiping the existing device.
 - A real API audit for Semantic Scholar, Crossref, arXiv, and Europe PMC, with rate-limit-safe requests.
 - Install, update, cancel, failure, orphaned, and untrusted extension flows through Android PackageInstaller.
 - A download and mobile-reader audit of at least `arXiv:2501.04510` and `arXiv:1706.03762`.

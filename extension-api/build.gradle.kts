@@ -20,13 +20,11 @@ android {
     defaultConfig {
         minSdk = libs.versions.minSdk.get().toInt()
         consumerProguardFiles("consumer-rules.pro")
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
         debug {
             enableUnitTestCoverage = true
-            enableAndroidTestCoverage = true
         }
     }
 
@@ -79,7 +77,4 @@ dependencies {
         add("androidLintTool", libs.httpclient)
     }
     testImplementation(libs.junit)
-
-    androidTestImplementation(libs.androidx.test.junit)
-    androidTestImplementation(libs.androidx.test.runner)
 }

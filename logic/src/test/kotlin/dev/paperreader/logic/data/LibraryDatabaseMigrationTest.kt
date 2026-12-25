@@ -4,16 +4,16 @@ import android.content.Context
 import androidx.room.testing.MigrationTestHelper
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
-@RunWith(AndroidJUnit4::class)
-class LibraryDatabaseMigrationAndroidTest {
+@RunWith(RobolectricTestRunner::class)
+class LibraryDatabaseMigrationTest {
     @get:Rule
     val helper = MigrationTestHelper(
         InstrumentationRegistry.getInstrumentation(),
@@ -22,7 +22,7 @@ class LibraryDatabaseMigrationAndroidTest {
 
     @After
     fun cleanUp() {
-        ApplicationProvider.getApplicationContext<Context>().deleteDatabase(DATABASE_NAME)
+        java.io.File(DATABASE_NAME).delete()
     }
 
     @Test
@@ -244,6 +244,7 @@ class LibraryDatabaseMigrationAndroidTest {
         }
 
     private companion object {
-        const val DATABASE_NAME = "collections-migration-test"
+        val DATABASE_NAME: String = ApplicationProvider.getApplicationContext<Context>()
+            .getDatabasePath("collections-migration-test").absolutePath
     }
 }

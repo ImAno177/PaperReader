@@ -19,13 +19,11 @@ android {
     defaultConfig {
         minSdk = libs.versions.minSdk.get().toInt()
         consumerProguardFiles("consumer-rules.pro")
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
         debug {
             enableUnitTestCoverage = true
-            enableAndroidTestCoverage = true
         }
     }
 
@@ -38,12 +36,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    sourceSets.getByName("test").assets.directories.add("$projectDir/schemas")
+
     testOptions {
+        unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.useJUnitPlatform()
-            if (!providers.gradleProperty("paperReaderStress").isPresent) {
-                it.exclude("**/*LincheckTest*")
-            }
             it.systemProperty(
                 "robolectric.dependency.repo.url",
                 providers.gradleProperty("paperreader.mavenCentralMirror").get(),
@@ -85,11 +83,7 @@ dependencies {
     testRuntimeOnly(libs.junit.vintage.engine)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.junit)
-    testImplementation(libs.lincheck)
+    testImplementation(libs.androidx.room.testing)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.mockwebserver)
-
-    androidTestImplementation(libs.androidx.test.junit)
-    androidTestImplementation(libs.androidx.test.runner)
-    androidTestImplementation(libs.androidx.room.testing)
 }

@@ -38,7 +38,7 @@ Use the toolchain pinned in [`gradle/libs.versions.toml`](gradle/libs.versions.t
 .\gradlew.bat :app:assembleDebug
 ```
 
-Gradle writes `app/build/outputs/apk/debug/app-debug.apk`. Unit tests, lint, and connected checks are in
+Gradle writes `app/build/outputs/apk/debug/app-debug.apk`. Unit tests and lint are in
 [Testing](docs/TESTING.md).
 
 ## Get started

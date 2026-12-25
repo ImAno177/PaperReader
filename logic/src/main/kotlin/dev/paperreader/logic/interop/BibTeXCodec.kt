@@ -16,7 +16,7 @@ internal class BibTeXParser(private val source: String) {
             if (source[position] != '@') malformed("Expected a BibTeX entry")
             position++
             val type = readToken().lowercase(Locale.ROOT)
-            if (type in setOf("string", "preamble", "comment")) {
+            if (type in UNSUPPORTED_DIRECTIVES) {
                 unsupported("BibTeX @${type} directives are not evaluated or imported")
             }
             val opener = nextNonWhitespace()
@@ -24,7 +24,7 @@ internal class BibTeXParser(private val source: String) {
             position++
             val closer = if (opener == '{') '}' else ')'
             val key = readUntilCommaOrClose(closer).trim()
-            if (key.isEmpty() || key.length > 128 || !key.matches(Regex("[A-Za-z0-9_:.+/-]+"))) {
+            if (!CITATION_KEY.matches(key)) {
                 malformed("Invalid citation key")
             }
             if (!citationKeys.add(key.lowercase(Locale.ROOT))) {
@@ -118,7 +118,7 @@ internal class BibTeXParser(private val source: String) {
                 }
                 val value = source.substring(start, position)
                 val isMonthName = field == "month" && value.lowercase(Locale.ROOT) in MONTH_MACROS
-                if (value.isEmpty() || !(value.matches(Regex("[0-9]{1,4}")) || isMonthName)) {
+                if (value.isEmpty() || !(NUMERIC_VALUE.matches(value) || isMonthName)) {
                     unsupported("Only braced, quoted, numeric, and standard month values are supported")
                 }
                 value
@@ -224,6 +224,8 @@ internal class BibTeXParser(private val source: String) {
     private fun problem(code: BibliographyErrorCode, message: String): Nothing = throw ParseProblem(code, message)
 
     private companion object {
+        val NUMERIC_VALUE = Regex("[0-9]{1,4}")
+        val UNSUPPORTED_DIRECTIVES = setOf("string", "preamble", "comment")
         val MONTH_MACROS = setOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
     }
 }
@@ -287,45 +289,57 @@ internal object BibTeXWriter {
         return "$safe$year"
     }
 
-    private fun escapeBibText(value: String): String = buildString(value.length + 16) {
-        value.forEach { char ->
-            when (char) {
-                '\\' -> append("\\textbackslash{}")
-                '{' -> append("\\{")
-                '}' -> append("\\}")
-                '#' -> append("\\#")
-                '$' -> append("\\$")
-                '%' -> append("\\%")
-                '&' -> append("\\&")
-                '_' -> append("\\_")
-                '^' -> append("\\textasciicircum{}")
-                '~' -> append("\\textasciitilde{}")
-                else -> append(char)
+    private fun escapeBibText(value: String): String {
+        var result: StringBuilder? = null
+        var start = 0
+        for (index in value.indices) {
+            val escape = when (value[index]) {
+                '\\' -> "\\textbackslash{}"
+                '{' -> "\\{"
+                '}' -> "\\}"
+                '#' -> "\\#"
+                '$' -> "\\$"
+                '%' -> "\\%"
+                '&' -> "\\&"
+                '_' -> "\\_"
+                '^' -> "\\textasciicircum{}"
+                '~' -> "\\textasciitilde{}"
+                else -> continue
             }
+            if (result == null) result = StringBuilder(value.length + 16)
+            result.append(value, start, index).append(escape)
+            start = index + 1
         }
+        return result?.append(value, start, value.length)?.toString() ?: value
     }
 
     private const val ARXIV_DATACITE_DOI_PREFIX = "10.48550/"
     private val MONTHS = listOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
 }
 
+private val BIB_COMMANDS = listOf("\\textbackslash{}" to '\\', "\\textasciicircum{}" to '^', "\\textasciitilde{}" to '~')
+
 private fun decodeBibEscapes(value: String): String {
+    var slash = value.indexOf('\\')
+    if (slash < 0) return value
     val result = StringBuilder(value.length)
-    var index = 0
-    val commands = listOf("\\textbackslash{}" to "\\", "\\textasciicircum{}" to "^", "\\textasciitilde{}" to "~")
-    while (index < value.length) {
-        val command = commands.firstOrNull { value.startsWith(it.first, index) }
+    var start = 0
+    while (slash >= 0) {
+        result.append(value, start, slash)
+        val command = BIB_COMMANDS.firstOrNull { value.startsWith(it.first, slash) }
         if (command != null) {
             result.append(command.second)
-            index += command.first.length
-        } else if (value[index] == '\\' && index + 1 < value.length && value[index + 1] in "{}#$%&_" ) {
-            result.append(value[index + 1])
-            index += 2
+            start = slash + command.first.length
+        } else if (slash + 1 < value.length && value[slash + 1] in "{}#$%&_") {
+            result.append(value[slash + 1])
+            start = slash + 2
         } else {
-            result.append(value[index++])
+            result.append('\\')
+            start = slash + 1
         }
+        slash = value.indexOf('\\', start)
     }
-    return result.toString()
+    return result.append(value, start, value.length).toString()
 }
 
 private fun decodeBibAuthor(raw: String): String {

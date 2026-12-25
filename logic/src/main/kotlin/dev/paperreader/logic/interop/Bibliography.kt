@@ -11,6 +11,12 @@ import java.security.MessageDigest
 import java.time.DateTimeException
 import java.time.LocalDate
 
+private val ENTRY_TYPE = Regex("[A-Za-z][A-Za-z0-9_-]{0,31}")
+internal val CITATION_KEY = Regex("[A-Za-z0-9_:.+/-]{1,128}")
+private val PMID = Regex("[0-9]{1,12}")
+private val PMCID = Regex("PMC[0-9]{1,12}")
+private val PUBLICATION_DATE = Regex("^(\\d{4})(?:[-/](\\d{1,2})(?:[-/](\\d{1,2}))?)?$")
+
 enum class BibliographyFormat {
     BIBTEX,
     RIS,
@@ -59,9 +65,9 @@ data class BibliographyEntry(
         require(authors.size <= MAX_AUTHORS_PER_ENTRY)
         require(authors.all { it.isNotBlank() && it == it.trim() && it.length <= MAX_FIELD_CHARACTERS })
         require(abstractText == null || (abstractText.isNotBlank() && abstractText.length <= MAX_FIELD_CHARACTERS))
-        require(entryType.matches(Regex("[A-Za-z][A-Za-z0-9_-]{0,31}")))
+        require(ENTRY_TYPE.matches(entryType))
         require(entryType == entryType.lowercase())
-        require(citationKey == null || citationKey.matches(Regex("[A-Za-z0-9_:.+/-]{1,128}")))
+        require(citationKey == null || CITATION_KEY.matches(citationKey))
         require(sourceUrl == null || isSafeWebUrl(sourceUrl))
         require(identifiers.all { it.type != IdentifierType.PROVIDER })
         require(identifiers.all { canonicalIdentifier(it.type, it.value) == it }) {
@@ -100,13 +106,17 @@ object BibliographyCodec {
         } catch (_: CharacterCodingException) {
             return failure(BibliographyErrorCode.INVALID_UTF8, "Input is not valid UTF-8")
         }
-        return parse(format, text)
+        return parseBounded(format, text)
     }
 
     fun parse(format: BibliographyFormat, input: String): BibliographyParseResult {
-        if (input.toByteArray(StandardCharsets.UTF_8).size > MAX_INPUT_BYTES) {
+        if (!input.fitsBibliographyLimit()) {
             return failure(BibliographyErrorCode.TOO_LARGE, "Input exceeds the size limit")
         }
+        return parseBounded(format, input)
+    }
+
+    private fun parseBounded(format: BibliographyFormat, input: String): BibliographyParseResult {
         val text = input.removePrefix("\uFEFF")
         return try {
             val entries = when (format) {
@@ -131,7 +141,7 @@ object BibliographyCodec {
             BibliographyFormat.BIBTEX -> BibTeXWriter.write(entries)
             BibliographyFormat.RIS -> RisWriter.write(entries)
         }
-        require(text.toByteArray(StandardCharsets.UTF_8).size <= MAX_INPUT_BYTES) {
+        require(text.fitsBibliographyLimit()) {
             "Encoded bibliography exceeds the size limit"
         }
         return text
@@ -158,10 +168,10 @@ internal fun canonicalIdentifier(type: IdentifierType, rawValue: String): PaperI
         IdentifierType.DOI -> IdentifierNormalizer.doi(value)
         IdentifierType.ARXIV -> IdentifierNormalizer.arxiv(value).baseId
         IdentifierType.PMID -> value.removePrefixIgnoreCase("PMID:").trim().also {
-            require(it.matches(Regex("[0-9]{1,12}"))) { "Invalid PMID" }
+            require(PMID.matches(it)) { "Invalid PMID" }
         }
         IdentifierType.PMCID -> value.removePrefixIgnoreCase("PMCID:").trim().uppercase().also {
-            require(it.matches(Regex("PMC[0-9]{1,12}"))) { "Invalid PMCID" }
+            require(PMCID.matches(it)) { "Invalid PMCID" }
         }
         IdentifierType.PROVIDER -> error("Provider identifiers are not bibliography identifiers")
     }
@@ -232,7 +242,7 @@ internal fun dateFromFields(
 }
 
 internal fun parseDate(value: String): BibliographyDate {
-    val match = Regex("^(\\d{4})(?:[-/](\\d{1,2})(?:[-/](\\d{1,2}))?)?$").matchEntire(value.trim())
+    val match = PUBLICATION_DATE.matchEntire(value.trim())
         ?: throw IllegalArgumentException("Invalid publication date")
     return BibliographyDate(
         year = match.groupValues[1].toInt(),
@@ -260,14 +270,23 @@ private fun parseMonth(value: String): Int {
     }
 }
 
+private const val MAX_UTF8_BYTES_PER_CODE_UNIT = 3
+private const val ALWAYS_FITS_CHARS = MAX_INPUT_BYTES / MAX_UTF8_BYTES_PER_CODE_UNIT
+
+private fun String.fitsBibliographyLimit(): Boolean =
+    length <= ALWAYS_FITS_CHARS || (length <= MAX_INPUT_BYTES && toByteArray(StandardCharsets.UTF_8).size <= MAX_INPUT_BYTES)
+
 internal class BoundedBibliographyText {
     private val value = StringBuilder()
-    private var bytes = 0
+    private var bytes = -1
 
     fun append(text: String): BoundedBibliographyText {
-        val extra = text.toByteArray(StandardCharsets.UTF_8).size
-        require(extra <= MAX_INPUT_BYTES - bytes) { "Encoded bibliography exceeds the size limit" }
-        bytes += extra
+        if (text.length > ALWAYS_FITS_CHARS - value.length) {
+            if (bytes < 0) bytes = value.toString().toByteArray(StandardCharsets.UTF_8).size
+            val extra = text.toByteArray(StandardCharsets.UTF_8).size
+            require(extra <= MAX_INPUT_BYTES - bytes) { "Encoded bibliography exceeds the size limit" }
+            bytes += extra
+        }
         value.append(text)
         return this
     }

@@ -2,7 +2,8 @@
 
 The mobile reader is the primary surface. The PDF viewer is the fidelity fallback. The overflow menu marks a
 paper finished or back to reading without leaving the reader. Saving progress keeps a finished paper finished.
-The toolbar subtitle shows how far the paper has been scrolled, as a whole percentage.
+The toolbar subtitle shows how far the paper has been scrolled, as a whole percentage rounded down like the library
+progress bar.
 
 Tapping a raster figure opens it full screen on a white background, so transparent figures keep their contrast
 in dark mode. Pinch and double tap zoom up to six times. Back or the 48dp close button returns to the same

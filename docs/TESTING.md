@@ -152,23 +152,23 @@ variant, and isolated test package for both.
 
 ## CI responsibilities
 
-PaperReader runs CI on demand. Pushes and pull requests do not start workflows. A pull request merges after the local gate passes on its
-head commit and a code review finds no open problems. No GitHub status check is required for merging. To run the CI gate on a branch:
+The repository is public, so GitHub-hosted runners cost nothing and CI runs automatically. `android-ci.yml` runs on every pull request
+to `main` and every push to `main`. `security.yml` runs Semgrep and dependency review on every pull request, and CodeQL every Monday at
+02:17 UTC. A pull request merges after its checks pass on the head commit and a code review finds no open problems. No GitHub status
+check is required for merging. Follow a pull request's checks with `gh pr checks <number> --watch`. A newer push to the same pull request
+cancels the older run; runs on `main` are never cancelled. To run a workflow on a branch without a pull request:
 
 ```powershell
 gh workflow run android-ci.yml --ref <branch>
 gh workflow run security.yml --ref <branch>
 ```
 
-A dispatched run checks out the branch head. Follow it with `gh run watch` or the Actions page, and dispatch again after each push that
-needs CI evidence. A newer run on the same branch cancels the older one.
-
 On a branch other than `main`, the gate compares the branch with `main`. When only top-level Markdown, `docs/`, `.github/*.md`, issue
 templates, the license, or the Markdown lint configuration changed, it runs `checkRepoRules` instead of the unit tests, lint, and build.
-Runs on `main`, the weekly run, and the release gate always run the full gate.
+Runs on `main` and the release gate always run the full gate.
 
-`android-ci.yml` is the everyday gate. `security.yml` holds the slower security and supply-chain checks. Run it before merging a
-dependency, permission, network, or extension-trust change. The release workflow always runs it.
+`android-ci.yml` is the everyday gate. `security.yml` holds the security and supply-chain checks. Dispatch it on the branch to add
+CodeQL before merging a dependency, permission, network, or extension-trust change. The release workflow always runs it in full.
 
 The root Gradle tasks `hostUnitTest` and `hostLint` are the single command definitions for the host unit-test and lint gates. `hostLint`
 first runs three repository checks:
@@ -188,10 +188,9 @@ tool versions from the Gradle catalog. Third-party actions remain pinned by comm
 | `android-ci.yml` / `lint` | `hostLint`, or `checkRepoRules` for documentation-only changes, with lint reports uploaded on failure; 20-minute limit |
 | `android-ci.yml` / `assemble` | `:app:assembleDebug`; 20-minute limit |
 | `android-ci.yml` / `documentation` | Gradle wrapper validation, Markdown lint, and GitHub Actions lint |
-| `security.yml` / `dependency-review` | Dependency diff between `main` and the dispatched commit |
+| `security.yml` / `dependency-review` | Dependency diff between `main` and the checked commit; skipped on the weekly run |
 | `security.yml` / `semgrep` | Semgrep 1.190.0 in a container pinned by image digest runs `semgrep --test` on `.semgrep/`, then scans the tracked tree with the project rules and the registry rulesets, which are fetched at run time and not pinned, fails on ERROR findings, and uploads SARIF |
-| `security.yml` / `codeql` | Java/Kotlin CodeQL extraction and analysis |
-| `security.yml` / `sbom` | SPDX SBOM for the dispatched commit |
+| `security.yml` / `codeql` | Java/Kotlin CodeQL extraction and analysis; weekly, on dispatch, and at release, not on pull requests |
 | `release.yml` | Input validation, `android-ci.yml` and `security.yml` (both required), then release lint, signed APK, signature verification, release SBOM, and publishing |
 
 Releases must be dispatched from `main` with a valid semantic version and an Android version code from 1 to 2100000000. Input validation
@@ -210,8 +209,8 @@ automatically. The source workflow then verifies the signed candidate before a n
 
 For an extension contract upgrade:
 
-1. Merge the reviewed host and source changes. Confirm each exact main commit passed the local gate, or dispatch `android-ci.yml` on it,
-   before building a candidate.
+1. Merge the reviewed host and source changes. Confirm each exact main commit passed `android-ci.yml`, which runs on every push to
+   `main`, before building a candidate.
 2. Build the host candidate from that main commit. Set the source repository's `PAPERREADER_SDK_REF` variable to the same immutable host
    commit.
 3. Dispatch the source release with that SDK commit, the candidate's tag, and a version code above all published source and catalog
@@ -234,7 +233,7 @@ that it does not run.
 
 Kotlin stays below the newest version CodeQL can extract (below 2.4.30 for CodeQL 2.27), and
 Dependabot ignores newer Kotlin releases until CodeQL supports them. CodeQL Advanced scans the
-Java/Kotlin build only in `security.yml`, so each release commit is
+Java/Kotlin build only in `security.yml`, weekly and before each release, so each release commit is
 scanned before it is published. GitHub's Default setup remains disabled so it cannot replace that
 pinned build-and-query policy. Code Scanning alerts update when `security.yml` runs.
 
@@ -249,8 +248,8 @@ rule-scoped `pattern-not-inside` in `.semgrep/rules/paperreader.yml` and is list
 adds only the path exclusions `external/`, `.semgrep/`, and build outputs.
 
 Only main runs of `android-ci.yml` write Gradle's enhanced cache. Runs on other branches and the release gate read it without writing. CodeQL
-and the release job are read-only consumers too. A weekly scheduled run on `main` (Monday 02:17 UTC) runs the gate so the cache is written
-before GitHub's seven-day idle limit removes it. Successful writes run Gradle's built-in cleanup. GitHub evicts least-recently-used entries at
+and the release job are read-only consumers too. Every push to `main` rewrites the cache, so pull requests start from a warm cache unless
+`main` sat idle past GitHub's seven-day limit. Successful writes run Gradle's built-in cleanup. GitHub evicts least-recently-used entries at
 the repository quota.
 
 The unit-test, lint, and assemble jobs each restore their own `.gradle/configuration-cache` entry on

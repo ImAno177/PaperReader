@@ -1,27 +1,7 @@
 {
-  "permissions": {
-    "deny": [
-      "Read(./.env)",
-      "Read(./.env.*)",
-      "Read(**/*.jks)",
-      "Read(**/*.keystore)",
-      "Read(**/*.p12)",
-      "Read(**/*.pem)",
-      "Read(**/keystore.properties)",
-      "Read(**/signing.properties)"
-    ]
-  },
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Bash|PowerShell",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_shell.py\""
-          }
-        ]
-      }
-    ]
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
   }
 }

@@ -11,6 +11,7 @@ import dev.paperreader.app.ui.model.MetadataBackupUiState
 import dev.paperreader.app.ui.model.MetadataRestoreIssueUi
 import dev.paperreader.app.ui.model.MetadataRestorePreviewUi
 import dev.paperreader.app.ui.model.MetadataRestoreReportUi
+import dev.paperreader.app.ui.screen.TAG_LIMIT_ISSUE_CODE
 import dev.paperreader.logic.PaperReaderLogic
 import dev.paperreader.logic.backup.MetadataBackupExport
 import dev.paperreader.logic.backup.MetadataBackupExportResult
@@ -143,6 +144,7 @@ internal class PaperReaderMetadataBackupController(
                                     appliedSavedSearches = result.appliedSavedSearches,
                                     appliedSavedSearchHits = result.appliedSavedSearchHits,
                                     skippedRecords = result.skippedRecords,
+                                    skippedTags = result.preview.conflicts.count { it.code == TAG_LIMIT_ISSUE_CODE },
                                 ),
                             )
                         }

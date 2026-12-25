@@ -31,7 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flow
 
 internal class RoomSavedSearchRepository(
     private val database: LibraryDatabase,
@@ -40,10 +40,25 @@ internal class RoomSavedSearchRepository(
     private val dao = database.savedSearchDao()
     private val libraryDao = database.libraryDao()
 
-    override val feeds: Flow<List<SavedSearchFeed>> = dao.observeFeeds()
-        .map { rows -> rows.map(SavedSearchAggregate::toDomain) }
-        .flowOn(Dispatchers.Default)
-        .distinctUntilChanged()
+    override val feeds: Flow<List<SavedSearchFeed>> = flow {
+        var previous = emptyMap<String, FeedSnapshot>()
+        dao.observeFeeds().collect { rows ->
+            val next = mutableMapOf<String, FeedSnapshot>()
+            var remaining = MAX_CACHED_PAYLOAD_CHARS
+            val feeds = rows.map { row ->
+                val id = row.search.id
+                val old = previous[id]
+                val snapshot = if (old != null && old.row == row) old else FeedSnapshot(row, old)
+                if (next.size < MAX_CACHED_FEEDS && snapshot.payloadChars <= remaining) {
+                    next[id] = snapshot
+                    remaining -= snapshot.payloadChars
+                }
+                snapshot.feed
+            }
+            previous = next
+            emit(feeds)
+        }
+    }.flowOn(Dispatchers.Default).distinctUntilChanged()
 
     override suspend fun getRetryDeadlines(): Map<String, Instant> = dao.getRateLimitedSources()
         .groupBy(SavedSearchSourceEntity::providerId)
@@ -239,6 +254,8 @@ internal class RoomSavedSearchRepository(
         val PROVIDER_ID_PATTERN = Regex("[a-z0-9][a-z0-9._-]*")
         const val LOOKUP_BATCH_SIZE = 900
         const val MAX_HITS_PER_SOURCE = 200
+        const val MAX_CACHED_FEEDS = 128
+        const val MAX_CACHED_PAYLOAD_CHARS = 2L * 1024 * 1024
     }
 }
 
@@ -249,10 +266,16 @@ private fun SavedSearchEntity.toDomain(sources: List<SavedSearchSourceEntity>) =
     createdAt = Instant.ofEpochMilli(createdAtEpochMillis),
 )
 
-private fun SavedSearchAggregate.toDomain(): SavedSearchFeed {
-    return SavedSearchFeed(
-        search = search.toDomain(sources),
-        hits = hits.map(SavedSearchHitEntity::toDomain).sortedWith(
+private class FeedSnapshot(val row: SavedSearchAggregate, previous: FeedSnapshot?) {
+    val payloadChars = row.hits.sumOf { it.recordPayload.length.toLong() }
+    private val hits: List<SavedSearchHit> = row.hits.mapIndexed { index, hit ->
+        if (previous != null && previous.row.hits.getOrNull(index) == hit) previous.hits[index]
+        else hit.toDomain()
+    }
+
+    val feed = SavedSearchFeed(
+        search = row.search.toDomain(row.sources),
+        hits = hits.sortedWith(
             compareByDescending<SavedSearchHit> { it.unread }
                 .thenByDescending { it.paper.updatedAt ?: it.firstSeenAt }
                 .thenByDescending(SavedSearchHit::firstSeenAt)

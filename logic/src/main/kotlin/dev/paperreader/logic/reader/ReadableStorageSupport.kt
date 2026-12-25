@@ -27,8 +27,10 @@ internal fun Path.readCacheFile(maximumBytes: Long, expectedBytes: Long? = null)
 internal class ReadableContractIndex(private val directory: Path) {
     private var indexedAt: FileTime? = null
     private var contracts: Set<String> = emptySet()
+    private var canProjectAllKeys = false
 
-    fun current(): Set<String>? {
+    fun current(requireAllKeys: Boolean = false): Set<String>? {
+        if (requireAllKeys && !canProjectAllKeys) return null
         val snapshot = indexedAt ?: return null
         return contracts.takeIf { lastChange() == snapshot }
     }
@@ -37,11 +39,12 @@ internal class ReadableContractIndex(private val directory: Path) {
         indexedAt = null
     }
 
-    fun record(versions: Set<String>, startedAt: FileTime?) {
+    fun record(versions: Set<String>, startedAt: FileTime?, canProjectAllKeys: Boolean = false) {
         invalidate()
         if (startedAt == null || startedAt != lastChange()) return
         if (versions.size > 64 || versions.any { it.isBlank() || it.length > 64 }) return
         contracts = versions.toSet()
+        this.canProjectAllKeys = canProjectAllKeys
         indexedAt = startedAt
     }
 

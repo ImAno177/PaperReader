@@ -91,6 +91,7 @@ internal class ReadablePaperCache(
         if (!Files.isDirectory(directory)) return null
         var startedAt = contracts.lastChange()
         val tried = hashSetOf<String>()
+        var canProjectAllKeys = true
         Files.newDirectoryStream(directory).use { paths ->
             for (path in paths) {
                 val key = manifestKey(path) ?: continue
@@ -100,6 +101,9 @@ internal class ReadablePaperCache(
                     continue
                 }
                 val contract = metadata.readableContractVersion
+                canProjectAllKeys = canProjectAllKeys && metadata.identity.hasCurrentKey(
+                    key, contract, metadata.rendererContractVersion,
+                )
                 if (!tried.add(contract)) continue
                 val candidate = identity.key(contract, rendererContractVersion)
                 if (candidate == hint) continue
@@ -107,7 +111,7 @@ internal class ReadablePaperCache(
                 match(candidate, projected)?.let { return it }
             }
         }
-        contracts.record(tried, startedAt)
+        contracts.record(tried, startedAt, canProjectAllKeys)
         return null
     }
 
@@ -131,6 +135,9 @@ internal class ReadablePaperCache(
     private fun ReadablePaperCacheIdentity.key(contract: String, renderer: String) =
         keyFor(providerId, providerRecordId, sourceVersion, contract, renderer)
 
+    private fun ReadablePaperCacheIdentity.hasCurrentKey(storedKey: String, contract: String, renderer: String) =
+        renderer == READABLE_RENDERER_CONTRACT_VERSION && key(contract, renderer) == storedKey
+
     private fun rememberKey(identity: ReadablePaperCacheIdentity, key: String) {
         recentKeys[identity] = key
         if (recentKeys.size > MAXIMUM_RECENT_KEYS) recentKeys.remove(recentKeys.keys.first())
@@ -140,7 +147,9 @@ internal class ReadablePaperCache(
     fun removeByIdentity(identity: ReadablePaperCacheIdentity, exceptKey: String? = null): Int {
         recentKeys.remove(identity)
         var removed = 0
-        storedKeys().forEach { key ->
+        val versions = if (exceptKey != null) contracts.current(requireAllKeys = true) else null
+        val candidates = versions?.map { identity.key(it, READABLE_RENDERER_CONTRACT_VERSION) } ?: storedKeys()
+        candidates.forEach { key ->
             if (key == exceptKey) return@forEach
             val metadata = readIdentityMetadata(key) ?: return@forEach
             if (metadata.identity != identity) return@forEach
@@ -156,18 +165,27 @@ internal class ReadablePaperCache(
         val retainedKeys = linkedSetOf<String>()
         val startedAt = contracts.lastChange()
         val versions = mutableSetOf<String>()
+        var canProjectAllKeys = true
         storedKeys().forEach { key ->
-            val entry = readInternal(key, prune = false, touch = false) ?: return@forEach
+            val entry = readInternal(key, prune = false, touch = false)
+            if (entry == null) {
+                canProjectAllKeys = false
+                return@forEach
+            }
             val identity = entry.identity()
             if (identity in identities) {
+                canProjectAllKeys = canProjectAllKeys && identity.hasCurrentKey(
+                    key, entry.readableContractVersion, entry.rendererContractVersion,
+                )
                 retainedKeys += key
                 versions += entry.readableContractVersion
                 if (identity !in recentKeys) rememberKey(identity, key)
-            } else if (deleteEntry(key)) {
-                removed += 1
+            } else {
+                canProjectAllKeys = false
+                if (deleteEntry(key)) removed += 1
             }
         }
-        contracts.record(versions, startedAt)
+        contracts.record(versions, startedAt, canProjectAllKeys)
         runCatching { assetCache.removeGroupsNotIn(retainedKeys) }
         return removed
     }
@@ -467,6 +485,7 @@ internal class ReadablePaperCache(
     }
 
     private fun deleteEntry(key: String): Boolean {
+        contracts.invalidate()
         var complete = true
         listOf(BODY_SUFFIX, MANIFEST_SUFFIX, OFFLINE_SUFFIX).forEach { suffix ->
             try {

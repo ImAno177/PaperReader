@@ -78,6 +78,9 @@ internal class RoomAnnotationRepository(
             endOffset = selection.endOffset,
         )
         if (overlaps.any { it.id != id }) return@withTransaction SaveAnnotationResult.OverlapsExisting
+        if (existing != null && note == null) {
+            return@withTransaction SaveAnnotationResult.Saved(existing.toDomain(), created = false)
+        }
         val normalizedNote = try {
             normalizedNote(note)
         } catch (_: IllegalArgumentException) {

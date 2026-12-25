@@ -11,6 +11,7 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import dev.paperreader.app.PaperReaderApplication
@@ -112,7 +113,7 @@ internal class ReadablePaperAnnotationController(
         }
     }
 
-    fun captureSelection() = captureReadableSelection(forSharing = false, ::showCreateEditor)
+    fun captureSelection() = captureReadableSelection(forSharing = false, ::saveHighlight)
 
     fun shareSelection() = captureReadableSelection(forSharing = true, ::shareQuote)
 
@@ -201,69 +202,49 @@ internal class ReadablePaperAnnotationController(
         }
     }
 
-    private fun showCreateEditor(selection: ReadableTextSelection) {
+    private fun saveHighlight(selection: ReadableTextSelection) {
         val paperDocument = document() ?: return
-        val editor = createEditor(
-            title = activity.getString(R.string.readable_reader_add_highlight),
-            quote = selection.quoteExact,
-            note = null,
-            canDelete = false,
-            saveLabel = activity.getString(R.string.readable_reader_annotation_save_highlight),
-        )
-        editor.save.setOnClickListener {
-            val anchor = runCatching {
-                AnnotationSelection(
-                    documentSha256 = paperDocument.documentSha256,
-                    blockId = selection.blockId,
-                    startOffset = selection.startOffset,
-                    endOffset = selection.endOffset,
-                    quotePrefix = selection.quotePrefix,
-                    quoteExact = selection.quoteExact,
-                    quoteSuffix = selection.quoteSuffix,
-                )
-            }.getOrNull()
-            if (anchor == null) {
-                toast(R.string.readable_reader_annotation_invalid_selection, Toast.LENGTH_LONG)
-                editor.dialog.dismiss()
-                return@setOnClickListener
+        val anchor = runCatching {
+            AnnotationSelection(
+                documentSha256 = paperDocument.documentSha256,
+                blockId = selection.blockId,
+                startOffset = selection.startOffset,
+                endOffset = selection.endOffset,
+                quotePrefix = selection.quotePrefix,
+                quoteExact = selection.quoteExact,
+                quoteSuffix = selection.quoteSuffix,
+            )
+        }.getOrNull()
+        if (anchor == null) {
+            toast(R.string.readable_reader_annotation_invalid_selection, Toast.LENGTH_LONG)
+            return
+        }
+        activity.lifecycleScope.launch {
+            val result = try {
+                withContext(Dispatchers.IO) { logic().useCases.saveAnnotation.await(workId(), anchor, null) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                toast(R.string.readable_reader_annotation_save_failed, Toast.LENGTH_LONG)
+                return@launch
             }
-            setEditorBusy(editor, true)
-            activity.lifecycleScope.launch {
-                val result = try {
-                    withContext(Dispatchers.IO) {
-                        logic().useCases.saveAnnotation.await(workId(), anchor, editor.note.text?.toString())
-                    }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
+            when (result) {
+                is SaveAnnotationResult.Saved -> if (result.created) {
+                    Snackbar.make(webView, R.string.readable_reader_annotation_saved, Snackbar.LENGTH_LONG)
+                        .setAction(R.string.readable_reader_annotation_add_note) { showEditEditor(result.annotation) }
+                        .show()
+                } else {
+                    showEditEditor(result.annotation)
+                }
+                SaveAnnotationResult.OverlapsExisting ->
+                    toast(R.string.readable_reader_annotation_overlap, Toast.LENGTH_LONG)
+                SaveAnnotationResult.InvalidNote ->
                     toast(R.string.readable_reader_annotation_save_failed, Toast.LENGTH_LONG)
-                    setEditorBusy(editor, false)
-                    return@launch
-                }
-                when (result) {
-                    is SaveAnnotationResult.Saved -> {
-                        toast(
-                            if (result.created) R.string.readable_reader_annotation_saved
-                            else R.string.readable_reader_annotation_updated,
-                            Toast.LENGTH_SHORT,
-                        )
-                        editor.dialog.dismiss()
-                    }
-                    SaveAnnotationResult.OverlapsExisting -> {
-                        toast(R.string.readable_reader_annotation_overlap, Toast.LENGTH_LONG)
-                        setEditorBusy(editor, false)
-                    }
-                    SaveAnnotationResult.InvalidNote -> showInvalidNote(editor)
-                    SaveAnnotationResult.PaperNotFound,
-                    SaveAnnotationResult.DocumentNotCurrent,
-                    -> {
-                        toast(R.string.readable_reader_annotation_stale_document, Toast.LENGTH_LONG)
-                        editor.dialog.dismiss()
-                    }
-                }
+                SaveAnnotationResult.PaperNotFound,
+                SaveAnnotationResult.DocumentNotCurrent,
+                -> toast(R.string.readable_reader_annotation_stale_document, Toast.LENGTH_LONG)
             }
         }
-        editor.dialog.showExpanded()
     }
 
     private fun showEditEditor(annotation: Annotation) {
@@ -271,7 +252,6 @@ internal class ReadablePaperAnnotationController(
             title = activity.getString(R.string.readable_reader_annotation_editor_title),
             quote = annotation.quoteExact,
             note = annotation.note,
-            canDelete = true,
             saveLabel = activity.getString(R.string.readable_reader_annotation_save_note),
         )
         editor.save.setOnClickListener {
@@ -309,7 +289,6 @@ internal class ReadablePaperAnnotationController(
         title: String,
         quote: String,
         note: String?,
-        canDelete: Boolean,
         saveLabel: String,
     ): AnnotationEditor {
         val content = activity.layoutInflater.inflate(R.layout.sheet_readable_annotation, null)
@@ -329,9 +308,7 @@ internal class ReadablePaperAnnotationController(
             noteContainer = content.findViewById(R.id.readable_annotation_note_container),
             note = noteInput,
             save = content.findViewById<MaterialButton>(R.id.readable_annotation_save).apply { text = saveLabel },
-            delete = content.findViewById<MaterialButton>(R.id.readable_annotation_delete).apply {
-                visibility = if (canDelete) View.VISIBLE else View.GONE
-            },
+            delete = content.findViewById(R.id.readable_annotation_delete),
             close = close,
         )
     }

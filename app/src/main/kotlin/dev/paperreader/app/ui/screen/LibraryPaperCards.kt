@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -54,61 +53,53 @@ internal fun LibraryListPaperCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .openForReading(onRead = onRead, onOpen = onOpen)
-                .padding(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 12.dp),
+                .padding(start = 16.dp, top = 4.dp, end = 4.dp, bottom = 16.dp),
         ) {
-            PaperMetaRow(
-                source = paper.sources.joinToString { it.displayProviderName() }.ifBlank { null },
-                year = (paper.publishedDate?.year ?: paper.publicationYear)?.toString(),
-                identifier = paper.primaryIdentifier?.displayValue(),
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = paper.title,
-                style = MaterialTheme.typography.titleLarge,
-                color = PaperTheme.tokens.ink,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = paperAuthorSummary(paper.authors),
-                style = MaterialTheme.typography.bodyMedium,
-                color = PaperTheme.tokens.inkMuted,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (paper.progress > 0f) {
-                Spacer(Modifier.height(12.dp))
-                PaperProgress(paper.progress, showPercentage = true)
-            }
-        }
-        HorizontalDivider(
-            thickness = 1.dp,
-            color = PaperTheme.tokens.border.copy(alpha = 0.14f),
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (paper.status != ReadingStatus.UNREAD || paper.progress > 0f) {
-                    LibraryStatusBadge(paper)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    PaperMetaRow(
+                        source = paper.sources.joinToString { it.displayProviderName() }.ifBlank { null },
+                        year = (paper.publishedDate?.year ?: paper.publicationYear)?.toString(),
+                        identifier = paper.primaryIdentifier?.displayValue(),
+                    )
                 }
-                if (paper.annotationCount > 0) {
-                    LibraryAnnotationBadge(paper.annotationCount)
+                LibraryInfoButton(onOpen)
+            }
+            Column(Modifier.padding(end = 12.dp)) {
+                Text(
+                    text = paper.title,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = PaperTheme.tokens.ink,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = paperAuthorSummary(paper.authors),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = PaperTheme.tokens.inkMuted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (paper.progress > 0f) {
+                    Spacer(Modifier.height(12.dp))
+                    PaperProgress(paper.progress, showPercentage = true)
+                }
+                val showStatus = paper.showsStatusBadge()
+                if (showStatus || paper.annotationCount > 0) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (showStatus) LibraryStatusBadge(paper)
+                        if (paper.annotationCount > 0) LibraryAnnotationBadge(paper.annotationCount)
+                    }
                 }
             }
-            LibraryInfoButton(onOpen)
         }
     }
 }
+
+private fun PaperUi.showsStatusBadge(): Boolean =
+    status == ReadingStatus.FINISHED || (status == ReadingStatus.READING && progress <= 0f)
 
 @Composable
 internal fun LibraryGridPaperCard(
@@ -140,7 +131,9 @@ internal fun LibraryGridPaperCard(
                 PaperProgress(paper.progress, modifier = Modifier.padding(end = 10.dp))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { LibraryGridStateBadge(paper) }
+                Box(Modifier.weight(1f)) {
+                    if (paper.showsStatusBadge() || paper.annotationCount > 0) LibraryGridStateBadge(paper)
+                }
                 LibraryInfoButton(onOpen)
             }
         }

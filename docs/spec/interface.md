@@ -25,7 +25,11 @@ title, an optional supporting line, and a trailing chevron, and no leading icon.
   with neither opens Paper details. Each card has a Paper details button, and a long press also opens it.
   History and Updates open saved papers the same way.
 - Grid cards wrap full titles, omit authors, and show one compact state row. List cards show at most two
-  authors and a remainder count. Reading-status filters show counts.
+  authors and a remainder count, with the Paper details button beside the source line. Reading-status filters
+  show counts.
+- Cards badge only what differs from the default: Finished, Reading without progress, and the highlight count.
+  Unread papers and Reading papers with progress carry no status badge; the progress bar shows progress.
+- The library shows a visible count only while a search or filter hides papers, as "3 of 2000".
 - The Downloaded filter shows papers with a stored local PDF.
 - Tag chips filter to papers with any selected tag and show only tags attached to saved papers. Tag filters
   combine with status, collection, and search filters.

@@ -35,7 +35,6 @@
     <string name="library_grid_state_count">%1$s · %2$d</string>
     <string name="library_grid_state_description">%1$s, %2$s</string>
     <string name="library_filtered_count">%1$d trên %2$d</string>
-    <string name="library_section_papers">Bài báo</string>
     <string name="library_continue_reading">Tiếp tục đọc</string>
     <string name="library_filter_with_count">%1$s (%2$d)</string>
     <string name="library_no_matches_title">Không có bài báo đã lưu nào khớp</string>

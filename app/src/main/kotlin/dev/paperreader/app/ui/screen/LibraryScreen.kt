@@ -44,13 +44,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.paperreader.app.R
 import dev.paperreader.app.ui.components.PaperAppBarTitle
 import dev.paperreader.app.ui.components.PaperLabel
-import dev.paperreader.app.ui.components.PaperSectionHeader
 import dev.paperreader.app.ui.components.PaperStatePanel
 import dev.paperreader.app.ui.model.LibraryLayout
 import dev.paperreader.app.ui.model.LibrarySortOrder
@@ -342,11 +340,8 @@ private fun LibraryList(
         continuePaper?.let { paper ->
             item(contentType = "continue-reading") { ContinueReadingCard(paper) { onContinueReading(paper) } }
         }
-        item(contentType = "section-header") {
-            PaperSectionHeader(
-                title = stringResource(R.string.library_section_papers),
-                action = { LibraryCountLabel(visibleCount = papers.size, totalCount = totalCount) },
-            )
+        if (papers.size != totalCount) {
+            item(contentType = "section-header") { LibraryCountLabel(visibleCount = papers.size, totalCount = totalCount) }
         }
         items(
             items = papers,
@@ -386,11 +381,10 @@ private fun LibraryGrid(
                 ContinueReadingCard(paper) { onContinueReading(paper) }
             }
         }
-        item(span = { GridItemSpan(maxLineSpan) }, contentType = "section-header") {
-            PaperSectionHeader(
-                title = stringResource(R.string.library_section_papers),
-                action = { LibraryCountLabel(visibleCount = papers.size, totalCount = totalCount) },
-            )
+        if (papers.size != totalCount) {
+            item(span = { GridItemSpan(maxLineSpan) }, contentType = "section-header") {
+                LibraryCountLabel(visibleCount = papers.size, totalCount = totalCount)
+            }
         }
         items(
             items = papers,
@@ -408,13 +402,7 @@ private fun LibraryGrid(
 
 @Composable
 private fun LibraryCountLabel(visibleCount: Int, totalCount: Int) {
-    PaperLabel(
-        if (visibleCount == totalCount) {
-            pluralStringResource(R.plurals.saved_papers_count, totalCount, totalCount)
-        } else {
-            stringResource(R.string.library_filtered_count, visibleCount, totalCount)
-        },
-    )
+    PaperLabel(stringResource(R.string.library_filtered_count, visibleCount, totalCount))
 }
 
 @Composable

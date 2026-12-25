@@ -20,8 +20,16 @@ internal val targetPackage: String
 internal fun MacrobenchmarkScope.openSeededLibrary() {
     pressHome()
     startActivityAndWait()
-    device.wait(Until.hasObject(By.desc(LIBRARY_READY).pkg(packageName)), TIMEOUT_MS)
-    if (device.hasObject(By.text("Your library is empty"))) importSeedLibrary()
+    waitForLibrary()
+    if (device.hasObject(By.text(LIBRARY_EMPTY))) importSeedLibrary()
+}
+
+private fun MacrobenchmarkScope.waitForLibrary() {
+    val deadline = System.nanoTime() + TIMEOUT_MS * 1_000_000
+    while (System.nanoTime() < deadline) {
+        if (device.wait(Until.hasObject(By.desc(LIBRARY_READY).pkg(packageName)), POLL_MS) == true) return
+        if (device.hasObject(By.text(LIBRARY_EMPTY))) return
+    }
 }
 
 internal fun MacrobenchmarkScope.scrollLibrary() {
@@ -124,6 +132,8 @@ private fun MacrobenchmarkScope.click(selector: BySelector) {
 
 private const val DOCUMENTS_UI = "com.google.android.documentsui"
 private const val LIBRARY_READY = "Sort library"
+private const val LIBRARY_EMPTY = "Your library is empty"
+private const val POLL_MS = 250L
 private const val SEED_FILE = "paperreader-baseline-seed.bib"
 private const val SEED_PAPERS = 2000
 private const val CLICK_ATTEMPTS = 3

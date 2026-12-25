@@ -48,9 +48,7 @@ internal class ReadablePaperCache(
         val paper = readInternal(key, prune = false, mutateCache = true, metadata = metadata)
             ?: return@findForIdentity null
         if (documentSha256 != null && paper.documentSha256 != documentSha256) return@findForIdentity null
-        if (!paper.keptForOffline &&
-            !assetCache.allPresent(paper.assetGroupKey, paper.assets, touch = true, checkActive = checkActive)
-        ) {
+        if (!paper.keptForOffline && !assetCache.allPresent(paper.assetGroupKey, paper.assets, checkActive = checkActive)) {
             return@findForIdentity null
         }
         if (!bodyReferencesKnownAssets(paper.bodyHtml, paper.assets)) return@findForIdentity null
@@ -122,22 +120,12 @@ internal class ReadablePaperCache(
         val assets = decodeAssets(values["assets"].orEmpty())
         if (assets.isNotEmpty() && assetGroupKey != key) return@runCatching null
         val bodyPath = directory.resolve("$key$BODY_SUFFIX")
-        if (!Files.isRegularFile(bodyPath) || Files.size(bodyPath) !in 1L..maximumCachedBodyBytes) {
-            return@runCatching null
-        }
-        if (!assetCache.allPresent(assetGroupKey, assets, touch = false, verifyContent = false)) {
-            return@runCatching null
-        }
-        CachedReadablePaperProbe(
-            keptForOffline = hasValidOfflineMarker(key, deleteInvalid = false) &&
-                assetCache.isKeptForOffline(
-                    groupKey = assetGroupKey.orEmpty(),
-                    assets = assets,
-                    touch = false,
-                    deleteInvalidMarker = false,
-                    verifyContent = false,
-                ),
+        if (!Files.isRegularFile(bodyPath) || Files.size(bodyPath) !in 1L..maximumCachedBodyBytes) return@runCatching null
+        if (!assetCache.allPresent(assetGroupKey, assets, touch = false, verifyContent = false)) return@runCatching null
+        val kept = hasValidOfflineMarker(key, deleteInvalid = false) && assetCache.isKeptForOffline(
+            assetGroupKey.orEmpty(), assets, touch = false, deleteInvalidMarker = false, verifyContent = false,
         )
+        CachedReadablePaperProbe(keptForOffline = kept)
     }.getOrNull()
 
     private fun ReadablePaperCacheIdentity.key(contract: String, renderer: String) =

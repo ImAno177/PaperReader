@@ -90,8 +90,9 @@ never renders the mutable copy.
   stays while positions remain. The stack survives recreation with its progressions. An in-page link to a figure, table, equation, or
   section is a jump too.
 - Stable block and source anchors, selectable text, and exact-hash annotations. Highlight in the text-selection
-  menu saves the highlight at once and shows "Highlight saved" with an Add note action. Tapping a highlight opens one
-  mobile editor for its note or deletion. Note-bearing highlights look different, and their anchor does not change.
+  menu saves the highlight at once and shows "Highlight saved" with an Add note action. Highlighting the exact range
+  of an existing highlight opens its editor and keeps its note. Tapping a highlight opens one mobile editor for its
+  note or deletion. Note-bearing highlights look different, and their anchor does not change.
   More > Highlights opens the reader at the highlight once, with "Back to reading".
 - Offline reopening from the verified cache. Eligible exported versions stay in the bounded offline pool in
   [Offline copies](#offline-copies).

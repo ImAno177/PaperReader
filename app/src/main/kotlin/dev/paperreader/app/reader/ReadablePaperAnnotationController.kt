@@ -229,10 +229,13 @@ internal class ReadablePaperAnnotationController(
                 return@launch
             }
             when (result) {
-                is SaveAnnotationResult.Saved -> Snackbar
-                    .make(webView, R.string.readable_reader_annotation_saved, Snackbar.LENGTH_LONG)
-                    .setAction(R.string.readable_reader_annotation_add_note) { showEditEditor(result.annotation) }
-                    .show()
+                is SaveAnnotationResult.Saved -> if (result.created) {
+                    Snackbar.make(webView, R.string.readable_reader_annotation_saved, Snackbar.LENGTH_LONG)
+                        .setAction(R.string.readable_reader_annotation_add_note) { showEditEditor(result.annotation) }
+                        .show()
+                } else {
+                    showEditEditor(result.annotation)
+                }
                 SaveAnnotationResult.OverlapsExisting ->
                     toast(R.string.readable_reader_annotation_overlap, Toast.LENGTH_LONG)
                 SaveAnnotationResult.InvalidNote ->

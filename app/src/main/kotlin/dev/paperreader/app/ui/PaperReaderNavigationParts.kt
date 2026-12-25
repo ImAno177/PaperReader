@@ -128,6 +128,8 @@ internal data class ExtensionInstallBindings(
     val installStates: Map<String, ExtensionInstallState>,
     val onInstallExtension: (VerifiedExtensionRelease) -> Unit,
     val onDismissInstallState: (String) -> Unit,
+    val refreshingStores: Boolean,
+    val onRefreshStores: () -> Unit,
 )
 
 @Immutable

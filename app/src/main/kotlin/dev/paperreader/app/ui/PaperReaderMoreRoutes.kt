@@ -63,7 +63,6 @@ import dev.paperreader.app.ui.screen.StatsViewModel
 import dev.paperreader.app.ui.screen.UpdatesNotificationsScreen
 import dev.paperreader.app.ui.screen.blockedExtensionPackages
 import dev.paperreader.app.ui.screen.installedExtensionVersions
-import dev.paperreader.app.ui.state.ExtensionStoreActionUiState
 
 internal fun NavGraphBuilder.registerMoreRoutes(
     navController: NavHostController,
@@ -384,10 +383,9 @@ internal fun NavGraphBuilder.registerMoreRoutes(
         )
         val providers by sourcesViewModel.providers.collectAsStateWithLifecycle()
         val stores by sourcesViewModel.extensionStores.collectAsStateWithLifecycle()
-        val storeAction by sourcesViewModel.action.collectAsStateWithLifecycle()
         MarketplaceScreen(
             extensionStores = stores,
-            refreshing = storeAction is ExtensionStoreActionUiState.Working,
+            refreshing = extensionInstalls.refreshingStores,
             installedVersions = providers.installedExtensionVersions(settings.themeCatalog.installedVersions),
             blockedPackages = providers.blockedExtensionPackages(
                 settings.themeCatalog.issues.mapTo(hashSetOf()) { it.packageName },
@@ -395,7 +393,7 @@ internal fun NavGraphBuilder.registerMoreRoutes(
             installStates = extensionInstalls.installStates,
             onInstallExtension = extensionInstalls.onInstallExtension,
             onDismissInstallState = extensionInstalls.onDismissInstallState,
-            onRefresh = { sourcesViewModel.onAction(SourcesAction.RefreshAllStores) },
+            onRefresh = extensionInstalls.onRefreshStores,
             onManageStores = { navController.navigateToMoreChild(AppRoutes.MORE_MARKETPLACE, AppRoutes.MORE_SOURCES) },
             onBack = navController::popBackStack,
         )

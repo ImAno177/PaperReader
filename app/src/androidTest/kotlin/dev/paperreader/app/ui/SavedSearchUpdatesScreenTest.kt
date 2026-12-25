@@ -186,6 +186,29 @@ class SavedSearchUpdatesScreenTest {
     }
 
     @Test
+    fun discoverOffersToSaveAgainAfterTheSearchWasDeletedInUpdates() {
+        composeRule.setContent {
+            PaperReaderTheme(PaperThemePreset.NEOBRUTALISM) {
+                DiscoverScreen(
+                    state = SearchUiState(submittedQuery = "graph learning", providerCount = 1, providerIds = setOf("arxiv")),
+                    savedSearches = LoadState.Ready(emptyList()),
+                    savedSearchActions = SavedSearchActionUiState(
+                        createdSearchIds = mapOf(SavedSearchActionKey("graph learning", listOf("arxiv")) to "deleted"),
+                    ),
+                    onSearch = {},
+                    onClear = {},
+                    onSave = {},
+                    onOpenPaper = {},
+                    onSaveSearch = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Save search").assertExists()
+        composeRule.onNodeWithText("View in Updates").assertDoesNotExist()
+    }
+
+    @Test
     fun discoverResultOpensAFullRemotePreviewBeforeSaving() {
         composeRule.enableAccessibilityChecks()
         val result = SearchResultCluster(

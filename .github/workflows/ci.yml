@@ -46,14 +46,14 @@ jobs:
         id: android_build
         uses: ./.github/actions/setup-android
         with:
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          cache-read-only: ${{ github.ref != 'refs/heads/main' || steps.scope.outputs.tasks == 'checkRepoRules' }}
 
       - name: Restore configuration cache
         id: configuration_cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: .gradle/configuration-cache
-          key: gradle-configuration-cache-gate-${{ runner.os }}-jdk${{ steps.android_build.outputs.java-version }}-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}
+          key: gradle-configuration-cache-gate-v2-${{ runner.os }}-jdk${{ steps.android_build.outputs.java-version }}-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}
 
       - name: Restore Robolectric runtime jars
         id: robolectric_cache
@@ -70,14 +70,14 @@ jobs:
         run: ./gradlew $TASKS --continue --stacktrace
 
       - name: Save configuration cache
-        if: ${{ github.ref == 'refs/heads/main' && steps.configuration_cache.outputs.cache-hit != 'true' }}
+        if: ${{ github.ref == 'refs/heads/main' && steps.scope.outputs.tasks != 'checkRepoRules' && steps.configuration_cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: .gradle/configuration-cache
           key: ${{ steps.configuration_cache.outputs.cache-primary-key }}
 
       - name: Save Robolectric runtime jars
-        if: ${{ github.ref == 'refs/heads/main' && steps.robolectric_cache.outputs.cache-hit != 'true' }}
+        if: ${{ github.ref == 'refs/heads/main' && steps.scope.outputs.tasks != 'checkRepoRules' && steps.robolectric_cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ~/.m2/repository/org/robolectric

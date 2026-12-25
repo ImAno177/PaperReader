@@ -120,8 +120,11 @@ SECURITY.md. Dependabot alerts and GitHub secret scanning with push protection c
 
 Gradle downloads Maven Central artifacts from Google's Cloud Storage mirror set by `paperreader.mavenCentralMirror` in
 `gradle.properties`, because Maven Central answers HTTP 429 to busy shared runners. Pass
-`-Ppaperreader.mavenCentralMirror=https://repo.maven.apache.org/maven2/` to bypass it. Only runs on `main` write the Gradle,
-configuration, and Robolectric caches; dispatched runs read them.
+`-Ppaperreader.mavenCentralMirror=https://repo.maven.apache.org/maven2/` to bypass it. Only full-build runs on `main` write the
+Gradle, configuration, and Robolectric caches. Documentation-only runs and runs on other refs only read them, because a cache
+saved by `checkRepoRules` alone lacks the Android dependencies that a reused configuration cache expects. Raise the
+`GRADLE_BUILD_ACTION_CACHE_KEY_PREFIX` in `.github/actions/setup-android` and the configuration cache key version together to
+start from empty caches.
 
 `release.yml` validates its inputs, calls `ci.yml` on the release commit, then builds the release lint, signed APK, signature
 check, CycloneDX SBOM, and provenance and SBOM attestations, and publishes. Signing material is restored only after CI passes and is

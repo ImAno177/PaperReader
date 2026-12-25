@@ -65,6 +65,7 @@ dependencies {
     implementation(libs.tink)
 
     testImplementation(libs.junit)
+    testImplementation(libs.lincheck)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.mockwebserver)
 

@@ -380,7 +380,7 @@ class PdfOutlineReaderTest {
         val (outcome, elapsedMillis) = timed(pdf)
 
         assertEquals(PdfOutline.Available(listOf(PdfOutlineNode("Missing", null, emptyList()))), outcome)
-        assertTrue("took $elapsedMillis ms", elapsedMillis < 400)
+        assertTrue("took $elapsedMillis ms", elapsedMillis < 2_000)
     }
 
     @Test

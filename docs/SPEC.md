@@ -465,7 +465,9 @@ keywords. Imports and exports are bounded to 8 MiB and 20,000 records. They tran
 
 The BibTeX subset uses literal field values. It does not execute TeX or expand macros, string concatenation, or external resources.
 Malformed, conflicting, oversized, or unsupported input fails before import. RIS supports repeated authors, multiline abstracts, and
-consistent alternate title and date fields. A round trip does not preserve unknown fields.
+consistent alternate title and date fields. RIS fields that the import does not read may repeat and are ignored. RIS dates may use
+the `YYYY/MM/DD/other` form with empty trailing parts. A leading UTF-8 byte order mark is ignored. RIS export joins a title or
+author name that contains line breaks into one line. A round trip does not preserve unknown fields.
 
 Exact canonical aliases determine matches. Similar titles never merge automatically. Records whose aliases refer to multiple
 existing works are skipped. Records without scholarly identifiers get a stable local import identity, so re-importing creates no

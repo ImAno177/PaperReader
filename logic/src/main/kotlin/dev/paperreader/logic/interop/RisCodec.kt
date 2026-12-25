@@ -46,13 +46,17 @@ internal class RisParser(private val source: String) {
                 if (entries.size > MAX_RECORDS) limit("Too many RIS records")
                 return@forEach
             }
+            if (tag !in IMPORTED) return@forEach
             if (tag !in REPEATABLE && currentFields.containsKey(tag)) {
                 problem(BibliographyErrorCode.DUPLICATE_FIELD, "Duplicate RIS field '$tag'")
             }
-            if (recordFieldCount >= MAX_FIELDS_PER_RECORD) limit("Too many RIS fields")
-            recordFieldCount++
             val values = currentFields.getOrPut(tag) { mutableListOf() }
-            if (values.size >= MAX_FIELDS_PER_RECORD) limit("Too many RIS fields")
+            if (tag in AUTHORS) {
+                if (values.size >= MAX_AUTHORS_PER_ENTRY) limit("Too many RIS authors")
+            } else {
+                if (recordFieldCount >= MAX_FIELDS_PER_RECORD) limit("Too many RIS fields")
+                recordFieldCount++
+            }
             if (value.length > MAX_FIELD_CHARACTERS) limit("RIS field is too long")
             values += value
             if (tag == "AB" || tag == "N2") abstractField = values
@@ -84,7 +88,7 @@ internal class RisParser(private val source: String) {
                 value.startsWith("doi:", ignoreCase = true) -> identifiers += canonicalIdentifier(IdentifierType.DOI, value)
             }
         }
-        val dates = listOf("Y1", "PY", "DA").mapNotNull { fields[it]?.singleOrNull()?.let { value -> parseDate(value.trim()) } }
+        val dates = listOf("Y1", "PY", "DA").mapNotNull { fields[it]?.singleOrNull()?.let(::parseRisDate) }
         val date = dates.maxByOrNull { if (it.day != null) 3 else if (it.month != null) 2 else 1 }
         if (date != null && dates.any { it.year != date.year || it.month != null && date.month != it.month || it.day != null && date.day != it.day }) {
             malformed("RIS has conflicting publication dates")
@@ -110,17 +114,21 @@ internal class RisParser(private val source: String) {
 
     private companion object {
         val TAG = Regex("^([A-Z0-9]{2})  - ?(.*)$")
-        val REPEATABLE = setOf("AU", "A1", "AN")
+        val AUTHORS = setOf("AU", "A1")
+        val REPEATABLE = AUTHORS + "AN"
+        val IMPORTED = REPEATABLE + setOf("TI", "T1", "DO", "AB", "N2", "Y1", "PY", "DA", "UR", "L2")
     }
 }
 
 internal object RisWriter {
+    private val LINE_BREAK = Regex("\\s*[\\r\\n]\\s*")
+
     fun write(entries: List<BibliographyEntry>): String = BoundedBibliographyText().apply {
         entries.forEachIndexed { index, entry ->
             if (index > 0) append('\n')
             appendTag("TY", toRisType(entry.entryType))
-            entry.authors.forEach { appendTag("AU", safeLine(it)) }
-            appendTag("TI", safeLine(entry.title))
+            entry.authors.forEach { appendTag("AU", singleLine(it)) }
+            appendTag("TI", singleLine(entry.title))
             entry.publishedAt?.let { date ->
                 val value = buildString {
                     append(date.year.toString().padStart(4, '0'))
@@ -158,6 +166,8 @@ internal object RisWriter {
         append(tag).append("  - ").append(value).append("\r\n")
     }
 
+    private fun singleLine(value: String): String = safeLine(value.replace(LINE_BREAK, " "))
+
     private fun safeLine(value: String): String {
         require('\n' !in value && '\r' !in value && '\u0000' !in value) { "RIS values must not contain line breaks or NUL" }
         return value
@@ -172,6 +182,13 @@ internal object RisWriter {
         else -> "GEN"
     }
 
+}
+
+private val RIS_SLASH_DATE = Regex("^(\\d{4}(?:/\\d{1,2}){0,2})/+(?:[^\\d/].*)?$")
+
+private fun parseRisDate(value: String): BibliographyDate {
+    val date = value.trim()
+    return parseDate(RIS_SLASH_DATE.matchEntire(date)?.groupValues?.get(1) ?: date)
 }
 
 private fun fromRisType(type: String): String = when (type) {

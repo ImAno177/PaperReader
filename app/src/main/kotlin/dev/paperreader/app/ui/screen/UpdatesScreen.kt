@@ -101,10 +101,14 @@ fun UpdatesScreen(
             ?.firstOrNull { it.search.id.value == pendingDeleteSearch }
     }
     var hitFilter by rememberSaveable { mutableStateOf(UpdatesHitFilter.ALL) }
+    val queueVisible = tasks is LoadState.Failed || (tasks is LoadState.Ready && tasks.value.isNotEmpty())
+    val noSavedSearches = savedSearches is LoadState.Ready && savedSearches.value.isEmpty()
     MoreBranchScaffold(title = stringResource(screenTitleRes), onBack = onBack) {
         if (showSavedSearches) {
-            item(contentType = "section-header") {
-                PaperSectionHeader(title = stringResource(R.string.saved_searches_title))
+            if (!noSavedSearches || queueVisible) {
+                item(contentType = "section-header") {
+                    PaperSectionHeader(title = stringResource(R.string.saved_searches_title))
+                }
             }
             when (savedSearches) {
             LoadState.Loading -> item(contentType = "state-panel") {
@@ -227,7 +231,7 @@ fun UpdatesScreen(
             }
             }
         }
-        if (tasks is LoadState.Failed || (tasks is LoadState.Ready && tasks.value.isNotEmpty())) {
+        if (queueVisible) {
             item(contentType = "section-header") {
                 PaperSectionHeader(title = stringResource(R.string.download_queue_title))
             }

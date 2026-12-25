@@ -7,8 +7,9 @@
   It is 1 to 64 characters, has no control characters, and is unique ignoring case. A paper has at most 50 tags.
   Adding a name that matches an existing tag attaches it. Renaming a tag to another tag's name merges the two.
   Deleting a tag removes it from every paper and never deletes papers.
-- Paper details show a Tags section. Edit tags adds a tag by typing a name or choosing one, and removes a tag by
-  tapping it again. More > Tags renames and deletes tags, and deleting asks for confirmation.
+- Paper details show a Tags section. With no tags it is one row with Add tags; otherwise it lists the tags with
+  Edit tags. Either button adds a tag by typing a name or choosing one, and removes a tag by tapping it again.
+  More > Tags renames and deletes tags, and deleting asks for confirmation.
 - Library search matches titles, authors, subjects, identifiers, abstracts, publication years, tag names, and the
   quotes and notes of highlights. A query with several words also matches a phrase across authors, subjects,
   identifiers, or highlight text. Matching ignores case, and the query is trimmed.

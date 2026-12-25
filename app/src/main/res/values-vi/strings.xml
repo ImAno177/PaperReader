@@ -915,7 +915,7 @@
     <string name="tag_not_found">Thẻ này không còn tồn tại.</string>
     <string name="tag_add">Thêm</string>
     <string name="paper_tags_title">Thẻ</string>
-    <string name="paper_tags_empty">Chưa có thẻ. Chạm Sửa thẻ để thêm.</string>
+    <string name="paper_tags_add">Thêm thẻ</string>
     <string name="paper_tags_edit">Sửa thẻ</string>
     <string name="paper_tags_dialog_title">Sửa thẻ</string>
     <string name="paper_tags_suggestions">Thẻ hiện có</string>

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,17 +47,14 @@ internal fun PaperDetailTags(
             title = stringResource(R.string.paper_tags_title),
             action = {
                 PaperTextButton(onClick = onEdit) {
-                    Text(stringResource(R.string.paper_tags_edit), color = PaperTheme.tokens.ink)
+                    Text(
+                        stringResource(if (tags.isEmpty()) R.string.paper_tags_add else R.string.paper_tags_edit),
+                        color = PaperTheme.tokens.ink,
+                    )
                 }
             },
         )
-        if (tags.isEmpty()) {
-            Text(
-                text = stringResource(R.string.paper_tags_empty),
-                style = MaterialTheme.typography.bodySmall,
-                color = PaperTheme.tokens.inkMuted,
-            )
-        } else {
+        if (tags.isNotEmpty()) {
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

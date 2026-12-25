@@ -93,13 +93,11 @@ internal class PdfDownloader(
             .build()
         return client.newCall(request).awaitResponse().use { response ->
             when {
-                response.code == 429 -> throw PdfDownloadException.RetryableHttp(
-                    statusCode = response.code,
-                    retryAfterMillis = response.header("Retry-After")?.let(::parseRetryAfter),
-                )
-
-                response.code in setOf(408, 425) || response.code in 500..599 -> {
-                    throw PdfDownloadException.RetryableHttp(response.code, null)
+                response.code in setOf(408, 425, 429) || response.code in 500..599 -> {
+                    throw PdfDownloadException.RetryableHttp(
+                        statusCode = response.code,
+                        retryAfterMillis = response.header("Retry-After")?.let(::parseRetryAfter),
+                    )
                 }
 
                 offset > 0 && response.code == 416 -> return@use null

@@ -1,6 +1,7 @@
 package dev.paperreader.logic.reader
 
 import java.nio.file.Files
+import java.nio.file.Path
 import java.nio.file.attribute.FileTime
 import java.security.MessageDigest
 import java.time.Instant
@@ -333,6 +334,49 @@ class ReadablePaperCacheTest {
         assertFalse(Files.exists(directory.resolve(".stale.manifest.part")))
         assertEquals("usable", cache.read("3".repeat(64))?.bodyHtml?.removePrefix("<article>")?.removeSuffix("</article>"))
     }
+
+    @Test
+    fun `verified asset reuse holds until its size or modification time changes`() {
+        val directory = Files.createTempDirectory("readable-asset-memo")
+        val groupKey = sha256("group")
+        val bytes = "figure-one".toByteArray()
+        val asset = ReadablePaperAsset(sha256("figure"), "image/png", sha256("figure-one"), bytes.size.toLong())
+        val cache = ReadablePaperCache(directory).assetCache
+        cache.write(groupKey, asset, bytes)
+        val path = assetPath(directory, groupKey, asset)
+
+        assertEquals("figure-one", cache.open(groupKey, asset).readText())
+        val verifiedModified = Files.getLastModifiedTime(path)
+
+        Files.write(path, "figure-two".toByteArray())
+        Files.setLastModifiedTime(path, verifiedModified)
+        assertEquals("figure-two", cache.open(groupKey, asset).readText())
+
+        Files.setLastModifiedTime(path, FileTime.fromMillis(verifiedModified.toMillis() + 60_000L))
+        assertNull(cache.open(groupKey, asset))
+
+        Files.write(path, bytes)
+        Files.setLastModifiedTime(path, FileTime.fromMillis(verifiedModified.toMillis() + 120_000L))
+        assertEquals("figure-one", cache.open(groupKey, asset).readText())
+    }
+
+    @Test
+    fun `asset open verifies content on first use in every new session`() {
+        val directory = Files.createTempDirectory("readable-asset-first-open")
+        val groupKey = sha256("group")
+        val bytes = "figure-one".toByteArray()
+        val asset = ReadablePaperAsset(sha256("figure"), "image/png", sha256("figure-one"), bytes.size.toLong())
+        ReadablePaperCache(directory).assetCache.write(groupKey, asset, bytes)
+        Files.write(assetPath(directory, groupKey, asset), "figure-two".toByteArray())
+
+        assertNull(ReadablePaperCache(directory).assetCache.open(groupKey, asset))
+    }
+
+    private fun assetPath(directory: Path, groupKey: String, asset: ReadablePaperAsset) =
+        directory.resolveSibling("${directory.fileName}-assets").resolve(groupKey).resolve("${asset.id}.asset")
+
+    private fun ReadablePaperAssetContent?.readText(): String? =
+        this?.inputStream?.use { it.readBytes().decodeToString() }
 
     private fun record(label: String): CachedReadablePaper {
         val body = "<article>$label</article>"

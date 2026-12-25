@@ -342,7 +342,10 @@ is not shown alone as a cover.
 ### Cache
 
 Cache keys include the manifestation and version, source URL, extractor and sanitizer version, and content hash.
-Writes are atomic and integrity-checked before reuse. Eviction removes whole least-recently-used artifact groups.
+Writes are atomic and integrity-checked before reuse. Within one app process, a readable asset whose SHA-256 was
+checked is served from memory without another hash while its byte size and last-modified time stay unchanged. The
+memory is never persisted, and the first use in each process is always checked. A same-size edit that keeps the
+last-modified time is not detected until the process restarts. Eviction removes whole least-recently-used artifact groups.
 It never removes library metadata, annotations, or the user's original PDF. A failed cache publication does not
 discard the verified in-memory document.
 

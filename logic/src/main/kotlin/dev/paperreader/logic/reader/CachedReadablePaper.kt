@@ -20,6 +20,12 @@ internal data class CachedReadablePaper(
     val readableContractVersion: String = "legacy",
     val rendererContractVersion: String = READABLE_RENDERER_CONTRACT_VERSION,
 ) {
+    fun identity() = ReadablePaperCacheIdentity(
+        providerId = sourceProvider,
+        providerRecordId = sourceRecordId,
+        sourceVersion = sourceVersion,
+    )
+
     fun toDocument(
         title: String,
         sourceProvider: String,
@@ -53,7 +59,13 @@ internal data class ReadablePaperCacheIdentity(
     val providerId: String,
     val providerRecordId: String,
     val sourceVersion: String,
-)
+) {
+    fun key(contract: String, renderer: String) =
+        ReadablePaperCache.keyFor(providerId, providerRecordId, sourceVersion, contract, renderer)
+
+    fun hasCurrentKey(storedKey: String, contract: String, renderer: String) =
+        renderer == READABLE_RENDERER_CONTRACT_VERSION && key(contract, renderer) == storedKey
+}
 
 internal data class CachedReadablePaperEntry(
     val key: String,

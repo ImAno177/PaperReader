@@ -132,12 +132,6 @@ internal class ReadablePaperCache(
         CachedReadablePaperProbe(keptForOffline = kept)
     }.getOrNull()
 
-    private fun ReadablePaperCacheIdentity.key(contract: String, renderer: String) =
-        keyFor(providerId, providerRecordId, sourceVersion, contract, renderer)
-
-    private fun ReadablePaperCacheIdentity.hasCurrentKey(storedKey: String, contract: String, renderer: String) =
-        renderer == READABLE_RENDERER_CONTRACT_VERSION && key(contract, renderer) == storedKey
-
     private fun rememberKey(identity: ReadablePaperCacheIdentity, key: String) {
         recentKeys[identity] = key
         if (recentKeys.size > MAXIMUM_RECENT_KEYS) recentKeys.remove(recentKeys.keys.first())
@@ -497,12 +491,6 @@ internal class ReadablePaperCache(
         if (!assetCache.removeGroup(key)) complete = false
         return complete
     }
-
-    private fun CachedReadablePaper.identity() = ReadablePaperCacheIdentity(
-        providerId = sourceProvider,
-        providerRecordId = sourceRecordId,
-        sourceVersion = sourceVersion,
-    )
 
     private fun bodyReferencesKnownAssets(bodyHtml: String, assets: List<ReadablePaperAsset>): Boolean {
         if ("paperreader-asset://" !in bodyHtml) return true

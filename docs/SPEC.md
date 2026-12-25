@@ -326,6 +326,10 @@ never renders the mutable copy.
 
 Search, zoom, page position, validated page jump, exact-file progress, reading sessions, and page bookmarks.
 
+The PDF opens at once from the stored file, and its full SHA-256 check runs in the background. Until that check
+passes, reading progress, reading sessions, and bookmarks are not saved, and the saved page is restored only after it
+passes. A file that fails the check closes the reader with the invalid-request message, and nothing is saved for it.
+
 Contents lists the PDF's own outline, the bookmark tree in the file's `/Outlines` dictionary, with
 nested entries indented under their parents. Entries resolve through direct page destinations, named
 destinations, and GoTo actions. The app reads the file itself on a background thread, so the outline

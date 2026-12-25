@@ -310,6 +310,13 @@ class PaperDownloadCoordinator internal constructor(
             LocalPaperCheck.Absent -> null
         }
 
+    suspend fun recordedPaper(manifestationId: ManifestationId): DownloadedPaper? = withContext(Dispatchers.IO) {
+        val artifact = localFiles.get(manifestationId) ?: return@withContext null
+        val path = resolveStoredPath(artifact.storagePath)
+        if (!Files.isRegularFile(path) || Files.size(path) != artifact.byteLength) return@withContext null
+        toDownloadedPaper(artifact, path)
+    }
+
     private suspend fun checkLocalPaper(manifestationId: ManifestationId): LocalPaperCheck =
         withContext(Dispatchers.IO) {
             val artifact = localFiles.get(manifestationId) ?: return@withContext LocalPaperCheck.Absent

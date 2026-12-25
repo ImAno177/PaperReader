@@ -135,7 +135,7 @@ class PdfReaderActivity : AppCompatActivity() {
             latestPosition = { latestPosition },
             onJumpToPage = ::jumpToPage,
         )
-        contentsController = PdfReaderContentsController(this, onJumpToPage = ::jumpToPage)
+        contentsController = PdfReaderContentsController(this, readerArgs.contentUri, onJumpToPage = ::jumpToPage)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_pdf_reader)
         val readerRoot = findViewById<View>(R.id.reader_root)
@@ -210,7 +210,6 @@ class PdfReaderActivity : AppCompatActivity() {
         pageIndicator.bringToFront()
         pageIndicator.visibility = View.GONE
         setReaderActionsEnabled(searchEnabled = true, externalEnabled = true, contentsEnabled = true)
-        contentsController.load(readerArgs.contentUri)
         if (readerResumed) startReaderSession()
         prepareReaderState()
     }

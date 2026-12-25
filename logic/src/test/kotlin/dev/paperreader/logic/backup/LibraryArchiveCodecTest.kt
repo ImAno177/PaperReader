@@ -65,20 +65,6 @@ class LibraryArchiveCodecTest {
     }
 
     @Test
-    fun `read rejects a truncated central directory`() {
-        val archive = archiveBytes(LibraryArchiveManifest(createdAtEpochMillis = 1), byteArrayOf(1), emptyList())
-        val destination = Files.createTempDirectory("library-archive-truncated")
-        try {
-            val truncated = archive.copyOf(archive.size - 8)
-            val failure = assertThrowsArchive { LibraryArchiveCodec.read(ByteArrayInputStream(truncated), destination) }
-            assertEquals(LibraryArchiveFailure.INVALID_ARCHIVE, failure.reason)
-            assertTrue(directoryIsEmpty(destination))
-        } finally {
-            deleteTree(destination)
-        }
-    }
-
-    @Test
     fun `path overload reads the staged archive without deleting it`() = runBlocking {
         val archive = archiveBytes(LibraryArchiveManifest(createdAtEpochMillis = 1), byteArrayOf(1), emptyList())
         val staging = Files.createTempDirectory("library-archive-staged")
@@ -91,28 +77,6 @@ class LibraryArchiveCodecTest {
             assertTrue(Files.isRegularFile(archivePath))
         } finally {
             deleteTree(staging)
-            deleteTree(destination)
-        }
-    }
-
-    @Test
-    fun `read rejects unsafe and unreferenced entries`() {
-        val pdf = "%PDF-1.7\npaper".toByteArray()
-        val document = archiveDocument(pdf, entryName = "../paper.pdf")
-        val manifest = LibraryArchiveManifest(createdAtEpochMillis = 1, documents = listOf(document))
-        val unsafeArchive = archiveBytes(manifest, byteArrayOf(1), listOf(document.entryName to pdf))
-        val destination = Files.createTempDirectory("library-archive-unsafe")
-        try {
-            val unsafeFailure = assertThrowsArchive { LibraryArchiveCodec.read(ByteArrayInputStream(unsafeArchive), destination) }
-            assertEquals(LibraryArchiveFailure.INVALID_ARCHIVE, unsafeFailure.reason)
-            assertTrue(directoryIsEmpty(destination))
-
-            val validManifest = LibraryArchiveManifest(createdAtEpochMillis = 1)
-            val withExtra = archiveBytes(validManifest, byteArrayOf(1), listOf("unexpected.bin" to byteArrayOf(2)))
-            val extraFailure = assertThrowsArchive { LibraryArchiveCodec.read(ByteArrayInputStream(withExtra), destination) }
-            assertEquals(LibraryArchiveFailure.INVALID_ARCHIVE, extraFailure.reason)
-            assertTrue(directoryIsEmpty(destination))
-        } finally {
             deleteTree(destination)
         }
     }
@@ -133,8 +97,17 @@ class LibraryArchiveCodecTest {
     }
 
     @Test
-    fun `read validates document size hash and PDF magic and cleans partial extraction`() {
+    fun `read rejects invalid archives and cleans partial extraction`() {
         val pdf = "%PDF-1.7\npaper".toByteArray()
+        val emptyManifest = LibraryArchiveManifest(createdAtEpochMillis = 1)
+        val valid = archiveBytes(emptyManifest, byteArrayOf(1), emptyList())
+        val truncatedArchive = valid.copyOf(valid.size - 8)
+        val unsafe = archiveDocument(pdf, entryName = "../paper.pdf")
+        val unsafeArchive = archiveBytes(
+            LibraryArchiveManifest(createdAtEpochMillis = 1, documents = listOf(unsafe)),
+            byteArrayOf(1), listOf(unsafe.entryName to pdf),
+        )
+        val extraEntryArchive = archiveBytes(emptyManifest, byteArrayOf(1), listOf("unexpected.bin" to byteArrayOf(2)))
         val wrongHash = archiveDocument(pdf).copy(sha256 = "0".repeat(64), entryName = "documents/0-${"0".repeat(64)}.pdf")
         val wrongHashArchive = archiveBytes(
             LibraryArchiveManifest(createdAtEpochMillis = 1, documents = listOf(wrongHash)),
@@ -153,7 +126,7 @@ class LibraryArchiveCodecTest {
         )
         val destination = Files.createTempDirectory("library-archive-invalid-document")
         try {
-            for (archive in listOf(wrongHashArchive, wrongSizeArchive, nonPdfArchive)) {
+            for (archive in listOf(truncatedArchive, unsafeArchive, extraEntryArchive, wrongHashArchive, wrongSizeArchive, nonPdfArchive)) {
                 val failure = assertThrowsArchive { LibraryArchiveCodec.read(ByteArrayInputStream(archive), destination) }
                 assertEquals(LibraryArchiveFailure.INVALID_ARCHIVE, failure.reason)
                 assertTrue("failed extraction left files behind", directoryIsEmpty(destination))

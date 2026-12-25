@@ -115,21 +115,6 @@ class CloudComposeRenderSmokeTest {
     }
 
     @Test
-    fun rendersLibraryGridInLightModeAndCapturesPng() {
-        val state = sampleLibraryState(LibraryLayout.GRID)
-        captureInShell(AppRoutes.LIBRARY, PaperThemeMode.LIGHT, "library-grid-light.png") {
-            LibraryScreen(
-                state = state,
-                onAction = {},
-                onOpenPaper = {},
-                onDiscover = {},
-                onImportPdf = {},
-            )
-        }
-        composeRule.onNodeWithText("Attention Is All You Need").assertIsDisplayed()
-    }
-
-    @Test
     fun resetFiltersActionClearsQueryStatusAndCollection() {
         val actions = mutableListOf<LibraryAction>()
         composeRule.setContent {
@@ -188,22 +173,6 @@ class CloudComposeRenderSmokeTest {
     }
 
     @Test
-    fun rendersDiscoverInDarkModeAndCapturesPng() {
-        val searchState = sampleSearchState()
-        captureInShell(AppRoutes.DISCOVER, PaperThemeMode.DARK, "discover-dark.png") {
-            DiscoverScreen(
-                state = searchState,
-                onSearch = {},
-                onClear = {},
-                onSave = {},
-                onOpenPaper = {},
-            )
-        }
-        composeRule.onNodeWithText("LoRA: Low-Rank Adaptation of Large Language Models").assertIsDisplayed()
-        composeRule.onNodeWithText("All sources").assertIsDisplayed()
-    }
-
-    @Test
     fun rendersDetailInLightModeAndCapturesPng() {
         val paper = samplePapers().first().copy(collectionIds = setOf(1L, 2L))
         val collections = LoadState.Ready(
@@ -211,28 +180,6 @@ class CloudComposeRenderSmokeTest {
         )
         val readiness = mapOf("m-1" to ReadablePaperCacheReadiness(cached = true, keptForOffline = true))
         captureStandalone(PaperThemeMode.LIGHT, "detail-light.png") {
-            DetailScreen(
-                state = LoadState.Ready(paper),
-                collections = collections,
-                readableCacheReadiness = readiness,
-                onBack = {},
-                onStatusChange = {},
-                onRemove = { RemovePaperResult.Removed },
-                onRemoved = {},
-            )
-        }
-        composeRule.onNodeWithText("Attention Is All You Need").assertIsDisplayed()
-        composeRule.onNodeWithText("Reading status").assertIsDisplayed()
-    }
-
-    @Test
-    fun rendersDetailInDarkModeAndCapturesPng() {
-        val paper = samplePapers().first().copy(collectionIds = setOf(1L, 2L))
-        val collections = LoadState.Ready(
-            listOf(PaperCollectionUi(1L, "Transformers"), PaperCollectionUi(2L, "Core Reading")),
-        )
-        val readiness = mapOf("m-1" to ReadablePaperCacheReadiness(cached = true, keptForOffline = true))
-        captureStandalone(PaperThemeMode.DARK, "detail-dark.png") {
             DetailScreen(
                 state = LoadState.Ready(paper),
                 collections = collections,

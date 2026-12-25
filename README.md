@@ -3,7 +3,7 @@
 Discover, save, and read scholarly papers on Android 9 (API 28) or newer.
 PaperReader is a local-first, pre-1.0 app.
 
-[![Android CI](https://github.com/ImAno177/PaperReader/actions/workflows/android-ci.yml/badge.svg)](https://github.com/ImAno177/PaperReader/actions/workflows/android-ci.yml)
+[![CI](https://github.com/ImAno177/PaperReader/actions/workflows/ci.yml/badge.svg)](https://github.com/ImAno177/PaperReader/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 [PaperReader website](https://imano177.github.io/paperreader-site/)

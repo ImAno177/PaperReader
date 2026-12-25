@@ -60,17 +60,18 @@ jobs:
               raise SystemExit("version_code must be an integer from 1 to 2100000000")
           PY
 
-  android-gate:
-    name: Android CI gate
+  ci:
+    name: CI
     needs: validate
-    uses: ./.github/workflows/android-ci.yml
-    with:
-      release-gate: true
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: write
+      security-events: write
 
-  security:
-    name: Security
+  codeql:
+    name: CodeQL
     needs: validate
-    uses: ./.github/workflows/security.yml
+    uses: ./.github/workflows/codeql.yml
     permissions:
       actions: read
       contents: read
@@ -80,10 +81,12 @@ jobs:
   release:
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-24.04
-    needs: [android-gate, security]
+    needs: [ci, codeql]
     timeout-minutes: 45
     permissions:
+      attestations: write
       contents: write
+      id-token: write
     env:
       VERSION_NAME: ${{ inputs.version_name }}
       VERSION_CODE: ${{ inputs.version_code }}
@@ -113,7 +116,7 @@ jobs:
           ORG_GRADLE_PROJECT_appKeystorePassword: ${{ secrets.APP_RELEASE_KEYSTORE_PASSWORD }}
           ORG_GRADLE_PROJECT_appKeyAlias: ${{ secrets.APP_RELEASE_KEY_ALIAS }}
           ORG_GRADLE_PROJECT_appKeyPassword: ${{ secrets.APP_RELEASE_KEY_PASSWORD }}
-        run: ./gradlew :app:lintRelease :app:assembleRelease --stacktrace
+        run: ./gradlew :app:lintRelease :app:assembleRelease :app:cyclonedxDirectBom --stacktrace
 
       - name: Verify APK signature
         env:
@@ -123,23 +126,29 @@ jobs:
           verify --verbose --print-certs
           app/build/outputs/apk/release/app-release.apk
 
-      - name: Generate release SBOM
-        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56
+      - name: Name release files
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk "paperreader-$VERSION_NAME.apk"
+          cp app/build/reports/cyclonedx-direct/bom.json "paperreader-$VERSION_NAME.cdx.json"
+
+      - name: Attest build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
         with:
-          path: .
-          format: spdx-json
-          output-file: paperreader-${{ inputs.version_name }}.spdx.json
-          upload-artifact: false
-          upload-release-assets: false
-          syft-version: v1.51.0
+          subject-path: paperreader-${{ inputs.version_name }}.apk
+
+      - name: Attest SBOM
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: paperreader-${{ inputs.version_name }}.apk
+          sbom-path: paperreader-${{ inputs.version_name }}.cdx.json
 
       - name: Publish GitHub release candidate
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-
           gh release create "v$VERSION_NAME"
-          app/build/outputs/apk/release/app-release.apk
-          "paperreader-$VERSION_NAME.spdx.json"
+          "paperreader-$VERSION_NAME.apk"
+          "paperreader-$VERSION_NAME.cdx.json"
           --title "PaperReader v$VERSION_NAME"
           --generate-notes
           --prerelease

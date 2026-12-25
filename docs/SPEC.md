@@ -500,7 +500,8 @@ where stated above. ZIP extraction uses bounded generated paths in a private emp
 
 A release candidate is not product-ready until all of these pass:
 
-- Host unit tests, lint, assemble, dependency review, SBOM generation, and release signing.
+- Host unit tests, lint, assemble, Semgrep, CodeQL, dependency review, a CycloneDX SBOM of the release runtime classpath,
+  release signing, and build provenance and SBOM attestations.
 - External provider fixture tests, lint, signed APK and registry verification, and SBOM generation.
 - Connected UI tests on a declared emulator or API level, without wiping the existing device.
 - A real API audit for Semantic Scholar, Crossref, arXiv, and Europe PMC, with rate-limit-safe requests.

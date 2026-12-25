@@ -1,9 +1,19 @@
 import com.android.build.api.variant.BuildConfigField
+import org.cyclonedx.model.Component
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.androidx.baselineprofile)
+    alias(libs.plugins.cyclonedx)
+}
+
+tasks.cyclonedxDirectBom {
+    includeConfigs = listOf("releaseRuntimeClasspath")
+    projectType = Component.Type.APPLICATION
+    componentName = "PaperReader"
+    failOnUnresolvedDependencies = true
+    xmlOutput.unsetConvention()
 }
 
 apply(from = rootProject.file("gradle/jacoco-android.gradle.kts"))
@@ -191,6 +201,13 @@ androidComponents {
 }
 
 dependencies {
+    add("androidLintTool", platform(libs.bouncycastle.bom))
+    add("androidLintTool", platform(libs.guava.bom))
+    constraints {
+        add("androidLintTool", libs.commons.lang3)
+        add("androidLintTool", libs.httpclient)
+    }
+    androidTestImplementation(platform(libs.guava.bom))
     val composeBom = platform(libs.androidx.compose.bom)
 
     implementation(project(":logic"))

@@ -367,7 +367,7 @@ internal fun AppNavHost(
 }
 
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.switchesPrimaryDestination(): Boolean =
-    isPrimaryRoute(initialState.destination.route) && isPrimaryRoute(targetState.destination.route)
+    switchesRootTabs(initialState.destination.route, targetState.destination.route)
 
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.routeEnterTransition(): EnterTransition =
     if (switchesPrimaryDestination()) EnterTransition.None else fadeIn(tween(180, easing = FastOutSlowInEasing))

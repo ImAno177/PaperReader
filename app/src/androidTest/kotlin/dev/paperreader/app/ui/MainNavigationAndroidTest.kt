@@ -60,13 +60,15 @@ class MainNavigationAndroidTest {
     fun switchingRootTabsReplacesTheScreenWithinAFewFrames() {
         waitForScreenTitle("Library")
         composeRule.mainClock.autoAdvance = false
+        try {
+            composeRule.onNodeWithTag("${PRIMARY_NAVIGATION_ITEM_HIT_TEST_TAG_PREFIX}history").performClick()
+            repeat(5) { composeRule.mainClock.advanceTimeByFrame() }
 
-        composeRule.onNodeWithTag("${PRIMARY_NAVIGATION_ITEM_HIT_TEST_TAG_PREFIX}history").performClick()
-        repeat(5) { composeRule.mainClock.advanceTimeByFrame() }
-
-        assertEquals(1, composeRule.onAllNodesWithText("Library").fetchSemanticsNodes().size)
-        assertEquals(2, composeRule.onAllNodesWithText("History").fetchSemanticsNodes().size)
-        composeRule.mainClock.autoAdvance = true
+            assertEquals(1, composeRule.onAllNodesWithText("Library").fetchSemanticsNodes().size)
+            assertEquals(2, composeRule.onAllNodesWithText("History").fetchSemanticsNodes().size)
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
     }
 
     @Test

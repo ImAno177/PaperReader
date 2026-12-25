@@ -94,6 +94,8 @@ internal fun List<PaperUi>.sortedLibrary(sortOrder: LibrarySortOrder): List<Pape
     }
 }
 
+internal fun List<PaperUi>.tagIds(): Set<Long> = asSequence().flatMap { it.tags.asSequence() }.mapTo(hashSetOf()) { it.id }
+
 internal fun List<PaperUi>.tagChoices(): List<PaperTagUi> = asSequence()
     .flatMap { it.tags.asSequence() }
     .distinctBy { it.id }

@@ -38,4 +38,15 @@ class PaperReaderNavigationTest {
         assertFalse(isPrimaryRoute("detail/{workId}"))
         assertFalse(isPrimaryRoute("read/{workId}?annotationId={annotationId}"))
     }
+
+    @Test
+    fun `only a switch between two root tabs skips the transition`() {
+        assertTrue(switchesRootTabs("library", "history"))
+        assertTrue(switchesRootTabs("more", "library"))
+        assertFalse(switchesRootTabs("library", "detail/{workId}"))
+        assertFalse(switchesRootTabs("detail/{workId}", "library"))
+        assertFalse(switchesRootTabs("more", "more/appearance"))
+        assertFalse(switchesRootTabs("more/appearance", "more"))
+        assertFalse(switchesRootTabs(null, "library"))
+    }
 }

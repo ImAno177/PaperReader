@@ -118,7 +118,7 @@ internal fun AppNavHost(
 
     LaunchedEffect(incomingRequests.incomingPdfRequest) {
         val request = incomingRequests.incomingPdfRequest ?: return@LaunchedEffect
-        if (activeIncomingPdfRequestId != null) return@LaunchedEffect
+        if (activeIncomingPdfRequestId == request.id) return@LaunchedEffect
         navController.navigateToMoreBranch(AppRoutes.MORE_READING_IMPORTS)
         val entry = navController.getBackStackEntry(AppRoutes.MORE)
         val imports = ViewModelProvider(entry, screenViewModelFactory.readingImports())

@@ -476,7 +476,7 @@
     <string name="readable_reader_next_section">Mục tiếp theo</string>
     <string name="readable_reader_first_section">Đây là mục đầu tiên</string>
     <string name="readable_reader_last_section">Đây là mục cuối cùng</string>
-    <string name="readable_reader_download_html">Tải HTML để đọc</string>
+    <string name="readable_reader_download_html">Lưu tệp HTML</string>
     <string name="readable_reader_html_preparing">Đang chuẩn bị HTML…</string>
     <string name="readable_reader_html_saved_offline">Đã lưu HTML. Cũng có thể đọc ngoại tuyến trong PaperReader.</string>
     <string name="readable_reader_html_saved_external_only">Đã lưu tệp HTML, nhưng PaperReader không thể giữ bản sao ngoại tuyến trong ứng dụng.</string>

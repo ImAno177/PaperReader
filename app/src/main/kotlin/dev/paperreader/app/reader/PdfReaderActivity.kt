@@ -50,6 +50,8 @@ class PdfReaderActivity : AppCompatActivity() {
     private var documentLoaded = false
     private var restorationReady = false
     private var artifactVerified = false
+    private var restoreRead = false
+    private var restorePageAtOpen: Int? = null
     private var latestPosition: ReaderPosition? = null
     private var progressSaveJob: Job? = null
     private val sessionState: ReaderSessionViewModel by viewModels()
@@ -213,7 +215,7 @@ class PdfReaderActivity : AppCompatActivity() {
         pageIndicator.visibility = View.GONE
         setReaderActionsEnabled(searchEnabled = true, externalEnabled = true, contentsEnabled = true)
         if (readerResumed) startReaderSession()
-        if (artifactVerified) prepareReaderState()
+        readSavedReaderPage()
     }
 
     internal fun onPdfDocumentError() {
@@ -369,7 +371,7 @@ class PdfReaderActivity : AppCompatActivity() {
                         return@launch
                     }
                     artifactVerified = true
-                    if (documentLoaded) prepareReaderState()
+                    if (documentLoaded && restoreRead) prepareReaderState()
                 }
             }
         }
@@ -415,17 +417,28 @@ class PdfReaderActivity : AppCompatActivity() {
         }
     }
 
+    private fun readSavedReaderPage() {
+        restoreRead = false
+        restorePageAtOpen = null
+        lifecycleScope.launch {
+            restorePageAtOpen = readerStatePersistence.read { existing ->
+                restorableReaderPage(
+                    state = existing,
+                    manifestationId = readerArgs.manifestationId,
+                    documentSha256 = readerArgs.documentSha256,
+                    pageCount = pageCount,
+                )
+            }
+            restoreRead = true
+            restorePageAtOpen?.let(::jumpToPage)
+            if (artifactVerified && documentLoaded) prepareReaderState()
+        }
+    }
+
     private fun prepareReaderState() {
         lifecycleScope.launch {
-            val restorePage = readerStatePersistence.open(
-                restore = { existing ->
-                    restorableReaderPage(
-                        state = existing,
-                        manifestationId = readerArgs.manifestationId,
-                        documentSha256 = readerArgs.documentSha256,
-                        pageCount = pageCount,
-                    )
-                },
+            readerStatePersistence.open(
+                restore = { null },
                 stateForOpen = { existing, now ->
                     readerStateForOpen(
                         existing = existing,
@@ -437,9 +450,7 @@ class PdfReaderActivity : AppCompatActivity() {
                 },
             )
             restorationReady = true
-            if (restorePage != null) {
-                jumpToPage(restorePage)
-            } else {
+            if (restorePageAtOpen == null) {
                 selectInitialReaderPosition(
                     observedPosition = latestPosition,
                     firstVisiblePage = pdfView?.firstVisiblePage ?: 0,

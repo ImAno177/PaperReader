@@ -69,6 +69,7 @@ dependencies {
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.jazzer.junit)
     testRuntimeOnly(libs.junit.vintage.engine)
+    testImplementation(libs.lincheck)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.mockwebserver)
 

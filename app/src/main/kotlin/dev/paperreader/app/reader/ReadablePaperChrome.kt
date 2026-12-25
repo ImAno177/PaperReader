@@ -300,7 +300,7 @@ internal fun applyReadablePaperCommunityChrome(
     val dark = root.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
         Configuration.UI_MODE_NIGHT_YES
     val palette = theme.palette(dark)
-    root.setBackgroundColor(palette.canvas)
+    root.setBackgroundColor(palette.surface)
     toolbar.setBackgroundColor(palette.surface)
     tintReaderToolbarIcons(toolbar, palette.ink)
 }

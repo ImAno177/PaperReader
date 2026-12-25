@@ -85,7 +85,9 @@ API version 2 and kind `source`. The descriptor contains:
 
 Requests are asynchronous, bounded, and cancellable. Responses use neutral extension records, not host database or domain
 objects. A source preserves provider record IDs and provenance, validates URLs, returns at most 50 records per page, and
-reports rate limiting through `retryAfterMillis`. Official provider roles are in [SPEC.md](SPEC.md#provider-model).
+reports rate limiting through `retryAfterMillis`. When a provider gives only a year, or a year and month, a source sets
+`publicationYear` and leaves `publishedDate` empty, because an invented day would reach citations as fact. Hosts built before
+this optional field ignore it. Official provider roles are in [SPEC.md](SPEC.md#provider-model).
 
 ### Readable document capability
 

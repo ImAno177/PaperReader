@@ -47,8 +47,10 @@ class ExtensionContractsBehaviorTest {
             publishedDate = "2026-01-02",
             updatedAt = "2026-01-03T00:00:00Z",
             manifestations = listOf(manifestation),
+            publicationYear = 2026,
         )
         assertEquals(1, record.manifestations.size)
+        assertEquals(1970, SourcePaperRecord("year-only", "Paper", publicationYear = 1970).publicationYear)
         assertEquals(1, SourceSearchPage("req-page", listOf(record), "cursor").records.size)
         assertEquals(record, SourcePaperResponse("req-response", record).record)
         assertEquals(null, SourcePaperResponse("req-empty", null).record)
@@ -146,6 +148,9 @@ class ExtensionContractsBehaviorTest {
         assertIllegal { SourcePaperRecord("record", "Paper", pmcid = "PMC0") }
         assertIllegal { SourcePaperRecord("record", "Paper", citationCount = -1) }
         assertIllegal { SourcePaperRecord("record", "Paper", publishedDate = "2026-1-1") }
+        assertIllegal { SourcePaperRecord("record", "Paper", publicationYear = 0) }
+        assertIllegal { SourcePaperRecord("record", "Paper", publicationYear = 10_000) }
+        assertIllegal { SourcePaperRecord("record", "Paper", publishedDate = "2026-01-02", publicationYear = 2025) }
         assertIllegal { SourcePaperRecord("record", "Paper", updatedAt = "x".repeat(65)) }
         assertIllegal { SourcePaperRecord("record", "Paper", manifestations = List(21) { SourceManifestation("preprint") }) }
         assertIllegal { SourceSearchPage("", emptyList()) }

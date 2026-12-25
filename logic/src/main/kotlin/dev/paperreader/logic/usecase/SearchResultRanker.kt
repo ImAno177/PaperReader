@@ -6,6 +6,7 @@ import dev.paperreader.logic.domain.identity.IdentifierNormalizer
 import dev.paperreader.logic.domain.identity.IdentityResolver
 import dev.paperreader.logic.provider.RemotePaper
 import java.text.Normalizer
+import java.time.LocalDate
 
 object SearchResultRanker {
     private val mainTitleSeparator = Regex("(?::|\\s[-–—]\\s)")
@@ -36,7 +37,10 @@ object SearchResultRanker {
             val citations = cluster.records.maxOf { record ->
                 record.citationMetrics?.takeIf { it.sourceId == "semanticscholar" }?.count ?: 0
             }
-            val published = cluster.records.maxOf { it.publishedDate ?: java.time.LocalDate.MIN }
+            val published = cluster.records.maxOf { record ->
+                // Orders a year-only record at the start of its year. The date is never shown or stored.
+                record.publishedDate ?: record.publicationYear?.let { LocalDate.of(it, 1, 1) } ?: LocalDate.MIN
+            }
             val stableKey by lazy(LazyThreadSafetyMode.NONE) {
                 cluster.records
                     .map { "${it.providerId.lowercase()}:${it.providerRecordId.lowercase()}" }

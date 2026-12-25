@@ -25,23 +25,16 @@ import dev.paperreader.app.ui.components.PaperAppBarTitle
 import dev.paperreader.app.ui.components.PaperPreferenceRow
 import dev.paperreader.app.ui.components.PaperSurface
 import dev.paperreader.app.ui.model.LocalPdfImportUiState
-import dev.paperreader.app.ui.model.MetadataBackupUiState
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.theme.PaperTheme
-import dev.paperreader.app.ui.theme.PaperThemePreset
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MoreScreen(
     state: MoreUiState,
-    selectedPreset: PaperThemePreset,
-    selectedThemeName: String? = null,
-    onOpenAppearance: () -> Unit = {},
     onOpenCollections: () -> Unit = {},
     onOpenTags: () -> Unit = {},
     onOpenReadingImports: () -> Unit = {},
-    onOpenUpdates: () -> Unit = {},
-    onOpenDataBackup: () -> Unit = {},
     onOpenSources: () -> Unit = {},
     onOpenMarketplace: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
@@ -49,7 +42,6 @@ fun MoreScreen(
     onOpenStats: () -> Unit = {},
     onOpenHighlights: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
-    onOpenHelp: () -> Unit = {},
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
@@ -69,17 +61,11 @@ fun MoreScreen(
             contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 48.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            item(key = "more-personalize-section") {
-                MoreSectionHeader(stringResource(R.string.more_personalize_section))
+            item(key = "more-library-section") {
+                MoreSectionHeader(stringResource(R.string.more_library_section))
             }
-            item(key = "more-personalize") {
+            item(key = "more-library") {
                 MorePreferenceGroup {
-                    PaperPreferenceRow(
-                        title = stringResource(R.string.appearance_title),
-                        supportingText = selectedThemeName ?: themeName(selectedPreset),
-                        onClick = onOpenAppearance,
-                    )
-                    MoreHubDivider()
                     PaperPreferenceRow(
                         title = stringResource(R.string.collections_title),
                         supportingText = collectionsHubSummaryCount(state.collectionCount),
@@ -90,12 +76,23 @@ fun MoreScreen(
                         title = stringResource(R.string.tags_title),
                         onClick = onOpenTags,
                     )
+                    MoreHubDivider()
+                    PaperPreferenceRow(
+                        title = stringResource(R.string.highlights_title),
+                        onClick = onOpenHighlights,
+                    )
+                    MoreHubDivider()
+                    PaperPreferenceRow(
+                        title = stringResource(R.string.stats_title),
+                        supportingText = statsHubSummaryCount(state.savedPaperCount),
+                        onClick = onOpenStats,
+                    )
                 }
             }
-            item(key = "more-reading-section") {
-                MoreSectionHeader(stringResource(R.string.more_reading_section))
+            item(key = "more-add-section") {
+                MoreSectionHeader(stringResource(R.string.more_add_section))
             }
-            item(key = "more-reading") {
+            item(key = "more-add") {
                 MorePreferenceGroup {
                     PaperPreferenceRow(
                         title = stringResource(R.string.local_pdf_import_title),
@@ -110,35 +107,6 @@ fun MoreScreen(
                             state.failedDownloadCount,
                         ),
                         onClick = onOpenDownloadQueue,
-                    )
-                    MoreHubDivider()
-                    PaperPreferenceRow(
-                        title = stringResource(R.string.stats_title),
-                        supportingText = statsHubSummaryCount(state.savedPaperCount),
-                        onClick = onOpenStats,
-                    )
-                    MoreHubDivider()
-                    PaperPreferenceRow(
-                        title = stringResource(R.string.highlights_title),
-                        onClick = onOpenHighlights,
-                    )
-                }
-            }
-            item(key = "more-data-section") {
-                MoreSectionHeader(stringResource(R.string.more_data_section))
-            }
-            item(key = "more-data") {
-                MorePreferenceGroup {
-                    PaperPreferenceRow(
-                        title = stringResource(R.string.updates_and_notifications_title),
-                        supportingText = updatesHubSummary(state.automaticRefreshEnabled, state.notificationsAvailable),
-                        onClick = onOpenUpdates,
-                    )
-                    MoreHubDivider()
-                    PaperPreferenceRow(
-                        title = stringResource(R.string.data_and_backup),
-                        supportingText = backupHubSummary(state.backupState),
-                        onClick = onOpenDataBackup,
                     )
                     MoreHubDivider()
                     PaperPreferenceRow(
@@ -157,10 +125,10 @@ fun MoreScreen(
                     )
                 }
             }
-            item(key = "more-about-section") {
+            item(key = "more-app-section") {
                 MoreSectionHeader(stringResource(R.string.more_about_section))
             }
-            item(key = "more-about") {
+            item(key = "more-app") {
                 MorePreferenceGroup {
                     PaperPreferenceRow(
                         title = stringResource(R.string.settings_title),
@@ -170,11 +138,6 @@ fun MoreScreen(
                     PaperPreferenceRow(
                         title = stringResource(R.string.about_title),
                         onClick = onOpenAbout,
-                    )
-                    MoreHubDivider()
-                    PaperPreferenceRow(
-                        title = stringResource(R.string.help_title),
-                        onClick = onOpenHelp,
                     )
                 }
             }
@@ -257,30 +220,6 @@ private fun localPdfHubSummary(state: LocalPdfImportUiState): String? {
         is LocalPdfImportUiState.Importing -> R.string.local_pdf_hub_importing
         is LocalPdfImportUiState.Complete -> R.string.local_pdf_hub_complete
         is LocalPdfImportUiState.Failed -> R.string.local_pdf_hub_failed
-    }
-    return if (label == null) null else stringResource(label)
-}
-
-@Composable
-private fun updatesHubSummary(enabled: Boolean, notificationsAvailable: Boolean): String = stringResource(
-    when {
-        enabled && !notificationsAvailable -> R.string.updates_hub_on_blocked
-        enabled -> R.string.updates_hub_on
-        else -> R.string.updates_hub_off
-    },
-)
-
-@Composable
-private fun backupHubSummary(state: MetadataBackupUiState): String? {
-    val label = when (state) {
-        MetadataBackupUiState.Idle -> null
-        MetadataBackupUiState.Exporting -> R.string.creating_metadata_backup
-        MetadataBackupUiState.Inspecting -> R.string.inspecting_metadata_backup
-        is MetadataBackupUiState.Preview -> R.string.backup_hub_review
-        is MetadataBackupUiState.Restoring -> R.string.restoring_backup
-        is MetadataBackupUiState.Exported -> R.string.backup_hub_exported
-        is MetadataBackupUiState.Restored -> R.string.backup_hub_restored
-        is MetadataBackupUiState.Failed -> R.string.backup_hub_failed
     }
     return if (label == null) null else stringResource(label)
 }

@@ -3,9 +3,7 @@ package dev.paperreader.app.ui.screen
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dev.paperreader.app.settings.PaperReaderPreferences
 import dev.paperreader.app.ui.model.LocalPdfImportUiState
-import dev.paperreader.app.ui.model.MetadataBackupUiState
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.state.toLoadStateFlow
 import dev.paperreader.logic.PaperReaderLogic
@@ -17,11 +15,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 
 @Immutable
 data class MoreUiState(
-    val themeKey: String = "neobrutalism",
     val savedPaperCount: LoadState<Int> = LoadState.Loading,
     val activeDownloadCount: LoadState<Int> = LoadState.Loading,
     val failedDownloadCount: LoadState<Int> = LoadState.Loading,
@@ -30,9 +26,6 @@ data class MoreUiState(
     val availableProviderCount: Int = 0,
     val installedProviderCount: Int = 0,
     val localPdfImportState: LocalPdfImportUiState = LocalPdfImportUiState.Idle,
-    val backupState: MetadataBackupUiState = MetadataBackupUiState.Idle,
-    val automaticRefreshEnabled: Boolean = false,
-    val notificationsAvailable: Boolean = true,
 ) {
     internal fun withProviders(providers: ProviderManagerState): MoreUiState = copy(
         providerReviewCount = providers.untrusted.size + providers.orphaned.size,
@@ -43,15 +36,7 @@ data class MoreUiState(
 
 sealed interface MoreAction {
     data class SetLocalPdfImportState(val state: LocalPdfImportUiState) : MoreAction
-    data class SetBackupState(val state: MetadataBackupUiState) : MoreAction
-    data class SetNotificationsAvailable(val available: Boolean) : MoreAction
 }
-
-private data class MoreLocalState(
-    val localPdfImportState: LocalPdfImportUiState = LocalPdfImportUiState.Idle,
-    val backupState: MetadataBackupUiState = MetadataBackupUiState.Idle,
-    val notificationsAvailable: Boolean = true,
-)
 
 private data class MoreDataSnapshot(
     val savedPaperCount: LoadState<Int>,
@@ -62,9 +47,8 @@ private data class MoreDataSnapshot(
 
 class MoreViewModel(
     logic: PaperReaderLogic,
-    preferences: PaperReaderPreferences,
 ) : ViewModel() {
-    private val mutableLocalState = MutableStateFlow(MoreLocalState())
+    private val localPdfImportState = MutableStateFlow<LocalPdfImportUiState>(LocalPdfImportUiState.Idle)
     val uiState: StateFlow<MoreUiState> = combine(
         combine(
             logic.useCases.observeLibrary.subscribeCount().toLoadStateFlow { it },
@@ -74,24 +58,14 @@ class MoreViewModel(
         ) { savedPaperCount, taskSummary, collectionCount, providers ->
             MoreDataSnapshot(savedPaperCount, taskSummary, collectionCount, providers)
         },
-        combine(
-            preferences.themeKey,
-            preferences.automaticSavedSearchRefreshEnabled,
-            mutableLocalState,
-        ) { themeKey, automaticRefreshEnabled, local ->
-            Triple(themeKey, automaticRefreshEnabled, local)
-        },
-    ) { data, (themeKey, automaticRefreshEnabled, local) ->
+        localPdfImportState,
+    ) { data, importState ->
         MoreUiState(
-            themeKey = themeKey,
             savedPaperCount = data.savedPaperCount,
             activeDownloadCount = data.taskSummary.map { it.first },
             failedDownloadCount = data.taskSummary.map { it.second },
             collectionCount = data.collectionCount,
-            localPdfImportState = local.localPdfImportState,
-            backupState = local.backupState,
-            automaticRefreshEnabled = automaticRefreshEnabled,
-            notificationsAvailable = local.notificationsAvailable,
+            localPdfImportState = importState,
         ).withProviders(data.providers)
     }.stateIn(
         scope = viewModelScope,
@@ -101,12 +75,7 @@ class MoreViewModel(
 
     fun onAction(action: MoreAction) {
         when (action) {
-            is MoreAction.SetLocalPdfImportState ->
-                mutableLocalState.update { it.copy(localPdfImportState = action.state) }
-            is MoreAction.SetBackupState ->
-                mutableLocalState.update { it.copy(backupState = action.state) }
-            is MoreAction.SetNotificationsAvailable ->
-                mutableLocalState.update { it.copy(notificationsAvailable = action.available) }
+            is MoreAction.SetLocalPdfImportState -> localPdfImportState.value = action.state
         }
     }
 }

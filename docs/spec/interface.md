@@ -4,10 +4,12 @@
 
 Root destinations are Library, Search, Updates, History, and More. More groups settings into branches:
 
-- Personalize: Appearance, Collections, and Tags.
-- Reading: Import PDF, Download queue, Stats, and Highlights.
-- Data and sources: Background updates, Backup, Sources, and Marketplace.
-- App: Settings, About, and Help and feedback.
+- Library: Collections, Tags, Highlights, and Stats.
+- Add papers: Import PDF, Download queue, Sources, and Marketplace.
+- App: Settings and About.
+
+Appearance, Background updates, and Data and backup open from Settings only, so each row appears once.
+About links to the project page, which holds help and feedback.
 
 Root titles are large, left aligned, and near the top safe area, with no decorative divider.
 

@@ -169,13 +169,11 @@
     <string name="reading_minutes">%1$d phút</string>
 
     <string name="more_title">Thêm</string>
-    <string name="more_personalize_section">Cá nhân hóa</string>
-    <string name="more_reading_section">Đọc</string>
-    <string name="more_data_section">Dữ liệu và nguồn</string>
+    <string name="more_library_section">Thư viện</string>
+    <string name="more_add_section">Thêm bài báo</string>
     <string name="more_about_section">Ứng dụng</string>
     <string name="stats_title">Thống kê</string>
     <string name="settings_title">Cài đặt</string>
-    <string name="help_title">Trợ giúp và phản hồi</string>
     <string name="download_queue_loading">Đang tải hàng đợi</string>
     <string name="download_queue_unavailable">Hàng đợi không khả dụng</string>
     <string name="download_queue_active_and_failed">%1$d đang hoạt động &#8226; %2$d lỗi</string>
@@ -352,13 +350,6 @@
     <string name="local_pdf_hub_importing">Đang nhập PDF</string>
     <string name="local_pdf_hub_complete">Đã nhập</string>
     <string name="local_pdf_hub_failed">Nhập thất bại</string>
-    <string name="updates_hub_on_blocked">Bật &#8226; thông báo đang tắt</string>
-    <string name="updates_hub_on">Kiểm tra hằng ngày</string>
-    <string name="updates_hub_off">Tắt</string>
-    <string name="backup_hub_review">Sẵn sàng khôi phục</string>
-    <string name="backup_hub_exported">Đã lưu bản sao lưu</string>
-    <string name="backup_hub_restored">Khôi phục hoàn tất</string>
-    <string name="backup_hub_failed">Sao lưu thất bại</string>
     <string name="automatic_saved_search_refresh">Làm mới tìm kiếm đã lưu</string>
     <string name="automatic_saved_search_refresh_off">Làm mới thủ công trong Cập nhật.</string>
     <string name="automatic_saved_search_refresh_on">Kiểm tra hằng ngày khi có mạng.</string>

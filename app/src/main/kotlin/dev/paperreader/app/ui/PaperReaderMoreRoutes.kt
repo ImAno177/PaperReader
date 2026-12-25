@@ -10,7 +10,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -22,7 +21,6 @@ import dev.paperreader.app.currentAppLanguageTag
 import dev.paperreader.app.findActivity
 import dev.paperreader.app.setAppLanguage
 import dev.paperreader.app.supportedAppLanguageTags
-import dev.paperreader.app.ui.components.openUriSafely
 import dev.paperreader.app.ui.model.LocalPdfImportUiState
 import dev.paperreader.app.ui.model.appLanguageOptions
 import dev.paperreader.app.ui.model.appLanguageSummary
@@ -75,7 +73,6 @@ internal fun NavGraphBuilder.registerMoreRoutes(
     onIncomingPdfConsumed: (Long) -> Unit,
 ) {
     composable(AppRoutes.MORE) { entry ->
-        val uriHandler = LocalUriHandler.current
         val moreEntry = remember(entry) { navController.getBackStackEntry(AppRoutes.MORE) }
         val moreViewModel: MoreViewModel = viewModel(
             viewModelStoreOwner = moreEntry,
@@ -85,30 +82,16 @@ internal fun NavGraphBuilder.registerMoreRoutes(
             viewModelStoreOwner = moreEntry,
             factory = remember(screenViewModelFactory) { screenViewModelFactory.readingImports() },
         )
-        val backupViewModel: DataBackupViewModel = viewModel(
-            viewModelStoreOwner = moreEntry,
-            factory = remember(screenViewModelFactory) { screenViewModelFactory.dataBackup() },
-        )
         val moreState by moreViewModel.uiState.collectAsStateWithLifecycle()
         val importsState by importsViewModel.uiState.collectAsStateWithLifecycle()
-        val backupState by backupViewModel.uiState.collectAsStateWithLifecycle()
-        LaunchedEffect(importsState, backupState, notifications.notificationsAvailable) {
+        LaunchedEffect(importsState) {
             moreViewModel.onAction(MoreAction.SetLocalPdfImportState(importsState))
-            moreViewModel.onAction(MoreAction.SetBackupState(backupState))
-            moreViewModel.onAction(MoreAction.SetNotificationsAvailable(notifications.notificationsAvailable))
         }
         MoreScreen(
             state = moreState,
-            selectedPreset = settings.preset,
-            selectedThemeName = settings.themeCatalog.themes
-                .firstOrNull { it.storageKey == moreState.themeKey }
-                ?.displayName,
-            onOpenAppearance = { navController.navigateToMoreBranch(AppRoutes.MORE_APPEARANCE) },
             onOpenCollections = { navController.navigateToMoreBranch(AppRoutes.MORE_COLLECTIONS) },
             onOpenTags = { navController.navigateToMoreBranch(AppRoutes.MORE_TAGS) },
             onOpenReadingImports = { navController.navigateToMoreBranch(AppRoutes.MORE_READING_IMPORTS) },
-            onOpenUpdates = { navController.navigateToMoreBranch(AppRoutes.MORE_UPDATES) },
-            onOpenDataBackup = { navController.navigateToMoreBranch(AppRoutes.MORE_DATA_BACKUP) },
             onOpenSources = { navController.navigateToMoreBranch(AppRoutes.MORE_SOURCES) },
             onOpenMarketplace = { navController.navigateToMoreBranch(AppRoutes.MORE_MARKETPLACE) },
             onOpenDownloadQueue = { navController.navigateToMoreBranch(AppRoutes.MORE_DOWNLOAD_QUEUE) },
@@ -116,7 +99,6 @@ internal fun NavGraphBuilder.registerMoreRoutes(
             onOpenHighlights = { navController.navigateToMoreBranch(AppRoutes.MORE_HIGHLIGHTS) },
             onOpenSettings = { navController.navigateToMoreBranch(AppRoutes.MORE_SETTINGS) },
             onOpenAbout = { navController.navigateToMoreBranch(AppRoutes.MORE_ABOUT) },
-            onOpenHelp = { uriHandler.openUriSafely(PAPERREADER_HELP_URL) },
         )
     }
     composable(AppRoutes.MORE_APPEARANCE) {
@@ -401,4 +383,3 @@ internal fun NavGraphBuilder.registerMoreRoutes(
     composable(AppRoutes.MORE_ABOUT) { AboutScreen(onBack = navController::popBackStack) }
 }
 
-private const val PAPERREADER_HELP_URL = "https://github.com/ImAno177/PaperReader#readme"

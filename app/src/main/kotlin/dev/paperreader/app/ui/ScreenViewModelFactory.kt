@@ -48,7 +48,7 @@ internal class ScreenViewModelFactory(
     }
 
     internal fun more(): ViewModelProvider.Factory = viewModelFactory {
-        initializer { MoreViewModel(logic, preferences) }
+        initializer { MoreViewModel(logic) }
     }
 
     internal fun downloadQueue(): ViewModelProvider.Factory = viewModelFactory {

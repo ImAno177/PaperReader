@@ -1,10 +1,6 @@
 buildscript {
     dependencies {
-        constraints {
-            classpath(libs.bouncycastle.bcpkix)
-            classpath(libs.bouncycastle.bcprov)
-            classpath(libs.bouncycastle.bcutil)
-        }
+        classpath(platform(libs.bouncycastle.bom))
     }
 }
 

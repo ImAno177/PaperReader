@@ -1,5 +1,5 @@
 [versions]
-bouncycastle = "1.86"
+bouncycastle = "1.86.2"
 cyclonedx = "3.6.1"
 agp = "9.5.3"
 kotlin = "2.4.21"
@@ -36,9 +36,7 @@ jsoup = "1.24.1"
 tink = "1.24.0"
 
 [libraries]
-bouncycastle-bcpkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncycastle" }
-bouncycastle-bcprov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
-bouncycastle-bcutil = { module = "org.bouncycastle:bcutil-jdk18on", version.ref = "bouncycastle" }
+bouncycastle-bom = { module = "org.bouncycastle:bc-jdk18on-bom", version.ref = "bouncycastle" }
 leakcanary-android = { module = "com.squareup.leakcanary:leakcanary-android", version.ref = "leakcanary" }
 leakcanary-android-instrumentation = { module = "com.squareup.leakcanary:leakcanary-android-instrumentation", version.ref = "leakcanary" }
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }

@@ -50,6 +50,7 @@ room {
 }
 
 dependencies {
+    add("androidLintTool", platform(libs.bouncycastle.bom))
     implementation(project(":extension-api"))
     api(libs.kotlinx.coroutines.core)
 

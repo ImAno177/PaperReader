@@ -45,7 +45,6 @@ updates:
       timezone: "Asia/Ho_Chi_Minh"
     cooldown:
       default-days: 7
-      semver-major-days: 30
     open-pull-requests-limit: 5
     rebase-strategy: "auto"
     labels:

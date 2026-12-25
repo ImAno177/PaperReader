@@ -13,6 +13,9 @@ outputs:
   java-version:
     description: JDK major version selected by the Gradle catalog.
     value: ${{ steps.versions.outputs.java }}
+  robolectric-version:
+    description: Robolectric version selected by the Gradle catalog.
+    value: ${{ steps.versions.outputs.robolectric }}
 
 runs:
   using: composite
@@ -31,6 +34,7 @@ runs:
             print(f"platform=platforms;android-{versions['compileSdk']}.{versions['compileSdkMinor']}", file=output)
             print(f"build-tools=build-tools;{versions['buildTools']}", file=output)
             print(f"build-tools-version={versions['buildTools']}", file=output)
+            print(f"robolectric={versions['robolectric']}", file=output)
         PY
 
     - name: Set up JDK

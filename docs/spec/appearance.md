@@ -2,7 +2,7 @@
 
 ## App language
 
-App language is the first row of More > Appearance. Its supporting line names the current choice. The
+App language is the first row of Settings > Appearance. Its supporting line names the current choice. The
 list starts with Default, which follows the system language, then lists every locale generated from the
 `values-<tag>/` folders. Each locale shows its own name, with its name in the current language underneath.
 Choosing a row applies it at once. Dates, times, relative times, and file sizes follow the app language. BibTeX, RIS, and

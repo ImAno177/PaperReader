@@ -1,6 +1,6 @@
 # Library transfer
 
-More > Backup holds these formats. Every import shows a preview and changes the library only after confirmation.
+Settings > Data and backup holds these formats. Every import shows a preview and changes the library only after confirmation.
 
 ## Backup formats
 

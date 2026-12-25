@@ -20,7 +20,7 @@ internal val targetPackage: String
 internal fun MacrobenchmarkScope.openSeededLibrary() {
     pressHome()
     startActivityAndWait()
-    device.wait(Until.hasObject(By.text("Papers").pkg(packageName)), TIMEOUT_MS)
+    device.wait(Until.hasObject(By.desc(LIBRARY_READY).pkg(packageName)), TIMEOUT_MS)
     if (device.hasObject(By.text("Your library is empty"))) importSeedLibrary()
 }
 
@@ -66,7 +66,7 @@ private fun MacrobenchmarkScope.importSeedLibrary() {
     device.pressBack()
     device.pressBack()
     clickDescription("Library")
-    device.wait(Until.hasObject(By.text("Papers")), TIMEOUT_MS)
+    device.wait(Until.hasObject(By.desc(LIBRARY_READY)), TIMEOUT_MS)
 }
 
 private fun writeSeedBibtex() {
@@ -123,6 +123,7 @@ private fun MacrobenchmarkScope.click(selector: BySelector) {
 }
 
 private const val DOCUMENTS_UI = "com.google.android.documentsui"
+private const val LIBRARY_READY = "Sort library"
 private const val SEED_FILE = "paperreader-baseline-seed.bib"
 private const val SEED_PAPERS = 2000
 private const val CLICK_ATTEMPTS = 3

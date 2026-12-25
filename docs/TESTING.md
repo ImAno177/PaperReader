@@ -96,13 +96,32 @@ $env:ANDROID_SERIAL = 'emulator-5558'
 ```
 
 Use an emulator or device on API 33 or later that does not hold the user's library. The generator installs
-`dev.paperreader.app.benchmark`, imports a synthetic 300-paper BibTeX file, scrolls Library, visits each tab, and opens a paper. On
+`dev.paperreader.app.benchmark`, imports a synthetic 2,000-paper BibTeX file, scrolls Library, visits each tab, and opens a paper. On
 Windows, run it from a short path, such as a `subst` drive. `adb pull` fails on output paths over 260 characters, and the task then
 reports that no rules were generated.
 
 On the low-end API 36 emulator (two runs of ten alternating rounds, each a fresh install plus eight cold launches), the app profile
 cut the median first launch from 394 ms (364 to 507) to 351 ms (313 to 375), faster in all ten rounds, and later launches from 385 ms
 to 356 ms. Library scrolling with 2,000 papers stayed at p90 18 ms and p99 19 ms. AndroidX libraries ship their own profiles either way.
+
+## UI performance benchmarks
+
+[UiPerformanceBenchmark.kt](../baselineprofile/src/main/kotlin/dev/paperreader/baselineprofile/UiPerformanceBenchmark.kt) measures
+cold startup, tab switching, Library scrolling, and opening a paper on `dev.paperreader.app.benchmark` with the same 2,000-paper seed
+library. The frame benchmarks report frame CPU time and overrun, plus the summed `Choreographer#doFrame`, `Recomposer`, measure,
+RenderThread `DrawFrame`, GC, and lock contention trace sections. Install both benchmark APKs, then run one method:
+
+```powershell
+.\gradlew.bat :app:assembleBenchmarkRelease :baselineprofile:assembleBenchmarkRelease
+adb install -r -t app\build\outputs\apk\benchmarkRelease\app-benchmarkRelease.apk
+adb install -r -t baselineprofile\build\outputs\apk\benchmarkRelease\baselineprofile-benchmarkRelease.apk
+adb shell am instrument -w -e class 'dev.paperreader.baselineprofile.UiPerformanceBenchmark#switchTabs' -e androidx.benchmark.suppressErrors EMULATOR -e targetAppId dev.paperreader.app.benchmark dev.paperreader.baselineprofile/androidx.test.runner.AndroidJUnitRunner
+```
+
+Results and Perfetto traces stay on the device in `/storage/emulated/0/Android/media/dev.paperreader.baselineprofile/`. To compare
+two revisions, alternate their APKs (before, after, before, after) and discard any run that overlapped a Gradle build, because the
+emulator shares the host's CPUs. On an emulator without host GPU acceleration, RenderThread time is mostly software rendering, so
+compare frame counts and main-thread sums, not only percentiles.
 
 ## JVM search clustering benchmark
 

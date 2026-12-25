@@ -3,7 +3,6 @@ package dev.paperreader.app.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -19,12 +18,13 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -90,7 +90,7 @@ fun <T> PaperSegmentedControl(
                         .weight(1f)
                         .fillMaxHeight()
                         .heightIn(min = 48.dp)
-                        .background(segmentFill)
+                        .drawBehind { drawRect(segmentFill) }
                         .selectable(
                             selected = isSelected,
                             role = Role.RadioButton,
@@ -99,10 +99,10 @@ fun <T> PaperSegmentedControl(
                         .padding(horizontal = 6.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
+                    BasicText(
                         text = option.label,
                         style = MaterialTheme.typography.labelLarge,
-                        color = segmentContentColor,
+                        color = { segmentContentColor },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

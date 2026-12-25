@@ -3,20 +3,21 @@ package dev.paperreader.app.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -53,16 +54,17 @@ fun PaperFilterChip(
             .selectable(selected = selected, role = role, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Surface(
-            shape = RoundedCornerShape(tokens.cornerRadius),
-            color = containerColor,
-            contentColor = contentColor,
-            border = tokens.controlBorder(),
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
+        val shape = RoundedCornerShape(tokens.cornerRadius)
+        val border = tokens.controlBorder()
+        Box(
+            modifier = Modifier
+                .clip(shape)
+                .drawBehind { drawRect(containerColor) }
+                .then(if (border != null) Modifier.border(border, shape) else Modifier),
         ) {
             Text(
                 text = text,
+                color = contentColor,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,

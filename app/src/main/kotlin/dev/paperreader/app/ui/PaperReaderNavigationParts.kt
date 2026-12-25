@@ -3,12 +3,9 @@ package dev.paperreader.app.ui
 import dev.paperreader.logic.provider.PaperRelation
 import android.net.Uri
 import androidx.annotation.StringRes
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,7 +27,6 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -38,6 +34,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -331,26 +338,10 @@ private fun PaperDestinationItem(
 ) {
     val tokens = PaperTheme.tokens
     val hideVisibleLabel = LocalDensity.current.fontScale >= 1.35f
-    val borderWidth by animateDpAsState(
-        targetValue = if (selected && tokens.outlined) tokens.borderWidth else 0.dp,
+    val selection by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
         animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
-        label = "primary navigation border width",
-    )
-    val borderColor = if (selected) tokens.border else Color.Transparent
-    val containerColor by animateColorAsState(
-        targetValue = if (selected) tokens.primaryContainer else Color.Transparent,
-        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
-        label = "primary navigation container color",
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (selected) tokens.onPrimaryContainer else tokens.inkMuted,
-        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
-        label = "primary navigation content color",
-    )
-    val iconScale by animateFloatAsState(
-        targetValue = if (selected) 1.04f else 1f,
-        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
-        label = "primary navigation icon scale",
+        label = "primary navigation selection",
     )
     Box(
         modifier = modifier.height(itemHeight)
@@ -359,40 +350,57 @@ private fun PaperDestinationItem(
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Surface(
+        Box(
             modifier = Modifier.fillMaxSize().padding(visualPadding)
-                .testTag("$PRIMARY_NAVIGATION_ITEM_VISUAL_TEST_TAG_PREFIX$testKey"),
-            shape = RoundedCornerShape(tokens.cornerRadius),
-            color = containerColor,
-            contentColor = contentColor,
-            border = BorderStroke(borderWidth, borderColor).takeIf { borderWidth > 0.dp },
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
+                .testTag("$PRIMARY_NAVIGATION_ITEM_VISUAL_TEST_TAG_PREFIX$testKey")
+                .drawBehind {
+                    val radius = CornerRadius(tokens.cornerRadius.toPx())
+                    drawRoundRect(lerp(Color.Transparent, tokens.primaryContainer, selection), cornerRadius = radius)
+                    val stroke = if (tokens.outlined) tokens.borderWidth.toPx() * selection else 0f
+                    if (stroke > 0f) {
+                        val inset = stroke / 2f
+                        drawRoundRect(
+                            color = tokens.border,
+                            topLeft = Offset(inset, inset),
+                            size = Size(size.width - stroke, size.height - stroke),
+                            cornerRadius = CornerRadius((radius.x - inset).coerceAtLeast(0f)),
+                            style = Stroke(stroke),
+                        )
+                    }
+                }
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(lerp(tokens.inkMuted, tokens.onPrimaryContainer, selection), blendMode = BlendMode.SrcIn)
+                },
         ) {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 2.dp, vertical = 2.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
-            ) {
-                PaperIcon(
-                    icon,
-                    contentDescription = null,
-                    modifier = Modifier.graphicsLayer {
-                        scaleX = iconScale
-                        scaleY = iconScale
-                    },
-                )
-                if (!hideVisibleLabel) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        ),
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
+            CompositionLocalProvider(LocalContentColor provides Color.Black) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 2.dp, vertical = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                ) {
+                    PaperIcon(
+                        icon,
+                        contentDescription = null,
+                        modifier = Modifier.graphicsLayer {
+                            val scale = 1f + 0.04f * selection
+                            scaleX = scale
+                            scaleY = scale
+                        },
                     )
+                    if (!hideVisibleLabel) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            ),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 }
             }
         }

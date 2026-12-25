@@ -164,7 +164,7 @@ class ReadablePaperRenderingTest {
                 <article><div class="ltx_authors"><span class="ltx_creator paperreader-author">
                   <span class="ltx_personname paperreader-author-name">Noam Shazeer</span>
                   <span class="ltx_author_notes paperreader-author-details">Google Brain and the complete affiliation notes stay available in the reader, including the department, campus, and contact details.</span>
-                  <span class="ltx_author_notes paperreader-author-details">OpenAI</span>
+                  <span class="ltx_author_notes paperreader-author-details">Example University</span>
                   <span class="ltx_role_footnotemark"><sup class="ltx_note_mark">1</sup><span class="ltx_note_outer">footnotemark: 1</span></span>
                 </span></div></article>
             """.trimIndent(),
@@ -188,7 +188,7 @@ class ReadablePaperRenderingTest {
             ),
         )
         assertTrue(html.contains("Google Brain and the complete affiliation notes stay available in the reader, including the department, campus, and contact details."))
-        assertTrue(html.contains("<span class=\"ltx_author_notes paperreader-author-details\">OpenAI</span>"))
+        assertTrue(html.contains("<span class=\"ltx_author_notes paperreader-author-details\">Example University</span>"))
         assertTrue(html.contains(".ltx_role_footnotemark .ltx_note_outer"))
         assertTrue(html.contains("display: block"))
     }

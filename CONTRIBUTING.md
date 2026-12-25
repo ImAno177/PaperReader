@@ -5,7 +5,7 @@ For pre-1.0 `main`, open a focused issue before large UI, schema, provider, read
 ## Ground rules
 
 - Module boundaries: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#module-ownership). Identity rules:
-  [`docs/SPEC.md`](docs/SPEC.md#identity-rules).
+  [`docs/spec/domain-model.md`](docs/spec/domain-model.md#identity-rules).
 - Safety and verification rules: [`AGENTS.md`](AGENTS.md#safety-rules) and [`AGENTS.md`](AGENTS.md#verification).
 - UI copy lives in resource files. Base strings are in `app/src/main/res/values/`. Every new string needs a translation in
   each shipped locale, currently `values-vi/`, and a speaker reviews each translation before release. To add a locale,
@@ -21,7 +21,7 @@ For pre-1.0 `main`, open a focused issue before large UI, schema, provider, read
    tests use recorded local fixtures. Reserve live calls for manual checks. See the
    [test policy](docs/TESTING.md#test-case-policy).
 3. For persistence changes, bump the Room version by one, write an explicit migration (never a destructive one), commit the
-   exported schema, and add a migration test. Reflect changed decisions in `docs/SPEC.md`, `docs/ARCHITECTURE.md`, or
+   exported schema, and add a migration test. Reflect changed decisions in the feature file under `docs/spec/`, `docs/ARCHITECTURE.md`, or
    `docs/EXTENSIONS.md`.
 4. Write the squash-merge title as a Conventional Commit that a user can read, for example
    `fix(reader): keep the page when rotating`. The repository keeps no changelog file: `release.yml` builds release notes

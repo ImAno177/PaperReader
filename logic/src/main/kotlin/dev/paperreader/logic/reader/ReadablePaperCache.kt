@@ -39,6 +39,7 @@ internal class ReadablePaperCache(
         identity: ReadablePaperCacheIdentity,
         rendererContractVersion: String,
         documentSha256: String? = null,
+        checkActive: () -> Unit = {},
     ): CachedReadablePaperEntry? = findForIdentity(
         identity,
         rendererContractVersion,
@@ -47,7 +48,9 @@ internal class ReadablePaperCache(
         val paper = readInternal(key, prune = false, mutateCache = true, metadata = metadata)
             ?: return@findForIdentity null
         if (documentSha256 != null && paper.documentSha256 != documentSha256) return@findForIdentity null
-        if (!paper.keptForOffline && !assetCache.allPresent(paper.assetGroupKey, paper.assets, touch = true)) {
+        if (!paper.keptForOffline &&
+            !assetCache.allPresent(paper.assetGroupKey, paper.assets, touch = true, checkActive = checkActive)
+        ) {
             return@findForIdentity null
         }
         if (!bodyReferencesKnownAssets(paper.bodyHtml, paper.assets)) return@findForIdentity null

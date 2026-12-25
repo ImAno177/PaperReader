@@ -23,7 +23,9 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -49,7 +51,8 @@ internal class PluginReadablePaperLoader(
         val identity = identityFor(manifestation)
             ?: return unavailable(ReadablePaperFailure.UNVERSIONED_SOURCE)
         val cached = withContext(Dispatchers.IO) {
-            cache.readForIdentity(identity, READABLE_RENDERER_CONTRACT_VERSION)
+            val context = currentCoroutineContext()
+            cache.readForIdentity(identity, READABLE_RENDERER_CONTRACT_VERSION, checkActive = { context.ensureActive() })
         }
         if (cached != null) {
             if (retainDocumentSha256 != null && cached.paper.documentSha256 != retainDocumentSha256) {

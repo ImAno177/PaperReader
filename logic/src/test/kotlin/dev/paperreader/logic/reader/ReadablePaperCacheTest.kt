@@ -4,11 +4,13 @@ import java.nio.file.Files
 import java.nio.file.attribute.FileTime
 import java.security.MessageDigest
 import java.time.Instant
+import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 class ReadablePaperCacheTest {
@@ -333,6 +335,51 @@ class ReadablePaperCacheTest {
         assertFalse(Files.exists(directory.resolve(".stale.body.part")))
         assertFalse(Files.exists(directory.resolve(".stale.manifest.part")))
         assertEquals("usable", cache.read("3".repeat(64))?.bodyHtml?.removePrefix("<article>")?.removeSuffix("</article>"))
+    }
+
+    @Test
+    fun `identity read propagates cancellation during asset verification and keeps the entry`() {
+        val directory = Files.createTempDirectory("paper-cache-cancel")
+        val cache = ReadablePaperCache(directory)
+        val renderer = READABLE_RENDERER_CONTRACT_VERSION
+        val identity = ReadablePaperCacheIdentity("provider-1", "record-1", "v1")
+        val contract = "readable-v1"
+        val key = ReadablePaperCache.keyFor(
+            identity.providerId,
+            identity.providerRecordId,
+            identity.sourceVersion,
+            contract,
+            renderer,
+        )
+        val bytes = byteArrayOf(1, 2, 3, 4)
+        val asset = ReadablePaperAsset(
+            id = "%064x".format(1),
+            mediaType = "image/png",
+            sha256 = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) },
+            byteLength = bytes.size.toLong(),
+        )
+        cache.assetCache.write(key, asset, bytes)
+        cache.write(
+            key,
+            record("assets").copy(
+                sourceProvider = identity.providerId,
+                sourceRecordId = identity.providerRecordId,
+                sourceVersion = identity.sourceVersion,
+                readableContractVersion = contract,
+                rendererContractVersion = renderer,
+                assetGroupKey = key,
+                assets = listOf(asset),
+            ),
+        )
+
+        try {
+            cache.readForIdentity(identity, renderer, checkActive = { throw CancellationException("cancelled") })
+            fail("Cancellation was swallowed")
+        } catch (_: CancellationException) {
+        }
+
+        assertTrue(Files.exists(directory.resolve("$key.body.html")))
+        assertEquals("<article>assets</article>", cache.readForIdentity(identity, renderer)?.paper?.bodyHtml)
     }
 
     private fun record(label: String): CachedReadablePaper {

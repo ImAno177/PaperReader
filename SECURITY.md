@@ -35,7 +35,7 @@ import actions.
 
 ## Semgrep triage
 
-`security.yml` runs Semgrep on demand and before each release. Review findings against the host's
+`security.yml` runs Semgrep on every pull request and before each release. Review findings against the host's
 local-first threat model. Source comments are not allowed, so each reviewed false positive is exempted
 by a rule-scoped `pattern-not-inside` in `.semgrep/rules/paperreader.yml`. The following exceptions
 apply.

@@ -1,3 +1,13 @@
+buildscript {
+    dependencies {
+        constraints {
+            classpath(libs.bouncycastle.bcpkix)
+            classpath(libs.bouncycastle.bcprov)
+            classpath(libs.bouncycastle.bcutil)
+        }
+    }
+}
+
 plugins {
     alias(libs.plugins.cyclonedx) apply false
     alias(libs.plugins.android.application) apply false

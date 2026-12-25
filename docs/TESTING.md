@@ -177,11 +177,9 @@ versions from the Gradle catalog. Third-party actions are pinned by commit.
 
 | Workflow or job | Owns |
 | --- | --- |
-| `ci.yml` / `gradle` | Three parallel matrix jobs: `hostUnitTest`, `hostLint`, and `:app:assembleDebug :app:cyclonedxDirectBom`. Test and lint reports are uploaded on failure, and the SBOM on every run; 20-minute limit |
-| `ci.yml` / `repository` | Gradle wrapper validation, Markdown lint, actionlint, and zizmor workflow security audit |
-| `ci.yml` / `semgrep` | Semgrep 1.190.0 in a container pinned by image digest runs `semgrep --test` on `.semgrep/`, then scans the tracked tree, fails on ERROR findings, and uploads SARIF |
-| `ci.yml` / `dependency-graph` | Submits the resolved Gradle dependencies to GitHub's dependency graph, which Dependabot alerts and dependency review read. Skipped on fork and Dependabot pull requests, which have no write token |
-| `ci.yml` / `dependency-review` | Fails a pull request that adds a dependency with a known vulnerability |
+| `ci.yml` / `gradle` | One job runs `hostUnitTest hostLint :app:assembleDebug :app:cyclonedxDirectBom --continue`, so the code compiles once. Test and lint reports are uploaded on failure, and the SBOM on success; 25-minute limit |
+| `ci.yml` / `static` | Gradle wrapper validation, Markdown lint, actionlint, zizmor, and Semgrep 1.190.0 in a container pinned by image digest: `semgrep --test` on `.semgrep/`, then a scan of the tracked tree that fails on ERROR findings and uploads SARIF |
+| `ci.yml` / `dependencies` | On `main`, submits the resolved Gradle dependencies to GitHub's dependency graph, which Dependabot alerts read. On a pull request that changes a Gradle build file, `gradle/`, or a workflow or action, submits the pull request's graph and fails on a newly added vulnerable dependency. Fork and Dependabot pull requests have no write token, so they are reviewed without their own submission |
 | `codeql.yml` | Java/Kotlin CodeQL extraction from the debug Kotlin and Java compilation, analyzed with `security-extended` |
 | `release.yml` | Input validation, `ci.yml` and `codeql.yml` (both required), then release lint, signed APK, signature verification, SBOM, provenance and SBOM attestations, and publishing |
 
@@ -252,14 +250,16 @@ a reviewed false positive gets a rule-scoped `pattern-not-inside` in `.semgrep/r
 scan adds only the path exclusions `external/`, `.semgrep/`, and build outputs.
 
 zizmor audits the workflows for template injection, excessive permissions, credential persistence, and unpinned actions, and fails the
-`repository` job on a finding.
+`static` job on a finding.
 
 Only runs on `main` write Gradle's enhanced cache; pull request runs read it. Every push to `main` rewrites the cache, so pull requests
 start warm unless `main` sat idle past GitHub's seven-day limit. Successful writes run Gradle's built-in cleanup.
 
-The three `gradle` matrix jobs each restore their own `.gradle/configuration-cache` entry, so Gradle skips task-graph calculation when the
-build is unchanged. Only runs on `main` save it, and only when the exact key is missing. Each key combines the job id, the runner OS, the
-catalog JDK version, and a hash of the Gradle build, wrapper, and property files.
+The `gradle` job restores a `.gradle/configuration-cache` entry, so Gradle skips task-graph calculation when the build is unchanged.
+Only runs on `main` save it, and only when the exact key is missing. The key combines the runner OS, the catalog JDK version, and a
+hash of the Gradle build, wrapper, and property files.
+
+Each pull request run uses three jobs, so several pull requests from parallel agents fit within the account's concurrent-job limit.
 
 ## Test-case policy
 

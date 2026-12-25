@@ -17,27 +17,9 @@ concurrency:
 
 jobs:
   gradle:
-    name: ${{ matrix.name }}
+    name: Gradle gate
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Unit tests
-            id: unit-test
-            task: hostUnitTest
-            reports: |
-              */build/reports/tests/testDebugUnitTest
-              */build/test-results/testDebugUnitTest/TEST-*.xml
-          - name: Lint
-            id: lint
-            task: hostLint
-            reports: "*/build/reports/lint-results-debug.*"
-          - name: Assemble debug and SBOM
-            id: assemble
-            task: ":app:assembleDebug :app:cyclonedxDirectBom"
-            reports: ""
+    timeout-minutes: 25
 
     steps:
       - name: Check out source
@@ -56,15 +38,11 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: .gradle/configuration-cache
-          key: gradle-configuration-cache-${{ matrix.id }}-${{ runner.os }}-jdk${{ steps.android_build.outputs.java-version }}-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}
+          key: gradle-configuration-cache-gate-${{ runner.os }}-jdk${{ steps.android_build.outputs.java-version }}-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}
 
-      - name: Run Gradle
+      - name: Run unit tests, lint, debug build, and SBOM
         id: gradle
-        env:
-          TASK: ${{ matrix.task }}
-        run: |
-          read -ra tasks <<< "$TASK"
-          ./gradlew "${tasks[@]}" --stacktrace
+        run: ./gradlew hostUnitTest hostLint :app:assembleDebug :app:cyclonedxDirectBom --continue --stacktrace
 
       - name: Save configuration cache
         if: ${{ github.ref == 'refs/heads/main' && steps.configuration_cache.outputs.cache-hit != 'true' }}
@@ -74,7 +52,6 @@ jobs:
           key: ${{ steps.configuration_cache.outputs.cache-primary-key }}
 
       - name: Upload SBOM
-        if: ${{ matrix.id == 'assemble' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: paperreader-sbom-${{ github.sha }}
@@ -83,18 +60,26 @@ jobs:
           retention-days: 14
 
       - name: Upload reports on failure
-        if: ${{ failure() && steps.gradle.outcome == 'failure' && matrix.reports != '' }}
+        if: ${{ failure() && steps.gradle.outcome == 'failure' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: ${{ matrix.id }}-reports-${{ github.sha }}
-          path: ${{ matrix.reports }}
+          name: gradle-reports-${{ github.sha }}
+          path: |
+            */build/reports/tests/testDebugUnitTest
+            */build/test-results/testDebugUnitTest/TEST-*.xml
+            */build/reports/lint-results-debug.*
           if-no-files-found: warn
           retention-days: 14
 
-  repository:
-    name: Markdown and workflows
+  static:
+    name: Static checks
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    env:
+      SEMGREP_IMAGE: semgrep/semgrep@sha256:7addb2e70ff1a67e571b3b5ace219c6148b3cb0ba533008a6e1cf5d6ef164402
 
     steps:
       - name: Check out source
@@ -123,22 +108,6 @@ jobs:
         with:
           advanced-security: false
           version: "1.33.1"
-
-  semgrep:
-    name: Semgrep
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: read
-      security-events: write
-    env:
-      SEMGREP_IMAGE: semgrep/semgrep@sha256:7addb2e70ff1a67e571b3b5ace219c6148b3cb0ba533008a6e1cf5d6ef164402
-
-    steps:
-      - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
 
       - name: Test project rules
         run: |
@@ -179,9 +148,8 @@ jobs:
           sarif_file: semgrep.sarif
           category: semgrep
 
-  dependency-graph:
-    name: Dependency graph
-    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]') }}
+  dependencies:
+    name: Dependencies
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -191,25 +159,40 @@ jobs:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
 
+      - name: Detect dependency changes
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "submit=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed="$(git diff --name-only "$(git merge-base origin/main HEAD)" HEAD)"
+          if printf '%s\n' "$changed" | grep -Eq '(^|/)[^/]+\.gradle\.kts$|^gradle/|^gradle\.properties$|^\.github/(workflows|actions)/'; then
+            echo "review=true" >> "$GITHUB_OUTPUT"
+            echo "submit=$SAME_REPO" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No build or workflow file changed, so dependency review is skipped."
+          fi
+
       - name: Set up Android build
+        if: ${{ steps.scope.outputs.submit == 'true' }}
         uses: ./.github/actions/setup-android
 
       - name: Submit Gradle dependencies
+        if: ${{ steps.scope.outputs.submit == 'true' }}
         uses: gradle/actions/dependency-submission@8da46b539cd8fe6ab27ca75128919a18d757604c
         with:
           cache-read-only: true
 
-  dependency-review:
-    name: Dependency review
-    if: ${{ github.event_name == 'pull_request' && !cancelled() }}
-    needs: dependency-graph
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-
-    steps:
       - name: Reject vulnerable dependency changes
+        if: ${{ steps.scope.outputs.review == 'true' }}
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec
         with:
           retry-on-snapshot-warnings: true

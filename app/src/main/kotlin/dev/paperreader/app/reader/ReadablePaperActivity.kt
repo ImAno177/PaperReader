@@ -139,8 +139,8 @@ class ReadablePaperActivity : AppCompatActivity() {
             outState.saveReadableInstanceState(
                 readerArgs.manifestationId,
                 it.documentSha256,
-                webView.currentProgression(),
-                returnPoint.progressions(),
+                if (restorationReady) webView.currentProgression() else pendingRestoreProgression,
+                restoredCitationReturnProgressions ?: returnPoint.progressions(),
             )
         }
         super.onSaveInstanceState(outState)

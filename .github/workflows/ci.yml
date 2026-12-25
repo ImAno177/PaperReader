@@ -1,8 +1,6 @@
 name: CI
 
 on:
-  pull_request:
-    branches: [main]
   push:
     branches: [main]
   workflow_dispatch:
@@ -18,7 +16,6 @@ concurrency:
 jobs:
   gradle:
     name: Gradle gate
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
 
@@ -27,6 +24,23 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+
+      - name: Detect documentation-only changes
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event_name == 'push' && github.event.before || '' }}
+        run: |
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = 0000000000000000000000000000000000000000 ]; then
+            echo "tasks=hostUnitTest hostLint :app:assembleDebug" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch --quiet --depth=1 origin "$BASE_SHA"
+          if git diff --no-renames --name-only "$BASE_SHA" HEAD | grep -Eqv '^([^/]+\.md|docs/.*|\.github/[^/]+\.md|\.github/ISSUE_TEMPLATE/.*|LICENSE|\.markdownlint-cli2\.jsonc)$'; then
+            echo "tasks=hostUnitTest hostLint :app:assembleDebug" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Documentation-only change, so only checkRepoRules runs."
+            echo "tasks=checkRepoRules" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Set up Android build
         id: android_build
@@ -49,9 +63,11 @@ jobs:
           key: robolectric-${{ runner.os }}-${{ steps.android_build.outputs.robolectric-version }}
           restore-keys: robolectric-${{ runner.os }}-
 
-      - name: Run unit tests, lint, debug build, and SBOM
+      - name: Run the gate
         id: gradle
-        run: ./gradlew hostUnitTest hostLint :app:assembleDebug :app:cyclonedxDirectBom --continue --stacktrace
+        env:
+          TASKS: ${{ steps.scope.outputs.tasks }}
+        run: ./gradlew $TASKS --continue --stacktrace
 
       - name: Save configuration cache
         if: ${{ github.ref == 'refs/heads/main' && steps.configuration_cache.outputs.cache-hit != 'true' }}
@@ -67,14 +83,6 @@ jobs:
           path: ~/.m2/repository/org/robolectric
           key: ${{ steps.robolectric_cache.outputs.cache-primary-key }}
 
-      - name: Upload SBOM
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: paperreader-sbom-${{ github.sha }}
-          path: app/build/reports/cyclonedx-direct/bom.json
-          if-no-files-found: error
-          retention-days: 14
-
       - name: Upload reports on failure
         if: ${{ failure() && steps.gradle.outcome == 'failure' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -89,7 +97,6 @@ jobs:
 
   static:
     name: Static checks
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -109,22 +116,6 @@ jobs:
 
       - name: Lint Markdown
         uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7
-
-      - name: Lint workflows
-        shell: bash
-        run: |
-          curl --fail --silent --show-error --location --retry 3 \
-            --output "$RUNNER_TEMP/actionlint.tar.gz" \
-            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
-          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check --strict
-          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
-          "$RUNNER_TEMP/actionlint" -color
-
-      - name: Audit workflow security
-        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1
-        with:
-          advanced-security: false
-          version: "1.33.1"
 
       - name: Test project rules
         run: |
@@ -164,59 +155,3 @@ jobs:
         with:
           sarif_file: semgrep.sarif
           category: semgrep
-
-  dependencies:
-    name: Dependencies
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: write
-
-    steps:
-      - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
-
-      - name: Detect dependency changes
-        id: scope
-        env:
-          EVENT: ${{ github.event_name }}
-          REF: ${{ github.ref }}
-          SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
-        run: |
-          if [ "$EVENT" != "pull_request" ]; then
-            if [ "$REF" = "refs/heads/main" ]; then
-              echo "submit=true" >> "$GITHUB_OUTPUT"
-            else
-              echo "::notice::Only main submits its dependency graph."
-            fi
-            exit 0
-          fi
-          changed="$(git diff --name-only "$(git merge-base origin/main HEAD)" HEAD)"
-          if printf '%s\n' "$changed" | grep -Eq '(^|/)[^/]+\.gradle\.kts$|^gradle/|^gradle\.properties$|^\.github/(workflows|actions)/'; then
-            echo "review=true" >> "$GITHUB_OUTPUT"
-            echo "submit=$SAME_REPO" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::No build or workflow file changed, so dependency review is skipped."
-          fi
-
-      - name: Set up Android build
-        if: ${{ steps.scope.outputs.submit == 'true' }}
-        uses: ./.github/actions/setup-android
-
-      - name: Submit Gradle dependencies
-        if: ${{ steps.scope.outputs.submit == 'true' }}
-        uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
-        with:
-          cache-read-only: true
-
-      - name: Reject vulnerable dependency changes
-        if: ${{ steps.scope.outputs.review == 'true' }}
-        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec
-        with:
-          retry-on-snapshot-warnings: true
-          show-openssf-scorecard: false

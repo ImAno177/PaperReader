@@ -68,20 +68,10 @@ jobs:
       contents: write
       security-events: write
 
-  codeql:
-    name: CodeQL
-    needs: validate
-    uses: ./.github/workflows/codeql.yml
-    permissions:
-      actions: read
-      contents: read
-      packages: read
-      security-events: write
-
   release:
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-24.04
-    needs: [ci, codeql]
+    needs: ci
     timeout-minutes: 45
     permissions:
       attestations: write

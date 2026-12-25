@@ -31,7 +31,7 @@ For pre-1.0 `main`, open a focused issue before large UI, schema, provider, read
 6. Describe user-visible changes, public facade and schema impact, tests, and deferred behavior in the PR. Merge only after
    the gates pass on its head commit and review finds no open issues.
 
-No GitHub status check is required. CI runs on every pull request. See [CI responsibilities](docs/TESTING.md#ci-responsibilities).
+No GitHub status check is required. CI runs on pushes to `main`, not on pull requests. See [CI responsibilities](docs/TESTING.md#ci-responsibilities).
 
 Dependency and build-tool versions belong in [`gradle/libs.versions.toml`](gradle/libs.versions.toml). Compose libraries
 follow its BOM. Editor whitespace and line endings follow [`.editorconfig`](.editorconfig) and

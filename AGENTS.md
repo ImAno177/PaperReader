@@ -64,8 +64,8 @@ PRs to update and be checked again.
 - A change that touches only top-level Markdown, `docs/`, `.github/*.md`, issue templates, the license, or
   `.markdownlint-cli2.jsonc` runs the [Markdown gate](docs/TESTING.md#local-gate) and `checkRepoRules`, not the unit tests
   or a build.
-- CI runs the full gate on every pull request. A pre-merge verifier relies on that run for the head commit and runs only
-  the tests and probes that the change can reach.
+- CI runs only on pushes to `main`, so the local gate on the PR head is the pre-merge gate. A verifier runs only the tests
+  and probes that the change can reach, on top of that gate.
 - Verify in one reused worktree, switched to each head commit with `git switch --detach <sha>`, so Gradle's configuration
   cache and build outputs stay warm. Run one verification at a time in it.
 - Extend the nearest existing test before adding one ([test policy](docs/TESTING.md#test-case-policy)).

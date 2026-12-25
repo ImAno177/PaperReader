@@ -13,4 +13,10 @@ This product includes vector assets generated from Material Symbols at commit
 50f0603134ce7b70b2d71b686cc13e8b57ccb74c, licensed under the Apache License,
 Version 2.0. The license text is reproduced in LICENSE.
 
-Additional dependency and license information is recorded in THIRD_PARTY_NOTICES.md.
+This product bundles the DM Sans (Copyright 2014 The DM Sans Project Authors), Figtree (Copyright 2022
+The Figtree Project Authors), and Fraunces (Copyright 2018 The Fraunces Project Authors) fonts, unmodified
+from the google/fonts repository and licensed under the SIL Open Font License 1.1. The license texts ship
+in the APK under assets/licenses/.
+
+Paper metadata and documents are not covered by this project's license. Each keeps its source's copyright
+and license terms.

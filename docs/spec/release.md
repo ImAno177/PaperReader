@@ -15,4 +15,4 @@ A release candidate is not product-ready until all of these pass:
 
 Document known limitations and surface them honestly in the UI. A stub, mock provider, unchecked APK, placeholder reader, or
 passing screenshot alone does not satisfy this contract. Report vulnerabilities through [`SECURITY.md`](../../SECURITY.md).
-Attributions are in [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md).
+Attributions are in [`NOTICE`](../../NOTICE).

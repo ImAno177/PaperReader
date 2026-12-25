@@ -25,6 +25,7 @@ import dev.paperreader.extensions.api.SourceRole
 import dev.paperreader.extensions.api.SourceSearchSort
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -32,6 +33,8 @@ import kotlinx.coroutines.sync.Mutex
 class PaperReaderApplication : Application() {
     internal val applicationIoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     internal val readerWriteMutex = Mutex()
+    internal var startupExtensionReconcile: Job? = null
+        private set
     val preferences: PaperReaderPreferences by lazy { PaperReaderPreferences(this) }
     val extensionStoreRegistry: ExtensionStoreRegistry
         get() = logic.extensionStores
@@ -84,8 +87,10 @@ class PaperReaderApplication : Application() {
             sourceExtensionUpdateScheduler.schedule()
             savedSearchRefreshScheduler.reconcile()
         }
+        val startupReconcile = applicationIoScope.launch { reconcileInstalledExtensions() }
+        startupExtensionReconcile = startupReconcile
         applicationIoScope.launch {
-            reconcileInstalledExtensions()
+            startupReconcile.join()
             refreshExtensionCatalogs()
         }
         Looper.myQueue().addIdleHandler {

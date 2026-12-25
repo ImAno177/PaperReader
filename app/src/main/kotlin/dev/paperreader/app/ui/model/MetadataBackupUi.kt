@@ -42,6 +42,7 @@ data class MetadataRestoreReportUi(
     val skippedRecords: Int,
     val appliedSavedSearches: Int = 0,
     val appliedSavedSearchHits: Int = 0,
+    val skippedTags: Int = 0,
 )
 
 enum class MetadataBackupOperation {

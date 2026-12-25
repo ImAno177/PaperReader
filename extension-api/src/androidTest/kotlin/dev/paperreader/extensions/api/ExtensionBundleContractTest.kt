@@ -142,6 +142,10 @@ class ExtensionBundleContractTest {
         val decoded = SourcePaperRecord.fromBundle(minimal.toBundle())
         assertEquals(minimal, decoded)
         assertNull(decoded.citationCount)
+        assertNull(decoded.publicationYear)
+
+        val yearOnly = minimal.copy(publicationYear = 1970)
+        assertEquals(yearOnly, SourcePaperRecord.fromBundle(yearOnly.toBundle()))
 
         val legacyRecord = minimal.toBundle().apply { remove("manifestations") }
         assertEquals(emptyList<SourceManifestation>(), SourcePaperRecord.fromBundle(legacyRecord).manifestations)

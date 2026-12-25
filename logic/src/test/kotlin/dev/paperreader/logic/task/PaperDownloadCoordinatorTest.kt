@@ -177,7 +177,7 @@ class PaperDownloadCoordinatorTest {
     }
 
     @Test
-    fun sameSizeMutationInvalidatesArtifactBeforeItCanBeOpened() = runTest {
+    fun sameSizeMutationFailsFullVerification() = runTest {
         val server = MockWebServer()
         server.enqueue(MockResponse().setBody("%PDF-1.7\nreal paper"))
         server.start()
@@ -195,6 +195,29 @@ class PaperDownloadCoordinatorTest {
             assertNull(fixture.coordinator.downloadedPaper(MANIFESTATION_ID))
             assertNull(fixture.files.get(MANIFESTATION_ID))
             assertFalse(Files.exists(storedFile))
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun recordedPaperSkipsHashingAndFullCheckStillRejectsSameSizeMutation() = runTest {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setBody("%PDF-1.7\nreal paper"))
+        server.start()
+        try {
+            val fixture = fixture(server.url("/paper.pdf").toString())
+            val task = (fixture.coordinator.requestDownload(WORK_ID, MANIFESTATION_ID)
+                as DownloadRequestResult.Enqueued).task
+            fixture.coordinator.execute(task.id)
+            val artifact = checkNotNull(fixture.files.get(MANIFESTATION_ID))
+            val storedFile = temporaryFolder.root.toPath().resolve(artifact.storagePath)
+            Files.write(storedFile, "%PDF-1.7\nfake paper".toByteArray())
+
+            assertEquals(artifact.sha256, fixture.coordinator.recordedPaper(MANIFESTATION_ID)?.sha256)
+            assertNull(fixture.coordinator.downloadedPaper(MANIFESTATION_ID))
+            assertNull(fixture.coordinator.recordedPaper(MANIFESTATION_ID))
+            assertNull(fixture.files.get(MANIFESTATION_ID))
         } finally {
             server.shutdown()
         }

@@ -131,6 +131,7 @@ internal object Keys {
     const val PMCID = "pmcid"
     const val CITATION_COUNT = "citation_count"
     const val PUBLISHED_DATE = "published_date"
+    const val PUBLICATION_YEAR = "publication_year"
     const val UPDATED_AT = "updated_at"
     const val ROLES = "roles"
     const val IDENTIFIER_TYPES = "identifier_types"

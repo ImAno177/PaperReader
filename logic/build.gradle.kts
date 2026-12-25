@@ -40,7 +40,11 @@ android {
 
     testOptions {
         unitTests.all {
-            it.useJUnit()
+            it.useJUnitPlatform()
+            it.systemProperty(
+                "robolectric.dependency.repo.url",
+                providers.gradleProperty("paperreader.mavenCentralMirror").get(),
+            )
         }
     }
 }
@@ -50,6 +54,12 @@ room {
 }
 
 dependencies {
+    add("androidLintTool", platform(libs.bouncycastle.bom))
+    add("androidLintTool", platform(libs.guava.bom))
+    constraints {
+        add("androidLintTool", libs.commons.lang3)
+        add("androidLintTool", libs.httpclient)
+    }
     implementation(project(":extension-api"))
     api(libs.kotlinx.coroutines.core)
 
@@ -57,6 +67,7 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     implementation(libs.androidx.core)
     ksp(libs.androidx.room.compiler)
+    ksp(platform(libs.guava.bom))
 
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.serialization.protobuf)
@@ -64,7 +75,11 @@ dependencies {
     implementation(libs.jsoup)
     implementation(libs.tink)
 
+    testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit)
+    testImplementation(libs.junit.jupiter)
+    testImplementation(libs.jazzer.junit)
+    testRuntimeOnly(libs.junit.vintage.engine)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.junit)
     testImplementation(libs.lincheck)

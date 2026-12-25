@@ -43,6 +43,7 @@ fun MoreScreen(
     onOpenUpdates: () -> Unit = {},
     onOpenDataBackup: () -> Unit = {},
     onOpenSources: () -> Unit = {},
+    onOpenMarketplace: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     onOpenDownloadQueue: () -> Unit = {},
     onOpenStats: () -> Unit = {},
@@ -148,6 +149,11 @@ fun MoreScreen(
                             state.installedProviderCount,
                         ),
                         onClick = onOpenSources,
+                    )
+                    MoreHubDivider()
+                    PaperPreferenceRow(
+                        title = stringResource(R.string.marketplace_title),
+                        onClick = onOpenMarketplace,
                     )
                 }
             }

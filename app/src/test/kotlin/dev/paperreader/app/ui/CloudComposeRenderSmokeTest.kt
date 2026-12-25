@@ -40,6 +40,7 @@ import dev.paperreader.app.ui.screen.DiscoverScreen
 import dev.paperreader.app.ui.screen.LibraryAction
 import dev.paperreader.app.ui.screen.LibraryScreen
 import dev.paperreader.app.ui.screen.LibraryUiState
+import dev.paperreader.app.ui.screen.MarketplaceScreen
 import dev.paperreader.app.ui.screen.MoreScreen
 import dev.paperreader.app.ui.screen.MoreUiState
 import dev.paperreader.app.ui.state.LoadState
@@ -51,6 +52,11 @@ import dev.paperreader.logic.domain.ManifestationType
 import dev.paperreader.logic.domain.PaperIdentifier
 import dev.paperreader.logic.domain.ReadingStatus
 import dev.paperreader.logic.domain.repository.RemovePaperResult
+import dev.paperreader.logic.plugin.ExtensionReleaseKind
+import dev.paperreader.logic.plugin.ExtensionStoreRecord
+import dev.paperreader.logic.plugin.ExtensionStoreRegistryState
+import dev.paperreader.logic.plugin.VerifiedExtensionRelease
+import dev.paperreader.logic.plugin.VerifiedExtensionStoreIndex
 import dev.paperreader.logic.reader.ReadablePaperCacheReadiness
 import java.io.File
 import java.io.FileOutputStream
@@ -278,6 +284,31 @@ class CloudComposeRenderSmokeTest {
     }
 
     @Test
+    fun marketplaceFiltersReleasesAndRequestsInstall() {
+        val requested = mutableListOf<String>()
+        captureStandalone(PaperThemeMode.LIGHT, "marketplace-light.png") {
+            MarketplaceScreen(
+                extensionStores = sampleMarketplaceState(),
+                refreshing = false,
+                installedVersions = mapOf("dev.example.arxiv" to 2L),
+                blockedPackages = emptySet(),
+                installStates = emptyMap(),
+                onInstallExtension = { requested += it.packageName },
+                onDismissInstallState = {},
+                onRefresh = {},
+                onManageStores = {},
+                onBack = {},
+            )
+        }
+        composeRule.onNodeWithText("arXiv").assertIsDisplayed()
+        composeRule.onNodeWithText("Installed").assertIsDisplayed()
+        composeRule.onNodeWithText("Themes").performClick()
+        composeRule.onNodeWithText("arXiv").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Install extension, Sepia").performClick()
+        composeRule.runOnIdle { assertEquals(listOf("dev.example.sepia"), requested) }
+    }
+
+    @Test
     fun navigationBarHidesVisibleLabelsAtLargeFontScaleWhilePreservingContentDescriptions() {
         composeRule.setContent {
             val currentDensity = LocalDensity.current
@@ -456,6 +487,46 @@ class CloudComposeRenderSmokeTest {
                 "width=${bitmap.width} height=${bitmap.height} bytes=$bytes",
         )
     }
+
+    private fun sampleMarketplaceState() = ExtensionStoreRegistryState(
+        stores = listOf(
+            ExtensionStoreRecord(
+                indexUrl = "https://example.org/index.json",
+                pinned = true,
+                index = VerifiedExtensionStoreIndex(
+                    storeId = "example.store",
+                    displayName = "Example store",
+                    websiteUrl = "https://example.org",
+                    sequence = 1,
+                    generatedAt = Instant.parse("2026-11-01T12:00:00Z"),
+                    publicKeySha256 = "ab".repeat(32),
+                    signedPayloadSha256 = "ef".repeat(32),
+                    releases = listOf(
+                        sampleRelease(ExtensionReleaseKind.SOURCE, "arxiv", "arXiv"),
+                        sampleRelease(ExtensionReleaseKind.THEME, "sepia", "Sepia"),
+                    ),
+                ),
+            ),
+        ),
+    )
+
+    private fun sampleRelease(kind: ExtensionReleaseKind, id: String, name: String) = VerifiedExtensionRelease(
+        kind = kind,
+        packageName = "dev.example.$id",
+        serviceClassName = "dev.example.$id.Service",
+        displayName = name,
+        versionCode = 2,
+        minimumVersionCode = 1,
+        versionName = "1.1.0",
+        signerSha256 = "cd".repeat(32),
+        minimumHostApi = 2,
+        maximumHostApi = 2,
+        installUrl = "https://example.org/$id.apk",
+        apkSha256 = "01".repeat(32),
+        apkSizeBytes = 1_024,
+        license = "Apache-2.0",
+        privacyUrl = null,
+    )
 
     private fun sampleLibraryState(layout: LibraryLayout): LibraryUiState = LibraryUiState(
         papers = LoadState.Ready(samplePapers()),

@@ -28,7 +28,7 @@ internal class PaperReaderLocalPdfImportController(
     }
 
     fun prepare(sourceUri: String): Boolean {
-        if (mutableState.value == LocalPdfImportUiState.Preparing && !recoveryCompleted) {
+        if (mutableState.value == LocalPdfImportUiState.Preparing) {
             queuedSourceUri = sourceUri
             return true
         }
@@ -41,7 +41,12 @@ internal class PaperReaderLocalPdfImportController(
         mutableState.value = LocalPdfImportUiState.Preparing
         scope.launch {
             try {
-                mutableState.value = when (val result = logic.useCases.prepareLocalPdf.await(sourceUri)) {
+                val result = logic.useCases.prepareLocalPdf.await(sourceUri)
+                if (queuedSourceUri != null && result is PrepareLocalPdfResult.Ready) {
+                    logic.useCases.discardPendingLocalPdf.await(result.candidate.importToken)
+                }
+                if (startQueued()) return@launch
+                mutableState.value = when (result) {
                     is PrepareLocalPdfResult.Ready -> LocalPdfImportUiState.Confirming(result.candidate)
                     is PrepareLocalPdfResult.Rejected -> LocalPdfImportUiState.Failed(result.reason)
                 }
@@ -49,9 +54,17 @@ internal class PaperReaderLocalPdfImportController(
                 mutableState.value = LocalPdfImportUiState.Idle
                 throw cancelled
             } catch (_: Exception) {
+                if (startQueued()) return@launch
                 mutableState.value = LocalPdfImportUiState.Failed(LocalPdfImportFailure.IO_FAILURE)
             }
         }
+    }
+
+    private fun startQueued(): Boolean {
+        val queued = queuedSourceUri ?: return false
+        queuedSourceUri = null
+        startPrepare(queued)
+        return true
     }
 
     fun confirm(title: String) {

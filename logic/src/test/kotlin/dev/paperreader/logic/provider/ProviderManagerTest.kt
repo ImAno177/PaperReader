@@ -72,6 +72,31 @@ class ProviderManagerTest {
     }
 
     @Test
+    fun `reconciling removes untrusted packages first and swaps the rest without an empty state`() {
+        val manager = MutableProviderManager(emptyList())
+        manager.register(provider("arxiv"), ProviderOrigin.COMMUNITY_PLUGIN, "sample.arxiv", 1)
+        manager.register(provider("revoked"), ProviderOrigin.COMMUNITY_PLUGIN, "sample.revoked", 1)
+
+        manager.unregisterByOrigin(ProviderOrigin.COMMUNITY_PLUGIN, keepPackages = setOf("sample.arxiv"))
+        assertEquals(listOf("arxiv"), manager.getAll().map { it.descriptor.id })
+
+        val seen = mutableListOf<Int>()
+        val swapping = java.util.concurrent.CountDownLatch(1)
+        val reader = kotlin.concurrent.thread {
+            swapping.await()
+            seen += manager.getAll().size
+        }
+        manager.update {
+            unregisterByOrigin(ProviderOrigin.COMMUNITY_PLUGIN)
+            swapping.countDown()
+            Thread.sleep(50)
+            register(provider("arxiv"), ProviderOrigin.COMMUNITY_PLUGIN, "sample.arxiv", 2)
+        }
+        reader.join()
+        assertEquals(listOf(1), seen)
+    }
+
+    @Test
     fun `disabled providers remain installed but are excluded from federated participation`() {
         val manager = MutableProviderManager(listOf(provider("semanticscholar"), provider("arxiv")))
 

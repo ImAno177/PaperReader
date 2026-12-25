@@ -132,6 +132,43 @@ Each JVM warms up each case for two seconds and reports the median of 11 batches
 5 ms each. Compare the median time and bytes allocated per call across the three JVMs.
 Check that the hash of the ordered groups of provider and record IDs matches between revisions.
 
+## Fuzz tests
+
+Coverage-guided fuzz tests use [Jazzer](https://github.com/CodeIntelligenceTesting/jazzer) 0.30.0 through its JUnit integration.
+They run on the JUnit Platform. The JUnit 4 tests in `:logic` and `:app` run through the vintage engine. Each fuzz method asserts
+that an arbitrary input either parses or fails with the parser's typed error. A typed error is a `BibliographyParseResult.Failure`
+for the bibliography codecs and a `PdfFormatException` for the PDF reader. Any other exception fails the test. Each input is capped
+at 64 KiB, and the parsers enforce their own record, field, and nesting limits. A hang is reported by libFuzzer's per-input
+timeout. A JUnit `@Timeout` cannot bound a fuzzing session, because JUnit fails the whole session when the timeout elapses.
+
+| Fuzz method | Parser under test |
+| --- | --- |
+| `logic`: `RisCodecFuzzTest.fuzzRisParse` | RIS import through `BibliographyCodec.parse` |
+| `logic`: `BibTeXCodecFuzzTest.fuzzBibTeXParse` | BibTeX import through `BibliographyCodec.parse` |
+| `app`: `PdfDocumentReaderFuzzTest.fuzzDocumentStructure` | Cross-reference tables, object streams, and page trees in `PdfDocumentReader` |
+| `app`: `PdfDocumentReaderFuzzTest.fuzzOutlineTraversal` | Outline traversal through `readPdfOutline`, which reports every failure as `PdfOutline.Unreadable` |
+
+`hostUnitTest` runs the fuzz methods in regression mode. Each method runs the empty input, every seed under
+`src/test/resources/<package>/<TestClass>Inputs`, and every crash input committed there. The seeds are small PDF, RIS, and BibTeX
+files. Keep crash inputs in the same directories so each one stays a regression test. Regression mode also replays the local
+`.cifuzz-corpus` directories when a coverage agent is attached, and the debug unit-test config attaches JaCoCo. CI starts from a
+clean checkout, so it runs only the seeds. Delete `logic/.cifuzz-corpus` and `app/.cifuzz-corpus` before a local regression run
+that you time.
+
+To fuzz a target for a fixed time, set `JAZZER_FUZZ` and `JAZZER_MAX_DURATION`, then run one method. Fuzzing mode runs a single fuzz
+method per JVM, and `--rerun` forces Gradle to execute the task although its inputs are unchanged:
+
+```powershell
+$env:JAZZER_FUZZ = '1'
+$env:JAZZER_MAX_DURATION = '10m'
+.\gradlew.bat :logic:testDebugUnitTest --rerun --tests 'dev.paperreader.logic.interop.RisCodecFuzzTest.fuzzRisParse'
+Remove-Item Env:JAZZER_FUZZ, Env:JAZZER_MAX_DURATION
+```
+
+Jazzer writes each new coverage-increasing input to `.cifuzz-corpus/` in the module directory, which Git ignores. It writes
+each crashing input under the matching `src/test/resources/.../Inputs` directory. Fix the parser at its root cause, then commit the
+crash input with the fix. Do not commit `.cifuzz-corpus/`.
+
 ## Coverage
 
 ```powershell
@@ -152,23 +189,17 @@ variant, and isolated test package for both.
 
 ## CI responsibilities
 
-The repository is public, so GitHub-hosted runners cost nothing and CI runs automatically. `android-ci.yml` runs on every pull request
-to `main` and every push to `main`. `security.yml` runs Semgrep and dependency review on every pull request, and CodeQL every Monday at
-02:17 UTC. A pull request merges after its checks pass on the head commit and a code review finds no open problems. No GitHub status
-check is required for merging. Follow a pull request's checks with `gh pr checks <number> --watch`. A newer push to the same pull request
-cancels the older run; runs on `main` are never cancelled. To run a workflow on a branch without a pull request:
+The repository is public, so GitHub-hosted runners cost nothing. `ci.yml` runs on every pull request to `main` and every push to
+`main`. `codeql.yml` runs every Monday at 02:17 UTC. Both workflows also run on dispatch and are called by the release workflow. A pull
+request merges after its checks pass on the head commit and a code review finds no open problems. No GitHub status check is required
+for merging. Follow a pull request's checks with `gh pr checks <number> --watch`. A newer push to the same pull request cancels the
+older run; runs on `main` are never cancelled. Every run executes the full gate, including documentation-only changes. To run a
+workflow without a pull request, for example CodeQL before merging a dependency, permission, network, or extension-trust change:
 
 ```powershell
-gh workflow run android-ci.yml --ref <branch>
-gh workflow run security.yml --ref <branch>
+gh workflow run ci.yml --ref <branch>
+gh workflow run codeql.yml --ref <branch>
 ```
-
-On a branch other than `main`, the gate compares the branch with `main`. When only top-level Markdown, `docs/`, `.github/*.md`, issue
-templates, the license, or the Markdown lint configuration changed, it runs `checkRepoRules` instead of the unit tests, lint, and build.
-Runs on `main` and the release gate always run the full gate.
-
-`android-ci.yml` is the everyday gate. `security.yml` holds the security and supply-chain checks. Dispatch it on the branch to add
-CodeQL before merging a dependency, permission, network, or extension-trust change. The release workflow always runs it in full.
 
 The root Gradle tasks `hostUnitTest` and `hostLint` are the single command definitions for the host unit-test and lint gates. `hostLint`
 first runs three repository checks:
@@ -178,27 +209,43 @@ first runs three repository checks:
 - `checkRepoRules` rejects `Utils` files, destructive migrations, lint baselines, analytics SDK dependencies, em dashes in Markdown, and
   broken relative Markdown links. It checks that link targets exist, not anchors.
 
-All three workflows that build Android code share [the Android setup action](../.github/actions/setup-android/action.yml), which reads
-tool versions from the Gradle catalog. Third-party actions remain pinned by commit.
+Every workflow that builds Android code uses [the Android setup action](../.github/actions/setup-android/action.yml), which reads tool
+versions from the Gradle catalog. Third-party actions are pinned by commit.
+
+Maven Central answers HTTP 429 when the shared address of a GitHub-hosted runner exceeds its consumption limit, so Gradle and
+Robolectric download Maven Central artifacts from Google's Cloud Storage mirror, which `paperreader.mavenCentralMirror` in
+`gradle.properties` sets. Gradle falls back to Maven Central for an artifact that the mirror does not have yet. Google does not
+officially support the mirror; pass `-Ppaperreader.mavenCentralMirror=https://repo.maven.apache.org/maven2/` to bypass it. The `gradle`
+job caches the Robolectric Android runtime jars for each Robolectric version, so a run does not download them again.
 
 | Workflow or job | Owns |
 | --- | --- |
-| `android-ci.yml` / `changes` | Documentation-only detection that gates the three code jobs |
-| `android-ci.yml` / `unit-test` | `hostUnitTest`, with JUnit XML and unit-test HTML reports uploaded on failure; 20-minute limit |
-| `android-ci.yml` / `lint` | `hostLint`, or `checkRepoRules` for documentation-only changes, with lint reports uploaded on failure; 20-minute limit |
-| `android-ci.yml` / `assemble` | `:app:assembleDebug`; 20-minute limit |
-| `android-ci.yml` / `documentation` | Gradle wrapper validation, Markdown lint, and GitHub Actions lint |
-| `security.yml` / `dependency-review` | Dependency diff between `main` and the checked commit; skipped on the weekly run |
-| `security.yml` / `semgrep` | Semgrep 1.190.0 in a container pinned by image digest runs `semgrep --test` on `.semgrep/`, then scans the tracked tree with the project rules and the registry rulesets, which are fetched at run time and not pinned, fails on ERROR findings, and uploads SARIF |
-| `security.yml` / `codeql` | Java/Kotlin CodeQL extraction and analysis; weekly, on dispatch, and at release, not on pull requests |
-| `release.yml` | Input validation, `android-ci.yml` and `security.yml` (both required), then release lint, signed APK, signature verification, release SBOM, and publishing |
+| `ci.yml` / `gradle` | One job runs `hostUnitTest hostLint :app:assembleDebug :app:cyclonedxDirectBom --continue`, so the code compiles once. Test and lint reports are uploaded on failure, and the SBOM on success; 25-minute limit |
+| `ci.yml` / `static` | Gradle wrapper validation, Markdown lint, actionlint, zizmor, and Semgrep 1.190.0 in a container pinned by image digest: `semgrep --test` on `.semgrep/`, then a scan of the tracked tree that fails on ERROR findings and uploads SARIF |
+| `ci.yml` / `dependencies` | On `main`, submits the resolved Gradle dependencies to GitHub's dependency graph, which Dependabot alerts read. On a pull request that changes a Gradle build file, `gradle/`, or a workflow or action, submits the pull request's graph and fails on a newly added vulnerable dependency. Fork and Dependabot pull requests have no write token, so they are reviewed without their own submission |
+| `codeql.yml` | Java/Kotlin CodeQL extraction from the debug Kotlin and Java compilation, analyzed with `security-extended` |
+| `release.yml` | Input validation, `ci.yml` and `codeql.yml` (both required), then release lint, signed APK, signature verification, SBOM, provenance and SBOM attestations, and publishing |
 
 Releases must be dispatched from `main` with a valid semantic version and an Android version code from 1 to 2100000000. Input validation
-runs first. The release workflow then calls the same Android gate as `android-ci.yml` and the same `security.yml` checks. It publishes
-only when both pass for the release commit. The gate runs with `release-gate: true`, so it reads the Gradle cache without writing it.
-Signing material is restored only after both pass, and the keystore is removed even when a later step fails.
+runs first. The release workflow then calls `ci.yml` and `codeql.yml` on the release commit and publishes only when both pass. Signing
+material is restored only after both pass, and the keystore is removed even when a later step fails.
 
-A dry run (`dry_run=true`) may be dispatched from any branch. It runs input validation, the Android gate, and the security checks on the
+### SBOM and attestations
+
+The CycloneDX Gradle plugin writes `app/build/reports/cyclonedx-direct/bom.json`, a CycloneDX 1.6 SBOM of the app's
+`releaseRuntimeClasspath`: every library packaged into the release APK, with its package URL, license, hashes when the repository
+publishes them, and the dependency graph. Build tools, test libraries, and debug-only libraries are excluded. The task fails when a
+dependency does not resolve, so an incomplete SBOM is never written. Generate it locally with
+`.\gradlew.bat :app:cyclonedxDirectBom`.
+
+Each release publishes `paperreader-<version>.apk` and `paperreader-<version>.cdx.json`, plus two Sigstore attestations for the APK: SLSA
+build provenance and the SBOM. Verify a downloaded APK with:
+
+```powershell
+gh attestation verify paperreader-<version>.apk --repo ImAno177/PaperReader
+```
+
+A dry run (`dry_run=true`) may be dispatched from any branch. It runs input validation, `ci.yml`, and `codeql.yml` on the
 branch head, then skips the release job, so no tag, release, asset, or signing secret is used. Pass `0.0.0-dry-run` as `version_name` and
 `1` as `version_code`. The dry run checks their format only.
 
@@ -209,7 +256,7 @@ automatically. The source workflow then verifies the signed candidate before a n
 
 For an extension contract upgrade:
 
-1. Merge the reviewed host and source changes. Confirm each exact main commit passed `android-ci.yml`, which runs on every push to
+1. Merge the reviewed host and source changes. Confirm each exact main commit passed `ci.yml`, which runs on every push to
    `main`, before building a candidate.
 2. Build the host candidate from that main commit. Set the source repository's `PAPERREADER_SDK_REF` variable to the same immutable host
    commit.
@@ -231,33 +278,31 @@ results.
 Coverage reports and connected tests remain local release-readiness checks on the declared emulator. CI does not claim device coverage
 that it does not run.
 
-Kotlin stays below the newest version CodeQL can extract (below 2.4.30 for CodeQL 2.27), and
-Dependabot ignores newer Kotlin releases until CodeQL supports them. CodeQL Advanced scans the
-Java/Kotlin build only in `security.yml`, weekly and before each release, so each release commit is
-scanned before it is published. GitHub's Default setup remains disabled so it cannot replace that
-pinned build-and-query policy. Code Scanning alerts update when `security.yml` runs.
+Kotlin stays below the newest version CodeQL can extract (below 2.4.30 for CodeQL 2.27), and Dependabot ignores newer Kotlin releases
+until CodeQL supports them. CodeQL does not extract Kotlin in `build-mode: none`, so `codeql.yml` compiles `:app:compileDebugKotlin` and
+`:app:compileDebugJavaWithJavac` with the build cache off, which compiles every module without dexing or packaging. GitHub's Default setup
+stays disabled so it cannot replace this build-and-query policy. CodeQL does not run on pull requests; the weekly run and the release
+gate keep Code Scanning current.
 
-Semgrep runs in the `semgrep/semgrep:1.190.0` container image, pinned by digest. It runs `semgrep --test`
-on the project rules in `.semgrep/rules/paperreader.yml`, then scans the tracked tree with those rules and
-the registry rulesets `p/kotlin`, `p/java`, `p/secrets`, and `p/github-actions`. It fails on ERROR findings
-and uploads SARIF to Code Scanning. Registry rules are fetched at run time and are not vendored, because the
-Semgrep Rules License v1.0 allows internal use only. The scan covers the current tree, not git history.
-Semgrep's default `.semgrepignore` skips test source sets such as `src/test/` and `src/androidTest/`, and
-the scan does not override it. Source comments are not allowed, so a reviewed false positive gets a
-rule-scoped `pattern-not-inside` in `.semgrep/rules/paperreader.yml` and is listed in SECURITY.md. The scan
-adds only the path exclusions `external/`, `.semgrep/`, and build outputs.
+Semgrep runs in the `semgrep/semgrep:1.190.0` container image, pinned by digest. It runs `semgrep --test` on the project rules in
+`.semgrep/rules/paperreader.yml`, then scans the tracked tree with those rules and the registry rulesets `p/kotlin`, `p/java`,
+`p/secrets`, and `p/github-actions`. Registry rules are fetched at run time and are not vendored, because the Semgrep Rules License v1.0
+allows internal use only. The scan covers the current tree, not git history; GitHub secret scanning with push protection covers pushes.
+Semgrep's default `.semgrepignore` skips test source sets such as `src/test/` and `src/androidTest/`. Source comments are not allowed, so
+a reviewed false positive gets a rule-scoped `pattern-not-inside` in `.semgrep/rules/paperreader.yml` and is listed in SECURITY.md. The
+scan adds only the path exclusions `external/`, `.semgrep/`, and build outputs.
 
-Only main runs of `android-ci.yml` write Gradle's enhanced cache. Runs on other branches and the release gate read it without writing. CodeQL
-and the release job are read-only consumers too. Every push to `main` rewrites the cache, so pull requests start from a warm cache unless
-`main` sat idle past GitHub's seven-day limit. Successful writes run Gradle's built-in cleanup. GitHub evicts least-recently-used entries at
-the repository quota.
+zizmor audits the workflows for template injection, excessive permissions, credential persistence, and unpinned actions, and fails the
+`static` job on a finding.
 
-The unit-test, lint, and assemble jobs each restore their own `.gradle/configuration-cache` entry on
-every run, so Gradle can skip task-graph calculation when the build is unchanged. Only successful
-main runs of `android-ci.yml` save it, and only when the exact key is missing. Each key combines the
-job name, the runner OS, the catalog JDK version, and a hash of the Gradle build, wrapper, and
-property files. The release gate restores these entries without saving them. The configuration cache
-is separate from the Gradle user home cache above.
+Only runs on `main` write Gradle's enhanced cache; pull request runs read it. Every push to `main` rewrites the cache, so pull requests
+start warm unless `main` sat idle past GitHub's seven-day limit. Successful writes run Gradle's built-in cleanup.
+
+The `gradle` job restores a `.gradle/configuration-cache` entry, so Gradle skips task-graph calculation when the build is unchanged.
+Only runs on `main` save it, and only when the exact key is missing. The key combines the runner OS, the catalog JDK version, and a
+hash of the Gradle build, wrapper, and property files.
+
+Each pull request run uses three jobs, so several pull requests from parallel agents fit within the account's concurrent-job limit.
 
 ## Test-case policy
 

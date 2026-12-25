@@ -336,7 +336,7 @@ private fun MetadataBackupStatus(
                     state.report.appliedSavedSearchHits,
                     state.report.skippedWorks,
                     state.report.skippedRecords,
-                ),
+                ) + skippedTagsSuffix(state.report.skippedTags),
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 color = PaperTheme.tokens.success,
             )
@@ -384,3 +384,7 @@ private fun hiddenItemSuffix(hiddenCount: Int): String =
 
 private const val RESTORE_DETAIL_COLLAPSED_LIMIT = 3
 private const val RESTORE_DETAIL_LIMIT = 20
+
+@Composable
+internal fun skippedTagsSuffix(count: Int): String =
+    if (count > 0) " " + pluralStringResource(R.plurals.restore_skipped_tags, count, count) else ""

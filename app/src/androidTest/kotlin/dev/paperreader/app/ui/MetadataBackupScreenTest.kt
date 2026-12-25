@@ -137,6 +137,7 @@ class MetadataBackupScreenTest {
             skippedRecords = 2,
             appliedSavedSearches = 2,
             appliedSavedSearchHits = 4,
+            skippedTags = 2,
         )
         composeRule.setContent {
             PaperReaderTheme(PaperThemePreset.NEOBRUTALISM) {
@@ -153,6 +154,7 @@ class MetadataBackupScreenTest {
 
         composeRule.onNodeWithText("saved searches 2 · saved-search results 4", substring = true)
             .assertIsDisplayed()
+        composeRule.onNodeWithText("2 tags were not added", substring = true).assertIsDisplayed()
     }
 
     @Test

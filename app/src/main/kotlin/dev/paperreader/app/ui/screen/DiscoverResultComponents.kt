@@ -306,16 +306,14 @@ internal fun SavedSearchDiscoverAction(
         queryText = normalized,
         providerIds = providerIds.map(String::lowercase).distinct().sorted(),
     )
-    val existingId = (searches as? LoadState.Ready)
-        ?.value
-        ?.firstOrNull { feed ->
+    val existingId = if (searches is LoadState.Ready) {
+        searches.value.firstOrNull { feed ->
             feed.search.queryText == normalized &&
-                feed.search.sources.map { it.providerId }.toSet() == providerIds
-        }
-        ?.search
-        ?.id
-        ?.value
-        ?: actions.createdSearchIds[actionKey]
+                feed.search.sources.map { it.providerId.lowercase() }.distinct().sorted() == actionKey.providerIds
+        }?.search?.id?.value
+    } else {
+        actions.createdSearchIds[actionKey]
+    }
     val creating = actionKey in actions.creatingSearches
     PaperSurface(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
         Row(

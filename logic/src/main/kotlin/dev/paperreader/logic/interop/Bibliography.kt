@@ -107,10 +107,11 @@ object BibliographyCodec {
         if (input.toByteArray(StandardCharsets.UTF_8).size > MAX_INPUT_BYTES) {
             return failure(BibliographyErrorCode.TOO_LARGE, "Input exceeds the size limit")
         }
+        val text = input.removePrefix("\uFEFF")
         return try {
             val entries = when (format) {
-                BibliographyFormat.BIBTEX -> BibTeXParser(input).parse()
-                BibliographyFormat.RIS -> RisParser(input).parse()
+                BibliographyFormat.BIBTEX -> BibTeXParser(text).parse()
+                BibliographyFormat.RIS -> RisParser(text).parse()
             }
             BibliographyParseResult.Success(entries)
         } catch (error: ParseProblem) {

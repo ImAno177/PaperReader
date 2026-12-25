@@ -61,7 +61,7 @@ internal fun readableSectionStepScript(anchors: List<String>, forward: Boolean):
     """.trimIndent()
 }
 
-internal fun readableSelectionCaptureScript(): String = """
+internal fun readableSelectionCaptureScript(forSharing: Boolean = false): String = """
     (() => {
       const selection = window.getSelection();
       if (!selection || selection.rangeCount !== 1 || selection.isCollapsed) return { status: 'empty' };
@@ -80,7 +80,13 @@ internal fun readableSelectionCaptureScript(): String = """
       const exact = range.toString();
       const end = start + exact.length;
       if (!exact.trim()) return { status: 'empty' };
-      if (exact.length > 2000) return { status: 'too_long' };
+      let quote = exact;
+      if ($forSharing) {
+        const shared = range.cloneContents();
+        shared.querySelectorAll('annotation, annotation-xml').forEach(node => node.remove());
+        quote = shared.textContent.replace(/\s+/g, ' ').trim().slice(0, ${READABLE_QUOTE_SHARE_MAX_CHARS + 1});
+        if (!quote) return { status: 'empty' };
+      } else if (exact.length > 2000) return { status: 'too_long' };
       const full = startBlock.textContent || '';
       if (start < 0 || end > full.length || full.slice(start, end) !== exact) return { status: 'invalid' };
       return {
@@ -89,7 +95,7 @@ internal fun readableSelectionCaptureScript(): String = """
         startOffset: start,
         endOffset: end,
         quotePrefix: full.slice(Math.max(0, start - 64), start),
-        quoteExact: exact,
+        quoteExact: quote,
         quoteSuffix: full.slice(end, Math.min(full.length, end + 64))
       };
     })()

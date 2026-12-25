@@ -39,34 +39,44 @@ internal class ReadablePaperCache(
         identity: ReadablePaperCacheIdentity,
         rendererContractVersion: String,
         documentSha256: String? = null,
-    ): CachedReadablePaperEntry? = findForIdentity(identity, rendererContractVersion, documentSha256, mutateCache = true)
+        checkActive: () -> Unit = {},
+    ): CachedReadablePaperEntry? = findForIdentity(
+        identity,
+        rendererContractVersion,
+        remember = documentSha256 == null,
+    ) { key, metadata ->
+        val paper = readInternal(key, prune = false, mutateCache = true, metadata = metadata)
+            ?: return@findForIdentity null
+        if (documentSha256 != null && paper.documentSha256 != documentSha256) return@findForIdentity null
+        if (!paper.keptForOffline && !assetCache.allPresent(paper.assetGroupKey, paper.assets, checkActive = checkActive)) {
+            return@findForIdentity null
+        }
+        if (!bodyReferencesKnownAssets(paper.bodyHtml, paper.assets)) return@findForIdentity null
+        CachedReadablePaperEntry(key, paper)
+    }
 
     @Synchronized
     fun inspectForIdentity(
         identity: ReadablePaperCacheIdentity,
         rendererContractVersion: String,
-    ): CachedReadablePaperEntry? = findForIdentity(identity, rendererContractVersion, documentSha256 = null, mutateCache = false)
+    ): CachedReadablePaperProbe? = findForIdentity(identity, rendererContractVersion, remember = true) { key, metadata ->
+        probeEntry(key, metadata)
+    }
 
-    private fun findForIdentity(
+    private fun <T : Any> findForIdentity(
         identity: ReadablePaperCacheIdentity,
         rendererContractVersion: String,
-        documentSha256: String?,
-        mutateCache: Boolean,
-    ): CachedReadablePaperEntry? {
-        fun match(key: String, metadata: CacheIdentityMetadata?): CachedReadablePaperEntry? {
+        remember: Boolean,
+        accept: (key: String, metadata: CacheIdentityMetadata) -> T?,
+    ): T? {
+        fun match(key: String, metadata: CacheIdentityMetadata?): T? {
             if (metadata == null || metadata.identity != identity ||
                 metadata.rendererContractVersion != rendererContractVersion ||
                 identity.key(metadata.readableContractVersion, rendererContractVersion) != key
             ) return null
-            val paper = readInternal(key, prune = false, mutateCache = mutateCache, metadata = metadata)
-                ?: return null
-            if (documentSha256 != null && paper.documentSha256 != documentSha256) return null
-            if (!paper.keptForOffline && !assetCache.allPresent(paper.assetGroupKey, paper.assets, touch = mutateCache)) {
-                return null
-            }
-            if (!bodyReferencesKnownAssets(paper.bodyHtml, paper.assets)) return null
-            if (documentSha256 == null) rememberKey(identity, key)
-            return CachedReadablePaperEntry(key, paper)
+            val found = accept(key, metadata) ?: return null
+            if (remember) rememberKey(identity, key)
+            return found
         }
 
         val hint = recentKeys[identity]
@@ -100,6 +110,23 @@ internal class ReadablePaperCache(
         contracts.record(tried, startedAt)
         return null
     }
+
+    private fun probeEntry(key: String, metadata: CacheIdentityMetadata): CachedReadablePaperProbe? = runCatching {
+        val values = metadata.values
+        val documentSha = values["document_sha256"] ?: return@runCatching null
+        val sourceSha = values["source_sha256"] ?: return@runCatching null
+        if (!documentSha.matches(SHA256_HEX) || !sourceSha.matches(SHA256_HEX)) return@runCatching null
+        val assetGroupKey = values["asset_group"]?.takeIf { it.matches(SHA256_HEX) }
+        val assets = decodeAssets(values["assets"].orEmpty())
+        if (assets.isNotEmpty() && assetGroupKey != key) return@runCatching null
+        val bodyPath = directory.resolve("$key$BODY_SUFFIX")
+        if (!Files.isRegularFile(bodyPath) || Files.size(bodyPath) !in 1L..maximumCachedBodyBytes) return@runCatching null
+        if (!assetCache.allPresent(assetGroupKey, assets, touch = false, verifyContent = false)) return@runCatching null
+        val kept = hasValidOfflineMarker(key, deleteInvalid = false) && assetCache.isKeptForOffline(
+            assetGroupKey.orEmpty(), assets, touch = false, deleteInvalidMarker = false, verifyContent = false,
+        )
+        CachedReadablePaperProbe(keptForOffline = kept)
+    }.getOrNull()
 
     private fun ReadablePaperCacheIdentity.key(contract: String, renderer: String) =
         keyFor(providerId, providerRecordId, sourceVersion, contract, renderer)

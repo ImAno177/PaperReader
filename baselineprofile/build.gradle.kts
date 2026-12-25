@@ -33,6 +33,7 @@ baselineProfile {
 
 dependencies {
     add("androidLintTool", platform(libs.bouncycastle.bom))
+    add("androidLintTool", platform(libs.guava.bom))
     implementation(libs.androidx.test.junit)
     implementation(libs.androidx.benchmark.macro.junit4)
 }

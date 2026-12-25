@@ -76,6 +76,7 @@ afterEvaluate {
 
 dependencies {
     add("androidLintTool", platform(libs.bouncycastle.bom))
+    add("androidLintTool", platform(libs.guava.bom))
     testImplementation(libs.junit)
 
     androidTestImplementation(libs.androidx.test.junit)

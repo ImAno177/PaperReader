@@ -51,6 +51,7 @@ room {
 
 dependencies {
     add("androidLintTool", platform(libs.bouncycastle.bom))
+    add("androidLintTool", platform(libs.guava.bom))
     implementation(project(":extension-api"))
     api(libs.kotlinx.coroutines.core)
 
@@ -58,6 +59,7 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     implementation(libs.androidx.core)
     ksp(libs.androidx.room.compiler)
+    ksp(platform(libs.guava.bom))
 
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.serialization.protobuf)

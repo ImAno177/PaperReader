@@ -1,6 +1,7 @@
 buildscript {
     dependencies {
         classpath(platform(libs.bouncycastle.bom))
+        classpath(platform(libs.guava.bom))
     }
 }
 

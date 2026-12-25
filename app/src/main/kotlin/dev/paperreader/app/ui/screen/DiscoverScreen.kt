@@ -288,6 +288,17 @@ fun DiscoverScreen(
                 }
             }
             when {
+                state.submittedQuery == null && !state.hasEnabledSources -> item(contentType = "state-panel") {
+                    PaperStatePanel(
+                        title = stringResource(R.string.search_no_sources_title),
+                        body = stringResource(R.string.search_no_sources_body),
+                        icon = PaperIconKey.PUBLIC,
+                        actionLabel = stringResource(R.string.search_no_sources_action),
+                        onAction = onOpenSources,
+                        compact = true,
+                    )
+                }
+
                 state.submittedQuery == null -> if (state.recentQueries.isEmpty()) {
                     item(contentType = "state-panel") {
                         PaperStatePanel(

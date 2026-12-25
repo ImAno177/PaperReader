@@ -97,7 +97,6 @@ android {
 
     testOptions {
         animationsDisabled = true
-        unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.useJUnitPlatform()
             it.systemProperty(
@@ -198,7 +197,6 @@ dependencies {
     implementation(project(":logic"))
     implementation(project(":extension-api"))
     implementation(composeBom)
-    testImplementation(composeBom)
     testImplementation(platform(libs.junit.bom))
 
     implementation(libs.androidx.activity.compose)
@@ -219,11 +217,6 @@ dependencies {
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.jazzer.junit)
     testRuntimeOnly(libs.junit.vintage.engine)
-    testImplementation(libs.robolectric)
-    testImplementation(libs.kotlinx.coroutines.test)
-    testImplementation(libs.androidx.compose.ui.test.junit4)
-    testImplementation(libs.androidx.test.junit)
 
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.leakcanary.android)
 }

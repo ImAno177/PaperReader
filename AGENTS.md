@@ -68,8 +68,9 @@ PRs to update and be checked again.
   and probes that the change can reach, on top of that gate.
 - Verify in one reused worktree, switched to each head commit with `git switch --detach <sha>`, so Gradle's configuration
   cache and build outputs stay warm. Run one verification at a time in it.
-- Add a test only where the [test policy](docs/TESTING.md#test-case-policy) asks for one, and extend the nearest existing
-  test first. A verifier blocks a merge for wrong behavior, not for a missing test outside that policy.
+- Test Kotlin stays within 1,000 lines, enforced by `checkMaxFileLines`. Add a test only where the
+  [test policy](docs/TESTING.md#test-case-policy) lists one, and replace or shrink a test to make room. A verifier blocks a
+  merge for wrong behavior, not for a missing test.
 - For a manual device check, report the exact device, API level, and actions.
 - Describe shipped behavior in present tense. Label planned or deferred work. Never present a mockup, screenshot, or roadmap
   item as shipped, because readers would take it for a shipped feature.

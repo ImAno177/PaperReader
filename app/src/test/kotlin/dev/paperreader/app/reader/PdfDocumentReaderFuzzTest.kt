@@ -12,9 +12,7 @@ class PdfDocumentReaderFuzzTest {
             document.open()
             document.collectPageIndexes(document.catalog())
         }
-        for (number in 0 until OBJECT_PROBE_COUNT) {
-            typedFailures { document.objectValue(number) }
-        }
+        repeat(64) { number -> typedFailures { document.objectValue(number) } }
     }
 
     @FuzzTest
@@ -27,9 +25,5 @@ class PdfDocumentReaderFuzzTest {
             read()
         } catch (_: PdfFormatException) {
         }
-    }
-
-    private companion object {
-        const val OBJECT_PROBE_COUNT = 64
     }
 }

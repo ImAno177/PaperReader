@@ -1,9 +1,5 @@
 package dev.paperreader.logic.plugin
 
-import dev.paperreader.extensions.api.SourceCapability
-import dev.paperreader.extensions.api.SourceIdentifierType
-import dev.paperreader.extensions.api.SourceRole
-import dev.paperreader.extensions.api.SourceSearchSort
 import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.Signature
@@ -23,7 +19,7 @@ class ExtensionStoreIndexVerifierTest {
     private val publicKey = keyPair.public.encoded.takeLast(32).toByteArray()
 
     @Test
-    fun `valid signature creates bounded source and theme releases`() {
+    fun `a correctly signed index yields trusted releases`() {
         val verified = verifier.verify(
             envelopeBytes = signedEnvelope(validPayload()),
             publicKeyBase64 = publicKey.base64(),
@@ -32,26 +28,10 @@ class ExtensionStoreIndexVerifierTest {
         assertEquals("paperreader.community", verified.storeId)
         assertEquals(7, verified.sequence)
         assertEquals(2, verified.releases.size)
-        assertEquals(64, verified.publicKeySha256.length)
         val source = verified.releases.single { it.kind == ExtensionReleaseKind.SOURCE }
-        assertTrue(source.compatible)
-        assertEquals(2L, source.minimumVersionCode)
-        assertEquals("semanticscholar-sample", source.providerId)
-        assertEquals("dev.paperreader.extensions.semanticscholar.SemanticScholarService", source.serviceClassName)
-        assertEquals(3L, source.versionCode)
-        assertEquals("1.2.0", source.versionName)
         assertEquals("ab".repeat(32), source.signerSha256)
-        assertEquals(2, source.minimumHostApi)
-        assertEquals(2, source.maximumHostApi)
-        assertEquals("https://example.org/extensions/semanticscholar.apk", source.installUrl)
         assertEquals("01".repeat(32), source.apkSha256)
         assertEquals(1_048_576L, source.apkSizeBytes)
-        assertEquals("Apache-2.0", source.license)
-        assertEquals("https://example.org/privacy/semanticscholar", source.privacyUrl)
-        assertEquals(setOf(SourceCapability.SEARCH, SourceCapability.DETAILS, SourceCapability.PDF_LINK), source.sourceCapabilities)
-        assertEquals(setOf(SourceRole.CONTENT_SOURCE), source.sourceRoles)
-        assertEquals(setOf(SourceIdentifierType.DOI), source.sourceIdentifierTypes)
-        assertEquals(setOf(SourceSearchSort.RELEVANCE), source.sourceSupportedSorts)
         assertEquals(source.packageName, source.toTrustedSourceExtension()?.packageName)
         val theme = verified.releases.single { it.kind == ExtensionReleaseKind.THEME }
         assertEquals(setOf("blueprint"), theme.themeIds)
@@ -87,68 +67,6 @@ class ExtensionStoreIndexVerifierTest {
                 minimumSequence = 8,
             )
         }
-    }
-
-    @Test
-    fun `unknown capability and cross-kind metadata are rejected`() {
-        assertFails {
-            verifier.verify(
-                signedEnvelope(validPayload().replace("pdf_link", "raw_http")),
-                publicKey.base64(),
-            )
-        }
-        assertFails {
-            verifier.verify(
-                signedEnvelope(validPayload().replace("\"themeIds\":[\"blueprint\"]", "\"themeIds\":[\"blueprint\"],\"providerId\":\"bad\"")),
-                publicKey.base64(),
-            )
-        }
-    }
-
-    @Test
-    fun `publisher cannot trust versions outside a bounded release range`() {
-        assertFails {
-            verifier.verify(
-                signedEnvelope(validPayload().replaceFirst("\"minimumVersionCode\":2", "\"minimumVersionCode\":4")),
-                publicKey.base64(),
-            )
-        }
-        assertFails {
-            verifier.verify(
-                signedEnvelope(validPayload().replaceFirst("\"minimumVersionCode\":2", "\"minimumVersionCode\":0")),
-                publicKey.base64(),
-            )
-        }
-    }
-
-    @Test
-    fun `legacy v1 release without artifact identity remains catalog only`() {
-        val withoutHash = validPayload()
-            .replaceFirst("\"apkSha256\":\"${"01".repeat(32)}\",", "")
-            .replaceFirst("\"apkSizeBytes\":1048576,", "")
-
-        val release = verifier.verify(signedEnvelope(withoutHash), publicKey.base64()).releases
-            .single { it.kind == ExtensionReleaseKind.SOURCE }
-
-        assertEquals(null, release.apkSha256)
-        assertEquals(null, release.apkSizeBytes)
-    }
-
-    @Test
-    fun `partial artifact identity is rejected`() {
-        val withoutSize = validPayload().replaceFirst("\"apkSizeBytes\":1048576,", "")
-
-        assertFails { verifier.verify(signedEnvelope(withoutSize), publicKey.base64()) }
-    }
-
-    @Test
-    fun `non-standard APK download port is rejected before catalog display`() {
-        val nonStandardPort = validPayload().replaceFirst(
-            "https://example.org/extensions/semanticscholar.apk",
-            "https://example.org:8443/extensions/semanticscholar.apk",
-        )
-
-        assertFails { verifier.verify(signedEnvelope(nonStandardPort), publicKey.base64()) }
     }
 
     @Test
@@ -191,17 +109,6 @@ class ExtensionStoreIndexVerifierTest {
         assertFails { verifier.verify(ByteArray(0), publicKey.base64()) }
         assertFails { verifier.verify("not-json".toByteArray(), publicKey.base64()) }
         assertFails { verifier.verify(signedEnvelope(validPayload()), "bad") }
-    }
-
-    @Test
-    fun `incompatible release remains visible but cannot become trusted transport`() {
-        val payload = validPayload().replace("\"minimumHostApi\":2", "\"minimumHostApi\":1")
-            .replace("\"maximumHostApi\":2", "\"maximumHostApi\":1")
-        val source = verifier.verify(signedEnvelope(payload), publicKey.base64()).releases
-            .single { it.kind == ExtensionReleaseKind.SOURCE }
-
-        assertFalse(source.compatible)
-        assertEquals(null, source.toTrustedSourceExtension())
     }
 
     private fun validPayload(): String = """

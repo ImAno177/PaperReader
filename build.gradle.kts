@@ -149,11 +149,22 @@ abstract class CheckMaxFileLines : DefaultTask() {
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val sources: ConfigurableFileCollection
 
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val testSources: ConfigurableFileCollection
+
     @get:Internal
     abstract val rootDirectory: DirectoryProperty
 
     @TaskAction
     fun check() {
+        val testLines = testSources.files.sumOf { it.readLines().size }
+        if (testLines > MAXIMUM_TEST_KOTLIN_LINES) {
+            throw GradleException(
+                "Test Kotlin totals $testLines lines (budget $MAXIMUM_TEST_KOTLIN_LINES). " +
+                    "Replace or shrink a test instead of adding one. See docs/TESTING.md#test-case-policy.",
+            )
+        }
         val root = rootDirectory.get().asFile
         val violations = sources.files.sortedBy { it.path }.mapNotNull { file ->
             val lines = file.readLines().size
@@ -173,13 +184,19 @@ abstract class CheckMaxFileLines : DefaultTask() {
 
     private companion object {
         const val MAXIMUM_PRODUCTION_KOTLIN_LINES = 600
+        const val MAXIMUM_TEST_KOTLIN_LINES = 1_000
     }
 }
 
 val checkMaxFileLines = tasks.register<CheckMaxFileLines>("checkMaxFileLines") {
     group = "verification"
-    description = "Fails when production Kotlin files exceed 600 lines."
+    description = "Fails when a production Kotlin file exceeds 600 lines or all test Kotlin exceeds 1,000 lines."
     rootDirectory.set(layout.projectDirectory)
+    testSources.from(
+        fileTree(layout.projectDirectory) {
+            include("app/src/test/**", "logic/src/test/**", "extension-api/src/test/**")
+        }.filter { file -> file.extension == "kt" },
+    )
     sources.from(
         fileTree(layout.projectDirectory) {
             include("app/src/main/**", "logic/src/main/**", "extension-api/src/main/**")

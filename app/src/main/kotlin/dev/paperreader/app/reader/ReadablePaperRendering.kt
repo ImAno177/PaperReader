@@ -97,6 +97,8 @@ internal fun renderReadablePaperHtml(
     return opening + rendererBodyHtml + READABLE_HTML_END
 }
 
+private const val READER_TOOLBAR_CSS_PIXELS = 56
+private const val DOCUMENT_TOP_GAP_CSS_PIXELS = 24
 internal const val READABLE_HTML_END = "</body>\n        </html>"
 
 internal fun readablePaperHtmlOpening(
@@ -116,6 +118,8 @@ internal fun readablePaperHtmlOpening(
         palette.selection,
     ).forEach { require(it.matches(HEX_COLOR_PATTERN)) }
     val exportHeadMetadata = exportMetadata?.toHeadMetadata().orEmpty()
+    val toolbarPadding = if (exportMetadata == null) READER_TOOLBAR_CSS_PIXELS else 0
+    val documentTopPadding = toolbarPadding + DOCUMENT_TOP_GAP_CSS_PIXELS
     val exportProvenance = exportMetadata?.toProvenanceMarkup().orEmpty()
     return """
         <!doctype html>
@@ -185,7 +189,7 @@ internal fun readablePaperHtmlOpening(
             .paperreader-document {
               width: min(100%, 48rem);
               margin: 0 auto;
-              padding: 24px var(--reader-side-margin) 112px;
+              padding: ${documentTopPadding}px var(--reader-side-margin) 112px;
             }
             .paperreader-export-provenance {
               width: min(100%, 48rem);

@@ -244,6 +244,7 @@ class ReadablePaperRenderingTest {
         assertTrue(html.contains("--reader-line-height: 1.85"))
         assertTrue(html.contains("--reader-paragraph-margin: 1.18em"))
         assertTrue(html.contains("--reader-side-margin: 28px"))
+        assertTrue(html.contains("padding: 80px var(--reader-side-margin) 112px"))
         assertEquals(ReadableTextSpacing.COMFORTABLE, ReadableTextSpacing.fromStorageKey("invalid"))
         assertEquals(ReadableSideMargin.COMFORTABLE, ReadableSideMargin.fromStorageKey(null))
     }

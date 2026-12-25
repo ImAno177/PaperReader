@@ -60,5 +60,4 @@ Gradle writes `app/build/outputs/apk/debug/app-debug.apk`. Unit tests, lint, and
 - [Bugs and questions](https://github.com/ImAno177/PaperReader/issues)
 - [Private vulnerability reports](SECURITY.md)
 
-Licensed under [Apache 2.0](LICENSE). See [NOTICE](NOTICE) and
-[third-party notices](THIRD_PARTY_NOTICES.md) for attributions.
+Licensed under [Apache 2.0](LICENSE). See [NOTICE](NOTICE) for attributions.

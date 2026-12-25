@@ -1,0 +1,58 @@
+# Navigation and screens
+
+## Navigation
+
+Root destinations are Library, Search, Updates, History, and More. More groups settings into branches:
+
+- Personalize: Appearance, Collections, and Tags.
+- Reading: Import PDF, Download queue, Stats, and Highlights.
+- Data and sources: Background updates, Backup, Sources, and Marketplace.
+- App: Settings, About, and Help and feedback.
+
+Root titles are large, left aligned, and near the top safe area, with no decorative divider.
+
+## More and Settings
+
+More and Settings are plain text lists. Each group of rows sits in one card with dividers. A row has a
+title, an optional supporting line, and a trailing chevron, and no leading icon.
+
+- A supporting line appears only for state or a value, such as the selected theme, On or Off, or a count.
+- Settings row descriptions are search terms, so "restore" finds Data and backup.
+
+## Library and paper views
+
+- Tapping a saved paper opens the mobile arXiv version if one exists, otherwise the downloaded PDF. A paper
+  with neither opens Paper details. Each card has a Paper details button, and a long press also opens it.
+  History and Updates open saved papers the same way.
+- Grid cards wrap full titles, omit authors, and show one compact state row. List cards show at most two
+  authors and a remainder count. Reading-status filters show counts.
+- The Downloaded filter shows papers with a stored local PDF.
+- Tag chips filter to papers with any selected tag and show only tags attached to saved papers. Tag filters
+  combine with status, collection, and search filters.
+- With two or more papers in the whole library, a Continue reading card resumes the most recently read paper
+  that is in progress and not finished. Searching or filtering hides it.
+  The card reopens the version, and the HTML or PDF, that holds the saved progress. If that PDF copy is gone, it opens
+  the paper as a normal tap does.
+- Recently read sorts by the last reading-state change. Never-opened papers come last, newest saved first.
+- When no paper matches, one action clears the query, status, collection, and tag filters. Sort and layout stay.
+- Back closes library search. Root tabs restore their state, including the submitted search and scroll position.
+- List and grid keep the first visible paper when the layout changes. Clearing the last filter returns to the
+  unfiltered list at its own scroll position.
+- Paper Detail shows DOI and license labels as text, not status badges.
+- A zero-percent reading state reserves no space for a progress bar.
+
+## Download queue
+
+The Download queue groups queued and running work, failed and cancelled work, and succeeded work. An
+aggregate indicator shows active progress. Each task shows its own progress and state. Open, cancel, retry,
+and remove depend on task state. Back is predictable.
+
+## Accessibility and UX acceptance
+
+- Every interactive element has a 48 dp minimum target that extends beyond its visible border.
+- Navigation stays usable at 130% system font scale without label collisions or unexpected wrapping. At very large
+  scales, primary navigation keeps its five targets and shows concise icons with full accessibility labels.
+- State is never shown by color alone.
+- Loading, empty, offline, rate-limited, invalid, permission, cancelled, and unavailable states use explicit copy in each
+  shipped language, with a relevant recovery action.
+- Search is reachable from every root destination without a fragile bottom-item hitbox.

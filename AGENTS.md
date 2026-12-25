@@ -4,8 +4,8 @@ Ship the smallest complete change, preserve user work, and never present a stub 
 
 ## Read before changing
 
-- [`docs/SPEC.md`](docs/SPEC.md): behavior, identity rules, limits, and deferred scope. Read it before changing domain
-  models, providers, the reader, backup, or persistence.
+- [`docs/SPEC.md`](docs/SPEC.md): shipped scope, with one file per feature under `docs/spec/`. Read the feature's file
+  before changing domain models, providers, the reader, backup, or persistence.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): module ownership, dependency direction, and the `PaperReaderLogic` facade.
 - [`docs/EXTENSIONS.md`](docs/EXTENSIONS.md): extension contracts, signed stores, trust checks, and `external/` submodules.
 - [`docs/TESTING.md`](docs/TESTING.md): toolchain, gates, emulator reuse, and test policy.
@@ -13,6 +13,9 @@ Ship the smallest complete change, preserve user work, and never present a stub 
   concern per branch, and release notes.
 
 Update the document that owns a decision when the decision changes. Link to a contract instead of restating it.
+
+Batch small changes of one concern that touch the same file into one PR, because each merge otherwise forces the other
+PRs to update and be checked again.
 
 ## Code organization
 
@@ -61,6 +64,10 @@ Update the document that owns a decision when the decision changes. Link to a co
 - A change that touches only top-level Markdown, `docs/`, `.github/*.md`, issue templates, the license, or
   `.markdownlint-cli2.jsonc` runs the [Markdown gate](docs/TESTING.md#local-gate) and `checkRepoRules`, not the unit tests
   or a build.
+- CI runs only on pushes to `main`, so the local gate on the PR head is the pre-merge gate. A verifier runs only the tests
+  and probes that the change can reach, on top of that gate.
+- Verify in one reused worktree, switched to each head commit with `git switch --detach <sha>`, so Gradle's configuration
+  cache and build outputs stay warm. Run one verification at a time in it.
 - Extend the nearest existing test before adding one ([test policy](docs/TESTING.md#test-case-policy)).
 - For connected runs, report the exact device, API level, and actions.
 - Describe shipped behavior in present tense. Label planned or deferred work. Never present a mockup, screenshot, or roadmap
@@ -75,7 +82,7 @@ Update the document that owns a decision when the decision changes. Link to a co
   `-PpaperReaderHostSignerSha256=<same digest>` and `-PpaperReaderSdkPath=<host checkout>`, using the host's AGP version.
 - Device, screenshot, and theme-check recipes, including the Git Bash `adb` setup, are in
   [`docs/TESTING.md`](docs/TESTING.md#device-and-screenshot-checks). Verify Neobrutalism colors in both modes against
-  [`docs/SPEC.md`](docs/SPEC.md#visual-preset).
+  [`docs/spec/appearance.md`](docs/spec/appearance.md#visual-preset).
 - Write generated files with LF, as [`.gitattributes`](.gitattributes) requires, even with `core.autocrlf=true`. Stage paths
   explicitly, because `git commit -a` would stage `external/` submodule pointers.
 - Never uninstall or clear `dev.paperreader.app`, and never change its app data through `adb shell`, `run-as`, or `su`.

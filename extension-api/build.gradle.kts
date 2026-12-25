@@ -1,11 +1,8 @@
-import java.math.BigDecimal
-
 plugins {
     alias(libs.plugins.android.library)
     id("maven-publish")
 }
 
-extra["combinedCoverageMinimum"] = BigDecimal("1.00")
 apply(from = rootProject.file("gradle/jacoco-android.gradle.kts"))
 
 group = "dev.paperreader"

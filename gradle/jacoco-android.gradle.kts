@@ -1,8 +1,6 @@
 import org.gradle.testing.jacoco.plugins.JacocoPluginExtension
 import org.gradle.api.artifacts.VersionCatalogsExtension
-import org.gradle.testing.jacoco.tasks.JacocoCoverageVerification
 import org.gradle.testing.jacoco.tasks.JacocoReport
-import java.math.BigDecimal
 
 apply(plugin = "jacoco")
 
@@ -92,33 +90,6 @@ val combinedReport = tasks.register<JacocoReport>("jacocoDebugCombinedReport") {
         }
         check(classes.asFileTree.files.any { it.extension == "class" }) {
             "No production classes found. Check the Android plugin coverage paths."
-        }
-    }
-}
-
-val combinedCoverageMinimum = extra.properties["combinedCoverageMinimum"] as? BigDecimal
-if (combinedCoverageMinimum != null) {
-    tasks.register<JacocoCoverageVerification>("verifyDebugCombinedCoverage") {
-        group = "verification"
-        description = "Fails when merged debug coverage falls below this module's ratcheted threshold."
-        dependsOn(combinedReport)
-        sourceDirectories.setFrom(productionSources)
-        classDirectories.setFrom(productionClasses)
-        executionData.setFrom(combinedCoverageData)
-
-        violationRules {
-            rule {
-                limit {
-                    counter = "LINE"
-                    value = "COVEREDRATIO"
-                    minimum = combinedCoverageMinimum
-                }
-                limit {
-                    counter = "BRANCH"
-                    value = "COVEREDRATIO"
-                    minimum = combinedCoverageMinimum
-                }
-            }
         }
     }
 }

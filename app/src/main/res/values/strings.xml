@@ -968,4 +968,18 @@
     <string name="paper_tags_edit">Edit tags</string>
     <string name="paper_tags_dialog_title">Edit tags</string>
     <string name="paper_tags_suggestions">Existing tags</string>
+    <string name="marketplace_title">Marketplace</string>
+    <string name="marketplace_search_label">Search extensions</string>
+    <string name="marketplace_filter_all">All</string>
+    <string name="marketplace_filter_sources">Sources</string>
+    <string name="marketplace_filter_themes">Themes</string>
+    <string name="extension_blocked">Blocked</string>
+    <string name="extension_kind_theme">Theme</string>
+    <string name="marketplace_release_store">From %1$s</string>
+    <string name="marketplace_manage_stores">Manage stores</string>
+    <string name="marketplace_refresh_all">Refresh all stores</string>
+    <string name="marketplace_empty_title">No extensions listed</string>
+    <string name="marketplace_empty_body">Refresh the stores, or add one in Sources.</string>
+    <string name="marketplace_no_results">No matching extensions</string>
+    <string name="marketplace_store_issues">Some stores could not be checked.</string>
 </resources>

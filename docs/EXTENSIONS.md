@@ -196,6 +196,11 @@ same-sequence equivocation, duplicate packages, unknown fields or values, oversi
 ranges, and indexes beyond the clock-skew allowance. The tracked [extension index fixture](examples/extension-index.json)
 documents the fields. The runtime decoder remains authoritative.
 
+Marketplace has no index of its own. It shows the verified releases of every trusted store, so one signed index can list
+sources and themes together. The official index is `registry/v2/index.signed.json` in
+[PaperReader-sources](https://github.com/ImAno177/PaperReader-sources). A source or theme appears in Marketplace after its
+entry is in a signed index and the host refreshes that store.
+
 `apkSha256` and `apkSizeBytes` are required together for every newly published installable release. They bind the signed
 catalog to exact APK bytes. A legacy entry without both values may stay visible from a last-known-good catalog, but it is
 catalog-only and cannot be installed. `minimumVersionCode` can revoke vulnerable older builds. Theme entries use `kind: theme` and

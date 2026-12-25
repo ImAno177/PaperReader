@@ -20,6 +20,7 @@ sealed interface SourcesAction {
     data object ConfirmStore : SourcesAction
     data object DismissStoreAction : SourcesAction
     data class RefreshStore(val storeId: String) : SourcesAction
+    data object RefreshAllStores : SourcesAction
     data class RemoveStore(val storeId: String) : SourcesAction
     data class SetProviderEnabled(val providerId: String, val enabled: Boolean) : SourcesAction
 }
@@ -40,6 +41,7 @@ class SourcesViewModel(
             SourcesAction.ConfirmStore -> confirmStore()
             SourcesAction.DismissStoreAction -> dismissStoreAction()
             is SourcesAction.RefreshStore -> refreshStore(action.storeId)
+            SourcesAction.RefreshAllStores -> refreshAllStores()
             is SourcesAction.RemoveStore -> removeStore(action.storeId)
             is SourcesAction.SetProviderEnabled -> {
                 logic.setDisabledProviderIds(
@@ -96,6 +98,11 @@ class SourcesViewModel(
 
     fun refreshStore(storeId: String) = runMutation(ExtensionStoreOperation.REFRESH) {
         logic.extensionStores.refresh(storeId)
+        logic.reconcileSourceExtensions()
+    }
+
+    fun refreshAllStores() = runMutation(ExtensionStoreOperation.REFRESH) {
+        logic.extensionStores.refreshAll()
         logic.reconcileSourceExtensions()
     }
 

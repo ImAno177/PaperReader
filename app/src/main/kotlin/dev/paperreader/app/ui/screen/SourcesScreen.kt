@@ -35,6 +35,7 @@ import dev.paperreader.app.ui.components.paperTextFieldColors
 import dev.paperreader.app.extensions.ExtensionInstallState
 import dev.paperreader.app.ui.state.ExtensionStoreActionUiState
 import dev.paperreader.app.ui.state.ExtensionStoreOperation
+import dev.paperreader.app.ui.components.ExtensionInstallAction
 import dev.paperreader.app.ui.components.PaperPrimaryButton
 import dev.paperreader.app.ui.components.PaperSecondaryButton
 import dev.paperreader.app.ui.components.PaperSectionHeader
@@ -73,19 +74,8 @@ fun SourcesScreen(
     val releasesByPackage = extensionStores.stores
         .flatMap { it.index.releases }
         .associateBy(VerifiedExtensionRelease::packageName)
-    val blockedPackages = providers.untrusted.filterNot { it.updateCanRemediate }
-        .mapTo(blockedThemePackages.toHashSet()) { it.packageName }
-    val installedVersions = providers.available
-        .mapNotNull { available ->
-            available.installedVersionCode?.let { available.packageName to it }
-        }
-        .toMap() + providers.installed
-        .mapNotNull { installed ->
-            installed.packageName?.let { packageName ->
-                installed.versionCode?.let { versionCode -> packageName to versionCode }
-            }
-        }
-        .toMap() + installedThemeVersions
+    val blockedPackages = providers.blockedExtensionPackages(blockedThemePackages)
+    val installedVersions = providers.installedExtensionVersions(installedThemeVersions)
     LaunchedEffect(extensionStoreAction) {
         if (extensionStoreAction is ExtensionStoreActionUiState.PreviewReady) addStoreOpen = false
     }
@@ -381,3 +371,17 @@ private fun ExtensionStoreActionUiState.Failed.displayMessage(): String = messag
         ExtensionStoreOperation.REFRESH, ExtensionStoreOperation.REMOVE -> R.string.extension_store_operation_failed
     },
 )
+
+internal fun ProviderManagerState.blockedExtensionPackages(blockedThemePackages: Set<String>): Set<String> =
+    untrusted.filterNot { it.updateCanRemediate }.mapTo(blockedThemePackages.toHashSet()) { it.packageName }
+
+internal fun ProviderManagerState.installedExtensionVersions(
+    installedThemeVersions: Map<String, Long>,
+): Map<String, Long> = buildMap {
+    available.forEach { source -> source.installedVersionCode?.let { put(source.packageName, it) } }
+    installed.forEach { source ->
+        val packageName = source.packageName ?: return@forEach
+        source.versionCode?.let { put(packageName, it) }
+    }
+    putAll(installedThemeVersions)
+}

@@ -45,6 +45,7 @@ import dev.paperreader.app.ui.screen.HighlightsScreen
 import dev.paperreader.app.ui.screen.HighlightsViewModel
 import dev.paperreader.app.ui.screen.LibrarySettingsScreen
 import dev.paperreader.app.ui.screen.LibraryTransferViewModel
+import dev.paperreader.app.ui.screen.MarketplaceScreen
 import dev.paperreader.app.ui.screen.MoreAction
 import dev.paperreader.app.ui.screen.MoreScreen
 import dev.paperreader.app.ui.screen.MoreViewModel
@@ -60,6 +61,9 @@ import dev.paperreader.app.ui.screen.SourcesViewModel
 import dev.paperreader.app.ui.screen.StatsScreen
 import dev.paperreader.app.ui.screen.StatsViewModel
 import dev.paperreader.app.ui.screen.UpdatesNotificationsScreen
+import dev.paperreader.app.ui.screen.blockedExtensionPackages
+import dev.paperreader.app.ui.screen.installedExtensionVersions
+import dev.paperreader.app.ui.state.ExtensionStoreActionUiState
 
 internal fun NavGraphBuilder.registerMoreRoutes(
     navController: NavHostController,
@@ -107,6 +111,7 @@ internal fun NavGraphBuilder.registerMoreRoutes(
             onOpenUpdates = { navController.navigateToMoreBranch(AppRoutes.MORE_UPDATES) },
             onOpenDataBackup = { navController.navigateToMoreBranch(AppRoutes.MORE_DATA_BACKUP) },
             onOpenSources = { navController.navigateToMoreBranch(AppRoutes.MORE_SOURCES) },
+            onOpenMarketplace = { navController.navigateToMoreBranch(AppRoutes.MORE_MARKETPLACE) },
             onOpenDownloadQueue = { navController.navigateToMoreBranch(AppRoutes.MORE_DOWNLOAD_QUEUE) },
             onOpenStats = { navController.navigateToMoreBranch(AppRoutes.MORE_STATS) },
             onOpenHighlights = { navController.navigateToMoreBranch(AppRoutes.MORE_HIGHLIGHTS) },
@@ -370,6 +375,28 @@ internal fun NavGraphBuilder.registerMoreRoutes(
             onProviderEnabledChange = { providerId, enabled ->
                 sourcesViewModel.onAction(SourcesAction.SetProviderEnabled(providerId, enabled))
             },
+            onBack = navController::popBackStack,
+        )
+    }
+    composable(AppRoutes.MORE_MARKETPLACE) {
+        val sourcesViewModel: SourcesViewModel = viewModel(
+            factory = remember(screenViewModelFactory) { screenViewModelFactory.sources() },
+        )
+        val providers by sourcesViewModel.providers.collectAsStateWithLifecycle()
+        val stores by sourcesViewModel.extensionStores.collectAsStateWithLifecycle()
+        val storeAction by sourcesViewModel.action.collectAsStateWithLifecycle()
+        MarketplaceScreen(
+            extensionStores = stores,
+            refreshing = storeAction is ExtensionStoreActionUiState.Working,
+            installedVersions = providers.installedExtensionVersions(settings.themeCatalog.installedVersions),
+            blockedPackages = providers.blockedExtensionPackages(
+                settings.themeCatalog.issues.mapTo(hashSetOf()) { it.packageName },
+            ),
+            installStates = extensionInstalls.installStates,
+            onInstallExtension = extensionInstalls.onInstallExtension,
+            onDismissInstallState = extensionInstalls.onDismissInstallState,
+            onRefresh = { sourcesViewModel.onAction(SourcesAction.RefreshAllStores) },
+            onManageStores = { navController.navigateToMoreChild(AppRoutes.MORE_MARKETPLACE, AppRoutes.MORE_SOURCES) },
             onBack = navController::popBackStack,
         )
     }

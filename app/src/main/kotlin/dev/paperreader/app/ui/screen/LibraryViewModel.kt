@@ -1,5 +1,8 @@
 package dev.paperreader.app.ui.screen
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.paperreader.app.settings.PaperReaderPreferences
@@ -79,18 +82,27 @@ class LibraryViewModel(
         initialValue = LibraryUiState(),
     )
 
+    var query by mutableStateOf("")
+        private set
+
     fun onAction(action: LibraryAction) {
         when (action) {
-            LibraryAction.ClearFilters -> mutableFilters.update {
-                it.copy(
-                    query = "",
-                    statusFilter = LibraryStatusFilter.ALL,
-                    selectedCollectionId = null,
-                    selectedTagIds = emptySet(),
-                )
+            LibraryAction.ClearFilters -> {
+                query = ""
+                mutableFilters.update {
+                    it.copy(
+                        query = "",
+                        statusFilter = LibraryStatusFilter.ALL,
+                        selectedCollectionId = null,
+                        selectedTagIds = emptySet(),
+                    )
+                }
             }
             is LibraryAction.SetLayout -> viewModelScope.launch { preferences.setLibraryLayout(action.layout) }
-            is LibraryAction.SetQuery -> mutableFilters.update { it.copy(query = action.query) }
+            is LibraryAction.SetQuery -> {
+                query = action.query
+                mutableFilters.update { it.copy(query = action.query) }
+            }
             is LibraryAction.SetStatusFilter -> mutableFilters.update { it.copy(statusFilter = action.filter) }
             is LibraryAction.SetCollection -> mutableFilters.update { it.copy(selectedCollectionId = action.id) }
             is LibraryAction.SetTagFilter -> mutableFilters.update { it.copy(selectedTagIds = action.ids) }

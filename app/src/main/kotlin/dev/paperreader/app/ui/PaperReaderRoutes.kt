@@ -156,7 +156,7 @@ internal fun AppNavHost(
                 }
             }
             LibraryScreen(
-                state = libraryState,
+                state = libraryState.copy(query = libraryViewModel.query),
                 onAction = libraryViewModel::onAction,
                 onOpenPaper = { navController.navigate(AppRoutes.detail(it)) },
                 onDiscover = { navController.navigate(AppRoutes.DISCOVER) },

@@ -66,6 +66,17 @@ class SearchResultRankerTest {
     }
 
     @Test
+    fun `year-only records keep their place in the recency tie-break`() {
+        val undated = paper("arxiv", "undated", "Graph attention networks")
+        val yearOnly = paper("arxiv", "year-only", "Graph attention networks").copy(publicationYear = 2024)
+        val older = paper("arxiv", "older", "Graph attention networks", publishedDate = LocalDate.of(2023, 12, 31))
+
+        val ranked = SearchResultRanker.rank("graph", clusters(undated, older, yearOnly))
+
+        assertEquals(listOf("year-only", "older", "undated"), ranked.map { it.records.single().providerRecordId })
+    }
+
+    @Test
     fun `exact canonical identifier outranks title and citations`() {
         val exact = paper(
             "arxiv",

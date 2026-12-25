@@ -1,9 +1,19 @@
 import com.android.build.api.variant.BuildConfigField
+import org.cyclonedx.model.Component
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.androidx.baselineprofile)
+    alias(libs.plugins.cyclonedx)
+}
+
+tasks.cyclonedxDirectBom {
+    includeConfigs = listOf("releaseRuntimeClasspath")
+    projectType = Component.Type.APPLICATION
+    componentName = "PaperReader"
+    failOnUnresolvedDependencies = true
+    xmlOutput.unsetConvention()
 }
 
 apply(from = rootProject.file("gradle/jacoco-android.gradle.kts"))

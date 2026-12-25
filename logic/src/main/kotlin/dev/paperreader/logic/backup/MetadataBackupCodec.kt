@@ -216,7 +216,7 @@ internal object MetadataBackupCodec {
                         authority = identifier.authority.takeIf(String::isNotBlank),
                     ),
                 )
-                val key = IdentityResolver.exactKeys(listOf(canonical)).single()
+                val key = IdentityResolver.exactKey(canonical)
                 if (!exactAliases.add(key)) return invalid("duplicate_alias", "Exact identifier occurs more than once")
             }
 
@@ -391,7 +391,8 @@ internal object MetadataBackupCodec {
             require(normalizedQuery == search.queryText && validEpochMillis(search.createdAtEpochMillis))
             require(search.sources.isNotEmpty())
             val providerIds = search.sources.map { it.providerId }
-            require(providerIds == providerIds.sorted() && providerIds.distinct().size == providerIds.size)
+            val providers = providerIds.toHashSet()
+            require(providerIds == providerIds.sorted() && providers.size == providerIds.size)
             require(providerIds.all(PROVIDER_ID::matches))
             if (!savedSearchKeys.add(SavedSearchKey(search.queryText, providerIds))) {
                 return invalid("duplicate_saved_search", "Duplicate saved-search identity")
@@ -419,7 +420,7 @@ internal object MetadataBackupCodec {
                 checkString(hit.fingerprint)
                 checkText(hit.recordPayload)
                 checkString(hit.linkedWorkSourceId)
-                require(hit.providerId in providerIds && hit.providerRecordId.isNotBlank())
+                require(hit.providerId in providers && hit.providerRecordId.isNotBlank())
                 require(hit.fingerprint.matches(SHA256_HEX))
                 require(hit.linkedWorkSourceId == null || hit.linkedWorkSourceId in workSourceIds)
                 require(hit.providerUpdatedAtEpochMillis == null || validEpochMillis(hit.providerUpdatedAtEpochMillis))

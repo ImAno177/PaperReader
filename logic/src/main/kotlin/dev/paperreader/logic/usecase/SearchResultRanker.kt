@@ -38,8 +38,8 @@ object SearchResultRanker {
                 record.citationMetrics?.takeIf { it.sourceId == "semanticscholar" }?.count ?: 0
             }
             val published = cluster.records.maxOf { record ->
-                // Orders a year-only record at the start of its year. The date is never shown or stored.
-                record.publishedDate ?: record.publicationYear?.let { LocalDate.of(it, 1, 1) } ?: LocalDate.MIN
+                val sortOnlyYearStart = record.publicationYear?.let { LocalDate.of(it, 1, 1) }
+                record.publishedDate ?: sortOnlyYearStart ?: LocalDate.MIN
             }
             val stableKey by lazy(LazyThreadSafetyMode.NONE) {
                 cluster.records

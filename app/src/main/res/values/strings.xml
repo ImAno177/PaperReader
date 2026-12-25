@@ -532,6 +532,7 @@
     <string name="readable_reader_search_next">Next match</string>
     <string name="readable_reader_search_close">Close paper search</string>
     <string name="readable_reader_citation_return">Back to reading</string>
+    <string name="readable_reader_progress">%1$d%%</string>
     <string name="readable_reader_listen">Listen</string>
     <string name="readable_reader_stop_listening">Stop listening</string>
     <string name="readable_read_aloud_title">Reading aloud</string>

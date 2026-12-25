@@ -291,6 +291,11 @@ internal fun resolveReadablePaperPrimaryActionStyle(
     )
 }
 
+internal fun showReadablePaperProgress(toolbar: Toolbar, progression: Double) {
+    val label = toolbar.context.getString(R.string.readable_reader_progress, (progression * 100).roundToInt())
+    if (toolbar.subtitle?.toString() != label) toolbar.subtitle = label
+}
+
 internal fun applyReadablePaperCommunityChrome(
     root: View,
     toolbar: Toolbar,
@@ -302,6 +307,7 @@ internal fun applyReadablePaperCommunityChrome(
     val palette = theme.palette(dark)
     root.setBackgroundColor(palette.surface)
     toolbar.setBackgroundColor(palette.surface)
+    toolbar.setSubtitleTextColor(palette.inkMuted)
     tintReaderToolbarIcons(toolbar, palette.ink)
 }
 

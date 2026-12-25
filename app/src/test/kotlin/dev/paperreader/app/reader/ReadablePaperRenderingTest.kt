@@ -47,6 +47,11 @@ class ReadablePaperRenderingTest {
         assertTrue(script.contains("full.slice(start, end) !== exact"))
         assertFalse(script.contains("https://"))
         assertFalse(script.contains("fetch("))
+        assertTrue(script.contains("if (false)"))
+        val shareScript = readableSelectionCaptureScript(forSharing = true)
+        assertTrue(shareScript.contains("if (true)"))
+        assertTrue(shareScript.contains("querySelectorAll('annotation, annotation-xml')"))
+        assertTrue(shareScript.contains(".slice(0, 2001)"))
     }
 
     @Test

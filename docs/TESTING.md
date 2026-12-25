@@ -175,6 +175,12 @@ first runs three repository checks:
 Every workflow that builds Android code uses [the Android setup action](../.github/actions/setup-android/action.yml), which reads tool
 versions from the Gradle catalog. Third-party actions are pinned by commit.
 
+Maven Central answers HTTP 429 when the shared address of a GitHub-hosted runner exceeds its consumption limit, so Gradle and
+Robolectric download Maven Central artifacts from Google's Cloud Storage mirror, which `paperreader.mavenCentralMirror` in
+`gradle.properties` sets. Gradle falls back to Maven Central for an artifact that the mirror does not have yet. Google does not
+officially support the mirror; pass `-Ppaperreader.mavenCentralMirror=https://repo.maven.apache.org/maven2/` to bypass it. The `gradle`
+job caches the Robolectric Android runtime jars for each Robolectric version, so a run does not download them again.
+
 | Workflow or job | Owns |
 | --- | --- |
 | `ci.yml` / `gradle` | One job runs `hostUnitTest hostLint :app:assembleDebug :app:cyclonedxDirectBom --continue`, so the code compiles once. Test and lint reports are uploaded on failure, and the SBOM on success; 25-minute limit |

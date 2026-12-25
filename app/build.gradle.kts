@@ -116,6 +116,12 @@ android {
     testOptions {
         animationsDisabled = true
         unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.systemProperty(
+                "robolectric.dependency.repo.url",
+                providers.gradleProperty("paperreader.mavenCentralMirror").get(),
+            )
+        }
     }
 
     compileOptions {

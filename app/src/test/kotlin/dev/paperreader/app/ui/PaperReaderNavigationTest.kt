@@ -28,4 +28,13 @@ class PaperReaderNavigationTest {
         assertFalse(shouldShowPrimaryNavigation("more/appearance"))
         assertFalse(shouldShowPrimaryNavigation("more/sources"))
     }
+
+    @Test
+    fun `only root tabs count as primary routes for instant switching`() {
+        listOf("library", "discover", "updates", "history", "more").forEach { assertTrue(isPrimaryRoute(it)) }
+        assertFalse(isPrimaryRoute(null))
+        assertFalse(isPrimaryRoute("more/appearance"))
+        assertFalse(isPrimaryRoute("detail/{workId}"))
+        assertFalse(isPrimaryRoute("read/{workId}?annotationId={annotationId}"))
+    }
 }

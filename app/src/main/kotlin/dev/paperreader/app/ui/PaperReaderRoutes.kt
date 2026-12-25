@@ -1,6 +1,9 @@
 package dev.paperreader.app.ui
 
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -27,6 +30,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -132,10 +136,10 @@ internal fun AppNavHost(
         navController = navController,
         startDestination = AppRoutes.LIBRARY,
         modifier = modifier,
-        enterTransition = { fadeIn(tween(180, easing = FastOutSlowInEasing)) },
-        exitTransition = { fadeOut(tween(140, easing = FastOutSlowInEasing)) },
-        popEnterTransition = { fadeIn(tween(180, easing = FastOutSlowInEasing)) },
-        popExitTransition = { fadeOut(tween(140, easing = FastOutSlowInEasing)) },
+        enterTransition = { routeEnterTransition() },
+        exitTransition = { routeExitTransition() },
+        popEnterTransition = { routeEnterTransition() },
+        popExitTransition = { routeExitTransition() },
     ) {
         composable(AppRoutes.LIBRARY) {
             val libraryViewModel: LibraryViewModel = viewModel(
@@ -358,3 +362,12 @@ internal fun AppNavHost(
         }
     }
 }
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.switchesPrimaryDestination(): Boolean =
+    isPrimaryRoute(initialState.destination.route) && isPrimaryRoute(targetState.destination.route)
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.routeEnterTransition(): EnterTransition =
+    if (switchesPrimaryDestination()) EnterTransition.None else fadeIn(tween(180, easing = FastOutSlowInEasing))
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.routeExitTransition(): ExitTransition =
+    if (switchesPrimaryDestination()) ExitTransition.None else fadeOut(tween(140, easing = FastOutSlowInEasing))

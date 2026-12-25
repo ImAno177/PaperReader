@@ -20,6 +20,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.paperreader.app.MainActivity
 import leakcanary.DetectLeaksAfterTestSuccess
 import org.junit.Rule
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,6 +54,19 @@ class MainNavigationAndroidTest {
             navigateToPrimaryDestination(outerDestination)
             destinations.forEach(::navigateToPrimaryDestination)
         }
+    }
+
+    @Test
+    fun switchingRootTabsReplacesTheScreenWithinAFewFrames() {
+        waitForScreenTitle("Library")
+        composeRule.mainClock.autoAdvance = false
+
+        composeRule.onNodeWithTag("${PRIMARY_NAVIGATION_ITEM_HIT_TEST_TAG_PREFIX}history").performClick()
+        repeat(5) { composeRule.mainClock.advanceTimeByFrame() }
+
+        assertEquals(1, composeRule.onAllNodesWithText("Library").fetchSemanticsNodes().size)
+        assertEquals(2, composeRule.onAllNodesWithText("History").fetchSemanticsNodes().size)
+        composeRule.mainClock.autoAdvance = true
     }
 
     @Test

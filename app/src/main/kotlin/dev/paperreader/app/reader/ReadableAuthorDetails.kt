@@ -14,7 +14,7 @@ private val AUTHOR_DETAIL_CLASSES = setOf(
 private val VOID_HTML_ELEMENTS = setOf(
     "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr",
 )
-private const val AUTHOR_DETAILS_COLLAPSE_THRESHOLD = 160
+private const val AUTHOR_DETAILS_COLLAPSE_THRESHOLD = 120
 
 internal fun collapseLongAuthorDetails(html: String, summaryLabel: String): String {
     val lastCandidate = AUTHOR_DETAIL_CLASSES.maxOf { html.lastIndexOf(it) }
@@ -50,7 +50,10 @@ internal fun collapseLongAuthorDetails(html: String, summaryLabel: String): Stri
             continue
         }
         val closeEnd = findMatchingHtmlElementEnd(html, openEnd + 1, tagName)
-        if (closeEnd == null || closeEnd - openStart + 1 < AUTHOR_DETAILS_COLLAPSE_THRESHOLD) {
+        if (
+            closeEnd == null ||
+            visibleTextLength(html, openStart, closeEnd + 1) < AUTHOR_DETAILS_COLLAPSE_THRESHOLD
+        ) {
             searchFrom = openEnd + 1
             continue
         }
@@ -67,6 +70,28 @@ internal fun collapseLongAuthorDetails(html: String, summaryLabel: String): Stri
     }
     if (copiedThrough == 0) return html
     return output.append(html, copiedThrough, html.length).toString()
+}
+
+private fun visibleTextLength(html: String, start: Int, end: Int): Int {
+    var length = 0
+    var pendingSpace = false
+    var index = start
+    while (index < end) {
+        val character = html[index]
+        if (character == '<') {
+            index = (findHtmlTagEnd(html, index) ?: return length) + 1
+            continue
+        }
+        if (character.isWhitespace()) {
+            pendingSpace = length > 0
+        } else {
+            if (pendingSpace) length++
+            pendingSpace = false
+            length++
+        }
+        index++
+    }
+    return length
 }
 
 private fun findMatchingHtmlElementEnd(html: String, contentStart: Int, tagName: String): Int? {

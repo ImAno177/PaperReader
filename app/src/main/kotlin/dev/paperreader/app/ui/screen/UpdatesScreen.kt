@@ -18,7 +18,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -80,8 +79,6 @@ fun UpdatesScreen(
     onRemove: (String) -> Unit = {},
     onOpenSearch: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
-    screenTitleRes: Int = R.string.updates_title,
-    showSavedSearches: Boolean = true,
     dateFormat: PaperDateFormat = PaperDateFormat.DEFAULT,
     relativeTimeEnabled: Boolean = false,
 ) {
@@ -103,14 +100,13 @@ fun UpdatesScreen(
     var hitFilter by rememberSaveable { mutableStateOf(UpdatesHitFilter.ALL) }
     val queueVisible = tasks is LoadState.Failed || (tasks is LoadState.Ready && tasks.value.isNotEmpty())
     val noSavedSearches = savedSearches is LoadState.Ready && savedSearches.value.isEmpty()
-    MoreBranchScaffold(title = stringResource(screenTitleRes), onBack = onBack) {
-        if (showSavedSearches) {
-            if (!noSavedSearches || queueVisible) {
-                item(contentType = "section-header") {
-                    PaperSectionHeader(title = stringResource(R.string.saved_searches_title))
-                }
+    MoreBranchScaffold(title = stringResource(R.string.updates_title), onBack = onBack) {
+        if (!noSavedSearches || queueVisible) {
+            item(contentType = "section-header") {
+                PaperSectionHeader(title = stringResource(R.string.saved_searches_title))
             }
-            when (savedSearches) {
+        }
+        when (savedSearches) {
             LoadState.Loading -> item(contentType = "state-panel") {
                 PaperStatePanel(
                     title = stringResource(R.string.saved_searches_loading),
@@ -228,7 +224,6 @@ fun UpdatesScreen(
                         }
                     }
                 }
-            }
             }
         }
         if (queueVisible) {

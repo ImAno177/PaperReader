@@ -75,6 +75,13 @@ Run these only when a change reaches them. They are not part of the gate.
   java -Xms1g -Xmx1g -cp "build/clusters.jar:$COROUTINES_JAR" SearchClusterBenchmarkKt
   ```
 
+- **Concurrency stress.** The Lincheck tests for saved-paper repair take about two minutes, so `hostUnitTest` skips them. Run
+  them after changing `SavedPaperRepair` or its locking:
+
+  ```powershell
+  .\gradlew.bat :logic:testDebugUnitTest -PpaperReaderStress --tests '*LincheckTest'
+  ```
+
 - **Fuzzing.** `hostUnitTest` replays the Jazzer fuzz methods in regression mode on the committed seeds and crash inputs under
   `src/test/resources/<package>/<TestClass>Inputs`. To fuzz one method after a parser change:
 
@@ -152,8 +159,11 @@ results.
 The repository uses a focused suite, not a coverage target. Fast JVM tests cover deterministic domain, provider, parser, and state
 transitions. Connected tests cover Room, Binder, WebView, Compose semantics, and real Android lifecycles.
 
-Keep the smallest stable contract test for regression-prone domain, persistence, migration, trust, and security behavior. Extend the nearest
-existing test before adding another Kotlin test case or test file.
+Keep the smallest stable contract test for regression-prone domain, persistence, migration, trust, and security behavior, and for parsers
+of untrusted input. Other changes, such as internal helpers, caches, performance work, and UI wiring, need no dedicated test when the
+behavior they serve is already covered. Extend the nearest existing test before adding another Kotlin test case or test file.
+
+A missing test outside that list is a review note, not a reason to block a merge.
 
 Do not keep one-off tests that mirror an implementation detail or a closed visual bug once the durable behavior is covered elsewhere. Remove
 obsolete, tautological, and duplicate tests during the fix. Verify UI polish and device-specific behavior through the connected or local smoke

@@ -3,6 +3,7 @@ package dev.paperreader.logic.usecase
 import dev.paperreader.logic.domain.Annotation
 import dev.paperreader.logic.domain.AnnotationSelection
 import dev.paperreader.logic.domain.LibraryAnnotation
+import dev.paperreader.logic.domain.LibraryHighlightText
 import dev.paperreader.logic.domain.ReadingState
 import dev.paperreader.logic.domain.ReadingStatus
 import dev.paperreader.logic.domain.ReadingBookmark
@@ -59,6 +60,10 @@ class ObserveAnnotations(private val repository: AnnotationRepository) {
 
 class ObserveLibraryAnnotations(private val repository: AnnotationRepository) {
     fun subscribe(): Flow<List<LibraryAnnotation>> = repository.observeLibrary()
+}
+
+class ObserveLibraryHighlightText(private val repository: AnnotationRepository) {
+    fun subscribe(): Flow<List<LibraryHighlightText>> = repository.observeLibraryHighlightText()
 }
 
 class SaveAnnotation(private val repository: AnnotationRepository) {

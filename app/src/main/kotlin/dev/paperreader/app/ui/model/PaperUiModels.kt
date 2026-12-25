@@ -70,6 +70,8 @@ data class PaperUi(
     val highlightTexts: List<String> = emptyList(),
     val publicationYear: Int? = null,
     val lastReadAt: Instant? = null,
+    val lastReadManifestationId: String? = null,
+    val lastReadInPdf: Boolean = false,
 ) : PaperTitleUi
 
 @Immutable
@@ -191,6 +193,8 @@ fun LibraryPaper.toPaperUi(highlightTexts: List<String> = emptyList()): PaperUi 
         lastReadAt = readingState
             ?.takeIf { it.status != ReadingStatus.UNREAD || (it.locator?.progression ?: 0.0) > 0.0 }
             ?.updatedAt,
+        lastReadManifestationId = readingState?.manifestationId?.value,
+        lastReadInPdf = readingState?.locator?.pageIndex != null,
     )
 }
 

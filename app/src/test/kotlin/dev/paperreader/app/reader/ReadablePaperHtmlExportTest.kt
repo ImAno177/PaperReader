@@ -31,6 +31,7 @@ class ReadablePaperHtmlExportTest {
         assertTrue(html.contains("arxiv-html-sanitizer-10"))
         assertTrue(html.contains("mobile-html-7"))
         assertTrue(html.contains("Paper Reader HTML export"))
+        assertTrue(html.contains("padding: 24px var(--reader-side-margin) 112px"))
         assertFalse(html.contains("<script", ignoreCase = true))
     }
 

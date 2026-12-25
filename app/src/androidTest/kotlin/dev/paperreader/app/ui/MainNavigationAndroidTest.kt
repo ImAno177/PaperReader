@@ -84,6 +84,7 @@ class MainNavigationAndroidTest {
             "Background updates",
             "Backup",
             "Sources",
+            "Marketplace",
         ).forEach { branch ->
             composeRule
                 .onNode(hasScrollToIndexAction())

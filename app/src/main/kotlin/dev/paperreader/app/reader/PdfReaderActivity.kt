@@ -49,6 +49,9 @@ class PdfReaderActivity : AppCompatActivity() {
     private var pageCount: Int = 0
     private var documentLoaded = false
     private var restorationReady = false
+    private var artifactVerified = false
+    private var restoreRead = false
+    private var restorePageAtOpen: Int? = null
     private var latestPosition: ReaderPosition? = null
     private var progressSaveJob: Job? = null
     private val sessionState: ReaderSessionViewModel by viewModels()
@@ -131,11 +134,12 @@ class PdfReaderActivity : AppCompatActivity() {
             icons = readerIcons,
             toolbarProvider = { if (::toolbar.isInitialized) toolbar else null },
             documentLoaded = { documentLoaded },
+            writesAllowed = { artifactVerified },
             pageCount = { pageCount },
             latestPosition = { latestPosition },
             onJumpToPage = ::jumpToPage,
         )
-        contentsController = PdfReaderContentsController(this, onJumpToPage = ::jumpToPage)
+        contentsController = PdfReaderContentsController(this, readerArgs.contentUri, onJumpToPage = ::jumpToPage)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_pdf_reader)
         val readerRoot = findViewById<View>(R.id.reader_root)
@@ -210,9 +214,8 @@ class PdfReaderActivity : AppCompatActivity() {
         pageIndicator.bringToFront()
         pageIndicator.visibility = View.GONE
         setReaderActionsEnabled(searchEnabled = true, externalEnabled = true, contentsEnabled = true)
-        contentsController.load(readerArgs.contentUri)
         if (readerResumed) startReaderSession()
-        prepareReaderState()
+        readSavedReaderPage()
     }
 
     internal fun onPdfDocumentError() {
@@ -345,25 +348,13 @@ class PdfReaderActivity : AppCompatActivity() {
 
     private fun verifyArtifactAndConfigureReader() {
         lifecycleScope.launch {
-            val verified = try {
-                withContext(Dispatchers.IO) {
-                    (application as PaperReaderApplication).logic.downloads
-                        .downloadedPaper(readerArgs.manifestationId)
+            val recorded = currentArtifact(full = false)?.takeIf(::matchesRequest)
+            if (recorded == null) {
+                if (!matchesRequest(currentArtifact(full = true))) {
+                    rejectArtifact()
+                    return@launch
                 }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                null
-            }
-            val matchesRequest = verified != null &&
-                verified.manifestationId == readerArgs.manifestationId &&
-                verified.sha256.equals(readerArgs.documentSha256, ignoreCase = true) &&
-                verified.contentUri == readerArgs.contentUri.toString()
-            if (!matchesRequest) {
-                loadingIndicator.visibility = View.GONE
-                Toast.makeText(this@PdfReaderActivity, R.string.reader_invalid_request, Toast.LENGTH_LONG).show()
-                finish()
-                return@launch
+                artifactVerified = true
             }
             bookmarkController.observe()
             try {
@@ -373,7 +364,43 @@ class PdfReaderActivity : AppCompatActivity() {
             } catch (_: LinkageError) {
                 onPdfDocumentError()
             }
+            if (recorded != null) {
+                lifecycleScope.launch {
+                    if (!matchesRequest(currentArtifact(full = true))) {
+                        rejectArtifact()
+                        return@launch
+                    }
+                    artifactVerified = true
+                    if (documentLoaded && restoreRead) prepareReaderState()
+                }
+            }
         }
+    }
+
+    private suspend fun currentArtifact(full: Boolean): DownloadedPaper? = try {
+        withContext(Dispatchers.IO) {
+            val downloads = (application as PaperReaderApplication).logic.downloads
+            if (full) {
+                downloads.downloadedPaper(readerArgs.manifestationId)
+            } else {
+                downloads.recordedPaper(readerArgs.manifestationId)
+            }
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun matchesRequest(verified: DownloadedPaper?): Boolean = verified != null &&
+        verified.manifestationId == readerArgs.manifestationId &&
+        verified.sha256.equals(readerArgs.documentSha256, ignoreCase = true) &&
+        verified.contentUri == readerArgs.contentUri.toString()
+
+    private fun rejectArtifact() {
+        loadingIndicator.visibility = View.GONE
+        Toast.makeText(this, R.string.reader_invalid_request, Toast.LENGTH_LONG).show()
+        finish()
     }
 
     private fun configurePdfFragment() {
@@ -390,17 +417,28 @@ class PdfReaderActivity : AppCompatActivity() {
         }
     }
 
+    private fun readSavedReaderPage() {
+        restoreRead = false
+        restorePageAtOpen = null
+        lifecycleScope.launch {
+            restorePageAtOpen = readerStatePersistence.read { existing ->
+                restorableReaderPage(
+                    state = existing,
+                    manifestationId = readerArgs.manifestationId,
+                    documentSha256 = readerArgs.documentSha256,
+                    pageCount = pageCount,
+                )
+            }
+            restoreRead = true
+            restorePageAtOpen?.let(::jumpToPage)
+            if (artifactVerified && documentLoaded) prepareReaderState()
+        }
+    }
+
     private fun prepareReaderState() {
         lifecycleScope.launch {
-            val restorePage = readerStatePersistence.open(
-                restore = { existing ->
-                    restorableReaderPage(
-                        state = existing,
-                        manifestationId = readerArgs.manifestationId,
-                        documentSha256 = readerArgs.documentSha256,
-                        pageCount = pageCount,
-                    )
-                },
+            readerStatePersistence.open(
+                restore = { null },
                 stateForOpen = { existing, now ->
                     readerStateForOpen(
                         existing = existing,
@@ -412,9 +450,7 @@ class PdfReaderActivity : AppCompatActivity() {
                 },
             )
             restorationReady = true
-            if (restorePage != null) {
-                jumpToPage(restorePage)
-            } else {
+            if (restorePageAtOpen == null) {
                 selectInitialReaderPosition(
                     observedPosition = latestPosition,
                     firstVisiblePage = pdfView?.firstVisiblePage ?: 0,
@@ -458,7 +494,7 @@ class PdfReaderActivity : AppCompatActivity() {
 
     private fun flushReaderState(includeSession: Boolean) {
         progressSaveJob?.cancel()
-        if (!::readerStatePersistence.isInitialized) return
+        if (!::readerStatePersistence.isInitialized || !artifactVerified) return
         val position = latestPosition.takeIf { restorationReady }
         val sessionDuration = if (includeSession) {
             sessionState.drain(MINIMUM_READING_SESSION_MILLIS)

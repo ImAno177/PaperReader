@@ -170,6 +170,36 @@ class InteroperabilityTest {
     }
 
     @Test
+    fun `RIS export of a tagged work with many authors and a wrapped title imports again`() {
+        val authors = List(MAX_AUTHORS_PER_ENTRY) { "Author $it" }
+        val entry = BibliographyEntry(
+            title = "Wrapped\n    title",
+            authors = authors,
+            keywords = listOf("Methods", "to read"),
+        )
+
+        val decoded = success(BibliographyCodec.parse(BibliographyFormat.RIS, BibliographyCodec.encode(BibliographyFormat.RIS, listOf(entry))))
+
+        assertEquals("Wrapped title", decoded.single().title)
+        assertEquals(authors, decoded.single().authors)
+        val tooMany = "TY  - JOUR\nTI  - One\n" + "AU  - A\n".repeat(MAX_AUTHORS_PER_ENTRY + 1) + "ER  - \n"
+        assertEquals(BibliographyErrorCode.LIMIT_EXCEEDED, failure(tooMany, BibliographyFormat.RIS).code)
+    }
+
+    @Test
+    fun `imports reference manager files with a byte order mark repeated unread fields and slash dates`() {
+        fun ris(date: String) = "\uFEFFTY  - JOUR\nTI  - One\nN1  - a\nN1  - b\nDA  - $date\nER  - \n"
+        fun date(value: String) = success(BibliographyCodec.parse(BibliographyFormat.RIS, ris(value).toByteArray())).single().publishedAt
+
+        assertEquals(BibliographyDate(2020, 3, 15), date("2020/03/15/"))
+        assertEquals(BibliographyDate(2020, 3, 15), date("2020/03/15/Spring"))
+        assertEquals(BibliographyDate(2020, 3), date("2020/03//"))
+        assertEquals(BibliographyDate(2020), date("2020///"))
+        assertEquals(BibliographyErrorCode.INVALID_METADATA, failure(ris("2020//15"), BibliographyFormat.RIS).code)
+        assertEquals("One", success(BibliographyCodec.parse(BibliographyFormat.BIBTEX, "\uFEFF@article{x, title = {One}}")).single().title)
+    }
+
+    @Test
     fun `exports non ASCII authors with valid stable keys and imports consistent RIS dates`() {
         val entry = BibliographyEntry("Unicode", authors = listOf("Élodie Research and Development"))
         val decoded = success(BibliographyCodec.parse(BibliographyFormat.BIBTEX, BibliographyCodec.encode(BibliographyFormat.BIBTEX, listOf(entry))))

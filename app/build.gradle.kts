@@ -1,9 +1,19 @@
 import com.android.build.api.variant.BuildConfigField
+import org.cyclonedx.model.Component
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.androidx.baselineprofile)
+    alias(libs.plugins.cyclonedx)
+}
+
+tasks.cyclonedxDirectBom {
+    includeConfigs = listOf("releaseRuntimeClasspath")
+    projectType = Component.Type.APPLICATION
+    componentName = "PaperReader"
+    failOnUnresolvedDependencies = true
+    xmlOutput.unsetConvention()
 }
 
 apply(from = rootProject.file("gradle/jacoco-android.gradle.kts"))
@@ -106,6 +116,13 @@ android {
     testOptions {
         animationsDisabled = true
         unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.useJUnitPlatform()
+            it.systemProperty(
+                "robolectric.dependency.repo.url",
+                providers.gradleProperty("paperreader.mavenCentralMirror").get(),
+            )
+        }
     }
 
     compileOptions {
@@ -188,12 +205,20 @@ androidComponents {
 }
 
 dependencies {
+    add("androidLintTool", platform(libs.bouncycastle.bom))
+    add("androidLintTool", platform(libs.guava.bom))
+    constraints {
+        add("androidLintTool", libs.commons.lang3)
+        add("androidLintTool", libs.httpclient)
+    }
+    androidTestImplementation(platform(libs.guava.bom))
     val composeBom = platform(libs.androidx.compose.bom)
 
     implementation(project(":logic"))
     implementation(project(":extension-api"))
     implementation(composeBom)
     testImplementation(composeBom)
+    testImplementation(platform(libs.junit.bom))
     androidTestImplementation(composeBom)
 
     implementation(libs.androidx.activity.compose)
@@ -211,6 +236,9 @@ dependencies {
     baselineProfile(project(":baselineprofile"))
 
     testImplementation(libs.junit)
+    testImplementation(libs.junit.jupiter)
+    testImplementation(libs.jazzer.junit)
+    testRuntimeOnly(libs.junit.vintage.engine)
     testImplementation(libs.robolectric)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.androidx.compose.ui.test.junit4)

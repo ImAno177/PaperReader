@@ -219,7 +219,7 @@ private fun TransferStatus(
             state.value.restoredDocuments,
             state.value.skippedDocuments,
             state.value.skippedRecords,
-        )
+        ) + skippedTagsSuffix(state.value.skippedTags)
         is LibraryTransferUiState.BibliographyImported -> stringResource(
             R.string.library_transfer_bibliography_imported,
             formatLabel(state.value.format),

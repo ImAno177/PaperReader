@@ -47,6 +47,11 @@ class ReadablePaperRenderingTest {
         assertTrue(script.contains("full.slice(start, end) !== exact"))
         assertFalse(script.contains("https://"))
         assertFalse(script.contains("fetch("))
+        assertTrue(script.contains("if (false)"))
+        val shareScript = readableSelectionCaptureScript(forSharing = true)
+        assertTrue(shareScript.contains("if (true)"))
+        assertTrue(shareScript.contains("querySelectorAll('annotation, annotation-xml')"))
+        assertTrue(shareScript.contains(".slice(0, 2001)"))
     }
 
     @Test
@@ -189,6 +194,23 @@ class ReadablePaperRenderingTest {
     }
 
     @Test
+    fun `short author contacts stay open even when their markup is long`() {
+        val contacts = listOf("avaswani", "noam", "nikip").joinToString("") { user ->
+            """
+                <span class="ltx_creator ltx_role_author paperreader-author">
+                  <span class="ltx_personname paperreader-author-name">$user</span>
+                  <span class="ltx_author_notes paperreader-author-details">
+                    <span class="ltx_contact ltx_role_affiliation">Google Brain</span>
+                    <span class="ltx_contact ltx_role_email"><a href="mailto:$user@google.com">$user@google.com</a></span>
+                  </span>
+                </span>
+            """.trimIndent()
+        }
+
+        assertEquals(contacts, collapseLongAuthorDetails(contacts, "Details"))
+    }
+
+    @Test
     fun `renderer collapses arxiv frontmatter thanks notes without dropping their text`() {
         val html = renderReadablePaperHtml(
             sanitizedBodyHtml = """
@@ -244,6 +266,7 @@ class ReadablePaperRenderingTest {
         assertTrue(html.contains("--reader-line-height: 1.85"))
         assertTrue(html.contains("--reader-paragraph-margin: 1.18em"))
         assertTrue(html.contains("--reader-side-margin: 28px"))
+        assertTrue(html.contains("padding: 80px var(--reader-side-margin) 112px"))
         assertEquals(ReadableTextSpacing.COMFORTABLE, ReadableTextSpacing.fromStorageKey("invalid"))
         assertEquals(ReadableSideMargin.COMFORTABLE, ReadableSideMargin.fromStorageKey(null))
     }

@@ -6,6 +6,7 @@ import dev.paperreader.logic.data.LibraryDatabase
 import dev.paperreader.logic.domain.Annotation
 import dev.paperreader.logic.domain.AnnotationSelection
 import dev.paperreader.logic.domain.LibraryAnnotation
+import dev.paperreader.logic.domain.LibraryHighlightText
 import dev.paperreader.logic.domain.MAX_ANNOTATION_NOTE_LENGTH
 import dev.paperreader.logic.domain.WorkId
 import dev.paperreader.logic.domain.annotationId
@@ -51,6 +52,11 @@ internal class RoomAnnotationRepository(
     override fun observeLibrary(): Flow<List<LibraryAnnotation>> = dao.observeLibraryAnnotations()
         .map { rows -> rows.map { LibraryAnnotation(it.annotation.toDomain(), it.paperTitle) } }
         .distinctUntilChanged()
+
+    override fun observeLibraryHighlightText(): Flow<List<LibraryHighlightText>> =
+        dao.observeLibraryHighlightTexts()
+            .map { rows -> rows.map { LibraryHighlightText(WorkId(it.workId), it.quoteExact, it.note) } }
+            .distinctUntilChanged()
 
     override suspend fun save(
         workId: WorkId,

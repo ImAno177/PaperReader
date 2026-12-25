@@ -76,11 +76,9 @@ class CommunityThemeExtensionManager(
 
     suspend fun replaceStoreExtensions(next: List<TrustedThemeExtension>) = refreshMutex.withLock {
         val baselinePackages = baselineExtensions.mapTo(mutableSetOf(), TrustedThemeExtension::packageName)
-        val normalized = next
+        storeExtensions = next
             .filterNot { it.packageName in baselinePackages }
             .distinctBy(TrustedThemeExtension::packageName)
-        if (normalized == storeExtensions && !mutableCatalog.value.loading) return@withLock
-        storeExtensions = normalized
         refreshLocked()
     }
 

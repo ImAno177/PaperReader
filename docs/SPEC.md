@@ -33,7 +33,7 @@ Root destinations are Library, Search, Updates, History, and More. More groups s
 
 - Personalize: Appearance, Collections, and Tags.
 - Reading: Import PDF, Download queue, Stats, and Highlights.
-- Data and sources: Background updates, Backup, and Sources.
+- Data and sources: Background updates, Backup, Sources, and Marketplace.
 - App: Settings, About, and Help and feedback.
 
 Root titles are large, left aligned, and near the top safe area, with no decorative divider.
@@ -115,6 +115,8 @@ compatibility but is not a built-in preset. Empty-state headlines are unframed a
   combine with status, collection, and search filters.
 - With two or more papers in the whole library, a Continue reading card resumes the most recently read paper
   that is in progress and not finished. Searching or filtering hides it.
+  The card reopens the version, and the HTML or PDF, that holds the saved progress. If that PDF copy is gone, it opens
+  the paper as a normal tap does.
 - Recently read sorts by the last reading-state change. Never-opened papers come last, newest saved first.
 - When no paper matches, one action clears the query, status, collection, and tag filters. Sort and layout stay.
 - Back closes library search. Root tabs restore their state, including the submitted search and scroll position.
@@ -300,8 +302,8 @@ never renders the mutable copy.
 - Previous section and Next section step through the table of contents from the section at the top of the screen.
   Each step is a jump.
 - Scrollable wide tables and math, and responsive figures.
-- Two-column author metadata at phone widths. Long names wrap inside each column, and long author lists collapse
-  in the rendered view. Cached content, exports, document hashes, and annotation anchors stay unchanged.
+- Two-column author metadata at phone widths. Long names wrap inside each column. An author note with at least 120
+  visible characters collapses in the rendered view, and shorter affiliations and emails stay open. Cached content, exports, document hashes, and annotation anchors stay unchanged.
 - Tapping an inline citation opens a Reference sheet with the bibliography entry as plain text, so the reading
   position does not move. "Go to reference" jumps to the entry. An entry the reader cannot read jumps directly.
 - Inline links, including citation markers, footnote marks, and cross-references, accept taps in a margin of 11 CSS
@@ -319,12 +321,17 @@ never renders the mutable copy.
 - The original PDF action is always reachable when the file exists.
 - Changing spacing or side margins adjusts the existing page and keeps the visible passage anchored when possible.
   If a layout command fails, the reader can reload the verified document.
+- A paper starts below the toolbar, so the toolbar does not cover its first line.
 - Reader chrome hides on a downward scroll and returns on an upward scroll or a tap. Source and system Back stay
   reachable through native reader actions.
 
 ### Original PDF
 
 Search, zoom, page position, validated page jump, exact-file progress, reading sessions, and page bookmarks.
+
+The PDF opens at once from the stored file, and its full SHA-256 check runs in the background. Until that check
+passes, reading progress, reading sessions, and bookmarks are not saved, and the saved page is restored only after it
+passes. A file that fails the check closes the reader with the invalid-request message, and nothing is saved for it.
 
 Contents lists the PDF's own outline, the bookmark tree in the file's `/Outlines` dictionary, with
 nested entries indented under their parents. Entries resolve through direct page destinations, named
@@ -342,13 +349,18 @@ is not shown alone as a cover.
 ### Cache
 
 Cache keys include the manifestation and version, source URL, extractor and sanitizer version, and content hash.
-Writes are atomic and integrity-checked before reuse. Eviction removes whole least-recently-used artifact groups.
+Writes are atomic and integrity-checked before reuse. Within one app process, a readable asset whose SHA-256 was
+checked is served from memory without another hash while its byte size and last-modified time stay unchanged. The
+memory is never persisted, and the first use in each process is always checked. A same-size edit that keeps the
+last-modified time is not detected until the process restarts. Eviction removes whole least-recently-used artifact groups.
 It never removes library metadata, annotations, or the user's original PDF. A failed cache publication does not
 discard the verified in-memory document.
 
 Paper Detail shows, per manifestation, whether the HTML is ordinarily cached, explicitly retained offline, or
-unavailable, separately from the original PDF. Inspecting readiness validates artifacts without fetching, retaining,
-deleting, or refreshing their timestamps.
+unavailable, separately from the original PDF. Inspecting readiness checks that each artifact is present with its recorded
+size, without fetching, retaining, deleting, or refreshing their timestamps. It
+does not hash content. Opening a paper still verifies SHA-256 before use, so a
+same-size change shows as cached until the paper opens.
 
 ## Extension ecosystem
 
@@ -356,6 +368,9 @@ Store signing, APK verification, process isolation, and the install lifecycle ar
 [EXTENSIONS.md](EXTENSIONS.md#install-and-update-lifecycle). The app shows installed, available, update, untrusted,
 and orphaned states, with these product rules:
 
+- Marketplace lists every release from all trusted stores in one list, with search by extension or store name and a
+  Sources or Themes filter. Installs use the same verified queue as Sources. Its Manage stores button opens Sources, where
+  stores are added and removed.
 - Compatible updates trigger a notification. The app never installs them automatically.
 - A missing store entry marks an installed extension as orphaned. The app does not silently disable or uninstall it.
 - A signer mismatch is untrusted and cannot be activated.
@@ -465,7 +480,9 @@ keywords. Imports and exports are bounded to 8 MiB and 20,000 records. They tran
 
 The BibTeX subset uses literal field values. It does not execute TeX or expand macros, string concatenation, or external resources.
 Malformed, conflicting, oversized, or unsupported input fails before import. RIS supports repeated authors, multiline abstracts, and
-consistent alternate title and date fields. A round trip does not preserve unknown fields.
+consistent alternate title and date fields. RIS fields that the import does not read may repeat and are ignored. RIS dates may use
+the `YYYY/MM/DD/other` form with empty trailing parts. A leading UTF-8 byte order mark is ignored. RIS export joins a title or
+author name that contains line breaks into one line. A round trip does not preserve unknown fields.
 
 Exact canonical aliases determine matches. Similar titles never merge automatically. Records whose aliases refer to multiple
 existing works are skipped. Records without scholarly identifiers get a stable local import identity, so re-importing creates no
@@ -500,7 +517,8 @@ where stated above. ZIP extraction uses bounded generated paths in a private emp
 
 A release candidate is not product-ready until all of these pass:
 
-- Host unit tests, lint, assemble, dependency review, SBOM generation, and release signing.
+- Host unit tests, lint, assemble, Semgrep, CodeQL, dependency review, a CycloneDX SBOM of the release runtime classpath,
+  release signing, and build provenance and SBOM attestations.
 - External provider fixture tests, lint, signed APK and registry verification, and SBOM generation.
 - Connected UI tests on a declared emulator or API level, without wiping the existing device.
 - A real API audit for Semantic Scholar, Crossref, arXiv, and Europe PMC, with rate-limit-safe requests.

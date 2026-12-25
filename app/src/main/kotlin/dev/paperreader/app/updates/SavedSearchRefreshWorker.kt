@@ -23,6 +23,7 @@ class SavedSearchRefreshWorker(
             if (!app.preferences.automaticSavedSearchRefreshEnabled.first()) {
                 return Result.success()
             }
+            app.startupExtensionReconcile?.join()
             val summary = app.logic.useCases.refreshAllSavedSearches.await()
             val stillEnabled = app.preferences.automaticSavedSearchRefreshEnabled.first()
             if (summary.shouldRetry(stillEnabled, runAttemptCount)) return Result.retry()

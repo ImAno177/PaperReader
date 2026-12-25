@@ -3,6 +3,7 @@ package dev.paperreader.logic.usecase
 import dev.paperreader.logic.domain.Annotation
 import dev.paperreader.logic.domain.AnnotationSelection
 import dev.paperreader.logic.domain.LibraryAnnotation
+import dev.paperreader.logic.domain.LibraryHighlightText
 import dev.paperreader.logic.domain.PaperManifestation
 import dev.paperreader.logic.domain.PaperTag
 import dev.paperreader.logic.domain.TagId
@@ -64,6 +65,7 @@ data class PaperReaderUseCases(
     val removeReadingBookmark: RemoveReadingBookmark,
     val observeAnnotations: ObserveAnnotations,
     val observeLibraryAnnotations: ObserveLibraryAnnotations,
+    val observeLibraryHighlightText: ObserveLibraryHighlightText,
     val saveAnnotation: SaveAnnotation,
     val updateAnnotationNote: UpdateAnnotationNote,
     val removeAnnotation: RemoveAnnotation,
@@ -147,6 +149,7 @@ internal fun paperReaderUseCases(
     removeReadingBookmark = RemoveReadingBookmark(bookmarkRepository),
     observeAnnotations = ObserveAnnotations(annotationRepository),
     observeLibraryAnnotations = ObserveLibraryAnnotations(annotationRepository),
+    observeLibraryHighlightText = ObserveLibraryHighlightText(annotationRepository),
     saveAnnotation = SaveAnnotation(annotationRepository),
     updateAnnotationNote = UpdateAnnotationNote(annotationRepository),
     removeAnnotation = RemoveAnnotation(annotationRepository),
@@ -185,6 +188,9 @@ private object UnavailableAnnotationRepository : AnnotationRepository {
         kotlinx.coroutines.flow.flowOf(emptyList())
 
     override fun observeLibrary(): Flow<List<LibraryAnnotation>> =
+        kotlinx.coroutines.flow.flowOf(emptyList())
+
+    override fun observeLibraryHighlightText(): Flow<List<LibraryHighlightText>> =
         kotlinx.coroutines.flow.flowOf(emptyList())
 
     override suspend fun save(

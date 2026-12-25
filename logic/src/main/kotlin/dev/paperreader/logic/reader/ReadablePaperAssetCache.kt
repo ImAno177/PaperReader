@@ -7,7 +7,9 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
+import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.attribute.FileTime
+import kotlinx.coroutines.CancellationException
 
 internal class ReadablePaperAssetCache(
     private val directory: Path,
@@ -15,6 +17,11 @@ internal class ReadablePaperAssetCache(
     private val maximumTotalCacheBytes: Long = DEFAULT_MAXIMUM_TOTAL_CACHE_BYTES,
     private val maximumRetainedBytes: Long = maximumTotalCacheBytes * 3L / 4L,
 ) {
+    private val verifiedFiles = object : LinkedHashMap<String, VerifiedFile>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, VerifiedFile>?): Boolean =
+            size > MAXIMUM_VERIFIED_FILES
+    }
+
     init {
         require(maximumAssetBytes > 0)
         require(maximumTotalCacheBytes > maximumAssetBytes)
@@ -54,8 +61,9 @@ internal class ReadablePaperAssetCache(
         val group = runCatching { groupDirectory(groupKey) }.getOrNull() ?: return null
         if (!Files.isDirectory(group, LinkOption.NOFOLLOW_LINKS)) return null
         val path = assetPath(group, asset.id)
-        if (!isValidFile(path, asset)) return null
+        if (!isVerifiedFile(path, asset)) return null
         touch(path, group)
+        rememberTouchedFile(path)
         return runCatching {
             ReadablePaperAssetContent(
                 mediaType = asset.mediaType,
@@ -89,13 +97,20 @@ internal class ReadablePaperAssetCache(
     }
 
     @Synchronized
-    fun allPresent(groupKey: String?, assets: List<ReadablePaperAsset>, touch: Boolean = true): Boolean {
+    fun allPresent(
+        groupKey: String?,
+        assets: List<ReadablePaperAsset>,
+        touch: Boolean = true,
+        verifyContent: Boolean = true,
+        checkActive: () -> Unit = {},
+    ): Boolean {
         if (assets.isEmpty()) return true
         if (groupKey == null || !isValidGroupKey(groupKey)) return false
         val group = runCatching { groupDirectory(groupKey) }.getOrNull() ?: return false
         if (!Files.isDirectory(group, LinkOption.NOFOLLOW_LINKS)) return false
         val present = assets.distinctBy(ReadablePaperAsset::id).all { asset ->
-            isValidFile(assetPath(group, asset.id), asset)
+            checkActive()
+            isValidFile(assetPath(group, asset.id), asset, verifyContent, checkActive)
         }
         if (present && touch) touch(group = group)
         return present
@@ -135,10 +150,11 @@ internal class ReadablePaperAssetCache(
         assets: List<ReadablePaperAsset>,
         touch: Boolean = true,
         deleteInvalidMarker: Boolean = true,
+        verifyContent: Boolean = true,
     ): Boolean {
         if (assets.isEmpty()) return true
         return groupKey != null && hasValidOfflineMarker(groupKey, deleteInvalidMarker) &&
-            allPresent(groupKey, assets, touch)
+            allPresent(groupKey, assets, touch, verifyContent)
     }
 
     @Synchronized
@@ -181,13 +197,47 @@ internal class ReadablePaperAssetCache(
         return removed
     }
 
-    private fun isValidFile(path: Path, asset: ReadablePaperAsset): Boolean {
+    private fun isVerifiedFile(path: Path, asset: ReadablePaperAsset): Boolean {
         if (asset.byteLength > maximumAssetBytes) return false
-        return runCatching {
-            Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) &&
-                Files.size(path) == asset.byteLength &&
-                Files.newInputStream(path).use { it.sha256Hex() } == asset.sha256
+        val key = path.toString()
+        val attributes = runCatching {
+            Files.readAttributes(path, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+        }.getOrNull()
+        if (attributes == null || !attributes.isRegularFile || attributes.size() != asset.byteLength) {
+            verifiedFiles.remove(key)
+            return false
+        }
+        val fingerprint = VerifiedFile(asset.sha256, attributes.size(), attributes.lastModifiedTime())
+        if (verifiedFiles[key] == fingerprint) return true
+        verifiedFiles.remove(key)
+        if (!isValidFile(path, asset, verifyContent = true)) return false
+        verifiedFiles[key] = fingerprint
+        return true
+    }
+
+    private fun rememberTouchedFile(path: Path) {
+        val key = path.toString()
+        val verified = verifiedFiles[key] ?: return
+        val lastModified = runCatching { Files.getLastModifiedTime(path, LinkOption.NOFOLLOW_LINKS) }
+            .getOrNull() ?: return
+        verifiedFiles[key] = verified.copy(lastModified = lastModified)
+    }
+
+    private fun isValidFile(
+        path: Path,
+        asset: ReadablePaperAsset,
+        verifyContent: Boolean,
+        checkActive: () -> Unit = {},
+    ): Boolean {
+        if (asset.byteLength > maximumAssetBytes) return false
+        val sized = runCatching {
+            Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) && Files.size(path) == asset.byteLength
         }.getOrDefault(false)
+        if (!sized || !verifyContent) return sized
+        val digest = runCatching { Files.newInputStream(path).use { it.sha256Hex(checkActive) } }
+            .onFailure { if (it is CancellationException) throw it }
+            .getOrNull()
+        return digest == asset.sha256
     }
 
     private fun groupDirectory(groupKey: String): Path {
@@ -282,7 +332,14 @@ internal class ReadablePaperAssetCache(
         val keptForOffline: Boolean,
     )
 
+    private data class VerifiedFile(
+        val sha256: String,
+        val byteLength: Long,
+        val lastModified: FileTime,
+    )
+
     companion object {
+        private const val MAXIMUM_VERIFIED_FILES = 512
         private const val DEFAULT_MAXIMUM_ASSET_BYTES = MAXIMUM_READABLE_ASSET_BYTES
         private const val DEFAULT_MAXIMUM_TOTAL_CACHE_BYTES = 160L * 1024L * 1024L
         private const val MAXIMUM_MARKER_BYTES = 64L

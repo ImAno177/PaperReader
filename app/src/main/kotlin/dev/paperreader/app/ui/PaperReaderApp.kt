@@ -34,6 +34,7 @@ import dev.paperreader.app.backup.FileMetadataRestoreSessionStore
 import dev.paperreader.app.download.DownloadWorkScheduler
 import dev.paperreader.app.extensions.CommunityThemeCatalog
 import dev.paperreader.app.extensions.CommunityThemeExtensionManager
+import dev.paperreader.app.extensions.refreshExtensionCatalogs
 import dev.paperreader.app.importer.IncomingPdfRequest
 import dev.paperreader.app.importer.IncomingPaperReferenceRequest
 import dev.paperreader.app.settings.PaperReaderPreferences
@@ -120,9 +121,9 @@ private fun PaperReaderContent(
     incomingRequests: IncomingNavigationRequests,
 ) {
     val context = LocalContext.current
-    val extensionInstaller = remember(context) {
-        (context.applicationContext as PaperReaderApplication).extensionInstaller
-    }
+    val application = remember(context) { context.applicationContext as PaperReaderApplication }
+    val extensionInstaller = application.extensionInstaller
+    var refreshingStores by remember { mutableStateOf(false) }
     val extensionInstallStates by extensionInstaller.states.collectAsStateWithLifecycle()
     val restoreSessionStore = remember(context) {
         FileMetadataRestoreSessionStore(
@@ -222,6 +223,19 @@ private fun PaperReaderContent(
             installStates = extensionInstallStates,
             onInstallExtension = extensionInstaller::enqueue,
             onDismissInstallState = extensionInstaller::cancelOrDismiss,
+            refreshingStores = refreshingStores,
+            onRefreshStores = {
+                if (!refreshingStores) {
+                    refreshingStores = true
+                    application.applicationIoScope.launch {
+                        try {
+                            application.refreshExtensionCatalogs(alwaysReconcile = true)
+                        } finally {
+                            refreshingStores = false
+                        }
+                    }
+                }
+            },
         ),
         incomingRequests = incomingRequests,
     )

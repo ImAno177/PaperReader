@@ -77,6 +77,7 @@ fun LibraryScreen(
     onDiscover: () -> Unit,
     onImportPdf: () -> Unit,
     onReadPaper: (PaperUi) -> Unit = { onOpenPaper(it.id) },
+    onContinueReading: (PaperUi) -> Unit = onReadPaper,
     resultsCache: LibraryResultsCache = remember { LibraryResultsCache() },
 ) {
     val grid = state.layout == LibraryLayout.GRID
@@ -266,6 +267,7 @@ fun LibraryScreen(
                             padding = PaddingValues(0.dp),
                             onOpenPaper = onOpenPaper,
                             onReadPaper = onReadPaper,
+                            onContinueReading = onContinueReading,
                             totalCount = papers.size,
                             continuePaper = continuePaper,
                         )
@@ -276,6 +278,7 @@ fun LibraryScreen(
                             padding = PaddingValues(0.dp),
                             onOpenPaper = onOpenPaper,
                             onReadPaper = onReadPaper,
+                            onContinueReading = onContinueReading,
                             totalCount = papers.size,
                             continuePaper = continuePaper,
                         )
@@ -326,6 +329,7 @@ private fun LibraryList(
     padding: PaddingValues,
     onOpenPaper: (String) -> Unit,
     onReadPaper: (PaperUi) -> Unit,
+    onContinueReading: (PaperUi) -> Unit,
     totalCount: Int,
     continuePaper: PaperUi?,
 ) {
@@ -336,7 +340,7 @@ private fun LibraryList(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         continuePaper?.let { paper ->
-            item(contentType = "continue-reading") { ContinueReadingCard(paper) { onReadPaper(paper) } }
+            item(contentType = "continue-reading") { ContinueReadingCard(paper) { onContinueReading(paper) } }
         }
         item(contentType = "section-header") {
             PaperSectionHeader(
@@ -365,6 +369,7 @@ private fun LibraryGrid(
     padding: PaddingValues,
     onOpenPaper: (String) -> Unit,
     onReadPaper: (PaperUi) -> Unit,
+    onContinueReading: (PaperUi) -> Unit,
     totalCount: Int,
     continuePaper: PaperUi?,
 ) {
@@ -378,7 +383,7 @@ private fun LibraryGrid(
     ) {
         continuePaper?.let { paper ->
             item(span = { GridItemSpan(maxLineSpan) }, contentType = "continue-reading") {
-                ContinueReadingCard(paper) { onReadPaper(paper) }
+                ContinueReadingCard(paper) { onContinueReading(paper) }
             }
         }
         item(span = { GridItemSpan(maxLineSpan) }, contentType = "section-header") {

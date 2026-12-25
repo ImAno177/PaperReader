@@ -1,18 +1,22 @@
 package dev.paperreader.logic.reader
 
 import java.nio.file.Files
+import java.nio.file.Path
 import java.nio.file.attribute.FileTime
 import java.security.MessageDigest
 import java.time.Instant
+import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 class ReadablePaperCacheTest {
     @Test
-    fun `identity inspection validates without touching or cleaning cache files`() {
+    fun `identity inspection checks sizes without touching or cleaning cache files`() {
         val directory = Files.createTempDirectory("paper-cache-inspect")
         val cache = ReadablePaperCache(directory)
         val rendererVersion = READABLE_RENDERER_CONTRACT_VERSION
@@ -49,8 +53,8 @@ class ReadablePaperCacheTest {
 
         val inspected = cache.inspectForIdentity(identity, rendererVersion)
 
-        assertEquals(key, inspected?.key)
-        assertFalse(inspected?.paper?.keptForOffline ?: true)
+        assertNotNull(inspected)
+        assertFalse(inspected?.keptForOffline ?: true)
         assertEquals(oldTimestamp, Files.getLastModifiedTime(body))
         assertEquals(oldTimestamp, Files.getLastModifiedTime(manifest))
         assertTrue(Files.exists(invalidOfflineMarker))
@@ -64,7 +68,7 @@ class ReadablePaperCacheTest {
         assertNull(cache.inspectForIdentity(identity, rendererVersion))
         assertTrue(Files.exists(body))
         Files.write(manifest, fields)
-        assertEquals(key, cache.inspectForIdentity(identity, rendererVersion)?.key)
+        assertNotNull(cache.inspectForIdentity(identity, rendererVersion))
 
         val replacement = paper("replacement")
         cache.write(key, replacement)
@@ -72,7 +76,7 @@ class ReadablePaperCacheTest {
         assertEquals(replacement.bodyHtml, cache.readForIdentity(identity, rendererVersion)?.paper?.bodyHtml)
 
         write(body, "<article>tampered</article>")
-        assertNull(cache.inspectForIdentity(identity, rendererVersion))
+        assertNotNull(cache.inspectForIdentity(identity, rendererVersion))
         assertTrue(Files.exists(body))
         assertTrue(Files.exists(manifest))
         assertNull(cache.readForIdentity(identity, rendererVersion))
@@ -102,11 +106,11 @@ class ReadablePaperCacheTest {
             return paper
         }
 
-        val original = store(cache, first, "v1-html")
+        store(cache, first, "v1-html")
         val other = store(cache, second, "v2-html")
         val cold = ReadablePaperCache(directory)
-        assertEquals(original, cold.inspectForIdentity(first, renderer)?.paper)
-        assertEquals(other, cold.inspectForIdentity(second, renderer)?.paper)
+        assertNotNull(cold.inspectForIdentity(first, renderer))
+        assertNotNull(cold.inspectForIdentity(second, renderer))
         assertNull(cold.inspectForIdentity(first.copy(providerId = "other"), renderer))
         assertNull(cold.readForIdentity(first, renderer, other.documentSha256))
         val firstKey = ReadablePaperCache.keyFor("provider", "first", "v1", "v1-html", renderer)
@@ -121,7 +125,7 @@ class ReadablePaperCacheTest {
         assertNull(cache.inspectForIdentity(third, renderer))
         assertNull(cache.inspectForIdentity(first, "obsolete-renderer"))
         val added = store(cache, third, "v3-html")
-        assertEquals(added, cache.inspectForIdentity(third, renderer)?.paper)
+        assertNotNull(cache.inspectForIdentity(third, renderer))
         val fourth = first.copy(providerRecordId = "fourth")
         val external = store(cold, fourth, "v4-html")
         Files.setLastModifiedTime(directory, FileTime.fromMillis(123_000))
@@ -332,6 +336,94 @@ class ReadablePaperCacheTest {
         assertFalse(Files.exists(directory.resolve(".stale.body.part")))
         assertFalse(Files.exists(directory.resolve(".stale.manifest.part")))
         assertEquals("usable", cache.read("3".repeat(64))?.bodyHtml?.removePrefix("<article>")?.removeSuffix("</article>"))
+    }
+
+    @Test
+    fun `verified asset reuse holds until its size or modification time changes`() {
+        val directory = Files.createTempDirectory("readable-asset-memo")
+        val groupKey = sha256("group")
+        val bytes = "figure-one".toByteArray()
+        val asset = ReadablePaperAsset(sha256("figure"), "image/png", sha256("figure-one"), bytes.size.toLong())
+        val cache = ReadablePaperCache(directory).assetCache
+        cache.write(groupKey, asset, bytes)
+        val path = assetPath(directory, groupKey, asset)
+
+        assertEquals("figure-one", cache.open(groupKey, asset).readText())
+        val verifiedModified = Files.getLastModifiedTime(path)
+
+        Files.write(path, "figure-two".toByteArray())
+        Files.setLastModifiedTime(path, verifiedModified)
+        assertEquals("figure-two", cache.open(groupKey, asset).readText())
+
+        Files.setLastModifiedTime(path, FileTime.fromMillis(verifiedModified.toMillis() + 60_000L))
+        assertNull(cache.open(groupKey, asset))
+
+        Files.write(path, bytes)
+        Files.setLastModifiedTime(path, FileTime.fromMillis(verifiedModified.toMillis() + 120_000L))
+        assertEquals("figure-one", cache.open(groupKey, asset).readText())
+    }
+
+    @Test
+    fun `asset open verifies content on first use in every new session`() {
+        val directory = Files.createTempDirectory("readable-asset-first-open")
+        val groupKey = sha256("group")
+        val bytes = "figure-one".toByteArray()
+        val asset = ReadablePaperAsset(sha256("figure"), "image/png", sha256("figure-one"), bytes.size.toLong())
+        ReadablePaperCache(directory).assetCache.write(groupKey, asset, bytes)
+        Files.write(assetPath(directory, groupKey, asset), "figure-two".toByteArray())
+
+        assertNull(ReadablePaperCache(directory).assetCache.open(groupKey, asset))
+    }
+
+    private fun assetPath(directory: Path, groupKey: String, asset: ReadablePaperAsset) =
+        directory.resolveSibling("${directory.fileName}-assets").resolve(groupKey).resolve("${asset.id}.asset")
+
+    private fun ReadablePaperAssetContent?.readText(): String? =
+        this?.inputStream?.use { it.readBytes().decodeToString() }
+
+    @Test
+    fun `identity read propagates cancellation during asset verification and keeps the entry`() {
+        val directory = Files.createTempDirectory("paper-cache-cancel")
+        val cache = ReadablePaperCache(directory)
+        val renderer = READABLE_RENDERER_CONTRACT_VERSION
+        val identity = ReadablePaperCacheIdentity("provider-1", "record-1", "v1")
+        val contract = "readable-v1"
+        val key = ReadablePaperCache.keyFor(
+            identity.providerId,
+            identity.providerRecordId,
+            identity.sourceVersion,
+            contract,
+            renderer,
+        )
+        val bytes = byteArrayOf(1, 2, 3, 4)
+        val asset = ReadablePaperAsset(
+            id = "%064x".format(1),
+            mediaType = "image/png",
+            sha256 = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) },
+            byteLength = bytes.size.toLong(),
+        )
+        cache.assetCache.write(key, asset, bytes)
+        cache.write(
+            key,
+            record("assets").copy(
+                sourceProvider = identity.providerId,
+                sourceRecordId = identity.providerRecordId,
+                sourceVersion = identity.sourceVersion,
+                readableContractVersion = contract,
+                rendererContractVersion = renderer,
+                assetGroupKey = key,
+                assets = listOf(asset),
+            ),
+        )
+
+        try {
+            cache.readForIdentity(identity, renderer, checkActive = { throw CancellationException("cancelled") })
+            fail("Cancellation was swallowed")
+        } catch (_: CancellationException) {
+        }
+
+        assertTrue(Files.exists(directory.resolve("$key.body.html")))
+        assertEquals("<article>assets</article>", cache.readForIdentity(identity, renderer)?.paper?.bodyHtml)
     }
 
     private fun record(label: String): CachedReadablePaper {

@@ -73,6 +73,19 @@ class RoomCollectionsAndroidTest {
     }
 
     @Test
+    fun collectionNamesThatDifferOnlyInVietnameseLetterCaseAreTaken() = runBlocking {
+        val electronics = (repository.createCollection("Điện tử") as CreateCollectionResult.Created).collection
+        val other = (repository.createCollection("Khác") as CreateCollectionResult.Created).collection
+
+        assertEquals(CreateCollectionResult.NameTaken, repository.createCollection("điện tử"))
+        assertEquals(RenameCollectionResult.NameTaken, repository.renameCollection(other.id, "ĐIỆN TỬ"))
+        assertEquals(
+            "điện tử",
+            (repository.renameCollection(electronics.id, "điện tử") as RenameCollectionResult.Renamed).collection.name,
+        )
+    }
+
+    @Test
     fun unknownMembershipDoesNotPartiallyReplaceExistingMemberships() = runBlocking {
         val workId = repository.save(remotePaper())
         val existing = (repository.createCollection("Existing") as CreateCollectionResult.Created).collection

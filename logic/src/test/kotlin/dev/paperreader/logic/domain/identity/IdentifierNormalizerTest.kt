@@ -113,6 +113,20 @@ class IdentifierNormalizerTest {
     }
 
     @Test
+    fun `shared URL ignores surrounding punctuation and keeps balanced DOI brackets`() {
+        mapOf(
+            "See https://arxiv.org/abs/2501.04510." to "2501.04510",
+            "Read this (https://arxiv.org/abs/2501.04510v2), please" to "2501.04510v2",
+            "<https://arxiv.org/pdf/2501.04510.pdf>" to "2501.04510",
+            "https://doi.org/10.1000/xyz." to "10.1000/xyz",
+            "(https://doi.org/10.1016/S0140-6736(05)67889-0)." to "10.1016/s0140-6736(05)67889-0",
+            "https://doi.org/10.1016/0021(05)" to "10.1016/0021(05)",
+        ).forEach { (text, query) ->
+            assertEquals(text, query, PaperReferenceParser.parseSharedText(text)?.query)
+        }
+    }
+
+    @Test
     fun `ambiguous or oversized shared text is rejected`() {
         assertEquals(
             null,

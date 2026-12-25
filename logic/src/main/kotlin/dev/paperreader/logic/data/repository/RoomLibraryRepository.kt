@@ -27,6 +27,7 @@ import dev.paperreader.logic.domain.repository.DeleteCollectionResult
 import dev.paperreader.logic.domain.repository.RemovePaperResult
 import dev.paperreader.logic.domain.repository.RenameCollectionResult
 import dev.paperreader.logic.domain.repository.SetPaperCollectionsResult
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -138,7 +139,7 @@ internal class RoomLibraryRepository(
         val normalized = normalizeCollectionName(name) ?: return CreateCollectionResult.InvalidName
         return try {
             database.withTransaction {
-                if (dao.findCollectionByName(normalized) != null) {
+                if (findCollectionByName(normalized) != null) {
                     return@withTransaction CreateCollectionResult.NameTaken
                 }
                 val now = clock.instant()
@@ -164,7 +165,7 @@ internal class RoomLibraryRepository(
         return try {
             database.withTransaction {
                 val current = dao.getCollection(id.value) ?: return@withTransaction RenameCollectionResult.NotFound
-                val duplicate = dao.findCollectionByName(normalized)
+                val duplicate = findCollectionByName(normalized)
                 if (duplicate != null && duplicate.id != id.value) {
                     return@withTransaction RenameCollectionResult.NameTaken
                 }
@@ -178,6 +179,11 @@ internal class RoomLibraryRepository(
         } catch (_: SQLiteConstraintException) {
             RenameCollectionResult.NameTaken
         }
+    }
+
+    private suspend fun findCollectionByName(name: String): CollectionEntity? {
+        val key = name.lowercase(Locale.ROOT)
+        return dao.getAllCollections().firstOrNull { it.name.lowercase(Locale.ROOT) == key }
     }
 
     override suspend fun deleteCollection(id: CollectionId): DeleteCollectionResult =

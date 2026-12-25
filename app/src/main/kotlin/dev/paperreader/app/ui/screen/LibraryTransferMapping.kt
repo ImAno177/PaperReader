@@ -78,6 +78,7 @@ internal fun LibraryRestoreReport.toUi() = LibraryArchiveRestoreReportUi(
     skippedRecords = metadata.skippedRecords,
     restoredDocuments = restoredDocuments,
     skippedDocuments = skippedDocuments,
+    skippedTags = metadata.preview.conflicts.count { it.code == TAG_LIMIT_ISSUE_CODE },
 )
 
 internal fun BibliographyImportPreview.toUiState() = LibraryTransferUiState.BibliographyPreview(
@@ -113,6 +114,7 @@ internal class IncompleteFileWriteException(cause: Exception) : IOException(caus
 
 internal class BibliographyInputTooLargeException : IOException("Bibliography input exceeds its size limit")
 
+internal const val TAG_LIMIT_ISSUE_CODE = "tag_limit_reached"
 private const val BIBLIOGRAPHY_TITLE_PREVIEW_LIMIT = 180
 
 internal suspend fun readBibliographyBounded(input: InputStream): ByteArray {

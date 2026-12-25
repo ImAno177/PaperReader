@@ -34,12 +34,17 @@ internal class SourceExtensionCoordinator(
     }
 
     private suspend fun reconcileNow() {
-        providers.unregisterByOrigin(ProviderOrigin.COMMUNITY_PLUGIN)
-        readableTransports = emptyMap()
+        val trustedExtensions = trustedExtensions()
+        providers.unregisterByOrigin(
+            ProviderOrigin.COMMUNITY_PLUGIN,
+            keepPackages = trustedExtensions.mapTo(hashSetOf(), TrustedSourceExtension::packageName),
+        )
+        val trustedProviderIds = trustedExtensions.mapTo(hashSetOf(), TrustedSourceExtension::providerId)
+        readableTransports = readableTransports.filterKeys { it in trustedProviderIds }
+        val verified = mutableListOf<VerifiedSource>()
         val available = mutableListOf<AvailableProviderPlugin>()
         val untrusted = mutableListOf<UntrustedProviderPlugin>()
         val verifiedReadableTransports = mutableMapOf<String, SourceExtensionTransport>()
-        val trustedExtensions = trustedExtensions()
         trustedExtensions.forEach { trusted ->
             if (!isInstalled(trusted.packageName)) {
                 available += trusted.available(installedVersionCode = null)
@@ -53,18 +58,7 @@ internal class SourceExtensionCoordinator(
                 )
                 val installedVersion = transport.verifyInstalledPackage()
                 transport.verifyRemoteDescriptor()
-                providers.register(
-                    provider = CommunitySourceProvider(transport),
-                    origin = ProviderOrigin.COMMUNITY_PLUGIN,
-                    packageName = trusted.packageName,
-                    versionCode = installedVersion,
-                )
-                if (dev.paperreader.extensions.api.SourceCapability.READABLE_DOCUMENT in trusted.capabilities) {
-                    verifiedReadableTransports[trusted.providerId] = transport
-                }
-                if (installedVersion < trusted.versionCode) {
-                    available += trusted.available(installedVersion)
-                }
+                verified += VerifiedSource(trusted, transport, installedVersion)
             } catch (error: InstalledSourceVersionOutOfRangeException) {
                 val canRemediate = error.updateCanRemediate
                 if (canRemediate) available += trusted.available(error.installedVersionCode)
@@ -79,17 +73,28 @@ internal class SourceExtensionCoordinator(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                untrusted += UntrustedProviderPlugin(
-                    packageName = trusted.packageName,
-                    signerSha256 = trusted.signerSha256.lowercase(),
-                    reason = error.message?.take(160)?.takeIf(String::isNotBlank)
-                        ?: "Provider package failed trust validation",
-                    issue = when (error) {
-                        is SourceTrustValidationException -> error.issue
-                        is SourceExtensionProtocolException -> error.trustIssue
-                        else -> null
-                    } ?: dev.paperreader.logic.provider.ProviderTrustIssue.UNAVAILABLE,
-                )
+                untrusted += trusted.untrusted(error)
+            }
+        }
+        providers.update {
+            unregisterByOrigin(ProviderOrigin.COMMUNITY_PLUGIN)
+            verified.forEach { source ->
+                try {
+                    register(
+                        provider = CommunitySourceProvider(source.transport),
+                        origin = ProviderOrigin.COMMUNITY_PLUGIN,
+                        packageName = source.trusted.packageName,
+                        versionCode = source.installedVersion,
+                    )
+                    if (dev.paperreader.extensions.api.SourceCapability.READABLE_DOCUMENT in source.trusted.capabilities) {
+                        verifiedReadableTransports[source.trusted.providerId] = source.transport
+                    }
+                    if (source.installedVersion < source.trusted.versionCode) {
+                        available += source.trusted.available(source.installedVersion)
+                    }
+                } catch (error: IllegalArgumentException) {
+                    untrusted += source.trusted.untrusted(error)
+                }
             }
         }
         providers.updateAvailable(available)
@@ -133,6 +138,24 @@ internal class SourceExtensionCoordinator(
     } catch (_: PackageManager.NameNotFoundException) {
         false
     }
+
+    private class VerifiedSource(
+        val trusted: TrustedSourceExtension,
+        val transport: SourceExtensionTransport,
+        val installedVersion: Long,
+    )
+
+    private fun TrustedSourceExtension.untrusted(error: Exception) = UntrustedProviderPlugin(
+        packageName = packageName,
+        signerSha256 = signerSha256.lowercase(),
+        reason = error.message?.take(160)?.takeIf(String::isNotBlank)
+            ?: "Provider package failed trust validation",
+        issue = when (error) {
+            is SourceTrustValidationException -> error.issue
+            is SourceExtensionProtocolException -> error.trustIssue
+            else -> null
+        } ?: dev.paperreader.logic.provider.ProviderTrustIssue.UNAVAILABLE,
+    )
 
     private fun TrustedSourceExtension.available(installedVersionCode: Long?) = AvailableProviderPlugin(
         packageName = packageName,

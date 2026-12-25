@@ -155,6 +155,7 @@ internal class CommunitySourceProvider(
                 identifiers = identifiers,
                 subjects = record.subjects,
                 publishedDate = record.publishedDate?.let(LocalDate::parse),
+                publicationYear = record.publicationYear,
                 updatedAt = record.updatedAt?.let(::parseUpdatedAt),
                 manifestations = record.manifestations.map { manifestation ->
                     RemoteManifestation(

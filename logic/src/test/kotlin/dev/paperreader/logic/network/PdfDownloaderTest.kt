@@ -103,18 +103,21 @@ class PdfDownloaderTest {
     }
 
     @Test
-    fun preservesRetryAfterForRateLimitedResponse() = runTest {
+    fun preservesRetryAfterForRateLimitedAndUnavailableResponses() = runTest {
         val server = MockWebServer()
-        server.enqueue(MockResponse().setResponseCode(429).setHeader("Retry-After", "9"))
         server.start()
         try {
-            val error = runCatching {
-                PdfDownloader(OkHttpClient(), "PaperReader/Test", null, 1_024)
-                    .download(server.url("/paper.pdf").toString(), temporaryFolder.root.toPath())
-            }.exceptionOrNull()
+            for (status in listOf(429, 503)) {
+                server.enqueue(MockResponse().setResponseCode(status).setHeader("Retry-After", "9"))
+                val error = runCatching {
+                    PdfDownloader(OkHttpClient(), "PaperReader/Test", null, 1_024)
+                        .download(server.url("/paper.pdf").toString(), temporaryFolder.root.toPath())
+                }.exceptionOrNull()
 
-            assertTrue(error is PdfDownloadException.RetryableHttp)
-            assertEquals(9_000L, (error as PdfDownloadException.RetryableHttp).retryAfterMillis)
+                assertTrue(error is PdfDownloadException.RetryableHttp)
+                assertEquals(status, (error as PdfDownloadException.RetryableHttp).statusCode)
+                assertEquals(9_000L, error.retryAfterMillis)
+            }
         } finally {
             server.shutdown()
         }

@@ -41,6 +41,7 @@ data class LibraryArchiveRestoreReportUi(
     val skippedRecords: Int,
     val restoredDocuments: Int,
     val skippedDocuments: Int,
+    val skippedTags: Int = 0,
 )
 
 data class BibliographyPreviewUi(

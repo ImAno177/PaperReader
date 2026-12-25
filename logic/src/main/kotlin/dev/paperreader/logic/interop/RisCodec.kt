@@ -12,6 +12,7 @@ internal class RisParser(private val source: String) {
         var recordFieldCount = 0
         var abstractField: MutableList<String>? = null
         val abstractBuffer = StringBuilder()
+        val fieldMatcher = TAG.matcher("")
         source.lineSequence().forEach { line ->
             val field = abstractField
             if (field != null && line.startsWith(ABSTRACT_INDENT)) {
@@ -27,9 +28,11 @@ internal class RisParser(private val source: String) {
                 abstractBuffer.clear()
             }
             abstractField = null
-            val match = TAG.matchEntire(line) ?: malformed("RIS input must contain a tagged field or indented abstract continuation")
-            val tag = match.groupValues[1]
-            val value = match.groupValues[2]
+            if (!fieldMatcher.reset(line).matches()) {
+                malformed("RIS input must contain a tagged field or indented abstract continuation")
+            }
+            val tag = fieldMatcher.group(1).orEmpty()
+            val value = fieldMatcher.group(2).orEmpty()
             val currentFields = fields
             if (currentFields == null) {
                 if (tag != "TY") malformed("RIS record must begin with TY")
@@ -67,10 +70,13 @@ internal class RisParser(private val source: String) {
 
     private fun makeEntry(fields: Map<String, List<String>>): BibliographyEntry {
         fun oneOf(vararg tags: String): String? {
-            val present = tags.mapNotNull { tag -> fields[tag]?.singleOrNull()?.let { tag to it } }
-            val values = present.map { it.second.trim() }.distinct()
-            if (values.size > 1) malformed("RIS has conflicting ${tags.joinToString("/")} fields")
-            return values.singleOrNull()
+            var result: String? = null
+            for (tag in tags) {
+                val value = fields[tag]?.singleOrNull()?.trim() ?: continue
+                if (result != null && value != result) malformed("RIS has conflicting ${tags.joinToString("/")} fields")
+                result = value
+            }
+            return result
         }
 
         val title = oneOf("TI", "T1")?.trim().orEmpty()
@@ -113,7 +119,7 @@ internal class RisParser(private val source: String) {
     private fun problem(code: BibliographyErrorCode, message: String): Nothing = throw ParseProblem(code, message)
 
     private companion object {
-        val TAG = Regex("^([A-Z0-9]{2})  - ?(.*)$")
+        val TAG = java.util.regex.Pattern.compile("^([A-Z0-9]{2})  - ?(.*)$")
         val AUTHORS = setOf("AU", "A1")
         val REPEATABLE = AUTHORS + "AN"
         val IMPORTED = REPEATABLE + setOf("TI", "T1", "DO", "AB", "N2", "Y1", "PY", "DA", "UR", "L2")
@@ -121,7 +127,7 @@ internal class RisParser(private val source: String) {
 }
 
 internal object RisWriter {
-    private val LINE_BREAK = Regex("\\s*[\\r\\n]\\s*")
+    private val WHITESPACE = Regex("\\s+")
 
     fun write(entries: List<BibliographyEntry>): String = BoundedBibliographyText().apply {
         entries.forEachIndexed { index, entry ->
@@ -153,9 +159,14 @@ internal object RisWriter {
                 }
             entry.keywords.forEach { appendTag("KW", safeLine(it)) }
             entry.abstractText?.let { text ->
-                val lines = text.replace("\r\n", "\n").replace('\r', '\n').split('\n')
-                appendTag("AB", safeLine(lines.first()))
-                lines.drop(1).forEach { append(ABSTRACT_INDENT).append(safeLine(it)).append("\r\n") }
+                if ('\r' !in text && '\n' !in text) {
+                    appendTag("AB", safeLine(text))
+                } else {
+                    text.lineSequence().forEachIndexed { index, line ->
+                        if (index == 0) appendTag("AB", safeLine(line))
+                        else append(ABSTRACT_INDENT).append(safeLine(line)).append("\r\n")
+                    }
+                }
             }
             entry.sourceUrl?.let { appendTag("UR", safeLine(it)) }
             appendTag("ER", "")
@@ -166,7 +177,13 @@ internal object RisWriter {
         append(tag).append("  - ").append(value).append("\r\n")
     }
 
-    private fun singleLine(value: String): String = safeLine(value.replace(LINE_BREAK, " "))
+    private fun singleLine(value: String): String {
+        if ('\n' !in value && '\r' !in value) return safeLine(value)
+        return safeLine(value.replace(WHITESPACE) { match ->
+            val run = match.value
+            if ('\n' in run || '\r' in run) " " else run
+        })
+    }
 
     private fun safeLine(value: String): String {
         require('\n' !in value && '\r' !in value && '\u0000' !in value) { "RIS values must not contain line breaks or NUL" }

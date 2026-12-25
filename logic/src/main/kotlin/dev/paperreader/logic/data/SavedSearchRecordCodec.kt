@@ -139,9 +139,7 @@ internal object SavedSearchRecordCodec {
                 publishedDateEpochDay = record.publishedDate?.toEpochDay(),
                 publicationYear = record.publicationYear,
                 updatedAtEpochMillis = record.updatedAt?.toEpochMilli(),
-                manifestations = record.manifestations
-                    .map(ManifestationSnapshot::from)
-                    .sortedBy(ManifestationSnapshot::stableKey),
+                manifestations = ManifestationSnapshot.sorted(record.manifestations),
                 citationMetrics = record.citationMetrics?.let(CitationMetricsSnapshot::from),
             )
         }
@@ -222,6 +220,14 @@ internal object SavedSearchRecordCodec {
         )
 
         companion object {
+            fun sorted(records: List<RemoteManifestation>): List<ManifestationSnapshot> {
+                if (records.size < 2) return records.map(::from)
+                return records.map { record ->
+                    val snapshot = from(record)
+                    snapshot.stableKey to snapshot
+                }.sortedBy { it.first }.map { it.second }
+            }
+
             fun from(manifestation: RemoteManifestation) = ManifestationSnapshot(
                 manifestation.type.name,
                 manifestation.version,

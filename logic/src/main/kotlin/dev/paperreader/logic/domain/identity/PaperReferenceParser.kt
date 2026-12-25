@@ -11,7 +11,8 @@ data class PaperReferenceQuery(
 object PaperReferenceParser {
     private const val MAX_SHARED_TEXT_LENGTH = 16_384
     private const val SENTENCE_PUNCTUATION = ".,;:!?\"'\u2019\u201D\u00BB\u2026"
-    private val CLOSING_BRACKETS = mapOf(')' to '(', ']' to '[', '}' to '{', '>' to '<')
+    private const val OPENING_BRACKETS = "([{<"
+    private const val CLOSING_BRACKETS = ")]}>"
     private val supportedUrlPattern = Regex(
         """https?://(?:(?:www\.)?arxiv\.org/(?:abs|html|pdf)/|(?:dx\.)?doi\.org/)\S+""",
         RegexOption.IGNORE_CASE,
@@ -35,19 +36,31 @@ object PaperReferenceParser {
 
     private fun String.withoutTrailingPunctuation(): String {
         var end = length
+        var excess: IntArray? = null
         while (end > 0) {
             val last = this[end - 1]
-            val opener = CLOSING_BRACKETS[last]
-            val removable = if (opener == null) {
-                last in SENTENCE_PUNCTUATION
+            val pair = CLOSING_BRACKETS.indexOf(last)
+            if (pair < 0) {
+                if (last !in SENTENCE_PUNCTUATION) break
             } else {
-                val url = substring(0, end)
-                url.count { it == last } > url.count { it == opener }
+                if (excess == null) excess = excessClosingBrackets()
+                if (excess[pair] <= 0) break
+                excess[pair]--
             }
-            if (!removable) break
             end--
         }
         return substring(0, end)
+    }
+
+    private fun String.excessClosingBrackets(): IntArray {
+        val excess = IntArray(CLOSING_BRACKETS.length)
+        for (char in this) {
+            val closing = CLOSING_BRACKETS.indexOf(char)
+            if (closing >= 0) excess[closing]++
+            val opening = OPENING_BRACKETS.indexOf(char)
+            if (opening >= 0) excess[opening]--
+        }
+        return excess
     }
 
     private fun parseExact(raw: String): PaperReferenceQuery? {

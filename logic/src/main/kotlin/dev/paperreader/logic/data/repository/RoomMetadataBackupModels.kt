@@ -102,7 +102,7 @@ internal fun canonicalIdentifiers(work: BackupWorkProto): List<PaperIdentifier> 
             ),
         )
     }
-    .distinctBy { IdentityResolver.exactKeys(listOf(it)).single() }
+    .distinctBy(IdentityResolver::exactKey)
 
 internal fun BackupWorkProto.toEntity(workId: WorkId) = WorkEntity(
     id = workId.value,
@@ -224,6 +224,27 @@ internal fun manifestationKey(value: ManifestationEntity) = ManifestationKey(
     type = value.type,
     version = value.version,
 )
+
+internal class LocalManifestations(rows: List<ManifestationEntity>) {
+    private val byWork = rows.groupBy(ManifestationEntity::workId)
+    private val indexes = HashMap<String, Map<ManifestationKey, ManifestationEntity>>()
+
+    fun find(workId: String, key: ManifestationKey): ManifestationEntity? {
+        val local = byWork[workId] ?: return null
+        if (local.size == 1) return local.first().takeIf { manifestationKey(it) == key }
+        val index = indexes.getOrPut(workId) {
+            buildMap {
+                for (row in local) putIfAbsent(manifestationKey(row), row)
+            }
+        }
+        return index[key]
+    }
+
+    fun hasLocalPdf(workId: String, sha: String): Boolean = byWork[workId].orEmpty().any {
+        it.sourceProvider.equals(LOCAL_PDF_SOURCE_ID, ignoreCase = true) &&
+            it.sourceRecordId.equals(sha, ignoreCase = true)
+    }
+}
 
 internal fun BackupWorkProto.localPdfSha256OrNull(): String? = manifestations
     .asSequence()

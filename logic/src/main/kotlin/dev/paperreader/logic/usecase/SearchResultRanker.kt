@@ -10,14 +10,16 @@ import java.time.LocalDate
 
 object SearchResultRanker {
     private val mainTitleSeparator = Regex("(?::|\\s[-–—]\\s)")
-
     private val marks = Regex("\\p{M}+")
     private val separators = Regex("[^\\p{L}\\p{N}]+")
+    private val pmidPattern = Regex("(?i)^pmid:\\s*(\\d+)$")
+    private val pmcidPattern = Regex("(?i)^(?:pmcid:\\s*)?(PMC\\d+)$")
+    private val providerPattern = Regex("(?i)^([a-z0-9][a-z0-9._-]*):(.+)$")
 
     fun rank(query: String, clusters: List<SearchResultCluster>): List<SearchResultCluster> {
         if (clusters.size < 2) return clusters.toList()
         val normalizedQuery = query.normalizedSearchText()
-        val queryTokens = normalizedQuery.split(' ').filter(String::isNotEmpty).toSet()
+        val queryTokens = QueryTokens(normalizedQuery)
         val exactKeys = query.exactIdentifierKeys()
 
         class RankedCluster(val cluster: SearchResultCluster) {
@@ -77,51 +79,89 @@ object SearchResultRanker {
     private fun RemotePaper.textualScore(
         titleText: String,
         normalizedQuery: String,
-        queryTokens: Set<String>,
+        queryTokens: QueryTokens,
     ): Int {
-        if (queryTokens.isEmpty()) return 0
-        val abstractText = abstractText.orEmpty().normalizedSearchText()
-        val authorText = authors.joinToString(" ") { it.displayName }.normalizedSearchText()
-        fun coverage(text: String, weight: Int): Int =
-            queryTokens.count { token -> text.containsToken(token) } * weight / queryTokens.size
+        if (queryTokens.size == 0) return 0
+        return queryTokens.coverage(titleText, 7_500, normalized = true) +
+            queryTokens.coverage(abstractText.orEmpty(), 2_000) +
+            queryTokens.coverage(authors.joinToString(" ") { it.displayName }, 500) +
+            if (titleText.contains(normalizedQuery)) 1_000 else 0
+    }
 
-        return coverage(titleText, 7_500) +
-            coverage(abstractText, 2_000) +
-            coverage(authorText, 500) +
-            if (normalizedQuery.isNotEmpty() && titleText.contains(normalizedQuery)) 1_000 else 0
+    private class QueryTokens(query: String) {
+        private val words = query.split(' ').filter(String::isNotEmpty).toSet()
+        private val lengths = words.mapTo(HashSet(), String::length)
+        val size = words.size
+
+        fun coverage(text: String, weight: Int, normalized: Boolean = false): Int {
+            if (text.isEmpty()) return 0
+            val matches = HashSet<String>()
+            var start = 0
+            for (end in 0..text.length) {
+                val char = if (end == text.length) ' ' else text[end]
+                when {
+                    normalized && char != ' ' -> continue
+                    char.code > 127 -> return coverage(text.normalizedSearchText(), weight, normalized = true)
+                    char.isLetterOrDigit() -> continue
+                }
+                if (end - start in lengths) {
+                    val word = text.substring(start, end)
+                    val key = if (normalized) word else word.lowercase()
+                    if (key in words && matches.add(key) && matches.size == size) return weight
+                }
+                start = end + 1
+            }
+            return matches.size * weight / size
+        }
     }
 
     private fun String.exactIdentifierKeys(): Set<String> = buildSet {
         runCatching { IdentifierNormalizer.doi(this@exactIdentifierKeys) }
             .getOrNull()
-            ?.let { add(IdentityResolver.exactKeys(listOf(PaperIdentifier(IdentifierType.DOI, it))).single()) }
+            ?.let { add(IdentityResolver.exactKey(PaperIdentifier(IdentifierType.DOI, it))) }
         runCatching { IdentifierNormalizer.arxiv(this@exactIdentifierKeys).baseId }
             .getOrNull()
-            ?.let { add(IdentityResolver.exactKeys(listOf(PaperIdentifier(IdentifierType.ARXIV, it))).single()) }
-        Regex("(?i)^pmid:\\s*(\\d+)$").matchEntire(trim())?.groupValues?.get(1)?.let { value ->
-            add(IdentityResolver.exactKeys(listOf(PaperIdentifier(IdentifierType.PMID, value))).single())
+            ?.let { add(IdentityResolver.exactKey(PaperIdentifier(IdentifierType.ARXIV, it))) }
+        pmidPattern.matchEntire(trim())?.groupValues?.get(1)?.let { value ->
+            add(IdentityResolver.exactKey(PaperIdentifier(IdentifierType.PMID, value)))
         }
-        Regex("(?i)^(?:pmcid:\\s*)?(PMC\\d+)$").matchEntire(trim())?.groupValues?.get(1)?.let { value ->
-            add(IdentityResolver.exactKeys(listOf(PaperIdentifier(IdentifierType.PMCID, value))).single())
+        pmcidPattern.matchEntire(trim())?.groupValues?.get(1)?.let { value ->
+            add(IdentityResolver.exactKey(PaperIdentifier(IdentifierType.PMCID, value)))
         }
-        Regex("(?i)^([a-z0-9][a-z0-9._-]*):(.+)$").matchEntire(trim())?.let { match ->
+        providerPattern.matchEntire(trim())?.let { match ->
             val authority = match.groupValues[1].lowercase()
             if (authority !in setOf("doi", "arxiv", "pmid", "pmcid")) {
                 add(
-                    IdentityResolver.exactKeys(
-                        listOf(PaperIdentifier(IdentifierType.PROVIDER, match.groupValues[2].trim(), authority)),
-                    ).single(),
+                    IdentityResolver.exactKey(
+                        PaperIdentifier(IdentifierType.PROVIDER, match.groupValues[2].trim(), authority),
+                    ),
                 )
             }
         }
     }
 
-    private fun String.normalizedSearchText(): String = Normalizer.normalize(this, Normalizer.Form.NFKD)
-        .lowercase()
-        .replace(marks, "")
-        .replace(separators, " ")
-        .trim()
-
-    private fun String.containsToken(token: String): Boolean =
-        this == token || startsWith("$token ") || endsWith(" $token") || contains(" $token ")
+    private fun String.normalizedSearchText(): String {
+        val text = Normalizer.normalize(this, Normalizer.Form.NFKD).lowercase()
+        return buildString(text.length) {
+            var i = 0
+            var separator = false
+            while (i < text.length) {
+                val cp = text.codePointAt(i)
+                i += Character.charCount(cp)
+                val type = Character.getType(cp)
+                when {
+                    type == Character.SURROGATE.toInt() -> return text.replace(marks, "").replace(separators, " ").trim()
+                    type == Character.NON_SPACING_MARK.toInt() || type == Character.COMBINING_SPACING_MARK.toInt() ||
+                        type == Character.ENCLOSING_MARK.toInt() -> continue
+                    Character.isLetterOrDigit(cp) || type == Character.LETTER_NUMBER.toInt() ||
+                        type == Character.OTHER_NUMBER.toInt() -> {
+                        if (separator) append(' ')
+                        appendCodePoint(cp)
+                        separator = false
+                    }
+                    else -> separator = isNotEmpty()
+                }
+            }
+        }
+    }
 }

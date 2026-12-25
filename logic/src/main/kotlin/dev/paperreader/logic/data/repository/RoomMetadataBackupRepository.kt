@@ -49,7 +49,6 @@ import dev.paperreader.logic.data.WorkCollectionEntity
 import dev.paperreader.logic.data.WorkTagEntity
 import dev.paperreader.logic.data.WorkEntity
 import dev.paperreader.logic.data.stableWorkId
-import dev.paperreader.logic.domain.LOCAL_PDF_SOURCE_ID
 import dev.paperreader.logic.domain.MAX_TAGS_PER_PAPER
 import dev.paperreader.logic.domain.ManifestationId
 import dev.paperreader.logic.domain.PaperIdentifier
@@ -139,23 +138,20 @@ internal class RoomMetadataBackupRepository(
     internal suspend fun analyze(proto: MetadataBackupProto): RestorePlan {
         val localWorks = dao.getAllWorks()
         val localWorksById = localWorks.associateBy(WorkEntity::id)
-        val localAliases = dao.getAllIdentifiers().groupBy { identifier -> canonicalIdentifier(identifier).toAliasKey() }
+        val localAliases = dao.getAllIdentifiers().groupBy(
+            { canonicalIdentifier(it).toAliasKey() },
+            IdentifierEntity::workId,
+        )
         val worksWithAuthors = dao.getWorkIdsWithAuthors().toHashSet()
         val allLocalManifestations = dao.getAllManifestations()
-        val localManifestationsByWork = allLocalManifestations.groupBy(ManifestationEntity::workId)
+        val localManifestations = LocalManifestations(allLocalManifestations)
         val localManifestationsById = allLocalManifestations.associateBy(ManifestationEntity::id)
         val issues = mutableListOf<MetadataRestoreIssue>()
 
         val workPlans = proto.works.map { source ->
             val identifiers = canonicalIdentifiers(source)
-            val exactMatches = identifiers
-                .flatMap { identifier ->
-                    localAliases[
-                        AliasKey(identifier.type.name, identifier.value, identifier.authority.orEmpty()),
-                    ].orEmpty().map(IdentifierEntity::workId)
-                }
-                .distinct()
-            val localPdfSha256 = source.localPdfSha256OrNull()
+            val exactMatches = identifiers.flatMapTo(HashSet()) { localAliases[it.toAliasKey()].orEmpty() }
+            val localPdfSha256 = if (exactMatches.isEmpty()) source.localPdfSha256OrNull() else null
             val generatedId = if (exactMatches.isEmpty()) {
                 when {
                     identifiers.isNotEmpty() -> stableWorkId(identifiers)
@@ -168,10 +164,7 @@ internal class RoomMetadataBackupRepository(
             val targetId = exactMatches.singleOrNull()?.let(::WorkId) ?: generatedId
             val generatedExisting = generatedId?.let { localWorksById[it.value] }
             val compatibleExistingLocalPdf = localPdfSha256 != null && generatedId != null &&
-                localManifestationsByWork[generatedId.value].orEmpty().any { manifestation ->
-                    manifestation.sourceProvider.equals(LOCAL_PDF_SOURCE_ID, ignoreCase = true) &&
-                        manifestation.sourceRecordId.equals(localPdfSha256, ignoreCase = true)
-                }
+                localManifestations.hasLocalPdf(generatedId.value, localPdfSha256)
             val generatedCollision = generatedExisting != null && !compatibleExistingLocalPdf
             var conflict = when {
                 exactMatches.size > 1 -> MetadataRestoreIssue("alias_conflict", source.sourceId)
@@ -182,11 +175,10 @@ internal class RoomMetadataBackupRepository(
                 else -> null
             }
             val existing = targetId?.let { localWorksById[it.value] }
-            val existingManifestations = targetId?.let { localManifestationsByWork[it.value] }.orEmpty()
             val manifestationPlans = if (conflict == null && targetId != null) {
                 source.manifestations.map { manifestation ->
                     val key = manifestationKey(manifestation)
-                    val current = existingManifestations.firstOrNull { manifestationKey(it) == key }
+                    val current = localManifestations.find(targetId.value, key)
                     val id = current?.id ?: stableRestoredManifestationId(targetId, key)
                     val globalCollision = localManifestationsById[id]
                     if (
@@ -338,18 +330,18 @@ internal class RoomMetadataBackupRepository(
             val providerIds = source.sources.map(BackupSavedSearchSourceProto::providerId)
             val localFeed = localFeeds[searchId.value]
             val existing = localFeed?.search
-            val existingSources = localFeed?.sources.orEmpty()
+            val existingSources = localFeed?.sources.orEmpty().sortedBy(SavedSearchSourceEntity::providerId)
             if (
                 existing != null &&
                 (existing.queryText != source.queryText ||
-                    existingSources.map(SavedSearchSourceEntity::providerId).sorted() != providerIds)
+                    existingSources.map(SavedSearchSourceEntity::providerId) != providerIds)
             ) {
                 issues += MetadataRestoreIssue("saved_search_id_conflict", source.queryText)
                 skippedSavedSearchRecords += 1 + source.sources.size + source.hits.size
                 return@mapNotNull null
             }
-            val incomingSources = source.sources.associate { incoming ->
-                incoming.providerId to SavedSearchSourceEntity(
+            val mergedSources = source.sources.mapIndexed { index, incoming ->
+                val entity = SavedSearchSourceEntity(
                     searchId = searchId.value,
                     providerId = incoming.providerId,
                     lastCheckedAtEpochMillis = incoming.lastCheckedAtEpochMillis,
@@ -357,12 +349,7 @@ internal class RoomMetadataBackupRepository(
                     failureKind = incoming.failureKind,
                     retryAfterEpochMillis = incoming.retryAfterEpochMillis,
                 )
-            }
-            val mergedSources = providerIds.map { providerId ->
-                mergeSavedSearchSource(
-                    existing = existingSources.firstOrNull { it.providerId == providerId },
-                    incoming = checkNotNull(incomingSources[providerId]),
-                )
+                mergeSavedSearchSource(existingSources.getOrNull(index), entity)
             }
 
             val existingHits = localFeed?.hits.orEmpty().associateBy { hit ->

@@ -157,6 +157,17 @@ class CommunitySourceProviderTest {
     }
 
     @Test
+    fun `keeps a year-only record without inventing a date`() = runTest {
+        val yearOnly = record().copy(publishedDate = null, publicationYear = 1970)
+        val provider = CommunitySourceProvider(FakeTransport(SourceSearchPage("ignored-by-fake", listOf(yearOnly))))
+
+        val paper = provider.search(PaperSearchQuery("query")).items.single()
+
+        assertNull(paper.publishedDate)
+        assertEquals(1970, paper.publicationYear)
+    }
+
+    @Test
     fun `preserves extension rate-limit failures`() = runTest {
         val provider = CommunitySourceProvider(
             FakeTransport(

@@ -16,6 +16,7 @@ data class SourcePaperRecord(
     val publishedDate: String? = null,
     val updatedAt: String? = null,
     val manifestations: List<SourceManifestation> = emptyList(),
+    val publicationYear: Int? = null,
 ) {
     init {
         require(providerRecordId.isNotBlank() && providerRecordId.length <= 256)
@@ -33,6 +34,8 @@ data class SourcePaperRecord(
         require(publishedDate == null || ISO_DATE.matches(publishedDate))
         require(updatedAt == null || updatedAt.length <= 64)
         require(manifestations.size <= 20)
+        require(publicationYear == null || publicationYear in 1..9999)
+        require(publicationYear == null || publishedDate == null || publishedDate.take(4).toInt() == publicationYear)
     }
 
     fun toBundle(): Bundle = Bundle().apply {
@@ -48,6 +51,7 @@ data class SourcePaperRecord(
         citationCount?.let { putInt(Keys.CITATION_COUNT, it) }
         putString(Keys.PUBLISHED_DATE, publishedDate)
         putString(Keys.UPDATED_AT, updatedAt)
+        publicationYear?.let { putInt(Keys.PUBLICATION_YEAR, it) }
         putParcelableArrayList(Keys.MANIFESTATIONS, ArrayList(manifestations.map(SourceManifestation::toBundle)))
     }
 
@@ -66,6 +70,7 @@ data class SourcePaperRecord(
             publishedDate = bundle.getString(Keys.PUBLISHED_DATE),
             updatedAt = bundle.getString(Keys.UPDATED_AT),
             manifestations = bundle.bundleList(Keys.MANIFESTATIONS).map(SourceManifestation::fromBundle),
+            publicationYear = bundle.optionalInt(Keys.PUBLICATION_YEAR),
         )
     }
 }

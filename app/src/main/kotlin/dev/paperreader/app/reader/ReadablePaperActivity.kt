@@ -449,7 +449,12 @@ class ReadablePaperActivity : AppCompatActivity() {
     private fun openFigure(document: ReadablePaperDocument, assetId: String) {
         val logic = (application as PaperReaderApplication).logic
         lifecycleScope.launch {
-            val figure = logic.loadReadableFigure(document, assetId)
+            val metrics = resources.displayMetrics
+            val figure = logic.loadReadableFigure(
+                document,
+                assetId,
+                figureMaxEdgePx(maxOf(metrics.widthPixels, metrics.heightPixels)),
+            )
             if (isDestroyed || currentDocument != document) return@launch
             if (figure == null) return@launch showReaderChrome()
             showReadableFigure(this@ReadablePaperActivity, figure, readerIcons, this@ReadablePaperActivity)

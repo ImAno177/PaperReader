@@ -56,7 +56,22 @@ class ReadableFigureViewerTest {
     @Test
     fun downsamplesVeryLargeFiguresToABoundedEdge() {
         val figure = decodeReadableFigure(png(width = 9000, height = 10))
-        assertTrue((figure?.width ?: Int.MAX_VALUE) <= 4096)
+        assertTrue((figure?.width ?: Int.MAX_VALUE) <= 2048)
+    }
+
+    @Test
+    fun figureSampleSizeKeepsTheLongerEdgeWithinTheTargetSize() {
+        assertEquals(1, figureSampleSize(width = 1000, height = 800, maxEdgePx = 2048))
+        assertEquals(2, figureSampleSize(width = 4000, height = 3000, maxEdgePx = 2048))
+        assertEquals(8, figureSampleSize(width = 9000, height = 10, maxEdgePx = 2048))
+        assertEquals(4, figureSampleSize(width = 3000, height = 2000, maxEdgePx = 1000))
+    }
+
+    @Test
+    fun figureTargetEdgeFollowsTheScreenAndNeverExceedsTwoThousandPixels() {
+        assertEquals(1080, figureMaxEdgePx(1080))
+        assertEquals(2048, figureMaxEdgePx(4000))
+        assertEquals(1, figureMaxEdgePx(0))
     }
 
     @Test

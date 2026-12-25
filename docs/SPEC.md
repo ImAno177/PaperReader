@@ -326,6 +326,10 @@ never renders the mutable copy.
 
 Search, zoom, page position, validated page jump, exact-file progress, reading sessions, and page bookmarks.
 
+The PDF opens at once from the stored file, and its full SHA-256 check runs in the background. Until that check
+passes, reading progress, reading sessions, and bookmarks are not saved, and the saved page is restored only after it
+passes. A file that fails the check closes the reader with the invalid-request message, and nothing is saved for it.
+
 Contents lists the PDF's own outline, the bookmark tree in the file's `/Outlines` dictionary, with
 nested entries indented under their parents. Entries resolve through direct page destinations, named
 destinations, and GoTo actions. The app reads the file itself on a background thread, so the outline
@@ -350,8 +354,10 @@ It never removes library metadata, annotations, or the user's original PDF. A fa
 discard the verified in-memory document.
 
 Paper Detail shows, per manifestation, whether the HTML is ordinarily cached, explicitly retained offline, or
-unavailable, separately from the original PDF. Inspecting readiness validates artifacts without fetching, retaining,
-deleting, or refreshing their timestamps.
+unavailable, separately from the original PDF. Inspecting readiness checks that each artifact is present with its recorded
+size, without fetching, retaining, deleting, or refreshing their timestamps. It
+does not hash content. Opening a paper still verifies SHA-256 before use, so a
+same-size change shows as cached until the paper opens.
 
 ## Extension ecosystem
 
@@ -468,7 +474,9 @@ keywords. Imports and exports are bounded to 8 MiB and 20,000 records. They tran
 
 The BibTeX subset uses literal field values. It does not execute TeX or expand macros, string concatenation, or external resources.
 Malformed, conflicting, oversized, or unsupported input fails before import. RIS supports repeated authors, multiline abstracts, and
-consistent alternate title and date fields. A round trip does not preserve unknown fields.
+consistent alternate title and date fields. RIS fields that the import does not read may repeat and are ignored. RIS dates may use
+the `YYYY/MM/DD/other` form with empty trailing parts. A leading UTF-8 byte order mark is ignored. RIS export joins a title or
+author name that contains line breaks into one line. A round trip does not preserve unknown fields.
 
 Exact canonical aliases determine matches. Similar titles never merge automatically. Records whose aliases refer to multiple
 existing works are skipped. Records without scholarly identifiers get a stable local import identity, so re-importing creates no
@@ -503,7 +511,8 @@ where stated above. ZIP extraction uses bounded generated paths in a private emp
 
 A release candidate is not product-ready until all of these pass:
 
-- Host unit tests, lint, assemble, dependency review, SBOM generation, and release signing.
+- Host unit tests, lint, assemble, Semgrep, CodeQL, dependency review, a CycloneDX SBOM of the release runtime classpath,
+  release signing, and build provenance and SBOM attestations.
 - External provider fixture tests, lint, signed APK and registry verification, and SBOM generation.
 - Connected UI tests on a declared emulator or API level, without wiping the existing device.
 - A real API audit for Semantic Scholar, Crossref, arXiv, and Europe PMC, with rate-limit-safe requests.

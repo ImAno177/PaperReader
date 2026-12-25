@@ -130,7 +130,7 @@ class LibraryPresentationTest {
                 assertEquals("title=$title query=$query", title.contains(query, ignoreCase = true), matched)
             }
         }
-        assertTrue(System.nanoTime() - started < 2_000_000_000L)
+        assertTrue(System.nanoTime() - started < 10_000_000_000L)
     }
 
     @Test

@@ -177,7 +177,7 @@ class PaperDownloadCoordinatorTest {
     }
 
     @Test
-    fun sameSizeMutationInvalidatesArtifactBeforeItCanBeOpened() = runTest {
+    fun sameSizeMutationFailsFullVerification() = runTest {
         val server = MockWebServer()
         server.enqueue(MockResponse().setBody("%PDF-1.7\nreal paper"))
         server.start()

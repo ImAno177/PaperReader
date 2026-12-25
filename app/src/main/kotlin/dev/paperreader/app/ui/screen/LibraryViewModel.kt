@@ -37,7 +37,7 @@ class LibraryViewModel(
     private val mutableFilters = MutableStateFlow(LibraryFilterState())
     val uiState: StateFlow<LibraryUiState> = combine(
         logic.useCases.observeLibrary.subscribe()
-            .asLibraryState(logic.useCases.observeLibraryAnnotations.subscribe(), viewModelScope),
+            .asLibraryState(logic.useCases.observeLibraryHighlightText.subscribe(), viewModelScope),
         logic.useCases.observeCollections.subscribe().toLoadStateFlow { collections ->
             collections.map { it.toPaperCollectionUi() }
         },

@@ -11,6 +11,12 @@ data class LibraryAnnotationRow(
     val paperTitle: String,
 )
 
+data class LibraryHighlightTextRow(
+    val workId: String,
+    val quoteExact: String,
+    val note: String?,
+)
+
 data class WorkIdentifiers(
     val id: String,
     @Relation(parentColumn = "id", entityColumn = "workId")

@@ -65,6 +65,8 @@ dependencies {
     implementation(libs.tink)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.junit)
     testImplementation(libs.lincheck)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.mockwebserver)

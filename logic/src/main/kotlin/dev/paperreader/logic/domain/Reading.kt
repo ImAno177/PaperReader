@@ -62,6 +62,12 @@ data class LibraryAnnotation(
     val paperTitle: String,
 )
 
+data class LibraryHighlightText(
+    val workId: WorkId,
+    val quote: String,
+    val note: String?,
+)
+
 data class AnnotationSelection(
     val documentSha256: String,
     val blockId: String,

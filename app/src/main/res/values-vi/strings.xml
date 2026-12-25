@@ -514,6 +514,7 @@
     <string name="readable_reader_search_next">Kết quả tiếp theo</string>
     <string name="readable_reader_search_close">Đóng tìm kiếm bài báo</string>
     <string name="readable_reader_citation_return">Quay lại đọc</string>
+    <string name="readable_reader_progress">%1$d%%</string>
     <string name="readable_reader_listen">Nghe</string>
     <string name="readable_reader_stop_listening">Dừng nghe</string>
     <string name="readable_read_aloud_title">Đang đọc to</string>

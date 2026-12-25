@@ -256,6 +256,7 @@ class ReadablePaperActivity : AppCompatActivity() {
             },
             onPageReady = ::finishReadablePageLoad,
             onProgressionChanged = { progression ->
+                showReadablePaperProgress(toolbar, progression)
                 if (restorationReady) {
                     currentDocument?.let { document ->
                         progressCoordinator.scheduleProgressSave(document, progression)

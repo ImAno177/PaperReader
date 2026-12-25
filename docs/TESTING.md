@@ -189,8 +189,10 @@ variant, and isolated test package for both.
 
 ## CI responsibilities
 
-The repository is public, so GitHub-hosted runners cost nothing. `ci.yml` runs on every pull request to `main` and every push to
-`main`. `codeql.yml` runs every Monday at 02:17 UTC. Both workflows also run on dispatch and are called by the release workflow. A pull
+The repository is public, so GitHub-hosted runners cost nothing. `ci.yml` runs on every pull request to `main` except those that
+Dependabot opens, and on every push to `main`. A Dependabot pull request gets no automatic run, so its rebases after each push to
+`main` cost nothing. Before merging one, dispatch `ci.yml` on its branch as shown below, and merge after that run passes on the head
+commit. `codeql.yml` runs every Monday at 02:17 UTC. Both workflows also run on dispatch and are called by the release workflow. A pull
 request merges after its checks pass on the head commit and a code review finds no open problems. No GitHub status check is required
 for merging. Follow a pull request's checks with `gh pr checks <number> --watch`. A newer push to the same pull request cancels the
 older run; runs on `main` are never cancelled. Every run executes the full gate, including documentation-only changes. To run a
@@ -222,7 +224,7 @@ job caches the Robolectric Android runtime jars for each Robolectric version, so
 | --- | --- |
 | `ci.yml` / `gradle` | One job runs `hostUnitTest hostLint :app:assembleDebug :app:cyclonedxDirectBom --continue`, so the code compiles once. Test and lint reports are uploaded on failure, and the SBOM on success; 25-minute limit |
 | `ci.yml` / `static` | Gradle wrapper validation, Markdown lint, actionlint, zizmor, and Semgrep 1.190.0 in a container pinned by image digest: `semgrep --test` on `.semgrep/`, then a scan of the tracked tree that fails on ERROR findings and uploads SARIF |
-| `ci.yml` / `dependencies` | On `main`, submits the resolved Gradle dependencies to GitHub's dependency graph, which Dependabot alerts read. On a pull request that changes a Gradle build file, `gradle/`, or a workflow or action, submits the pull request's graph and fails on a newly added vulnerable dependency. Fork and Dependabot pull requests have no write token, so they are reviewed without their own submission |
+| `ci.yml` / `dependencies` | On `main`, submits the resolved Gradle dependencies to GitHub's dependency graph, which Dependabot alerts read. On a pull request that changes a Gradle build file, `gradle/`, or a workflow or action, submits the pull request's graph and fails on a newly added vulnerable dependency. Fork pull requests have no write token, so they are reviewed without their own submission. A dispatched run outside `main` neither submits nor reviews, so a Dependabot branch's build never runs with this job's write token |
 | `codeql.yml` | Java/Kotlin CodeQL extraction from the debug Kotlin and Java compilation, analyzed with `security-extended` |
 | `release.yml` | Input validation, `ci.yml` and `codeql.yml` (both required), then release lint, signed APK, signature verification, SBOM, provenance and SBOM attestations, and publishing |
 

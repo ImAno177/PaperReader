@@ -18,6 +18,7 @@ concurrency:
 jobs:
   gradle:
     name: Gradle gate
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
 
@@ -88,6 +89,7 @@ jobs:
 
   static:
     name: Static checks
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -165,6 +167,7 @@ jobs:
 
   dependencies:
     name: Dependencies
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -182,10 +185,15 @@ jobs:
         id: scope
         env:
           EVENT: ${{ github.event_name }}
-          SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
+          REF: ${{ github.ref }}
+          SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
         run: |
           if [ "$EVENT" != "pull_request" ]; then
-            echo "submit=true" >> "$GITHUB_OUTPUT"
+            if [ "$REF" = "refs/heads/main" ]; then
+              echo "submit=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "::notice::Only main submits its dependency graph."
+            fi
             exit 0
           fi
           changed="$(git diff --name-only "$(git merge-base origin/main HEAD)" HEAD)"

@@ -292,7 +292,7 @@ internal fun resolveReadablePaperPrimaryActionStyle(
 }
 
 internal fun showReadablePaperProgress(toolbar: Toolbar, progression: Double) {
-    val label = toolbar.context.getString(R.string.readable_reader_progress, (progression * 100).roundToInt())
+    val label = toolbar.context.getString(R.string.readable_reader_progress, (progression * 100).toInt())
     if (toolbar.subtitle?.toString() != label) toolbar.subtitle = label
 }
 

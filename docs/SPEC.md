@@ -33,7 +33,7 @@ Root destinations are Library, Search, Updates, History, and More. More groups s
 
 - Personalize: Appearance, Collections, and Tags.
 - Reading: Import PDF, Download queue, Stats, and Highlights.
-- Data and sources: Background updates, Backup, and Sources.
+- Data and sources: Background updates, Backup, Sources, and Marketplace.
 - App: Settings, About, and Help and feedback.
 
 Root titles are large, left aligned, and near the top safe area, with no decorative divider.
@@ -115,6 +115,8 @@ compatibility but is not a built-in preset. Empty-state headlines are unframed a
   combine with status, collection, and search filters.
 - With two or more papers in the whole library, a Continue reading card resumes the most recently read paper
   that is in progress and not finished. Searching or filtering hides it.
+  The card reopens the version, and the HTML or PDF, that holds the saved progress. If that PDF copy is gone, it opens
+  the paper as a normal tap does.
 - Recently read sorts by the last reading-state change. Never-opened papers come last, newest saved first.
 - When no paper matches, one action clears the query, status, collection, and tag filters. Sort and layout stay.
 - Back closes library search. Root tabs restore their state, including the submitted search and scroll position.
@@ -326,6 +328,10 @@ never renders the mutable copy.
 
 Search, zoom, page position, validated page jump, exact-file progress, reading sessions, and page bookmarks.
 
+The PDF opens at once from the stored file, and its full SHA-256 check runs in the background. Until that check
+passes, reading progress, reading sessions, and bookmarks are not saved, and the saved page is restored only after it
+passes. A file that fails the check closes the reader with the invalid-request message, and nothing is saved for it.
+
 Contents lists the PDF's own outline, the bookmark tree in the file's `/Outlines` dictionary, with
 nested entries indented under their parents. Entries resolve through direct page destinations, named
 destinations, and GoTo actions. The app reads the file itself on a background thread, so the outline
@@ -347,8 +353,10 @@ It never removes library metadata, annotations, or the user's original PDF. A fa
 discard the verified in-memory document.
 
 Paper Detail shows, per manifestation, whether the HTML is ordinarily cached, explicitly retained offline, or
-unavailable, separately from the original PDF. Inspecting readiness validates artifacts without fetching, retaining,
-deleting, or refreshing their timestamps.
+unavailable, separately from the original PDF. Inspecting readiness checks that each artifact is present with its recorded
+size, without fetching, retaining, deleting, or refreshing their timestamps. It
+does not hash content. Opening a paper still verifies SHA-256 before use, so a
+same-size change shows as cached until the paper opens.
 
 ## Extension ecosystem
 
@@ -356,6 +364,9 @@ Store signing, APK verification, process isolation, and the install lifecycle ar
 [EXTENSIONS.md](EXTENSIONS.md#install-and-update-lifecycle). The app shows installed, available, update, untrusted,
 and orphaned states, with these product rules:
 
+- Marketplace lists every release from all trusted stores in one list, with search by extension or store name and a
+  Sources or Themes filter. Installs use the same verified queue as Sources. Its Manage stores button opens Sources, where
+  stores are added and removed.
 - Compatible updates trigger a notification. The app never installs them automatically.
 - A missing store entry marks an installed extension as orphaned. The app does not silently disable or uninstall it.
 - A signer mismatch is untrusted and cannot be activated.
@@ -465,7 +476,9 @@ keywords. Imports and exports are bounded to 8 MiB and 20,000 records. They tran
 
 The BibTeX subset uses literal field values. It does not execute TeX or expand macros, string concatenation, or external resources.
 Malformed, conflicting, oversized, or unsupported input fails before import. RIS supports repeated authors, multiline abstracts, and
-consistent alternate title and date fields. A round trip does not preserve unknown fields.
+consistent alternate title and date fields. RIS fields that the import does not read may repeat and are ignored. RIS dates may use
+the `YYYY/MM/DD/other` form with empty trailing parts. A leading UTF-8 byte order mark is ignored. RIS export joins a title or
+author name that contains line breaks into one line. A round trip does not preserve unknown fields.
 
 Exact canonical aliases determine matches. Similar titles never merge automatically. Records whose aliases refer to multiple
 existing works are skipped. Records without scholarly identifiers get a stable local import identity, so re-importing creates no

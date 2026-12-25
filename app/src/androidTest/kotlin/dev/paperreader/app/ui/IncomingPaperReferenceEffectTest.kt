@@ -41,13 +41,14 @@ class IncomingPaperReferenceEffectTest {
                 onSearch = { actions += "search:$it" },
                 onInvalid = { actions += "invalid" },
                 onConsumed = { actions += "consume:$it" },
+                awaitSources = { actions += "await" },
             )
         }
 
-        composeRule.waitUntil(timeoutMillis = 5_000) { actions.size == 3 }
+        composeRule.waitUntil(timeoutMillis = 5_000) { actions.size == 4 }
         composeRule.runOnIdle {
             assertEquals(
-                listOf("navigate", "search:2501.04510v2", "consume:41"),
+                listOf("await", "navigate", "search:2501.04510v2", "consume:41"),
                 actions,
             )
         }

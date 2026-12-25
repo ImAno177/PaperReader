@@ -197,7 +197,14 @@ class ExtensionStoreRegistryTest {
     fun `ensure pinned creates a pinned store and refreshes the existing record`() = runTest {
         val registry = registry(temporaryFolder.newFolder("pinned").toPath())
 
+        val valid = envelope
+        envelope = "unavailable".encodeToByteArray()
+        assertFails { registry.ensurePinned(INDEX_URL, publicKey, "paperreader.community") }
+        assertEquals("paperreader.community", registry.state.value.issues.single().storeId)
+        envelope = valid
+
         val first = registry.ensurePinned(INDEX_URL, publicKey, "paperreader.community")
+        assertTrue(registry.state.value.issues.isEmpty())
         assertTrue(first.pinned)
         assertEquals(7, first.index.sequence)
 

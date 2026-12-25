@@ -12,36 +12,46 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.TextViewCompat
 import androidx.lifecycle.lifecycleScope
 import dev.paperreader.app.R
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 internal class PdfReaderContentsController(
     private val activity: AppCompatActivity,
+    private val contentUri: Uri,
     private val onJumpToPage: (Int) -> Unit,
 ) {
     private var outline: PdfOutline? = null
+    private var outlineJob: Job? = null
     private var dialog: AlertDialog? = null
-
-    fun load(uri: Uri) {
-        activity.lifecycleScope.launch {
-            outline = loadPdfOutline(activity, uri)
-        }
-    }
+    private var loadingDialog: AlertDialog? = null
 
     fun showContents() {
         if (activity.isFinishing) return
         dialog?.dismiss()
-        val messageId = when (val current = outline) {
-            null -> R.string.reader_contents_loading
+        val current = outline ?: return showLoadingThenContents()
+        val messageId = when (current) {
             PdfOutline.Absent -> R.string.reader_contents_absent
             PdfOutline.Unreadable -> R.string.reader_contents_unreadable
             is PdfOutline.Available -> return showEntries(flattenPdfOutline(current.nodes))
         }
-        dialog = AlertDialog.Builder(activity)
-            .setTitle(R.string.reader_contents_title)
-            .setMessage(messageId)
-            .setPositiveButton(R.string.reader_close, null)
-            .show()
+        showMessage(messageId)
     }
+
+    private fun showLoadingThenContents() {
+        loadingDialog = showMessage(R.string.reader_contents_loading)
+        if (outlineJob != null) return
+        outlineJob = activity.lifecycleScope.launch {
+            outline = loadPdfOutline(activity, contentUri)
+            if (loadingDialog === dialog && dialog?.isShowing == true) showContents()
+        }
+    }
+
+    private fun showMessage(messageId: Int): AlertDialog = AlertDialog.Builder(activity)
+        .setTitle(R.string.reader_contents_title)
+        .setMessage(messageId)
+        .setPositiveButton(R.string.reader_close, null)
+        .show()
+        .also { dialog = it }
 
     fun showPageLayout(current: PdfPageLayout, onSelected: (PdfPageLayout) -> Unit) {
         if (activity.isFinishing) return

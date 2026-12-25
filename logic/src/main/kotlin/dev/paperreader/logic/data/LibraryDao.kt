@@ -61,9 +61,6 @@ interface LibraryDao {
     @Query("SELECT * FROM collections WHERE id = :id LIMIT 1")
     suspend fun getCollection(id: Long): CollectionEntity?
 
-    @Query("SELECT * FROM collections WHERE name = :name COLLATE NOCASE LIMIT 1")
-    suspend fun findCollectionByName(name: String): CollectionEntity?
-
     @Query("SELECT COALESCE(MAX(sortOrder), -1) FROM collections")
     suspend fun getMaximumCollectionSortOrder(): Int
 

@@ -150,8 +150,8 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
         }
     }
 
-    internal fun captureTextSelection(onResult: (ReadableSelectionResult) -> Unit) {
-        runAppOwnedCommand(readableSelectionCaptureScript()) { raw ->
+    internal fun captureTextSelection(forSharing: Boolean = false, onResult: (ReadableSelectionResult) -> Unit) {
+        runAppOwnedCommand(readableSelectionCaptureScript(forSharing)) { raw ->
             onResult(parseReadableSelection(raw))
         }
     }

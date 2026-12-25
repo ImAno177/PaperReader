@@ -40,6 +40,14 @@ jobs:
           path: .gradle/configuration-cache
           key: gradle-configuration-cache-gate-${{ runner.os }}-jdk${{ steps.android_build.outputs.java-version }}-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}
 
+      - name: Restore Robolectric runtime jars
+        id: robolectric_cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ runner.os }}-${{ steps.android_build.outputs.robolectric-version }}
+          restore-keys: robolectric-${{ runner.os }}-
+
       - name: Run unit tests, lint, debug build, and SBOM
         id: gradle
         run: ./gradlew hostUnitTest hostLint :app:assembleDebug :app:cyclonedxDirectBom --continue --stacktrace
@@ -50,6 +58,13 @@ jobs:
         with:
           path: .gradle/configuration-cache
           key: ${{ steps.configuration_cache.outputs.cache-primary-key }}
+
+      - name: Save Robolectric runtime jars
+        if: ${{ github.ref == 'refs/heads/main' && steps.robolectric_cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: ${{ steps.robolectric_cache.outputs.cache-primary-key }}
 
       - name: Upload SBOM
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -88,7 +103,7 @@ jobs:
           persist-credentials: false
 
       - name: Validate Gradle wrapper
-        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c
+        uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
 
       - name: Lint Markdown
         uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7
@@ -187,7 +202,7 @@ jobs:
 
       - name: Submit Gradle dependencies
         if: ${{ steps.scope.outputs.submit == 'true' }}
-        uses: gradle/actions/dependency-submission@8da46b539cd8fe6ab27ca75128919a18d757604c
+        uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
         with:
           cache-read-only: true
 

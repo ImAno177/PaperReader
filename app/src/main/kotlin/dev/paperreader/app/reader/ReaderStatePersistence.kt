@@ -15,6 +15,11 @@ internal class ReaderStatePersistence(
     private val application: PaperReaderApplication,
     private val workId: WorkId,
 ) {
+    suspend fun <T> read(restore: (ReadingState?) -> T?): T? = withContext(Dispatchers.IO) {
+        val paper = application.logic.useCases.getPaper.await(workId) ?: return@withContext null
+        restore(paper.readingState)
+    }
+
     suspend fun <T> open(
         restore: (ReadingState?) -> T?,
         stateForOpen: (ReadingState?, Instant) -> ReadingState,

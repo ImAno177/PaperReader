@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.map
 
 internal class RoomReadingHistoryRepository(
     private val database: LibraryDatabase,
-    private val zone: ZoneId = ZoneId.systemDefault(),
+    private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) : ReadingHistoryRepository {
     private val dao = database.readingHistoryDao()
     private val dayDao = database.readingDayDao()
@@ -35,7 +35,7 @@ internal class RoomReadingHistoryRepository(
         database.withTransaction {
             dao.record(workId.value, readAt.toEpochMilli(), duration.toMillis())
             if (!duration.isZero) {
-                dayDao.addDuration(readAt.atZone(zone).toLocalDate().toEpochDay(), duration.toMillis())
+                dayDao.addDuration(readAt.atZone(zone()).toLocalDate().toEpochDay(), duration.toMillis())
             }
         }
     }

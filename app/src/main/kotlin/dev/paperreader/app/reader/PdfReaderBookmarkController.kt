@@ -33,6 +33,7 @@ internal class PdfReaderBookmarkController(
     private val icons: PaperIconSet,
     private val toolbarProvider: () -> Toolbar?,
     private val documentLoaded: () -> Boolean,
+    private val writesAllowed: () -> Boolean,
     private val pageCount: () -> Int,
     private val latestPosition: () -> ReaderPosition?,
     private val onJumpToPage: (Int) -> Unit,
@@ -65,7 +66,7 @@ internal class PdfReaderBookmarkController(
         val toolbar = toolbarProvider() ?: return
         val currentPage = latestPosition()?.pageIndex
         val loaded = documentLoaded()
-        val toggleEnabled = loaded && currentPage != null && !actionRunning
+        val toggleEnabled = loaded && writesAllowed() && currentPage != null && !actionRunning
         val isBookmarked = currentPage != null && isReaderPageBookmarked(bookmarks, currentPage)
         val desired = RenderedBookmarkMenu(
             loaded = loaded,
@@ -93,7 +94,7 @@ internal class PdfReaderBookmarkController(
     fun toggleCurrentPage() {
         val totalPages = pageCount()
         val position = latestPosition()?.takeIf { documentLoaded() && it.pageIndex in 0 until totalPages } ?: return
-        if (actionRunning) return
+        if (actionRunning || !writesAllowed()) return
         actionRunning = true
         updateActions()
         val app = activity.application as PaperReaderApplication

@@ -32,6 +32,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import dev.paperreader.app.PaperReaderApplication
 import dev.paperreader.app.R
 import dev.paperreader.app.search.GoogleSearchActivity
 import dev.paperreader.app.ui.model.PaperUi
@@ -96,6 +97,7 @@ internal fun AppNavHost(
             Toast.makeText(context, invalidReferenceMessage, Toast.LENGTH_LONG).show()
         },
         onConsumed = incomingRequests.onIncomingPaperReferenceConsumed,
+        awaitSources = { (context.applicationContext as? PaperReaderApplication)?.startupExtensionReconcile?.join() },
     )
 
     LaunchedEffect(incomingRequests.openUpdatesRequestId) {
@@ -116,7 +118,7 @@ internal fun AppNavHost(
 
     LaunchedEffect(incomingRequests.incomingPdfRequest) {
         val request = incomingRequests.incomingPdfRequest ?: return@LaunchedEffect
-        if (activeIncomingPdfRequestId != null) return@LaunchedEffect
+        if (activeIncomingPdfRequestId == request.id) return@LaunchedEffect
         navController.navigateToMoreBranch(AppRoutes.MORE_READING_IMPORTS)
         val entry = navController.getBackStackEntry(AppRoutes.MORE)
         val imports = ViewModelProvider(entry, screenViewModelFactory.readingImports())
@@ -142,9 +144,9 @@ internal fun AppNavHost(
                 factory = remember(screenViewModelFactory) { screenViewModelFactory.library() },
             )
             val libraryState by libraryViewModel.uiState.collectAsStateWithLifecycle()
-            val readLibraryPaper: (PaperUi) -> Unit = { paper ->
+            val readLibraryPaper: (PaperUi, Boolean) -> Unit = { paper, resume ->
                 scope.launch {
-                    if (!openPaperForReading(context, paper, settings, libraryViewModel::downloadedPaper)) {
+                    if (!openPaperForReading(context, paper, settings, libraryViewModel::downloadedPaper, resume = resume)) {
                         navController.navigate(AppRoutes.detail(paper.id))
                     }
                 }
@@ -155,7 +157,8 @@ internal fun AppNavHost(
                 onOpenPaper = { navController.navigate(AppRoutes.detail(it)) },
                 onDiscover = { navController.navigate(AppRoutes.DISCOVER) },
                 onImportPdf = { navController.navigateToMoreBranch(AppRoutes.MORE_READING_IMPORTS) },
-                onReadPaper = readLibraryPaper,
+                onReadPaper = { readLibraryPaper(it, false) },
+                onContinueReading = { readLibraryPaper(it, true) },
             )
         }
         composable(AppRoutes.DISCOVER) {

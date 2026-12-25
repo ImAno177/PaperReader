@@ -84,6 +84,7 @@ internal object AppRoutes {
     const val MORE_UPDATES = "more/updates"
     const val MORE_DATA_BACKUP = "more/data-backup"
     const val MORE_SOURCES = "more/sources"
+    const val MORE_MARKETPLACE = "more/marketplace"
     const val MORE_ABOUT = "more/about"
     const val MORE_DOWNLOAD_QUEUE = "more/download-queue"
     const val MORE_STATS = "more/stats"
@@ -127,6 +128,8 @@ internal data class ExtensionInstallBindings(
     val installStates: Map<String, ExtensionInstallState>,
     val onInstallExtension: (VerifiedExtensionRelease) -> Unit,
     val onDismissInstallState: (String) -> Unit,
+    val refreshingStores: Boolean,
+    val onRefreshStores: () -> Unit,
 )
 
 @Immutable
@@ -193,11 +196,13 @@ internal fun IncomingPaperReferenceEffect(
     onSearch: (String) -> Unit,
     onInvalid: () -> Unit,
     onConsumed: (Long) -> Unit,
+    awaitSources: suspend () -> Unit = {},
 ) {
     LaunchedEffect(request) {
         val current = request ?: return@LaunchedEffect
         when (val payload = current.payload) {
             is IncomingPaperReferencePayload.Valid -> {
+                awaitSources()
                 onNavigateToDiscover()
                 onSearch(payload.reference.query)
             }

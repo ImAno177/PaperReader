@@ -112,13 +112,13 @@ internal class ReadablePaperAnnotationController(
         }
     }
 
-    fun captureSelection() = captureReadableSelection(::showCreateEditor)
+    fun captureSelection() = captureReadableSelection(forSharing = false, ::showCreateEditor)
 
-    fun shareSelection() = captureReadableSelection(::shareQuote)
+    fun shareSelection() = captureReadableSelection(forSharing = true, ::shareQuote)
 
-    private fun captureReadableSelection(onReady: (ReadableTextSelection) -> Unit) {
+    private fun captureReadableSelection(forSharing: Boolean, onReady: (ReadableTextSelection) -> Unit) {
         if (!documentLoaded()) return
-        webView.captureTextSelection { result ->
+        webView.captureTextSelection(forSharing) { result ->
             when (result) {
                 is ReadableSelectionResult.Ready -> {
                     webView.clearTextSelection()

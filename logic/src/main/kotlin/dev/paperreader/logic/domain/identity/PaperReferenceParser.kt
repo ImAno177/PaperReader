@@ -10,6 +10,8 @@ data class PaperReferenceQuery(
 
 object PaperReferenceParser {
     private const val MAX_SHARED_TEXT_LENGTH = 16_384
+    private const val SENTENCE_PUNCTUATION = ".,;:!?\"'\u2019\u201D\u00BB\u2026"
+    private val CLOSING_BRACKETS = mapOf(')' to '(', ']' to '[', '}' to '{', '>' to '<')
     private val supportedUrlPattern = Regex(
         """https?://(?:(?:www\.)?arxiv\.org/(?:abs|html|pdf)/|(?:dx\.)?doi\.org/)\S+""",
         RegexOption.IGNORE_CASE,
@@ -20,15 +22,32 @@ object PaperReferenceParser {
         if (text.isEmpty() || text.length > MAX_SHARED_TEXT_LENGTH) return null
 
         val references = buildList {
-            parseExact(text)?.let(::add)
+            if (!supportedUrlPattern.matches(text)) parseExact(text)?.let(::add)
             supportedUrlPattern.findAll(text).forEach { match ->
-                parseExact(match.value)?.let(::add)
+                parseExact(match.value.withoutTrailingPunctuation())?.let(::add)
             }
         }.distinctBy { reference ->
             "${reference.identifier.type}:${reference.query}"
         }
 
         return references.singleOrNull()
+    }
+
+    private fun String.withoutTrailingPunctuation(): String {
+        var end = length
+        while (end > 0) {
+            val last = this[end - 1]
+            val opener = CLOSING_BRACKETS[last]
+            val removable = if (opener == null) {
+                last in SENTENCE_PUNCTUATION
+            } else {
+                val url = substring(0, end)
+                url.count { it == last } > url.count { it == opener }
+            }
+            if (!removable) break
+            end--
+        }
+        return substring(0, end)
     }
 
     private fun parseExact(raw: String): PaperReferenceQuery? {

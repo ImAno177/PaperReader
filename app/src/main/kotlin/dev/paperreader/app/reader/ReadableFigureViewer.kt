@@ -29,7 +29,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private const val MAX_FIGURE_EDGE_PX = 4096
+private const val MAX_FIGURE_EDGE_PX = 2048
 private const val MAX_FIGURE_ZOOM = 6f
 private const val DOUBLE_TAP_ZOOM = 2.5f
 
@@ -50,20 +50,33 @@ internal fun readableFigureAssetFromScriptResult(result: String?): String? {
     return source?.let { readableAssetIdFromUri(Uri.parse(it)) }
 }
 
-internal fun decodeReadableFigure(bytes: ByteArray): Bitmap? {
+internal fun figureMaxEdgePx(screenLargerEdgePx: Int): Int = screenLargerEdgePx.coerceIn(1, MAX_FIGURE_EDGE_PX)
+
+internal fun figureSampleSize(width: Int, height: Int, maxEdgePx: Int): Int {
+    var sample = 1
+    while (maxOf(width, height) / sample > maxEdgePx) sample *= 2
+    return sample
+}
+
+internal fun decodeReadableFigure(bytes: ByteArray, maxEdgePx: Int = MAX_FIGURE_EDGE_PX): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-    var sample = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > MAX_FIGURE_EDGE_PX) sample *= 2
+    val sample = figureSampleSize(bounds.outWidth, bounds.outHeight, figureMaxEdgePx(maxEdgePx))
     return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
 }
 
-internal suspend fun PaperReaderLogic.loadReadableFigure(document: ReadablePaperDocument, assetId: String): Bitmap? =
+internal suspend fun PaperReaderLogic.loadReadableFigure(
+    document: ReadablePaperDocument,
+    assetId: String,
+    maxEdgePx: Int,
+): Bitmap? =
     try {
-        withContext(Dispatchers.IO) { readReadablePaperAsset(document, assetId)?.let(::decodeReadableFigure) }
+        withContext(Dispatchers.IO) { readReadablePaperAsset(document, assetId)?.let { decodeReadableFigure(it, maxEdgePx) } }
     } catch (cancelled: CancellationException) {
         throw cancelled
+    } catch (_: OutOfMemoryError) {
+        null
     } catch (_: Exception) {
         null
     }

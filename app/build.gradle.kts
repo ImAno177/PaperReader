@@ -118,6 +118,10 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.useJUnitPlatform()
+            it.systemProperty(
+                "robolectric.dependency.repo.url",
+                providers.gradleProperty("paperreader.mavenCentralMirror").get(),
+            )
         }
     }
 

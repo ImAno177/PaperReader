@@ -1,5 +1,6 @@
 package dev.paperreader.logic.data
 
+import dev.paperreader.logic.data.repository.manifestationKey
 import dev.paperreader.logic.domain.Annotation
 import dev.paperreader.logic.domain.CollectionId
 import dev.paperreader.logic.domain.IdentifierType
@@ -161,7 +162,16 @@ internal fun mergeIdentifiers(
 internal fun mergeManifestations(
     existing: List<ManifestationEntity>,
     incoming: List<ManifestationEntity>,
-): List<ManifestationEntity> = (existing + incoming).associateBy { it.id }.values.toList()
+): List<ManifestationEntity> {
+    val existingIds = existing.mapTo(HashSet()) { it.id }
+    val incomingIds = incoming.mapTo(HashSet()) { it.id }
+    val restoredIds = existing.filter { it.id !in incomingIds }.associate { manifestationKey(it) to it.id }
+    val matched = incoming.map { manifestation ->
+        val id = manifestation.id.takeIf { it in existingIds } ?: restoredIds[manifestationKey(manifestation)]
+        if (id == null) manifestation else manifestation.copy(id = id)
+    }
+    return (existing + matched).associateBy { it.id }.values.toList()
+}
 
 internal fun mergeWork(existing: WorkEntity?, incoming: WorkEntity): WorkEntity {
     if (existing == null) return incoming

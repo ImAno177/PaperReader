@@ -6,6 +6,9 @@ pluginManagement {
                 excludeGroup("com.google.devtools.ksp")
             }
         }
+        maven(providers.gradleProperty("paperreader.mavenCentralMirror").get()) {
+            name = "MavenCentralMirror"
+        }
         mavenCentral()
         gradlePluginPortal()
     }
@@ -19,6 +22,9 @@ dependencyResolutionManagement {
                 excludeGroupByRegex("org\\.jetbrains(\\..*)?")
                 excludeGroup("com.google.devtools.ksp")
             }
+        }
+        maven(providers.gradleProperty("paperreader.mavenCentralMirror").get()) {
+            name = "MavenCentralMirror"
         }
         mavenCentral()
     }

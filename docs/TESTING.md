@@ -91,14 +91,14 @@ Run these only when a change reaches them. They are not part of the gate.
 
 ## CI responsibilities
 
-`ci.yml` runs on every pull request to `main` except Dependabot's, on every push to `main`, on dispatch, and from the release
-workflow. Before merging a Dependabot pull request, run `gh workflow run ci.yml --ref <branch>` and merge after it passes on the
-head commit. A pull request merges after its checks pass on the head commit and a review finds no open problems; no GitHub status
-check is required. Follow checks with `gh pr checks <number> --watch`. A newer push cancels the older run of the same pull request.
+`ci.yml` runs on every push to `main`, on dispatch, and from the release workflow. It does not run on pull requests. A pull
+request merges after the [local gate](#local-gate) passes on its head commit and a review finds no open problems; no GitHub status
+check is required. To run CI on a branch before merging, use `gh workflow run ci.yml --ref <branch>`. A failed run on `main` is fixed
+before the next merge.
 
 | Job | Runs |
 | --- | --- |
-| `gradle` | `hostUnitTest hostLint :app:assembleDebug --continue`, uploading test and lint reports on failure; 25-minute limit. A pull request that changes only Markdown, `docs/`, issue templates, the license, or `.markdownlint-cli2.jsonc` runs only `checkRepoRules` |
+| `gradle` | `hostUnitTest hostLint :app:assembleDebug --continue`, uploading test and lint reports on failure; 25-minute limit. A push that changes only Markdown, `docs/`, issue templates, the license, or `.markdownlint-cli2.jsonc` runs only `checkRepoRules` |
 | `static` | Gradle wrapper validation, Markdown lint, and Semgrep: `semgrep --test` on `.semgrep/`, then a scan that fails on ERROR findings |
 
 `hostLint` first runs the repository checks: `checkNoSourceComments` (no comments in Kotlin, Kotlin script, Java, or AIDL),
@@ -113,7 +113,7 @@ SECURITY.md. Dependabot alerts and GitHub secret scanning with push protection c
 Gradle downloads Maven Central artifacts from Google's Cloud Storage mirror set by `paperreader.mavenCentralMirror` in
 `gradle.properties`, because Maven Central answers HTTP 429 to busy shared runners. Pass
 `-Ppaperreader.mavenCentralMirror=https://repo.maven.apache.org/maven2/` to bypass it. Only runs on `main` write the Gradle,
-configuration, and Robolectric caches; pull requests read them.
+configuration, and Robolectric caches; dispatched runs read them.
 
 `release.yml` validates its inputs, calls `ci.yml` on the release commit, then builds the release lint, signed APK, signature
 check, CycloneDX SBOM, and provenance and SBOM attestations, and publishes. Signing material is restored only after CI passes and is

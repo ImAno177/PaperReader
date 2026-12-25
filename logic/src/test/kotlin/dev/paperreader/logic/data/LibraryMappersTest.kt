@@ -261,4 +261,23 @@ class LibraryMappersTest {
         assertEquals("https://example.org/paper.pdf", merged.single { it.sourceProvider == "openalex" }.pdfUrl)
         assertEquals(merged, mergeManifestations(merged, incoming))
     }
+
+    @Test
+    fun savingAgainAfterARestoreReusesTheRestoredManifestation() {
+        val incoming = RemotePaper(
+            providerId = "arxiv",
+            providerRecordId = "1706.03762",
+            title = "Paper",
+            manifestations = listOf(
+                RemoteManifestation(type = ManifestationType.PREPRINT, version = "v7", pdfUrl = "https://arxiv.org/pdf/1706.03762v7"),
+            ),
+        ).toEntities(WorkId("w-1"), Instant.parse("2026-01-01T00:00:00Z")).manifestations
+        val restored = incoming.single().copy(id = "m-restored", pdfUrl = null)
+        val olderVersion = restored.copy(id = "m-older", version = "v6")
+
+        assertEquals(
+            listOf(incoming.single().copy(id = "m-restored"), olderVersion),
+            mergeManifestations(listOf(restored, olderVersion), incoming),
+        )
+    }
 }

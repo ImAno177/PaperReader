@@ -3,6 +3,7 @@ package dev.paperreader.logic.domain.repository
 import dev.paperreader.logic.domain.Annotation
 import dev.paperreader.logic.domain.AnnotationSelection
 import dev.paperreader.logic.domain.LibraryAnnotation
+import dev.paperreader.logic.domain.LibraryHighlightText
 import dev.paperreader.logic.domain.WorkId
 import kotlinx.coroutines.flow.Flow
 
@@ -29,6 +30,8 @@ interface AnnotationRepository {
     fun observe(workId: WorkId, documentSha256: String): Flow<List<Annotation>>
 
     fun observeLibrary(): Flow<List<LibraryAnnotation>>
+
+    fun observeLibraryHighlightText(): Flow<List<LibraryHighlightText>>
 
     suspend fun save(
         workId: WorkId,

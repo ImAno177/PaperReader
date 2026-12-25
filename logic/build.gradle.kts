@@ -41,6 +41,10 @@ android {
     testOptions {
         unitTests.all {
             it.useJUnitPlatform()
+            it.systemProperty(
+                "robolectric.dependency.repo.url",
+                providers.gradleProperty("paperreader.mavenCentralMirror").get(),
+            )
         }
     }
 }
@@ -76,6 +80,8 @@ dependencies {
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.jazzer.junit)
     testRuntimeOnly(libs.junit.vintage.engine)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.junit)
     testImplementation(libs.lincheck)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.mockwebserver)

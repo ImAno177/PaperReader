@@ -1,8 +1,7 @@
 package dev.paperreader.app.ui.model
 
-import dev.paperreader.logic.domain.Annotation
 import dev.paperreader.logic.domain.IdentifierType
-import dev.paperreader.logic.domain.LibraryAnnotation
+import dev.paperreader.logic.domain.LibraryHighlightText
 import dev.paperreader.logic.domain.LibraryPaper
 import dev.paperreader.logic.domain.ManifestationType
 import dev.paperreader.logic.domain.PaperIdentifier
@@ -407,9 +406,9 @@ class LibraryPresentationTest {
     fun `query matching includes highlight quotes and notes case-insensitively`() {
         val papers = listOf(libraryPaper("attention", "Attention"), libraryPaper("other", "Other"))
         val annotations = listOf(
-            highlight("ann-1", "attention", quote = "Scaled dot-product attention"),
-            highlight("ann-2", "attention", quote = "residual connections", note = "Key idea: skip paths"),
-            highlight("ann-3", "other", quote = "unrelated sentence"),
+            highlight("attention", quote = "Scaled dot-product attention"),
+            highlight("attention", quote = "residual connections", note = "Key idea: skip paths"),
+            highlight("other", quote = "unrelated sentence"),
         )
 
         fun queryIds(q: String): List<String> = papers.toPaperUis(annotations).filterLibrary(
@@ -430,10 +429,10 @@ class LibraryPresentationTest {
     @Test
     fun `search follows added and removed highlights on each paper`() {
         val papers = listOf(libraryPaper("attention", "Attention"))
-        val dotProduct = highlight("ann-1", "attention", quote = "Scaled dot-product attention")
-        val residual = highlight("ann-2", "attention", quote = "residual connections", note = "Revisit later")
+        val dotProduct = highlight("attention", quote = "Scaled dot-product attention")
+        val residual = highlight("attention", quote = "residual connections", note = "Revisit later")
 
-        fun queryIds(annotations: List<LibraryAnnotation>, q: String): List<String> =
+        fun queryIds(annotations: List<LibraryHighlightText>, q: String): List<String> =
             papers.toPaperUis(annotations).filterLibrary(q, LibraryStatusFilter.ALL).map(PaperUi::id)
 
         assertEquals(emptyList<String>(), queryIds(emptyList(), "dot-product"))
@@ -486,24 +485,10 @@ class LibraryPresentationTest {
         manifestations = emptyList(),
     )
 
-    private fun highlight(id: String, workId: String, quote: String, note: String? = null) = LibraryAnnotation(
-        annotation = Annotation(
-            id = id,
-            workId = WorkId(workId),
-            documentSha256 = "a".repeat(64),
-            blockId = "prx-b00001",
-            startOffset = 0,
-            endOffset = quote.length,
-            quotePrefix = "",
-            quoteExact = quote,
-            quoteSuffix = "",
-            pageIndex = null,
-            note = note,
-            color = "highlight",
-            createdAt = Instant.parse("2026-01-02T00:00:00Z"),
-            updatedAt = Instant.parse("2026-01-02T00:00:00Z"),
-        ),
-        paperTitle = workId,
+    private fun highlight(workId: String, quote: String, note: String? = null) = LibraryHighlightText(
+        workId = WorkId(workId),
+        quote = quote,
+        note = note,
     )
 
     private fun manifestation(id: String, localCopy: LocalCopyUi? = null) = ManifestationUi(

@@ -4,7 +4,7 @@ import java.time.Instant
 import java.util.Locale
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.state.asLoadState
-import dev.paperreader.logic.domain.LibraryAnnotation
+import dev.paperreader.logic.domain.LibraryHighlightText
 import dev.paperreader.logic.domain.LibraryPaper
 import dev.paperreader.logic.domain.ReadingStatus
 import dev.paperreader.logic.domain.WorkId
@@ -25,16 +25,16 @@ internal fun Flow<Map<WorkId, String>>.asTaskTitlesState(scope: CoroutineScope):
         .asLoadState(scope) { it }
 
 internal fun Flow<List<LibraryPaper>>.asLibraryState(
-    highlights: Flow<List<LibraryAnnotation>>,
+    highlights: Flow<List<LibraryHighlightText>>,
     scope: CoroutineScope,
 ): StateFlow<LoadState<List<PaperUi>>> =
     combine(this, highlights) { papers, annotations -> papers.toPaperUis(annotations) }
         .flowOn(Dispatchers.Default)
         .asLoadState(scope) { it }
 
-internal fun List<LibraryPaper>.toPaperUis(annotations: List<LibraryAnnotation>): List<PaperUi> {
-    val highlightTextsByWork = annotations.groupBy({ it.annotation.workId.value }) { row ->
-        listOfNotNull(row.annotation.quoteExact, row.annotation.note)
+internal fun List<LibraryPaper>.toPaperUis(highlights: List<LibraryHighlightText>): List<PaperUi> {
+    val highlightTextsByWork = highlights.groupBy({ it.workId.value }) { row ->
+        listOfNotNull(row.quote, row.note)
     }
     return map { paper -> paper.toPaperUi(highlightTextsByWork[paper.work.id.value].orEmpty().flatten()) }
 }

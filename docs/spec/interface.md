@@ -47,6 +47,9 @@ The Download queue groups queued and running work, failed and cancelled work, an
 aggregate indicator shows active progress. Each task shows its own progress and state. Open, cancel, retry,
 and remove depend on task state. Back is predictable.
 
+Updates lists download tasks under saved searches only while tasks exist or the queue fails to load. An empty
+queue adds no section to Updates; More > Download queue still opens it.
+
 ## Accessibility and UX acceptance
 
 - Every interactive element has a 48 dp minimum target that extends beyond its visible border.

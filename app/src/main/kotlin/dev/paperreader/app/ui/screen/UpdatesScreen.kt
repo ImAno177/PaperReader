@@ -227,17 +227,13 @@ fun UpdatesScreen(
             }
             }
         }
-        item(contentType = "section-header") {
-            PaperSectionHeader(title = stringResource(R.string.download_queue_title))
+        if (tasks is LoadState.Failed || (tasks is LoadState.Ready && tasks.value.isNotEmpty())) {
+            item(contentType = "section-header") {
+                PaperSectionHeader(title = stringResource(R.string.download_queue_title))
+            }
         }
         when (tasks) {
-            LoadState.Loading -> item(contentType = "state-panel") {
-                PaperStatePanel(
-                    title = stringResource(screenTitleRes),
-                    loading = true,
-                    compact = true,
-                )
-            }
+            LoadState.Loading -> Unit
 
             LoadState.Failed -> item(contentType = "state-panel") {
                 PaperStatePanel(
@@ -248,15 +244,7 @@ fun UpdatesScreen(
                 )
             }
 
-            is LoadState.Ready -> if (tasks.value.isEmpty()) {
-                item(contentType = "state-panel") {
-                    PaperStatePanel(
-                        title = stringResource(R.string.download_queue_empty_title),
-                        icon = PaperIconKey.SYNC,
-                        compact = true,
-                    )
-                }
-            } else {
+            is LoadState.Ready -> if (tasks.value.isNotEmpty()) {
                 items(
                     items = tasks.value,
                     key = { it.id.value },

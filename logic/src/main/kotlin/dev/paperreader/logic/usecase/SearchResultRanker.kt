@@ -89,13 +89,22 @@ object SearchResultRanker {
     }
 
     private class QueryTokens(query: String) {
-        private val words = query.split(' ').filter(String::isNotEmpty).toSet()
-        private val lengths = words.mapTo(HashSet(), String::length)
+        private val words = query.split(' ').filter(String::isNotEmpty).distinct()
+            .sortedWith(compareBy(String::length, { it })).toTypedArray()
         val size = words.size
+        private val byLength = arrayOfNulls<IntRange>((words.lastOrNull()?.length ?: 0) + 1)
+
+        init {
+            for ((index, word) in words.withIndex()) {
+                val first = byLength[word.length]?.first ?: index
+                byLength[word.length] = first..index
+            }
+        }
 
         fun coverage(text: String, weight: Int, normalized: Boolean = false): Int {
             if (text.isEmpty()) return 0
-            val matches = HashSet<String>()
+            val matched = BooleanArray(size)
+            var count = 0
             var start = 0
             for (end in 0..text.length) {
                 val char = if (end == text.length) ' ' else text[end]
@@ -104,14 +113,43 @@ object SearchResultRanker {
                     char.code > 127 -> return coverage(text.normalizedSearchText(), weight, normalized = true)
                     char.isLetterOrDigit() -> continue
                 }
-                if (end - start in lengths) {
-                    val word = text.substring(start, end)
-                    val key = if (normalized) word else word.lowercase()
-                    if (key in words && matches.add(key) && matches.size == size) return weight
+                val index = wordIndex(text, start, end, normalized)
+                if (index >= 0 && !matched[index]) {
+                    matched[index] = true
+                    if (++count == size) return weight
                 }
                 start = end + 1
             }
-            return matches.size * weight / size
+            return count * weight / size
+        }
+
+        private fun wordIndex(text: String, start: Int, end: Int, normalized: Boolean): Int {
+            val range = byLength.getOrNull(end - start) ?: return -1
+            var low = range.first
+            var high = range.last
+            if (low != high) {
+                val first = if (normalized) text[start] else text[start].lowercaseChar()
+                if (first !in words[low][0]..words[high][0]) return -1
+            }
+            while (low <= high) {
+                val mid = (low + high) ushr 1
+                val comparison = compareWord(text, start, words[mid], normalized)
+                when {
+                    comparison < 0 -> high = mid - 1
+                    comparison > 0 -> low = mid + 1
+                    else -> return mid
+                }
+            }
+            return -1
+        }
+
+        private fun compareWord(text: String, start: Int, word: String, normalized: Boolean): Int {
+            for (i in word.indices) {
+                val char = text[start + i]
+                val diff = (if (normalized) char else char.lowercaseChar()) - word[i]
+                if (diff != 0) return diff
+            }
+            return 0
         }
     }
 
@@ -148,13 +186,13 @@ object SearchResultRanker {
             while (i < text.length) {
                 val cp = text.codePointAt(i)
                 i += Character.charCount(cp)
-                val type = Character.getType(cp)
-                when {
-                    type == Character.SURROGATE.toInt() -> return text.replace(marks, "").replace(separators, " ").trim()
-                    type == Character.NON_SPACING_MARK.toInt() || type == Character.COMBINING_SPACING_MARK.toInt() ||
-                        type == Character.ENCLOSING_MARK.toInt() -> continue
-                    Character.isLetterOrDigit(cp) || type == Character.LETTER_NUMBER.toInt() ||
-                        type == Character.OTHER_NUMBER.toInt() -> {
+                when (Character.getType(cp)) {
+                    Character.SURROGATE.toInt() -> return text.replace(marks, "").replace(separators, " ").trim()
+                    Character.NON_SPACING_MARK.toInt(), Character.COMBINING_SPACING_MARK.toInt(),
+                    Character.ENCLOSING_MARK.toInt() -> continue
+                    Character.UPPERCASE_LETTER.toInt(), Character.LOWERCASE_LETTER.toInt(), Character.TITLECASE_LETTER.toInt(),
+                    Character.MODIFIER_LETTER.toInt(), Character.OTHER_LETTER.toInt(), Character.DECIMAL_DIGIT_NUMBER.toInt(),
+                    Character.LETTER_NUMBER.toInt(), Character.OTHER_NUMBER.toInt() -> {
                         if (separator) append(' ')
                         appendCodePoint(cp)
                         separator = false

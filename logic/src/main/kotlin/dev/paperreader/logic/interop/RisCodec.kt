@@ -13,16 +13,18 @@ internal class RisParser(private val source: String) {
         var abstractField: MutableList<String>? = null
         val abstractBuffer = StringBuilder()
         val fieldMatcher = TAG.matcher("")
-        source.lineSequence().forEach { line ->
+        forEachNonEmptyLine { start, end ->
             val field = abstractField
-            if (field != null && line.startsWith(ABSTRACT_INDENT)) {
+            if (field != null && source.startsWith(ABSTRACT_INDENT, start)) {
                 if (abstractBuffer.isEmpty()) abstractBuffer.append(field.single())
-                val extra = 1 + line.length - ABSTRACT_INDENT.length
+                val contentStart = start + ABSTRACT_INDENT.length
+                val extra = 1 + end - contentStart
                 if (abstractBuffer.length + extra > MAX_FIELD_CHARACTERS) limit("RIS field is too long")
-                abstractBuffer.append('\n').append(line, ABSTRACT_INDENT.length, line.length)
-                return@forEach
+                abstractBuffer.append('\n').append(source, contentStart, end)
+                return@forEachNonEmptyLine
             }
-            if (line.isBlank()) return@forEach
+            val line = source.substring(start, end)
+            if (line.isBlank()) return@forEachNonEmptyLine
             if (field != null && abstractBuffer.isNotEmpty()) {
                 field[0] = abstractBuffer.toString()
                 abstractBuffer.clear()
@@ -32,24 +34,23 @@ internal class RisParser(private val source: String) {
                 malformed("RIS input must contain a tagged field or indented abstract continuation")
             }
             val tag = fieldMatcher.group(1).orEmpty()
-            val value = fieldMatcher.group(2).orEmpty()
             val currentFields = fields
             if (currentFields == null) {
                 if (tag != "TY") malformed("RIS record must begin with TY")
-                fields = linkedMapOf("TY" to mutableListOf(value))
+                fields = linkedMapOf("TY" to mutableListOf(fieldMatcher.group(2).orEmpty()))
                 recordFieldCount = 1
-                return@forEach
+                return@forEachNonEmptyLine
             }
             if (tag == "TY") malformed("RIS record is missing ER")
             if (tag == "ER") {
-                if (value.isNotBlank()) malformed("RIS ER terminator must have an empty value")
+                if (!fieldMatcher.group(2).isNullOrBlank()) malformed("RIS ER terminator must have an empty value")
                 entries += makeEntry(currentFields)
                 fields = null
                 recordFieldCount = 0
                 if (entries.size > MAX_RECORDS) limit("Too many RIS records")
-                return@forEach
+                return@forEachNonEmptyLine
             }
-            if (tag !in IMPORTED) return@forEach
+            if (tag !in IMPORTED) return@forEachNonEmptyLine
             if (tag !in REPEATABLE && currentFields.containsKey(tag)) {
                 problem(BibliographyErrorCode.DUPLICATE_FIELD, "Duplicate RIS field '$tag'")
             }
@@ -60,12 +61,31 @@ internal class RisParser(private val source: String) {
                 if (recordFieldCount >= MAX_FIELDS_PER_RECORD) limit("Too many RIS fields")
                 recordFieldCount++
             }
+            val value = fieldMatcher.group(2).orEmpty()
             if (value.length > MAX_FIELD_CHARACTERS) limit("RIS field is too long")
             values += value
             if (tag == "AB" || tag == "N2") abstractField = values
         }
         if (fields != null) malformed("RIS record is missing ER")
         return entries
+    }
+
+    private inline fun forEachNonEmptyLine(consume: (start: Int, end: Int) -> Unit) {
+        var start = 0
+        var cr = source.indexOf('\r')
+        var lf = source.indexOf('\n')
+        while (start < source.length) {
+            val end = when {
+                cr < 0 && lf < 0 -> source.length
+                cr < 0 -> lf
+                lf < 0 -> cr
+                else -> minOf(cr, lf)
+            }
+            if (end > start) consume(start, end)
+            start = end + 1
+            if (end == cr) cr = source.indexOf('\r', start)
+            if (end == lf) lf = source.indexOf('\n', start)
+        }
     }
 
     private fun makeEntry(fields: Map<String, List<String>>): BibliographyEntry {

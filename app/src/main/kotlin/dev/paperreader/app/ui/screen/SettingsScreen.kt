@@ -28,22 +28,16 @@ fun SettingsScreen(
     onOpenAppearance: () -> Unit,
     onOpenLibrary: () -> Unit,
     onOpenReader: () -> Unit,
-    onOpenDownloads: () -> Unit,
     onOpenUpdates: () -> Unit,
     onOpenDataBackup: () -> Unit,
-    onOpenSources: () -> Unit,
-    onOpenAbout: () -> Unit,
     onBack: () -> Unit,
 ) {
     val options = listOf(
         SettingOption(PaperSettingEntry("appearance", stringResource(R.string.appearance_title), stringResource(R.string.appearance_display_summary)), onOpenAppearance),
         SettingOption(PaperSettingEntry("library", stringResource(R.string.library_settings_title), stringResource(R.string.library_settings_summary)), onOpenLibrary),
         SettingOption(PaperSettingEntry("reader", stringResource(R.string.reader_settings_title), stringResource(R.string.reader_settings_summary)), onOpenReader),
-        SettingOption(PaperSettingEntry("downloads", stringResource(R.string.downloads_settings_title), stringResource(R.string.downloads_settings_summary)), onOpenDownloads),
         SettingOption(PaperSettingEntry("updates", stringResource(R.string.updates_settings_title), stringResource(R.string.updates_settings_summary)), onOpenUpdates),
         SettingOption(PaperSettingEntry("data", stringResource(R.string.data_settings_title), stringResource(R.string.data_settings_summary)), onOpenDataBackup),
-        SettingOption(PaperSettingEntry("sources", stringResource(R.string.sources_settings_title), stringResource(R.string.sources_settings_summary)), onOpenSources),
-        SettingOption(PaperSettingEntry("about", stringResource(R.string.about_title), stringResource(R.string.about_description)), onOpenAbout),
     )
     SettingsScreenContent(
         query = state.query,

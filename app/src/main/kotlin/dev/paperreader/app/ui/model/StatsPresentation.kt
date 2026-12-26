@@ -64,8 +64,8 @@ fun buildStatsSnapshot(
 
 fun buildReadingWeek(readingDays: List<ReadingDay>, today: LocalDate): ReadingWeekSnapshot {
     val durations = readingDays
-        .groupBy { it.date }
-        .mapValues { (_, days) -> days.fold(Duration.ZERO) { total, day -> total.plus(day.duration) } }
+        .groupingBy { it.date }
+        .fold(Duration.ZERO) { total, day -> total.plus(day.duration) }
     val days = (READING_WEEK_DAYS - 1 downTo 0).map { daysAgo ->
         val date = today.minusDays(daysAgo.toLong())
         ReadingWeekDay(date, durations[date] ?: Duration.ZERO)

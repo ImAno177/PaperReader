@@ -23,16 +23,10 @@ interface LibraryStatsDao {
     @Query(
         """
         SELECT
-            (SELECT COUNT(*) FROM works) AS paperCount,
-            (SELECT COUNT(*) FROM works
-                INNER JOIN reading_state ON reading_state.workId = works.id
-                WHERE reading_state.status = 'READING') AS readingCount,
-            (SELECT COUNT(*) FROM works
-                INNER JOIN reading_state ON reading_state.workId = works.id
-                WHERE reading_state.status = 'FINISHED') AS finishedCount,
-            (SELECT COUNT(*) FROM works
-                LEFT JOIN reading_state ON reading_state.workId = works.id
-                WHERE reading_state.workId IS NULL OR reading_state.status = 'UNREAD') AS unreadCount,
+            paperCount,
+            readingCount,
+            finishedCount,
+            paperCount - nonUnreadCount AS unreadCount,
             (SELECT COUNT(DISTINCT files.manifestationId) FROM files
                 INNER JOIN manifestations ON manifestations.id = files.manifestationId
                 INNER JOIN works ON works.id = manifestations.workId
@@ -42,13 +36,27 @@ interface LibraryStatsDao {
             (SELECT COUNT(*) FROM annotations
                 INNER JOIN works ON works.id = annotations.workId) AS annotationCount,
             (SELECT COUNT(*) FROM collections) AS collectionCount,
-            (SELECT COUNT(*) FROM reading_history
-                INNER JOIN works ON works.id = reading_history.workId) AS historyEntryCount,
-            (SELECT COALESCE(SUM(reading_history.totalReadDurationMillis), 0) FROM reading_history
-                INNER JOIN works ON works.id = reading_history.workId) AS totalReadDurationMillis,
+            historyEntryCount,
+            totalReadDurationMillis,
             (SELECT COUNT(*) FROM paper_tasks
                 WHERE state IN ('QUEUED', 'RUNNING')) AS pendingTaskCount,
             (SELECT COUNT(*) FROM saved_searches) AS savedSearchCount
+        FROM (SELECT COUNT(*) AS paperCount FROM works) AS papers
+        CROSS JOIN (
+            SELECT
+                COUNT(CASE WHEN reading_state.status = 'READING' THEN 1 END) AS readingCount,
+                COUNT(CASE WHEN reading_state.status = 'FINISHED' THEN 1 END) AS finishedCount,
+                COUNT(CASE WHEN reading_state.status <> 'UNREAD' THEN 1 END) AS nonUnreadCount
+            FROM reading_state
+            INNER JOIN works ON works.id = reading_state.workId
+        ) AS states
+        CROSS JOIN (
+            SELECT
+                COUNT(*) AS historyEntryCount,
+                COALESCE(SUM(reading_history.totalReadDurationMillis), 0) AS totalReadDurationMillis
+            FROM reading_history
+            INNER JOIN works ON works.id = reading_history.workId
+        ) AS history
         """,
     )
     fun observeStats(): Flow<LibraryStatsRow>

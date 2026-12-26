@@ -383,9 +383,7 @@ private fun PaperDetailContent(
             PaperIdentityBlock(
                 source = paper.sources.joinToString { it.displayProviderName() }.ifBlank { null },
                 year = (paper.publishedDate?.year ?: paper.publicationYear)?.toString(),
-                identifier = paper.primaryIdentifier
-                    ?.takeUnless { it.type == IdentifierType.DOI }
-                    ?.displayValue(),
+                identifier = null,
                 title = paper.title,
                 authors = paperAuthorSummary(paper.authors),
                 doi = paper.identifiers.firstOrNull { it.type == IdentifierType.DOI }?.value,

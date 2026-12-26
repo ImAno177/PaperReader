@@ -22,14 +22,14 @@ internal object SavedSearchRecordCodec {
     fun encode(record: RemotePaper): String {
         requireBounded(record)
         val payload = json.encodeToString(Snapshot.from(record))
-        require(payload.toByteArray(Charsets.UTF_8).size <= MAX_PAYLOAD_BYTES) {
+        require(payload.fitsPayloadLimit()) {
             "Saved-search provider record exceeds the local snapshot limit"
         }
         return payload
     }
 
     fun decode(payload: String): RemotePaper {
-        require(payload.toByteArray(Charsets.UTF_8).size <= MAX_PAYLOAD_BYTES) {
+        require(payload.fitsPayloadLimit()) {
             "Saved-search provider record exceeds the local snapshot limit"
         }
         return json.decodeFromString<Snapshot>(payload).toRemotePaper().also(::requireBounded)
@@ -38,7 +38,7 @@ internal object SavedSearchRecordCodec {
     fun onlyCitationCheckTimeChanged(previous: SavedSearchHitEntity, incoming: RemotePaper): Boolean {
         val metrics = incoming.citationMetrics ?: return false
         val payload = previous.recordPayload
-        if (payload.toByteArray(Charsets.UTF_8).size > MAX_PAYLOAD_BYTES || fingerprint(payload) != previous.fingerprint) return false
+        if (!payload.fitsPayloadLimit() || fingerprint(payload) != previous.fingerprint) return false
         val snapshot = try {
             json.decodeFromString<Snapshot>(payload)
         } catch (_: IllegalArgumentException) {
@@ -53,6 +53,10 @@ internal object SavedSearchRecordCodec {
     fun fingerprint(payload: String): String = MessageDigest.getInstance("SHA-256")
         .digest(payload.toByteArray(Charsets.UTF_8))
         .toHexString()
+
+    private fun String.fitsPayloadLimit(): Boolean =
+        length <= MAX_PAYLOAD_BYTES / MAX_UTF8_BYTES_PER_CODE_UNIT ||
+            (length <= MAX_PAYLOAD_BYTES && toByteArray(Charsets.UTF_8).size <= MAX_PAYLOAD_BYTES)
 
     private fun requireBounded(record: RemotePaper) {
         require(record.authors.size <= MAX_AUTHORS)
@@ -240,6 +244,7 @@ internal object SavedSearchRecordCodec {
     }
 
     private const val SCHEMA_VERSION = 1
+    private const val MAX_UTF8_BYTES_PER_CODE_UNIT = 3
     private const val MAX_PAYLOAD_BYTES = 512 * 1024
     private const val MAX_INPUT_CHARACTERS = 256L * 1024L
     private const val MAX_AUTHORS = 512

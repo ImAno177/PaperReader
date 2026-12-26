@@ -273,14 +273,10 @@
     <string name="library_settings_summary">Bố cục và cách sắp xếp bộ sưu tập</string>
     <string name="reader_settings_title">Trình đọc</string>
     <string name="reader_settings_summary">Cỡ chữ, khoảng cách dòng và lề</string>
-    <string name="downloads_settings_title">Tải xuống</string>
-    <string name="downloads_settings_summary">Hàng đợi và tệp PDF đã tải</string>
     <string name="updates_settings_title">Cập nhật và thông báo</string>
     <string name="updates_settings_summary">Làm mới tìm kiếm đã lưu và thông báo</string>
     <string name="data_settings_title">Dữ liệu và sao lưu</string>
     <string name="data_settings_summary">Sao lưu và khôi phục metadata</string>
-    <string name="sources_settings_title">Nguồn</string>
-    <string name="sources_settings_summary">Nhà cung cấp và kho đáng tin cậy</string>
     <string name="reader_layout_settings_title">Bố cục đọc</string>
     <string name="reader_layout_settings_summary">Dành cho bài báo trên di động</string>
     <string name="reader_text_spacing_setting">Khoảng cách dòng</string>

@@ -285,14 +285,10 @@
     <string name="library_settings_summary">Layout and collection organization</string>
     <string name="reader_settings_title">Reader</string>
     <string name="reader_settings_summary">Text size, spacing, and margins</string>
-    <string name="downloads_settings_title">Downloads</string>
-    <string name="downloads_settings_summary">Queue and downloaded PDFs</string>
     <string name="updates_settings_title">Updates and notifications</string>
     <string name="updates_settings_summary">Saved-search refresh and notifications</string>
     <string name="data_settings_title">Data and backup</string>
     <string name="data_settings_summary">Metadata backup and restore</string>
-    <string name="sources_settings_title">Sources</string>
-    <string name="sources_settings_summary">Providers and trusted stores</string>
     <string name="reader_layout_settings_title">Reading layout</string>
     <string name="reader_layout_settings_summary">For mobile papers</string>
     <string name="reader_text_spacing_setting">Line spacing</string>

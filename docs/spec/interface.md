@@ -8,7 +8,8 @@ Root destinations are Library, Search, Updates, History, and More. More groups s
 - Add papers: Import PDF, Download queue, Sources, and Marketplace.
 - App: Settings and About.
 
-Appearance, Background updates, and Data and backup open from Settings only, so each row appears once.
+Appearance, Background updates, and Data and backup open from Settings only, and Download queue, Sources, and About open
+from More only, so each row appears once.
 About links to the project page, which holds help and feedback.
 
 Root titles are large, left aligned, and near the top safe area, with no decorative divider.

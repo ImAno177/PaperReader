@@ -14,7 +14,7 @@ data class LocalPaperArtifact(
     init {
         require(id.isNotBlank())
         require(storagePath.isNotBlank())
-        require(sha256.matches(Regex("[0-9a-fA-F]{64}")))
+        require(sha256.isSha256HexIgnoringCase())
         require(byteLength > 0)
         require(mimeType == "application/pdf")
     }

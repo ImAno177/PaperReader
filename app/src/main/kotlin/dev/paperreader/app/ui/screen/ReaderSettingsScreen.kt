@@ -52,6 +52,7 @@ fun ReaderSettingsScreen(onBack: () -> Unit) {
     var layout by remember { mutableStateOf(preferences.load()) }
     var keepScreenOn by remember { mutableStateOf(preferences.keepScreenOn()) }
     var volumeKeyPaging by remember { mutableStateOf(preferences.volumeKeysTurnPages()) }
+    var tapEdgePaging by remember { mutableStateOf(preferences.tapEdgesTurnPages()) }
 
     fun update(next: ReadablePaperUserLayout) {
         layout = next
@@ -141,6 +142,11 @@ fun ReaderSettingsScreen(onBack: () -> Unit) {
                 ReaderSwitchRow(stringResource(R.string.reader_volume_key_paging), volumeKeyPaging) { enabled ->
                     volumeKeyPaging = enabled
                     preferences.saveVolumeKeysTurnPages(enabled)
+                }
+                HorizontalDivider(thickness = 1.dp, color = PaperTheme.tokens.border.copy(alpha = 0.24f))
+                ReaderSwitchRow(stringResource(R.string.reader_tap_edge_paging), tapEdgePaging) { enabled ->
+                    tapEdgePaging = enabled
+                    preferences.saveTapEdgesTurnPages(enabled)
                 }
             }
         }

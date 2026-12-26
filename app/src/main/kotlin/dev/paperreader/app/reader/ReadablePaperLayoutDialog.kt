@@ -46,6 +46,12 @@ internal class ReadablePaperLayoutPreferences(context: Context) {
         preferences.edit().putBoolean(PREFERENCE_VOLUME_KEY_PAGING, enabled).apply()
     }
 
+    fun tapEdgesTurnPages(): Boolean = preferences.getBoolean(PREFERENCE_TAP_EDGE_PAGING, false)
+
+    fun saveTapEdgesTurnPages(enabled: Boolean) {
+        preferences.edit().putBoolean(PREFERENCE_TAP_EDGE_PAGING, enabled).apply()
+    }
+
     fun speechRate(): Float = validSpeechRate(
         runCatching { preferences.getFloat(PREFERENCE_SPEECH_RATE, DEFAULT_SPEECH_RATE) }
             .getOrDefault(DEFAULT_SPEECH_RATE),
@@ -158,4 +164,5 @@ private const val PREFERENCE_TEXT_SPACING = "text-spacing"
 private const val PREFERENCE_SIDE_MARGIN = "side-margin"
 private const val PREFERENCE_KEEP_SCREEN_ON = "keep-screen-on"
 private const val PREFERENCE_VOLUME_KEY_PAGING = "volume-key-paging"
+private const val PREFERENCE_TAP_EDGE_PAGING = "tap-edge-paging"
 private const val PREFERENCE_SPEECH_RATE = "speech-rate"

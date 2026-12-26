@@ -7,7 +7,10 @@ progress bar. A Reading position slider under the toolbar appears when the paper
 toolbar, and scrolls the paper to the chosen percentage as it moves.
 When Turn pages with volume keys is on in Settings > Reader, volume down moves forward 90% of the reading view height
 and volume up moves back, without animation. It is off by default. The keys change the volume while it is off, before
-the paper loads, and while read aloud is playing.
+the paper loads, and while read aloud is playing. When Turn pages by tapping the side edges is on, a tap in the left or
+right quarter of the reading view moves back or forward the same distance, unless it lands on a figure, link,
+highlight, or control, read aloud is playing, or the tap cannot be checked in time. Long presses still select text, and
+a tap elsewhere still shows the toolbar. It is off by default.
 
 Tapping a raster figure opens it full screen on a white background, so transparent figures keep their contrast
 in dark mode. Pinch and double tap zoom up to six times. Back or the 48dp close button returns to the same

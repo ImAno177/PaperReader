@@ -37,6 +37,7 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
     private var touchDownY = 0f
     private var lastTouchY = 0f
     private var userScrollGestureStarted = false
+    private var lastTapPageDirection = 0
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
 
     override fun onScrollChanged(left: Int, top: Int, oldLeft: Int, oldTop: Int) {
@@ -78,6 +79,12 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
                 ) {
                     lastTapX = event.x
                     lastTapY = event.y
+                    lastTapPageDirection = when {
+                        event.eventTime - event.downTime >= ViewConfiguration.getLongPressTimeout() -> 0
+                        event.x < width * TAP_EDGE_FRACTION -> -1
+                        event.x > width * (1 - TAP_EDGE_FRACTION) -> 1
+                        else -> 0
+                    }
                     onReaderInteraction?.invoke()
                 }
                 userScrollGestureStarted = false
@@ -108,10 +115,20 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
             else -> return false
         }
         if (!ReadablePaperLayoutPreferences(context).volumeKeysTurnPages()) return false
+        turnPage(direction)
+        return true
+    }
+
+    private fun turnPageAtTap(direction: Int): Boolean {
+        if (direction == 0 || !ReadablePaperLayoutPreferences(context).tapEdgesTurnPages()) return false
+        turnPage(direction)
+        return true
+    }
+
+    private fun turnPage(direction: Int) {
         val maximumScroll = (computeVerticalScrollRange() - height).coerceAtLeast(0)
         val step = (height * PAGE_TURN_FRACTION).roundToInt()
         scrollTo(0, (scrollY + direction * step).coerceIn(0, maximumScroll))
-        return true
     }
 
     fun scrollToPercent(percent: Int) {
@@ -220,10 +237,11 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
         settings.javaScriptEnabled = false
     }
 
-    fun findFigureAtLastTap(onResult: (String?) -> Unit): Boolean {
+    fun resolveLastTap(allowPageTurn: Boolean, onFigureOrChrome: (String?) -> Unit): Boolean {
         if (appCommandTimeout != null) return false
+        val direction = if (allowPageTurn) lastTapPageDirection else 0
         runAppOwnedCommand(readableFigureAtPointScript(lastTapX, lastTapY)) { result ->
-            onResult(readableFigureAssetFromScriptResult(result))
+            if (result != NO_TAP_TARGET || !turnPageAtTap(direction)) onFigureOrChrome(readableFigureAssetFromScriptResult(result))
         }
         return true
     }
@@ -336,3 +354,5 @@ private fun parseReadableSelection(raw: String?): ReadableSelectionResult {
 }
 
 private const val PAGE_TURN_FRACTION = 0.9
+private const val TAP_EDGE_FRACTION = 0.25f
+private const val NO_TAP_TARGET = "null"

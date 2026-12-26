@@ -48,7 +48,7 @@ fun UpdatesNotificationsScreen(
     var changing by remember { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    MoreBranchScaffold(title = stringResource(R.string.updates_branch_title), onBack = onBack) {
+    MoreBranchScaffold(title = stringResource(R.string.updates_settings_title), onBack = onBack) {
         item {
             PaperSurface {
                 Row(

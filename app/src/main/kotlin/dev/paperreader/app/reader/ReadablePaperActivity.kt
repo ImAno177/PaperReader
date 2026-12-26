@@ -125,7 +125,7 @@ class ReadablePaperActivity : AppCompatActivity() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
-        (documentLoaded && webView.turnPageWithVolumeKey(keyCode)) || super.onKeyDown(keyCode, event)
+        (documentLoaded && !readAloud.isActive && webView.turnPageWithVolumeKey(keyCode)) || super.onKeyDown(keyCode, event)
 
     override fun onPause() {
         readerResumed = false

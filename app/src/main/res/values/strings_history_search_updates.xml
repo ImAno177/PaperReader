@@ -11,4 +11,8 @@
     <string name="history_search_clear">Clear search text</string>
     <string name="history_search_empty_title">No reading history matches</string>
     <string name="history_search_clear_action">Clear search</string>
+    <string name="highlights_search_open">Search highlights</string>
+    <string name="highlights_search_close">Close highlight search</string>
+    <string name="highlights_search_label">Search titles, quotes, and notes</string>
+    <string name="highlights_search_empty_title">No highlights match</string>
 </resources>

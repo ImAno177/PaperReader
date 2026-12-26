@@ -1,17 +1,8 @@
 package dev.paperreader.app.ui.screen
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -24,14 +15,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -43,13 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -63,10 +44,11 @@ import dev.paperreader.app.R
 import dev.paperreader.app.ui.components.PaperAppBarTitle
 import dev.paperreader.app.ui.components.PaperLabel
 import dev.paperreader.app.ui.components.PaperProgress
+import dev.paperreader.app.ui.components.PaperSearchField
+import dev.paperreader.app.ui.components.PaperSearchToggle
 import dev.paperreader.app.ui.components.PaperStatePanel
 import dev.paperreader.app.ui.components.PaperSurface
 import dev.paperreader.app.ui.components.PaperTextButton
-import dev.paperreader.app.ui.components.paperTextFieldColors
 import dev.paperreader.app.ui.model.appLocale
 import dev.paperreader.app.ui.model.PaperDateFormat
 import dev.paperreader.app.ui.model.ReadingHistoryUi
@@ -90,7 +72,6 @@ fun HistoryScreen(
     var searchVisible by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     val focusManager = LocalFocusManager.current
-    val focusRequester = remember { FocusRequester() }
     fun closeSearch() {
         focusManager.clearFocus()
         searchVisible = false
@@ -119,34 +100,13 @@ fun HistoryScreen(
                 title = { PaperAppBarTitle(stringResource(R.string.history_title)) },
                 actions = {
                     if (state is LoadState.Ready && state.value.isNotEmpty()) {
-                        IconButton(
-                            onClick = {
-                                if (searchVisible) closeSearch() else searchVisible = true
-                            },
-                            modifier = Modifier.size(48.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(RoundedCornerShape(PaperTheme.tokens.cornerRadius))
-                                    .background(
-                                        if (searchVisible) PaperTheme.tokens.primaryContainer else Color.Transparent,
-                                    ),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                PaperIcon(
-                                    PaperIconKey.SEARCH,
-                                    contentDescription = stringResource(
-                                        if (searchVisible) R.string.history_search_close else R.string.history_search_open,
-                                    ),
-                                    tint = if (searchVisible) {
-                                        PaperTheme.tokens.onPrimaryContainer
-                                    } else {
-                                        PaperTheme.tokens.ink
-                                    },
-                                )
-                            }
-                        }
+                        PaperSearchToggle(
+                            active = searchVisible,
+                            contentDescription = stringResource(
+                                if (searchVisible) R.string.history_search_close else R.string.history_search_open,
+                            ),
+                            onClick = { if (searchVisible) closeSearch() else searchVisible = true },
+                        )
                     }
                 },
                 scrollBehavior = scrollBehavior,
@@ -179,43 +139,13 @@ fun HistoryScreen(
             } else {
                 val entries = remember(state.value, query) { filterHistoryEntries(state.value, query) }
                 Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-                    AnimatedVisibility(
+                    PaperSearchField(
                         visible = searchVisible,
-                        enter = expandVertically(tween(180, easing = FastOutSlowInEasing)) + fadeIn(tween(160)),
-                        exit = shrinkVertically(tween(160, easing = FastOutSlowInEasing)) + fadeOut(tween(120)),
-                    ) {
-                        LaunchedEffect(Unit) {
-                            focusRequester.requestFocus()
-                        }
-                        OutlinedTextField(
-                            colors = paperTextFieldColors(),
-                            value = query,
-                            onValueChange = { query = it },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 16.dp, top = 12.dp, end = 16.dp)
-                                .focusRequester(focusRequester),
-                            singleLine = true,
-                            label = { Text(stringResource(R.string.history_search_label)) },
-                            keyboardOptions = KeyboardOptions(
-                                capitalization = KeyboardCapitalization.None,
-                                autoCorrectEnabled = false,
-                                imeAction = ImeAction.Done,
-                            ),
-                            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                            leadingIcon = { PaperIcon(PaperIconKey.SEARCH, contentDescription = null) },
-                            trailingIcon = {
-                                if (query.isNotEmpty()) {
-                                    IconButton(onClick = { query = "" }, modifier = Modifier.size(48.dp)) {
-                                        PaperIcon(
-                                            PaperIconKey.CLOSE,
-                                            contentDescription = stringResource(R.string.history_search_clear),
-                                        )
-                                    }
-                                }
-                            },
-                        )
-                    }
+                        query = query,
+                        onQueryChange = { query = it },
+                        label = stringResource(R.string.history_search_label),
+                        clearDescription = stringResource(R.string.history_search_clear),
+                    )
                     if (entries.isEmpty()) {
                         PaperStatePanel(
                             title = stringResource(R.string.history_search_empty_title),

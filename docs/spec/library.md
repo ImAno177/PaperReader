@@ -58,6 +58,7 @@ appears only when the streak is at least one day, and it counts every recorded d
 
 More > Highlights lists every saved highlight in the library, newest first by the time it was made. Each entry shows the paper title, the
 quote, and the note when one exists. The screen only reads annotations, and it shows "No highlights yet" when none exist.
+The search button filters the list by paper title, quote, or note, ignoring case.
 
 Tapping an entry opens the paper in the mobile reader at the highlight, using the same return point as other jumps. A
 highlight is bound to its exact document hash. When the reader opens a different version, or the highlight is no longer in

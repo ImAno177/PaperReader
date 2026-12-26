@@ -173,15 +173,6 @@ private fun StatsLead(snapshot: PaperStatsSnapshot) {
                     color = PaperTheme.tokens.ink,
                     maxLines = 1,
                 )
-                Text(
-                    text = pluralStringResource(
-                        R.plurals.saved_papers_count,
-                        snapshot.libraryCount,
-                        snapshot.libraryCount,
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = PaperTheme.tokens.inkMuted,
-                )
             }
             PaperIcon(
                 key = PaperIconKey.HISTORY,

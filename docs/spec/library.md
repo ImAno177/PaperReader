@@ -13,6 +13,8 @@
 - Library search matches titles, authors, subjects, identifiers, abstracts, publication years, tag names, and the
   quotes and notes of highlights. A query with several words also matches a phrase across authors, subjects,
   identifiers, or highlight text. Matching ignores case, and the query is trimmed.
+- The Paper details header shows the source and year, with the DOI under the authors. Other identifiers appear once,
+  under Identifiers.
 - Paper details can copy or share a plain-text citation with available authors, year, title, and primary identifier.
   Sharing attaches no files or notes.
 - Saved searches persist the exact provider snapshot and isolate per-provider failures. Refresh reads search settings

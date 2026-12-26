@@ -16,7 +16,7 @@ object IdentifierNormalizer {
     private val doiLabel = Regex("^doi:\\s*", RegexOption.IGNORE_CASE)
     private val arxivLabel = Regex("^arxiv:\\s*", RegexOption.IGNORE_CASE)
     private val arxivUrl = Regex("^https?://(?:www\\.)?arxiv\\.org/(?:abs|html|pdf)/", RegexOption.IGNORE_CASE)
-    private val pdfSuffix = Regex("\\.pdf$", RegexOption.IGNORE_CASE)
+    private const val PDF_SUFFIX = ".pdf"
     private val doiPattern = Regex("^10\\.\\d{4,9}/\\S+$", RegexOption.IGNORE_CASE)
     private val doiResolverPrefix = Regex("^https?://(?:dx\\.)?doi\\.org/", RegexOption.IGNORE_CASE)
     private val modernArxivPattern = Regex("^(\\d{4}\\.\\d{4,5})(?:v(\\d+))?$", RegexOption.IGNORE_CASE)
@@ -38,10 +38,12 @@ object IdentifierNormalizer {
 
     fun arxiv(raw: String): NormalizedArxivId {
         var candidate = raw.trim()
-        candidate = candidate.replace(arxivLabel, "")
-        candidate = candidate.replace(arxivUrl, "")
+        if (candidate.isNotEmpty() && !candidate.first().isDigit()) {
+            candidate = candidate.replace(arxivLabel, "")
+            candidate = candidate.replace(arxivUrl, "")
+        }
         candidate = candidate.substringBefore('?').substringBefore('#')
-        candidate = candidate.replace(pdfSuffix, "")
+        if (candidate.endsWith(PDF_SUFFIX, ignoreCase = true)) candidate = candidate.dropLast(PDF_SUFFIX.length)
 
         val match = modernArxivPattern.matchEntire(candidate)
             ?: legacyArxivPattern.matchEntire(candidate)

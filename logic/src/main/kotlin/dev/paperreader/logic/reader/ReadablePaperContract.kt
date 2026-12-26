@@ -52,13 +52,15 @@ data class ReadablePaperAssetContent(
     val inputStream: InputStream,
 )
 
+private val SECTION_ANCHOR = Regex("[A-Za-z0-9._:-]{1,160}")
+
 data class ReadablePaperSection(
     val anchor: String,
     val title: String,
     val level: Int,
 ) {
     init {
-        require(anchor.matches(Regex("[A-Za-z0-9._:-]{1,160}")))
+        require(anchor.matches(SECTION_ANCHOR))
         require(title.isNotBlank())
         require(level in 1..3)
     }

@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Rect
 import android.util.AttributeSet
 import android.view.ActionMode
+import android.view.KeyEvent
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
@@ -98,6 +99,19 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
         val maximumScroll = (computeVerticalScrollRange() - height).coerceAtLeast(0)
         if (maximumScroll <= 0) return 0.0
         return (scrollY / maximumScroll.toDouble()).coerceIn(0.0, 1.0)
+    }
+
+    fun turnPageWithVolumeKey(keyCode: Int): Boolean {
+        val direction = when (keyCode) {
+            KeyEvent.KEYCODE_VOLUME_DOWN -> 1
+            KeyEvent.KEYCODE_VOLUME_UP -> -1
+            else -> return false
+        }
+        if (!ReadablePaperLayoutPreferences(context).volumeKeysTurnPages()) return false
+        val maximumScroll = (computeVerticalScrollRange() - height).coerceAtLeast(0)
+        val step = (height * PAGE_TURN_FRACTION).roundToInt()
+        scrollTo(0, (scrollY + direction * step).coerceIn(0, maximumScroll))
+        return true
     }
 
     fun restoreProgression(progression: Double) {
@@ -314,3 +328,5 @@ private fun parseReadableSelection(raw: String?): ReadableSelectionResult {
         else -> ReadableSelectionResult.Unavailable(ReadableSelectionFailure.INVALID)
     }
 }
+
+private const val PAGE_TURN_FRACTION = 0.9

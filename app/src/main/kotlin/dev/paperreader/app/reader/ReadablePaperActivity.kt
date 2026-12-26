@@ -6,6 +6,7 @@ import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.View
 import android.webkit.WebViewClient
 import android.widget.Button
@@ -122,6 +123,9 @@ class ReadablePaperActivity : AppCompatActivity() {
         readerResumed = true
         if (documentLoaded) sessionState.resume(SystemClock.elapsedRealtime())
     }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
+        (documentLoaded && !readAloud.isActive && webView.turnPageWithVolumeKey(keyCode)) || super.onKeyDown(keyCode, event)
 
     override fun onPause() {
         readerResumed = false
@@ -286,7 +290,7 @@ class ReadablePaperActivity : AppCompatActivity() {
         if (uri.scheme == "https" && uri.host == LOCAL_RENDERER_HOST && uri.path == LOCAL_RENDERER_PATH) {
             if (isBibliographyAnchor(uri.fragment)) {
                 returnPoint.rememberIfAbsent(webView.scrollY, webView.currentProgression())
-                showCitationReturn()
+                citationReturnButton.showReadableCitationReturn()
             }
             return false
         }
@@ -384,7 +388,7 @@ class ReadablePaperActivity : AppCompatActivity() {
         webView.restoreProgression(pendingRestoreProgression)
         restoredCitationReturnProgressions?.let { progressions ->
             returnPoint.restore(progressions)
-            showCitationReturn()
+            citationReturnButton.showReadableCitationReturn()
             restoredCitationReturnProgressions = null
         }
         webView.postDelayed({
@@ -493,14 +497,10 @@ class ReadablePaperActivity : AppCompatActivity() {
         val origin = returnPoint.capture(webView.scrollY, webView.currentProgression())
         val resumeListening = readAloud.stopForJump()
         scroll { found ->
-            if (found && !isDestroyed && returnPoint.jumpSucceeded(origin)) showCitationReturn()
+            if (found && !isDestroyed && returnPoint.jumpSucceeded(origin)) citationReturnButton.showReadableCitationReturn()
             resumeListening()
             onResult(found)
         }
-    }
-
-    private fun showCitationReturn() {
-        citationReturnButton.showReadableCitationReturn()
     }
 
     private fun clearCitationReturn(animate: Boolean = false) {

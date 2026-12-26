@@ -8,7 +8,7 @@ Root destinations are Library, Search, Updates, History, and More. More groups s
 - Add papers: Import PDF, Download queue, Sources, and Marketplace.
 - App: Settings and About.
 
-Appearance, Background updates, and Data and backup are rows in Settings only, and Download queue, Sources, and About are
+Appearance, Updates and notifications, and Data and backup are rows in Settings only, and Download queue, Sources, and About are
 rows in More only, so each row appears once. Search and Marketplace also link to Sources.
 About links to the project page, which holds help and feedback.
 

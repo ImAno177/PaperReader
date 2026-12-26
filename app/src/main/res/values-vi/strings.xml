@@ -284,6 +284,7 @@
     <string name="reader_screen_setting">Khi đọc</string>
     <string name="reader_keep_screen_on">Giữ màn hình sáng khi đọc</string>
     <string name="reader_volume_key_paging">Lật trang bằng phím âm lượng</string>
+    <string name="reader_tap_edge_paging">Lật trang bằng cách chạm mép màn hình</string>
     <string name="reader_text_zoom_value">%1$d%%</string>
     <string name="reader_compact">Gọn</string>
     <string name="reader_comfortable">Thoải mái</string>

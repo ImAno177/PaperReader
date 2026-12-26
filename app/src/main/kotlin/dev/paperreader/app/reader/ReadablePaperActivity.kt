@@ -447,7 +447,7 @@ class ReadablePaperActivity : AppCompatActivity() {
 
     private fun openFigureOrShowChrome() {
         val document = currentDocument?.takeIf { documentLoaded } ?: return showReaderChrome()
-        val queried = webView.findFigureAtLastTap { assetId ->
+        val queried = webView.resolveLastTap { assetId ->
             if (assetId == null || currentDocument != document) showReaderChrome() else openFigure(document, assetId)
         }
         if (!queried) showReaderChrome()

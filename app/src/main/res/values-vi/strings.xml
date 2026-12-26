@@ -291,8 +291,6 @@
     <string name="reader_relaxed">Thoáng</string>
     <string name="reader_narrow">Hẹp</string>
     <string name="reader_wide">Rộng</string>
-    <string name="updates_and_notifications_title">Cập nhật nền</string>
-    <string name="updates_branch_title">Cập nhật nền</string>
     <string name="sources_title">Nguồn</string>
     <string name="sources_empty_body">Cài một nguồn đáng tin cậy để tìm bài báo.</string>
     <string name="extension_stores_title">Kho tiện ích mở rộng</string>

@@ -303,8 +303,6 @@
     <string name="reader_relaxed">Relaxed</string>
     <string name="reader_narrow">Narrow</string>
     <string name="reader_wide">Wide</string>
-    <string name="updates_and_notifications_title">Background updates</string>
-    <string name="updates_branch_title">Background updates</string>
     <string name="sources_title">Sources</string>
     <string name="sources_empty_body">Install a trusted source to search for papers.</string>
     <string name="extension_stores_title">Extension stores</string>

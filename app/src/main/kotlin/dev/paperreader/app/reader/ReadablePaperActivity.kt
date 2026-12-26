@@ -387,6 +387,7 @@ class ReadablePaperActivity : AppCompatActivity() {
         webView.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         documentLoaded = true
         webView.restoreProgression(pendingRestoreProgression)
+        showReadablePaperProgress(toolbar, pendingRestoreProgression)
         restoredCitationReturnProgressions?.let { progressions ->
             returnPoint.restore(progressions)
             citationReturnButton.showReadableCitationReturn()

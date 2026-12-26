@@ -303,7 +303,7 @@ internal fun showReadablePaperProgress(toolbar: Toolbar, progression: Double) {
 
 internal fun bindReadablePaperPositionSlider(slider: Slider, webView: ReadablePaperWebView) {
     slider.setLabelFormatter { value -> slider.context.getString(R.string.readable_reader_progress, value.toInt()) }
-    slider.addOnChangeListener { _, value, fromUser -> if (fromUser) webView.restoreProgression(value / 100.0) }
+    slider.addOnChangeListener { _, value, fromUser -> if (fromUser) webView.scrollToPercent(value.toInt()) }
     slider.addOnSliderTouchListener(
         object : Slider.OnSliderTouchListener {
             override fun onStartTrackingTouch(slider: Slider) {

@@ -83,7 +83,7 @@ internal class RoomLibraryRepository(
             }.toSet()
             if (existingIds.size > 1) throw dev.paperreader.logic.domain.repository.ExactIdentityConflictException()
             val id = existingIds.singleOrNull()?.let(::WorkId) ?: stableWorkId(canonicalIdentifiers)
-            val rows = remote.toEntities(id, now)
+            val rows = remote.toEntities(id, now, canonicalIdentifiers)
             val existing = dao.getWork(id.value)
             val existingIdentifiers = dao.getIdentifiers(id.value)
             val existingManifestations = dao.getManifestations(id.value)

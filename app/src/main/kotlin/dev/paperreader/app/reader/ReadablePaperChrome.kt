@@ -13,6 +13,7 @@ import android.util.TypedValue
 import android.view.MenuItem
 import android.view.View
 import android.view.animation.DecelerateInterpolator
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -22,7 +23,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.DrawableCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.slider.Slider
 import dev.paperreader.app.PaperReaderApplication
 import dev.paperreader.app.R
 import dev.paperreader.app.ui.theme.CommunityPaperTheme
@@ -296,22 +296,24 @@ internal fun showReadablePaperProgress(toolbar: Toolbar, progression: Double) {
     val percent = (progression.toFloat().coerceIn(0f, 1f) * 100).toInt()
     val label = toolbar.context.getString(R.string.readable_reader_progress, percent)
     if (toolbar.subtitle?.toString() != label) toolbar.subtitle = label
-    val slider = (toolbar.parent as View).findViewById<Slider>(R.id.readable_reader_position)
+    val slider = (toolbar.parent as View).findViewById<SeekBar>(R.id.readable_reader_position)
     slider.visibility = View.VISIBLE
-    if (slider.tag != SLIDER_DRAGGING && slider.value != percent.toFloat()) slider.value = percent.toFloat()
+    if (slider.tag != SLIDER_DRAGGING && slider.progress != percent) slider.progress = percent
 }
 
-internal fun bindReadablePaperPositionSlider(slider: Slider, webView: ReadablePaperWebView) {
-    slider.setLabelFormatter { value -> slider.context.getString(R.string.readable_reader_progress, value.toInt()) }
-    slider.addOnChangeListener { _, value, fromUser -> if (fromUser) webView.scrollToPercent(value.toInt()) }
-    slider.addOnSliderTouchListener(
-        object : Slider.OnSliderTouchListener {
-            override fun onStartTrackingTouch(slider: Slider) {
-                slider.tag = SLIDER_DRAGGING
+internal fun bindReadablePaperPositionSlider(slider: SeekBar, webView: ReadablePaperWebView) {
+    slider.setOnSeekBarChangeListener(
+        object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                if (fromUser) webView.scrollToPercent(progress)
             }
 
-            override fun onStopTrackingTouch(slider: Slider) {
-                slider.tag = null
+            override fun onStartTrackingTouch(seekBar: SeekBar) {
+                seekBar.tag = SLIDER_DRAGGING
+            }
+
+            override fun onStopTrackingTouch(seekBar: SeekBar) {
+                seekBar.tag = null
             }
         },
     )

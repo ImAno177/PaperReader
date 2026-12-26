@@ -22,6 +22,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.DrawableCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.slider.Slider
 import dev.paperreader.app.PaperReaderApplication
 import dev.paperreader.app.R
 import dev.paperreader.app.ui.theme.CommunityPaperTheme
@@ -295,6 +296,25 @@ internal fun showReadablePaperProgress(toolbar: Toolbar, progression: Double) {
     val percent = (progression.toFloat().coerceIn(0f, 1f) * 100).toInt()
     val label = toolbar.context.getString(R.string.readable_reader_progress, percent)
     if (toolbar.subtitle?.toString() != label) toolbar.subtitle = label
+    val slider = (toolbar.parent as View).findViewById<Slider>(R.id.readable_reader_position)
+    slider.visibility = View.VISIBLE
+    if (slider.tag != SLIDER_DRAGGING && slider.value != percent.toFloat()) slider.value = percent.toFloat()
+}
+
+internal fun bindReadablePaperPositionSlider(slider: Slider, webView: ReadablePaperWebView) {
+    slider.setLabelFormatter { value -> slider.context.getString(R.string.readable_reader_progress, value.toInt()) }
+    slider.addOnChangeListener { _, value, fromUser -> if (fromUser) webView.scrollToPercent(value.toInt()) }
+    slider.addOnSliderTouchListener(
+        object : Slider.OnSliderTouchListener {
+            override fun onStartTrackingTouch(slider: Slider) {
+                slider.tag = SLIDER_DRAGGING
+            }
+
+            override fun onStopTrackingTouch(slider: Slider) {
+                slider.tag = null
+            }
+        },
+    )
 }
 
 internal fun applyReadablePaperCommunityChrome(
@@ -415,3 +435,5 @@ private fun AppCompatActivity.showOriginalUnavailable() {
 
 private const val CITATION_RETURN_MOTION_MILLIS = 160L
 private const val READER_CHROME_MOTION_MILLIS = 220L
+
+private const val SLIDER_DRAGGING = "dragging"

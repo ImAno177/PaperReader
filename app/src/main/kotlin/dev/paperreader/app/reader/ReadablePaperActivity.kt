@@ -171,6 +171,7 @@ class ReadablePaperActivity : AppCompatActivity() {
     private fun bindViews() {
         toolbar = findViewById(R.id.readable_reader_toolbar)
         webView = findViewById(R.id.readable_reader_webview)
+        bindReadablePaperPositionSlider(findViewById(R.id.readable_reader_position), webView)
         loading = findViewById(R.id.readable_reader_loading)
         errorContainer = findViewById(R.id.readable_reader_error)
         errorBody = findViewById(R.id.readable_reader_error_body)
@@ -386,6 +387,7 @@ class ReadablePaperActivity : AppCompatActivity() {
         webView.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         documentLoaded = true
         webView.restoreProgression(pendingRestoreProgression)
+        showReadablePaperProgress(toolbar, pendingRestoreProgression)
         restoredCitationReturnProgressions?.let { progressions ->
             returnPoint.restore(progressions)
             citationReturnButton.showReadableCitationReturn()
@@ -469,19 +471,13 @@ class ReadablePaperActivity : AppCompatActivity() {
     private fun showReaderChrome() {
         if (readerChromeVisible) return
         readerChromeVisible = true
-        setReadableReaderChromeVisible(
-            toolbar = toolbar,
-            visible = true,
-        )
+        setReadableReaderChromeVisible(toolbar = toolbar, visible = true)
     }
 
     private fun hideReaderChrome() {
         if (!readerChromeVisible || !documentLoaded) return
         readerChromeVisible = false
-        setReadableReaderChromeVisible(
-            toolbar = toolbar,
-            visible = false,
-        )
+        setReadableReaderChromeVisible(toolbar = toolbar, visible = false)
     }
 
     private fun returnFromCitation() {

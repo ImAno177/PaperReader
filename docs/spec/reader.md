@@ -3,7 +3,8 @@
 The mobile reader is the primary surface. The PDF viewer is the fidelity fallback. The overflow menu marks a
 paper finished or back to reading without leaving the reader. Saving progress keeps a finished paper finished.
 The toolbar subtitle shows how far the paper has been scrolled, as a whole percentage rounded down like the library
-progress bar.
+progress bar. A Reading position slider under the toolbar appears when the paper loads, shows and hides with the
+toolbar, and scrolls the paper to the chosen percentage as it moves.
 When Turn pages with volume keys is on in Settings > Reader, volume down moves forward 90% of the reading view height
 and volume up moves back, without animation. It is off by default. The keys change the volume while it is off, before
 the paper loads, and while read aloud is playing.

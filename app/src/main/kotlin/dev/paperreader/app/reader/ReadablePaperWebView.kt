@@ -114,6 +114,12 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
         return true
     }
 
+    fun scrollToPercent(percent: Int) {
+        val maximumScroll = (computeVerticalScrollRange() - height).coerceAtLeast(0)
+        val target = if (percent <= 0) 0 else (maximumScroll * percent / 100.0).toInt() + 1
+        scrollTo(0, target.coerceAtMost(maximumScroll))
+    }
+
     fun restoreProgression(progression: Double) {
         val bounded = progression.coerceIn(0.0, 1.0)
         post {

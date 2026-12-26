@@ -32,7 +32,6 @@ import kotlinx.coroutines.withContext
 private const val MAX_FIGURE_EDGE_PX = 2048
 private const val MAX_FIGURE_ZOOM = 6f
 private const val DOUBLE_TAP_ZOOM = 2.5f
-private const val INTERACTIVE_TAP = "interactive"
 
 internal fun readableFigureAtPointScript(viewX: Float, viewY: Float): String = """
     (function() {
@@ -43,11 +42,9 @@ internal fun readableFigureAtPointScript(viewX: Float, viewY: Float): String = "
         $viewY / scale + (viewport ? viewport.offsetTop : 0)
       );
       if (element && element.tagName === 'IMG') return element.currentSrc || element.src;
-      return element && element.closest('a, button, input, select, textarea, summary, label') ? '$INTERACTIVE_TAP' : null;
+      return element && element.closest('a, button, input, select, textarea, summary, label') ? 'interactive' : null;
     })();
 """.trimIndent()
-
-internal fun readableTapHitInteractive(result: String?): Boolean = result == "\"$INTERACTIVE_TAP\""
 
 internal fun readableFigureAssetFromScriptResult(result: String?): String? {
     val source = runCatching { JSONTokener(result ?: return null).nextValue() as? String }.getOrNull()

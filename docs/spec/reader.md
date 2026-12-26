@@ -9,7 +9,8 @@ When Turn pages with volume keys is on in Settings > Reader, volume down moves f
 and volume up moves back, without animation. It is off by default. The keys change the volume while it is off, before
 the paper loads, and while read aloud is playing. When Turn pages by tapping the side edges is on, a tap in the left or
 right quarter of the reading view moves back or forward the same distance, unless it lands on a figure, link,
-highlight, or control. A tap elsewhere still shows the toolbar. It is off by default.
+highlight, or control, read aloud is playing, or the tap cannot be checked in time. Long presses still select text, and
+a tap elsewhere still shows the toolbar. It is off by default.
 
 Tapping a raster figure opens it full screen on a white background, so transparent figures keep their contrast
 in dark mode. Pinch and double tap zoom up to six times. Back or the 48dp close button returns to the same

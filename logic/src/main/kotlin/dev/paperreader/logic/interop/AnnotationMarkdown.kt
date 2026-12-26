@@ -36,7 +36,7 @@ object AnnotationMarkdownRenderer {
         require(papers.size <= MAX_RECORDS) { "Too many papers to export" }
         val annotationCount = papers.sumOf { it.annotations.size.toLong() }
         require(annotationCount <= MAX_MARKDOWN_ANNOTATIONS) { "Too many annotations to export" }
-        return BoundedMarkdownBuilder().apply {
+        return BoundedMarkdownBuilder(estimatedLength(papers)).apply {
             papers.forEachIndexed { paperIndex, paper ->
                 if (paperIndex > 0) append("\n---\n\n")
                 append("# Paper\n\n")
@@ -57,7 +57,8 @@ object AnnotationMarkdownRenderer {
                     append(if (annotation.note.isNullOrBlank()) "Highlight" else "Note")
                     append("\n\n")
                     append("Quote\n\n")
-                    appendBlock(annotation.quoteExact)
+                    val quoteTicks = longestBacktickRun(annotation.quoteExact)
+                    appendBlock(annotation.quoteExact, quoteTicks)
                     append("\n\n")
                     annotation.note?.takeIf(String::isNotBlank)?.let { note ->
                         append("Note text\n\n")
@@ -69,7 +70,7 @@ object AnnotationMarkdownRenderer {
                     append(" offsets ").appendInlineCode("${annotation.startOffset}..${annotation.endOffset}").append("  \n")
                     append("Page: ").appendInlineCode(annotation.pageIndex?.plus(1)?.toString() ?: "unknown").append("  \n")
                     append("Quote context\n\n")
-                    appendBlock(annotation.quotePrefix + "⟦" + annotation.quoteExact + "⟧" + annotation.quoteSuffix)
+                    appendQuoteContext(annotation, quoteTicks)
                     append("\n")
                 }
             }
@@ -77,8 +78,19 @@ object AnnotationMarkdownRenderer {
         }.toString()
     }
 
-    private class BoundedMarkdownBuilder {
-        private val value = StringBuilder()
+    private fun estimatedLength(papers: List<AnnotatedPaperSnapshot>): Int {
+        val length = papers.sumOf { paper ->
+            ESTIMATED_PAPER_HEADER_CHARS + paper.title.length + paper.annotations.sumOf { annotation ->
+                ESTIMATED_ANNOTATION_METADATA_CHARS + annotation.quoteExact.length * 2L +
+                    annotation.quotePrefix.length + annotation.quoteSuffix.length + (annotation.note?.length ?: 0)
+            }
+        }
+        return length.coerceAtMost(MAX_MARKDOWN_CHARACTERS.toLong()).toInt()
+    }
+
+    private class BoundedMarkdownBuilder(capacity: Int) {
+        private val value = StringBuilder(capacity)
+
         fun append(text: String): BoundedMarkdownBuilder {
             require(text.length <= MAX_MARKDOWN_CHARACTERS - value.length) { "Markdown export exceeds the size limit" }
             value.append(text)
@@ -91,10 +103,27 @@ object AnnotationMarkdownRenderer {
             return this
         }
 
-        fun appendBlock(text: String) {
-            require(text.length <= MAX_FIELD_CHARACTERS) { "Annotation text exceeds the size limit" }
-            val fence = "`".repeat(maxOf(3, longestBacktickRun(text) + 1))
-            append(fence).append("text\n").append(text).append(if (text.endsWith('\n')) "" else "\n").append(fence)
+        fun appendBlock(text: String, backticks: Int = longestBacktickRun(text)) {
+            appendFencedBlock(text.length, backticks) { append(text) }
+        }
+
+        fun appendQuoteContext(annotation: Annotation, quoteTicks: Int) {
+            val prefix = annotation.quotePrefix
+            val suffix = annotation.quoteSuffix
+            val backticks = maxOf(longestBacktickRun(prefix), quoteTicks, longestBacktickRun(suffix))
+            val length = prefix.length + annotation.quoteExact.length + suffix.length + 2
+            appendFencedBlock(length, backticks) {
+                append(prefix).append('⟦').append(annotation.quoteExact).append('⟧').append(suffix)
+            }
+        }
+
+        private inline fun appendFencedBlock(length: Int, backticks: Int, content: () -> Unit) {
+            require(length <= MAX_FIELD_CHARACTERS) { "Annotation text exceeds the size limit" }
+            val fence = if (backticks < 3) "```" else "`".repeat(backticks + 1)
+            append(fence).append("text\n")
+            content()
+            if (length == 0 || value.last() != '\n') append('\n')
+            append(fence)
         }
 
         fun appendInlineCode(text: String): BoundedMarkdownBuilder {
@@ -107,10 +136,12 @@ object AnnotationMarkdownRenderer {
     }
 
     private fun longestBacktickRun(value: String): Int {
+        val first = value.indexOf('`')
+        if (first < 0) return 0
         var longest = 0
         var current = 0
-        value.forEach { char ->
-            if (char == '`') {
+        for (index in first until value.length) {
+            if (value[index] == '`') {
                 current++
                 longest = maxOf(longest, current)
             } else current = 0
@@ -118,6 +149,8 @@ object AnnotationMarkdownRenderer {
         return longest
     }
 
+    private const val ESTIMATED_PAPER_HEADER_CHARS = 128
+    private const val ESTIMATED_ANNOTATION_METADATA_CHARS = 256
     private const val MAX_MARKDOWN_ANNOTATIONS = 100_000L
     private const val MAX_MARKDOWN_CHARACTERS = 4 * 1024 * 1024
 }

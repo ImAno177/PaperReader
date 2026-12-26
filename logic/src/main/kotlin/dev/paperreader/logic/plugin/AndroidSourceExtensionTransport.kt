@@ -28,7 +28,6 @@ import dev.paperreader.extensions.api.SourceRelatedPapersRequest
 import dev.paperreader.extensions.api.SourceGetReadableDocumentRequest
 import dev.paperreader.extensions.api.SourceReadableDocumentChunk
 import dev.paperreader.extensions.api.SourceReadableDocumentMetadata
-import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 import java.net.URI
 import kotlin.coroutines.resume
@@ -301,15 +300,17 @@ internal class AndroidSourceExtensionTransport(
                         "Mismatched readable document metadata request ID"
                     }
                     val output = synchronized(lock) {
-                        val buffer = ByteArrayOutputStream(totalBytes.toInt())
+                        val buffer = ByteArray(totalBytes.toInt())
+                        var offset = 0
                         chunks.entries.forEachIndexed { expectedSequence, (sequence, bytes) ->
                             require(sequence == expectedSequence) { "Readable document chunks are not contiguous" }
-                            buffer.write(bytes)
+                            bytes.copyInto(buffer, destinationOffset = offset)
+                            offset += bytes.size
                         }
                         buffer
                     }
-                    require(output.size() > 0) { "Readable document is empty" }
-                    RemoteReadableDocument(decoded, output.toByteArray())
+                    require(output.isNotEmpty()) { "Readable document is empty" }
+                    RemoteReadableDocument(decoded, output)
                 }
                     .onSuccess(::finishSuccess)
                     .onFailure { finishFailure(SourceExtensionProtocolException("Invalid readable document", it)) }

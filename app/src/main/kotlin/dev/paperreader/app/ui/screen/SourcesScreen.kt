@@ -35,7 +35,6 @@ import dev.paperreader.app.ui.components.paperTextFieldColors
 import dev.paperreader.app.extensions.ExtensionInstallState
 import dev.paperreader.app.ui.state.ExtensionStoreActionUiState
 import dev.paperreader.app.ui.state.ExtensionStoreOperation
-import dev.paperreader.app.ui.components.ExtensionInstallAction
 import dev.paperreader.app.ui.components.PaperPrimaryButton
 import dev.paperreader.app.ui.components.PaperSecondaryButton
 import dev.paperreader.app.ui.components.PaperSectionHeader
@@ -76,6 +75,7 @@ fun SourcesScreen(
         .associateBy(VerifiedExtensionRelease::packageName)
     val blockedPackages = providers.blockedExtensionPackages(blockedThemePackages)
     val installedVersions = providers.installedExtensionVersions(installedThemeVersions)
+    val noProviders = providers.installed.isEmpty() && providers.untrusted.isEmpty() && providers.orphaned.isEmpty()
     LaunchedEffect(extensionStoreAction) {
         if (extensionStoreAction is ExtensionStoreActionUiState.PreviewReady) addStoreOpen = false
     }
@@ -125,9 +125,12 @@ fun SourcesScreen(
                 installedVersions = installedVersions,
                 onInstallExtension = onInstallExtension,
                 onDismissInstallState = onDismissInstallState,
+                initiallyExpanded = providers.installed.isEmpty() || store.index.releases.any { release ->
+                    installedVersions[release.packageName]?.let { it < release.versionCode } == true
+                },
             )
         }
-        if (providers.installed.isEmpty() && providers.available.isEmpty() && providers.untrusted.isEmpty() && providers.orphaned.isEmpty()) {
+        if (noProviders) {
             item {
                 PaperStatePanel(
                     title = stringResource(R.string.no_providers),
@@ -183,52 +186,6 @@ fun SourcesScreen(
                                     contentDescription = provider.descriptor.displayName
                                 },
                             )
-                        }
-                    }
-                }
-            }
-        }
-        if (providers.available.isNotEmpty()) {
-            item { PaperSectionHeader(stringResource(R.string.provider_available_section)) }
-            item(key = "available-providers") {
-                PaperSurface(contentPadding = PaddingValues(0.dp)) {
-                    providers.available.forEachIndexed { index, provider ->
-                        if (index > 0) ProviderRowDivider()
-                        val installedVersion = provider.installedVersionCode
-                        Column(modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(12.dp)) {
-                            Text(provider.displayName, style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                stringResource(R.string.extension_version_short, provider.versionCode.toString()),
-                                color = PaperTheme.tokens.inkMuted,
-                            )
-                            if (installedVersion != null) {
-                                StatusBadge(
-                                    text = stringResource(R.string.provider_update_available),
-                                    icon = PaperIconKey.UPDATES,
-                                    color = PaperTheme.tokens.warning,
-                                )
-                                Text(
-                                    stringResource(
-                                        R.string.provider_version_transition,
-                                        installedVersion,
-                                        provider.versionCode,
-                                    ),
-                                    color = PaperTheme.tokens.inkMuted,
-                                )
-                            }
-                            releasesByPackage[provider.packageName]?.let { release ->
-                                Spacer(Modifier.height(8.dp))
-                                val artifactReady = release.apkSha256 != null && release.apkSizeBytes != null
-                                if (provider.packageName !in blockedPackages && release.compatible && artifactReady) {
-                                    ExtensionInstallAction(
-                                        release = release,
-                                        state = installStates[provider.packageName],
-                                        update = installedVersion != null,
-                                        onInstall = onInstallExtension,
-                                        onDismissState = onDismissInstallState,
-                                    )
-                                }
-                            }
                         }
                     }
                 }

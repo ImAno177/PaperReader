@@ -50,8 +50,9 @@ internal fun ExtensionStoreCard(
     installedVersions: Map<String, Long>,
     onInstallExtension: (VerifiedExtensionRelease) -> Unit,
     onDismissInstallState: (String) -> Unit,
+    initiallyExpanded: Boolean = false,
 ) {
-    var releasesExpanded by rememberSaveable(store.index.storeId) { mutableStateOf(false) }
+    var releasesExpanded by rememberSaveable(store.index.storeId) { mutableStateOf(initiallyExpanded) }
     val releaseCount = store.index.releases.size
     val releaseCountLabel = pluralStringResource(
         R.plurals.extension_release_count,

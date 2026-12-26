@@ -323,14 +323,11 @@
     <string name="extension_incompatible">Không tương thích</string>
     <string name="extension_unavailable">Không thể cài</string>
     <string name="extension_version_and_license">%1$s &#8226; %2$s</string>
-    <string name="extension_version_short">v%1$s</string>
     <plurals name="extension_release_count">
         <item quantity="other">%1$d bản phát hành</item>
     </plurals>
     <string name="show_store_releases_accessibility">Hiện bản phát hành từ %1$s</string>
     <string name="hide_store_releases_accessibility">Ẩn bản phát hành từ %1$s</string>
-    <string name="provider_update_available">Có bản cập nhật</string>
-    <string name="provider_version_transition">Đã cài %1$d &#8594; bản phát hành đã ký %2$d</string>
     <string name="remove">Gỡ</string>
     <string name="collections_load_failed_short">Bộ sưu tập không khả dụng</string>
     <plurals name="collection_count">
@@ -373,7 +370,6 @@
     <string name="no_providers">Chưa cài nguồn nào</string>
     <string name="provider_security_attention">Tiện ích bị chặn</string>
     <string name="provider_installed_section">Đã cài</string>
-    <string name="provider_available_section">Có sẵn</string>
     <string name="store_pinned">Chính thức</string>
     <string name="provider_block_reason">Lý do: %1$s</string>
     <string name="provider_signer">SHA-256 người ký: %1$s</string>

@@ -295,36 +295,48 @@ internal class PdfDocumentReader(
         if (rowLength > data.size || rowLength > MAX_DECODED_BYTES) {
             throw PdfFormatException("Predictor row is longer than the stream")
         }
-        val out = ByteArrayOutputStream()
-        var previous = ByteArray(rowLength)
+        val rowCount = (data.size + rowLength) / (rowLength + 1)
+        val decodedSize = data.size - rowCount
+        if (decodedSize > MAX_DECODED_BYTES) throw PdfFormatException("Decoded stream is too large")
+        val decoded = ByteArray(decodedSize)
+        var rowStart = 0
         var position = 0
         while (position < data.size) {
             checkActive()
             val filterType = data[position].toInt() and 0xff
             position++
             val length = minOf(rowLength, data.size - position)
-            val current = ByteArray(length)
-            for (i in 0 until length) {
-                val raw = data[position + i].toInt() and 0xff
-                val left = if (i >= bytesPerPixel) current[i - bytesPerPixel].toInt() and 0xff else 0
-                val up = previous[i].toInt() and 0xff
-                val upLeft = if (i >= bytesPerPixel) previous[i - bytesPerPixel].toInt() and 0xff else 0
-                val predicted = when (filterType) {
-                    0 -> 0
-                    1 -> left
-                    2 -> up
-                    3 -> (left + up) / 2
-                    4 -> paeth(left, up, upLeft)
-                    else -> throw PdfFormatException("Unknown PNG filter")
+            val previousStart = rowStart - rowLength
+            when {
+                length == 0 -> break
+                filterType == 0 || (filterType == 2 && previousStart < 0) ->
+                    data.copyInto(decoded, rowStart, position, position + length)
+                filterType == 2 -> {
+                    for (i in 0 until length) {
+                        decoded[rowStart + i] = (data[position + i] + decoded[previousStart + i]).toByte()
+                    }
                 }
-                current[i] = ((raw + predicted) and 0xff).toByte()
+                else -> for (i in 0 until length) {
+                    val left = if (i >= bytesPerPixel) decoded[rowStart + i - bytesPerPixel].toInt() and 0xff else 0
+                    val up = if (previousStart >= 0) decoded[previousStart + i].toInt() and 0xff else 0
+                    val predicted = when (filterType) {
+                        1 -> left
+                        3 -> (left + up) / 2
+                        4 -> {
+                            val upLeft = if (previousStart >= 0 && i >= bytesPerPixel) {
+                                decoded[previousStart + i - bytesPerPixel].toInt() and 0xff
+                            } else 0
+                            paeth(left, up, upLeft)
+                        }
+                        else -> throw PdfFormatException("Unknown PNG filter")
+                    }
+                    decoded[rowStart + i] = (data[position + i] + predicted).toByte()
+                }
             }
-            out.write(current)
-            previous = current.copyOf(rowLength)
+            rowStart += length
             position += length
-            if (out.size() > MAX_DECODED_BYTES) throw PdfFormatException("Decoded stream is too large")
         }
-        return out.toByteArray()
+        return decoded
     }
 
     private fun paeth(left: Int, up: Int, upLeft: Int): Int {

@@ -125,7 +125,9 @@ fun SourcesScreen(
                 installedVersions = installedVersions,
                 onInstallExtension = onInstallExtension,
                 onDismissInstallState = onDismissInstallState,
-                initiallyExpanded = providers.installed.isEmpty(),
+                initiallyExpanded = providers.installed.isEmpty() || store.index.releases.any { release ->
+                    installedVersions[release.packageName]?.let { it < release.versionCode } == true
+                },
             )
         }
         if (noProviders) {

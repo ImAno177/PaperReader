@@ -31,10 +31,10 @@ internal fun sha256Hex(bytes: ByteArray): String =
 
 internal inline fun InputStream.sha256Hex(
     checkActive: () -> Unit = {},
+    buffer: ByteArray = ByteArray(STREAM_BUFFER_BYTES),
     onChunk: (buffer: ByteArray, length: Int) -> Unit = { _, _ -> },
 ): String {
     val digest = MessageDigest.getInstance("SHA-256")
-    val buffer = ByteArray(STREAM_BUFFER_BYTES)
     while (true) {
         checkActive()
         val read = read(buffer)

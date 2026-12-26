@@ -7,6 +7,8 @@ and orphaned states, with these product rules:
 - Marketplace lists every release from all trusted stores in one list, with search by extension or store name and a
   Sources or Themes filter. Installs use the same verified queue as Sources. Its Manage stores button opens Sources, where
   stores are added and removed.
+- Sources lists each store's releases inside its store card, expanded while no source is installed. Installed,
+  untrusted, and orphaned sources follow. It has no separate list of available sources.
 - Compatible updates trigger a notification. The app never installs them automatically.
 - A missing store entry marks an installed extension as orphaned. The app does not silently disable or uninstall it.
 - A signer mismatch is untrusted and cannot be activated.

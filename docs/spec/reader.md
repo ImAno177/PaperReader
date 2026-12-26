@@ -6,7 +6,7 @@ The toolbar subtitle shows how far the paper has been scrolled, as a whole perce
 progress bar. A Reading position slider under the toolbar appears when the paper loads, shows and hides with the
 toolbar, and scrolls the paper to the chosen percentage as it moves.
 When Turn pages with volume keys is on in Settings > Reader, volume down moves forward 90% of the reading view height
-and volume up moves back, without animation. It is off by default. The keys change the volume while it is off, before
+and volume up moves back, without animation, in both the mobile reader and the PDF viewer. It is off by default. The keys change the volume while it is off, before
 the paper loads, and while read aloud is playing. When Turn pages by tapping the side edges is on, a tap in the left or
 right quarter of the reading view moves back or forward the same distance, unless it lands on a figure, link,
 highlight, or control, read aloud is playing, or the tap cannot be checked in time. Long presses still select text, and

@@ -8,6 +8,7 @@ import android.graphics.RectF
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.SparseArray
+import android.view.KeyEvent
 import android.view.View
 import android.widget.TextView
 import android.widget.ProgressBar
@@ -186,6 +187,18 @@ class PdfReaderActivity : AppCompatActivity() {
         pdfView?.removeOnViewportChangedListener(viewportListener)
         pdfView = null
         super.onDestroy()
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        val view = pdfView?.takeIf { documentLoaded && ReadablePaperLayoutPreferences(this).volumeKeysTurnPages() }
+        val direction = when (keyCode) {
+            KeyEvent.KEYCODE_VOLUME_DOWN -> 1
+            KeyEvent.KEYCODE_VOLUME_UP -> -1
+            else -> 0
+        }
+        if (view == null || direction == 0) return super.onKeyDown(keyCode, event)
+        view.scrollBy(0, direction * (view.height * PDF_PAGE_TURN_FRACTION).toInt())
+        return true
     }
 
     internal fun onPdfViewCreated(view: PdfView) {
@@ -559,3 +572,5 @@ class PdfReaderActivity : AppCompatActivity() {
         }
     }
 }
+
+private const val PDF_PAGE_TURN_FRACTION = 0.9f

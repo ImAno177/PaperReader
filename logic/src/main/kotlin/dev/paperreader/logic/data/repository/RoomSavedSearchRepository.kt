@@ -269,8 +269,15 @@ private fun SavedSearchEntity.toDomain(sources: List<SavedSearchSourceEntity>) =
 private class FeedSnapshot(val row: SavedSearchAggregate, previous: FeedSnapshot?) {
     val payloadChars = row.hits.sumOf { it.recordPayload.length.toLong() }
     private val hits: List<SavedSearchHit> = row.hits.mapIndexed { index, hit ->
-        if (previous != null && previous.row.hits.getOrNull(index) == hit) previous.hits[index]
-        else hit.toDomain()
+        if (previous == null) return@mapIndexed hit.toDomain()
+        val old = previous.row.hits.getOrNull(index) ?: return@mapIndexed hit.toDomain()
+        when {
+            old == hit -> previous.hits[index]
+            old.providerId == hit.providerId && old.providerRecordId == hit.providerRecordId &&
+                old.fingerprint == hit.fingerprint && old.recordPayload == hit.recordPayload ->
+                hit.toDomain(previous.hits[index].paper)
+            else -> hit.toDomain()
+        }
     }
 
     val feed = SavedSearchFeed(
@@ -296,7 +303,7 @@ private fun SavedSearchSourceEntity.toDomain() = SavedSearchSource(
     },
 )
 
-private fun SavedSearchHitEntity.toDomain(): SavedSearchHit {
+private fun SavedSearchHitEntity.verifiedPaper(): RemotePaper {
     val paper = SavedSearchRecordCodec.decode(recordPayload)
     require(paper.providerId.lowercase() == providerId && paper.providerRecordId == providerRecordId) {
         "Saved-search snapshot identity does not match its row"
@@ -304,6 +311,10 @@ private fun SavedSearchHitEntity.toDomain(): SavedSearchHit {
     require(SavedSearchRecordCodec.fingerprint(recordPayload) == fingerprint) {
         "Saved-search snapshot fingerprint does not match its row"
     }
+    return paper
+}
+
+private fun SavedSearchHitEntity.toDomain(paper: RemotePaper = verifiedPaper()): SavedSearchHit {
     return SavedSearchHit(
         id = SavedSearchHitId(id),
         searchId = SavedSearchId(searchId),

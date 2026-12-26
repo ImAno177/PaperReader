@@ -10,6 +10,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.net.URI
 
+private val PROVIDER_ID_PATTERN = Regex("[a-z0-9][a-z0-9._-]*")
+
 data class ProviderDescriptor(
     val id: String,
     val displayName: String,
@@ -20,7 +22,7 @@ data class ProviderDescriptor(
     val supportedSorts: Set<SearchSort> = SearchSort.entries.toSet(),
 ) {
     init {
-        require(id.matches(Regex("[a-z0-9][a-z0-9._-]*")))
+        require(id.matches(PROVIDER_ID_PATTERN))
         require(displayName.isNotBlank())
         require(minimumRequestIntervalMillis >= 0)
         require(roles.isNotEmpty())
@@ -106,7 +108,7 @@ data class CitationMetrics(
 ) {
     init {
         require(count >= 0)
-        require(sourceId.length in 1..100 && sourceId.matches(Regex("[a-z0-9][a-z0-9._-]*")))
+        require(sourceId.length in 1..100 && sourceId.matches(PROVIDER_ID_PATTERN))
     }
 }
 

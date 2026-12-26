@@ -18,7 +18,6 @@ import dev.paperreader.logic.domain.ReadingState
 import dev.paperreader.logic.domain.ReadingStatus
 import dev.paperreader.logic.domain.TagId
 import dev.paperreader.logic.domain.WorkId
-import dev.paperreader.logic.domain.identity.IdentifierNormalizer
 import dev.paperreader.logic.domain.identity.IdentityResolver
 import dev.paperreader.logic.provider.RemotePaper
 import dev.paperreader.logic.storage.sha256Hex
@@ -127,9 +126,12 @@ internal fun ReadingState.toEntity() = ReadingStateEntity(
     progression = locator.progression, status = status.name, updatedAtEpochMillis = updatedAt.toEpochMilli(),
 )
 
-internal fun RemotePaper.toEntities(workId: WorkId, now: Instant): RemotePaperEntities {
-    val identifiers = (identifiers + PaperIdentifier(IdentifierType.PROVIDER, providerRecordId, providerId))
-        .map(IdentifierNormalizer::canonical).distinctBy { IdentityResolver.exactKeys(listOf(it)).single() }
+internal fun RemotePaper.toEntities(
+    workId: WorkId,
+    now: Instant,
+    canonicalIdentifiers: List<PaperIdentifier>,
+): RemotePaperEntities {
+    val identifiers = canonicalIdentifiers.distinctBy(IdentityResolver::exactKey)
     return RemotePaperEntities(
         work = WorkEntity(workId.value, title, abstractText, subjects.joinToString(SUBJECT_SEPARATOR), publishedDate?.toEpochDay(), now.toEpochMilli(), (updatedAt ?: now).toEpochMilli(), publicationYear),
         authors = authors.mapIndexed { index, author -> AuthorEntity(workId.value, index, author.displayName, author.givenName, author.familyName, author.orcid) },
@@ -157,7 +159,7 @@ internal data class RemotePaperEntities(
 internal fun mergeIdentifiers(
     existing: List<IdentifierEntity>,
     incoming: List<IdentifierEntity>,
-): List<IdentifierEntity> = (existing + incoming).distinctBy { listOf(it.workId, it.type, it.value, it.authority) }
+): List<IdentifierEntity> = (existing + incoming).distinct()
 
 internal fun mergeManifestations(
     existing: List<ManifestationEntity>,
@@ -192,7 +194,7 @@ internal fun mergeWork(existing: WorkEntity?, incoming: WorkEntity): WorkEntity 
 }
 
 internal fun stableWorkId(identifiers: Iterable<PaperIdentifier>): WorkId {
-    val key = IdentityResolver.exactKeys(identifiers).sorted().firstOrNull()
+    val key = identifiers.minOfOrNull(IdentityResolver::exactKey)
         ?: error("A paper must have at least one exact identifier")
     return WorkId("w-" + sha256Hex(key))
 }

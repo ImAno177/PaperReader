@@ -88,6 +88,7 @@ internal object LibraryArchiveCodec {
             zip.write(metadata)
             zip.closeEntry()
 
+            val streamBuffer = ByteArray(STREAM_BUFFER_BYTES)
             for (document in manifest.documents) {
                 currentCoroutineContext().ensureActive()
                 zip.putNextEntry(ZipEntry(document.entryName))
@@ -95,7 +96,10 @@ internal object LibraryArchiveCodec {
                     val prefix = ByteArray(PDF_MAGIC.size)
                     var prefixLength = 0
                     var total = 0L
-                    val sha256 = input.sha256Hex(checkActive = { currentCoroutineContext().ensureActive() }) { buffer, count ->
+                    val sha256 = input.sha256Hex(
+                        checkActive = { currentCoroutineContext().ensureActive() },
+                        buffer = streamBuffer,
+                    ) { buffer, count ->
                         if (total > document.byteLength - count) archiveFailure(LibraryArchiveFailure.EXPORT_FAILED)
                         total += count
                         if (prefixLength < prefix.size) {
@@ -174,7 +178,8 @@ internal object LibraryArchiveCodec {
                         LibraryArchiveFailure.LIMIT_EXCEEDED else LibraryArchiveFailure.INVALID_ARCHIVE)
                 }
 
-                val manifestBytes = readEntryBytes(zip, manifestEntry, MAX_MANIFEST_BYTES)
+                val streamBuffer = ByteArray(STREAM_BUFFER_BYTES)
+                val manifestBytes = readEntryBytes(zip, manifestEntry, MAX_MANIFEST_BYTES, streamBuffer)
                 val manifest = decodeManifest(manifestBytes)
                 validateManifest(manifest, LibraryArchiveFailure.INVALID_ARCHIVE)
                 if (entries.size != manifest.documents.size + 2) archiveFailure(LibraryArchiveFailure.INVALID_ARCHIVE)
@@ -190,7 +195,7 @@ internal object LibraryArchiveCodec {
                     expandedBytes = checkedAdd(expandedBytes, document.byteLength, LibraryArchiveFailure.LIMIT_EXCEEDED)
                 }
                 if (expandedBytes > MAX_ARCHIVE_BYTES) archiveFailure(LibraryArchiveFailure.LIMIT_EXCEEDED)
-                val metadata = readEntryBytes(zip, metadataEntry, MAX_METADATA_BYTES)
+                val metadata = readEntryBytes(zip, metadataEntry, MAX_METADATA_BYTES, streamBuffer)
 
                 val directory = root.resolve(DOCUMENTS_DIRECTORY).normalize()
                 if (!directory.startsWith(root) || directory == root) archiveFailure(LibraryArchiveFailure.INVALID_ARCHIVE)
@@ -207,7 +212,7 @@ internal object LibraryArchiveCodec {
                     }
                     extractedFiles.add(target)
                     Files.newOutputStream(target, CREATE_NEW, WRITE, NOFOLLOW_LINKS).use { output ->
-                        copyEntry(zip, entry, output, document.byteLength, digestDocuments = true)
+                        copyEntry(zip, entry, output, document.byteLength, streamBuffer, digestDocuments = true)
                     }
                     if (!target.hasPdfMagic()) archiveFailure(LibraryArchiveFailure.INVALID_ARCHIVE)
                     documents[document] = target
@@ -276,13 +281,18 @@ internal object LibraryArchiveCodec {
         return entries
     }
 
-    private suspend fun readEntryBytes(zip: ZipFile, entry: ZipEntry, maximumBytes: Long): ByteArray {
+    private suspend fun readEntryBytes(
+        zip: ZipFile,
+        entry: ZipEntry,
+        maximumBytes: Long,
+        streamBuffer: ByteArray,
+    ): ByteArray {
         if (entry.size !in 1..maximumBytes) {
             archiveFailure(if (entry.size > maximumBytes) LibraryArchiveFailure.LIMIT_EXCEEDED
                 else LibraryArchiveFailure.INVALID_ARCHIVE)
         }
         val output = ByteArrayOutputStream(entry.size.toInt())
-        copyEntry(zip, entry, output, entry.size, digestDocuments = false)
+        copyEntry(zip, entry, output, entry.size, streamBuffer, digestDocuments = false)
         return output.toByteArray()
     }
 
@@ -291,6 +301,7 @@ internal object LibraryArchiveCodec {
         entry: ZipEntry,
         output: OutputStream,
         expectedBytes: Long,
+        streamBuffer: ByteArray,
         digestDocuments: Boolean,
     ) {
         val crc = CRC32()
@@ -298,7 +309,10 @@ internal object LibraryArchiveCodec {
         val input = zip.getInputStream(entry) ?: archiveFailure(LibraryArchiveFailure.INVALID_ARCHIVE)
         val sha256 = input.use {
             try {
-                it.sha256Hex(checkActive = { currentCoroutineContext().ensureActive() }) { buffer, count ->
+                it.sha256Hex(
+                    checkActive = { currentCoroutineContext().ensureActive() },
+                    buffer = streamBuffer,
+                ) { buffer, count ->
                     if (total > expectedBytes - count) archiveFailure(LibraryArchiveFailure.INVALID_ARCHIVE)
                     total += count
                     crc.update(buffer, 0, count)

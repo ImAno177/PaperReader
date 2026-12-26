@@ -11,4 +11,8 @@
     <string name="history_search_clear">Xóa nội dung tìm kiếm</string>
     <string name="history_search_empty_title">Không có lịch sử đọc nào khớp</string>
     <string name="history_search_clear_action">Xóa tìm kiếm</string>
+    <string name="highlights_search_open">Tìm đánh dấu</string>
+    <string name="highlights_search_close">Đóng tìm đánh dấu</string>
+    <string name="highlights_search_label">Tìm trong tiêu đề, trích dẫn và ghi chú</string>
+    <string name="highlights_search_empty_title">Không có đánh dấu khớp</string>
 </resources>

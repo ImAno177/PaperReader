@@ -4,6 +4,9 @@ The mobile reader is the primary surface. The PDF viewer is the fidelity fallbac
 paper finished or back to reading without leaving the reader. Saving progress keeps a finished paper finished.
 The toolbar subtitle shows how far the paper has been scrolled, as a whole percentage rounded down like the library
 progress bar.
+When Turn pages with volume keys is on in Settings > Reader, volume down moves forward 90% of the screen height and
+volume up moves back, without animation. It is off by default, and the keys change the volume while it is off or before
+the paper loads.
 
 Tapping a raster figure opens it full screen on a white background, so transparent figures keep their contrast
 in dark mode. Pinch and double tap zoom up to six times. Back or the 48dp close button returns to the same

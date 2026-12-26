@@ -293,10 +293,9 @@
     <string name="reader_layout_settings_summary">For mobile papers</string>
     <string name="reader_text_spacing_setting">Line spacing</string>
     <string name="reader_side_margin_setting">Side margins</string>
-    <string name="reader_screen_setting">Screen</string>
+    <string name="reader_screen_setting">While reading</string>
     <string name="reader_keep_screen_on">Keep screen on while reading</string>
-    <string name="reader_keep_screen_on_on">On</string>
-    <string name="reader_keep_screen_on_off">Off</string>
+    <string name="reader_volume_key_paging">Turn pages with volume keys</string>
     <string name="reader_text_zoom_value">%1$d%%</string>
     <string name="reader_compact">Compact</string>
     <string name="reader_comfortable">Comfortable</string>

@@ -3,7 +3,6 @@ package dev.paperreader.app.ui.screen
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
@@ -51,6 +51,7 @@ fun ReaderSettingsScreen(onBack: () -> Unit) {
     val increaseTextDescription = stringResource(R.string.readable_reader_text_larger)
     var layout by remember { mutableStateOf(preferences.load()) }
     var keepScreenOn by remember { mutableStateOf(preferences.keepScreenOn()) }
+    var volumeKeyPaging by remember { mutableStateOf(preferences.volumeKeysTurnPages()) }
 
     fun update(next: ReadablePaperUserLayout) {
         layout = next
@@ -131,33 +132,34 @@ fun ReaderSettingsScreen(onBack: () -> Unit) {
         }
         item { PaperSectionHeader(stringResource(R.string.reader_screen_setting)) }
         item {
-            PaperSurface {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .toggleable(
-                            value = keepScreenOn,
-                            role = Role.Switch,
-                            onValueChange = { enabled ->
-                                keepScreenOn = enabled
-                                preferences.saveKeepScreenOn(enabled)
-                            },
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.reader_keep_screen_on), style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            stringResource(if (keepScreenOn) R.string.reader_keep_screen_on_on else R.string.reader_keep_screen_on_off),
-                            color = PaperTheme.tokens.inkMuted,
-                        )
-                    }
-                    Switch(checked = keepScreenOn, onCheckedChange = null)
+            PaperSurface(contentPadding = PaddingValues(0.dp)) {
+                ReaderSwitchRow(stringResource(R.string.reader_keep_screen_on), keepScreenOn) { enabled ->
+                    keepScreenOn = enabled
+                    preferences.saveKeepScreenOn(enabled)
+                }
+                HorizontalDivider(thickness = 1.dp, color = PaperTheme.tokens.border.copy(alpha = 0.24f))
+                ReaderSwitchRow(stringResource(R.string.reader_volume_key_paging), volumeKeyPaging) { enabled ->
+                    volumeKeyPaging = enabled
+                    preferences.saveVolumeKeysTurnPages(enabled)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ReaderSwitchRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 

@@ -281,10 +281,9 @@
     <string name="reader_layout_settings_summary">Dành cho bài báo trên di động</string>
     <string name="reader_text_spacing_setting">Khoảng cách dòng</string>
     <string name="reader_side_margin_setting">Lề hai bên</string>
-    <string name="reader_screen_setting">Màn hình</string>
+    <string name="reader_screen_setting">Khi đọc</string>
     <string name="reader_keep_screen_on">Giữ màn hình sáng khi đọc</string>
-    <string name="reader_keep_screen_on_on">Bật</string>
-    <string name="reader_keep_screen_on_off">Tắt</string>
+    <string name="reader_volume_key_paging">Lật trang bằng phím âm lượng</string>
     <string name="reader_text_zoom_value">%1$d%%</string>
     <string name="reader_compact">Gọn</string>
     <string name="reader_comfortable">Thoải mái</string>

@@ -48,3 +48,6 @@ fun readingBookmarkId(
 
 private const val IDENTITY_SEPARATOR = "\u001f"
 internal val SHA256_HEX = Regex("[0-9a-f]{64}")
+
+internal fun String.isSha256HexIgnoringCase(): Boolean =
+    length == 64 && all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }

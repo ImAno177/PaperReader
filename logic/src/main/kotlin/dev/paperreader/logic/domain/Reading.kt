@@ -49,7 +49,7 @@ data class Annotation(
 ) {
     init {
         require(id.isNotBlank())
-        require(documentSha256.matches(Regex("[0-9a-fA-F]{64}")))
+        require(documentSha256.isSha256HexIgnoringCase())
         require(blockId.isNotBlank())
         require(startOffset >= 0 && endOffset >= startOffset)
         require(quoteExact.isNotEmpty())

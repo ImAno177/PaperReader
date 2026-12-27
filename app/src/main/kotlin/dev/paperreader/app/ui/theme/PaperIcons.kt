@@ -11,6 +11,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 
 enum class PaperIconKey {
@@ -93,16 +94,20 @@ val PaperTheme.icons: PaperIconSet
     get() = LocalPaperIcons.current
 
 @Composable
+internal fun paperIconPainter(key: PaperIconKey): Painter {
+    val iconSet = PaperTheme.icons
+    return iconSet.pathData(key)?.let { communityIconPainter(it) } ?: painterResource(iconSet.resource(key))
+}
+
+@Composable
 fun PaperIcon(
     key: PaperIconKey,
     contentDescription: String?,
     modifier: Modifier = Modifier,
     tint: Color = Color.Unspecified,
 ) {
-    val iconSet = PaperTheme.icons
-    val pathData = iconSet.pathData(key)
     Icon(
-        painter = pathData?.let { communityIconPainter(it) } ?: painterResource(iconSet.resource(key)),
+        painter = paperIconPainter(key),
         contentDescription = contentDescription,
         modifier = modifier,
         tint = if (tint == Color.Unspecified) LocalContentColor.current else tint,

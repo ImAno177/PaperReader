@@ -299,6 +299,12 @@ internal class BoundedBibliographyText(entries: List<BibliographyEntry>) {
         return this
     }
 
+    fun append(text: String, start: Int, end: Int): BoundedBibliographyText {
+        if (end - start > ALWAYS_FITS_CHARS - value.length) return append(text.substring(start, end))
+        value.append(text, start, end)
+        return this
+    }
+
     fun append(character: Char): BoundedBibliographyText {
         if (value.length >= ALWAYS_FITS_CHARS) return append(character.toString())
         value.append(character)

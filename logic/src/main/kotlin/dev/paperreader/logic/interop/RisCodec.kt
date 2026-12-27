@@ -6,16 +6,31 @@ import dev.paperreader.logic.domain.PaperIdentifier
 private const val ABSTRACT_INDENT = "      "
 
 internal class RisParser(private val source: String) {
+    private enum class Tag { TY, ER, TI, T1, DO, AB, N2, Y1, PY, DA, UR, L2, AU, A1, AN }
+
+    private class Record {
+        val values = arrayOfNulls<String>(Tag.entries.size)
+        val authors = ArrayList<String>(4)
+        var alternateAuthors: MutableList<String>? = null
+        var accessions: MutableList<String>? = null
+        var fieldCount = 1
+
+        operator fun get(tag: Tag): String? = values[tag.ordinal]
+        operator fun set(tag: Tag, value: String) {
+            values[tag.ordinal] = value
+        }
+    }
+
     fun parse(): List<BibliographyEntry> {
         val entries = mutableListOf<BibliographyEntry>()
-        var fields: HashMap<String, MutableList<String>>? = null
-        var recordFieldCount = 0
-        var abstractField: MutableList<String>? = null
+        var record: Record? = null
+        var abstractField: Tag? = null
         val abstractBuffer = StringBuilder()
         forEachNonEmptyLine { start, end ->
+            val current = record
             val field = abstractField
-            if (field != null && source.startsWith(ABSTRACT_INDENT, start)) {
-                if (abstractBuffer.isEmpty()) abstractBuffer.append(field.single())
+            if (field != null && current != null && source.startsWith(ABSTRACT_INDENT, start)) {
+                if (abstractBuffer.isEmpty()) abstractBuffer.append(current[field])
                 val contentStart = start + ABSTRACT_INDENT.length
                 val extra = 1 + end - contentStart
                 if (abstractBuffer.length + extra > MAX_FIELD_CHARACTERS) limit("RIS field is too long")
@@ -23,52 +38,56 @@ internal class RisParser(private val source: String) {
                 return@forEachNonEmptyLine
             }
             if (source[start].isWhitespace() && source.substring(start, end).isBlank()) return@forEachNonEmptyLine
-            if (field != null && abstractBuffer.isNotEmpty()) {
-                field[0] = abstractBuffer.toString()
+            if (field != null && current != null && abstractBuffer.isNotEmpty()) {
+                current[field] = abstractBuffer.toString()
                 abstractBuffer.clear()
             }
             abstractField = null
             val valueStart = fieldValueStart(start, end)
-            val tag = source.substring(start, start + 2)
-            val currentFields = fields
-            if (currentFields == null) {
-                if (tag != "TY") malformed("RIS record must begin with TY")
-                fields = HashMap<String, MutableList<String>>().apply {
-                    put("TY", mutableListOf(source.substring(valueStart, end)))
-                }
-                recordFieldCount = 1
+            val tag = TAGS[tagIndex(source[start], source[start + 1])]
+            if (current == null) {
+                if (tag != Tag.TY) malformed("RIS record must begin with TY")
+                record = Record().apply { this[Tag.TY] = source.substring(valueStart, end) }
                 return@forEachNonEmptyLine
             }
-            if (tag == "TY") malformed("RIS record is missing ER")
-            if (tag == "ER") {
-                if (source.substring(valueStart, end).isNotBlank()) {
-                    malformed("RIS ER terminator must have an empty value")
+            when (tag) {
+                null -> return@forEachNonEmptyLine
+                Tag.TY -> malformed("RIS record is missing ER")
+                Tag.ER -> {
+                    if (source.substring(valueStart, end).isNotBlank()) malformed("RIS ER terminator must have an empty value")
+                    entries += makeEntry(current)
+                    record = null
+                    if (entries.size > MAX_RECORDS) limit("Too many RIS records")
+                    return@forEachNonEmptyLine
                 }
-                entries += makeEntry(currentFields)
-                fields = null
-                recordFieldCount = 0
-                if (entries.size > MAX_RECORDS) limit("Too many RIS records")
-                return@forEachNonEmptyLine
+                Tag.AU, Tag.A1 -> {
+                    val authors = if (tag == Tag.AU) current.authors else current.alternateAuthors
+                        ?: mutableListOf<String>().also { current.alternateAuthors = it }
+                    if (authors.size >= MAX_AUTHORS_PER_ENTRY) limit("Too many RIS authors")
+                    if (end - valueStart > MAX_FIELD_CHARACTERS) limit("RIS field is too long")
+                    authors += source.substring(valueStart, end).trim()
+                    return@forEachNonEmptyLine
+                }
+                else -> if (current[tag] != null) {
+                    problem(BibliographyErrorCode.DUPLICATE_FIELD, "Duplicate RIS field '$tag'")
+                }
             }
-            if (tag !in IMPORTED) return@forEachNonEmptyLine
-            if (tag !in REPEATABLE && currentFields.containsKey(tag)) {
-                problem(BibliographyErrorCode.DUPLICATE_FIELD, "Duplicate RIS field '$tag'")
-            }
-            val author = tag in AUTHORS
-            val values = currentFields.getOrPut(tag) { ArrayList<String>(if (author) 4 else 1) }
-            if (author) {
-                if (values.size >= MAX_AUTHORS_PER_ENTRY) limit("Too many RIS authors")
-            } else {
-                if (recordFieldCount >= MAX_FIELDS_PER_RECORD) limit("Too many RIS fields")
-                recordFieldCount++
-            }
+            if (current.fieldCount++ >= MAX_FIELDS_PER_RECORD) limit("Too many RIS fields")
             if (end - valueStart > MAX_FIELD_CHARACTERS) limit("RIS field is too long")
-            values += source.substring(valueStart, end)
-            if (tag == "AB" || tag == "N2") abstractField = values
+            val value = source.substring(valueStart, end)
+            if (tag == Tag.AN) {
+                val accessions = current.accessions ?: mutableListOf<String>().also { current.accessions = it }
+                accessions += value
+            } else {
+                current[tag] = value
+                if (tag == Tag.AB || tag == Tag.N2) abstractField = tag
+            }
         }
-        if (fields != null) malformed("RIS record is missing ER")
+        if (record != null) malformed("RIS record is missing ER")
         return entries
     }
+
+    private val hasLineSeparators = '\u0085' in source || '\u2028' in source || '\u2029' in source
 
     private fun fieldValueStart(start: Int, end: Int): Int {
         fun Char.isTagCharacter() = this in 'A'..'Z' || this in '0'..'9'
@@ -77,7 +96,7 @@ internal class RisParser(private val source: String) {
             !source.startsWith("  -", start + 2)
         ) invalid()
         val value = start + 5
-        for (index in value until end) {
+        if (hasLineSeparators) for (index in value until end) {
             when (source[index]) {
                 '\u0085', '\u2028', '\u2029' -> invalid()
             }
@@ -103,28 +122,22 @@ internal class RisParser(private val source: String) {
         }
     }
 
-    private fun makeEntry(fields: Map<String, List<String>>): BibliographyEntry {
-        fun oneOf(vararg tags: String): String? {
-            var result: String? = null
-            for (tag in tags) {
-                val value = fields[tag]?.singleOrNull()?.trim() ?: continue
-                if (result != null && value != result) malformed("RIS has conflicting ${tags.joinToString("/")} fields")
-                result = value
-            }
-            return result
+    private fun makeEntry(fields: Record): BibliographyEntry {
+        fun oneOf(first: Tag, second: Tag): String? {
+            val a = fields[first]?.trim()
+            val b = fields[second]?.trim()
+            if (a != null && b != null && a != b) malformed("RIS has conflicting $first/$second fields")
+            return a ?: b
         }
 
-        val title = oneOf("TI", "T1").orEmpty()
+        val title = oneOf(Tag.TI, Tag.T1).orEmpty()
         if (title.isBlank()) malformed("RIS record is missing a title")
-        val primary = fields["AU"].orEmpty()
-        val alternate = fields["A1"].orEmpty()
-        val authors = ArrayList<String>(primary.size + alternate.size)
-        primary.mapTo(authors, String::trim)
-        alternate.mapTo(authors, String::trim)
+        val authors = fields.authors
+        fields.alternateAuthors?.let { authors.addAll(it) }
         if (authors.size > MAX_AUTHORS_PER_ENTRY || authors.any(String::isBlank)) limit("Invalid or excessive RIS authors")
         val identifiers = linkedSetOf<PaperIdentifier>()
-        fields["DO"]?.singleOrNull()?.let { identifiers += canonicalIdentifier(IdentifierType.DOI, it) }
-        fields["AN"].orEmpty().forEach { accession ->
+        fields[Tag.DO]?.let { identifiers += canonicalIdentifier(IdentifierType.DOI, it) }
+        fields.accessions?.forEach { accession ->
             val value = accession.trim()
             when {
                 value.startsWith("arxiv:", ignoreCase = true) -> identifiers += canonicalIdentifier(IdentifierType.ARXIV, value)
@@ -133,20 +146,25 @@ internal class RisParser(private val source: String) {
                 value.startsWith("doi:", ignoreCase = true) -> identifiers += canonicalIdentifier(IdentifierType.DOI, value)
             }
         }
-        val dates = DATE_FIELDS.mapNotNull { fields[it]?.singleOrNull()?.let(::parseRisDate) }
-        val date = dates.maxByOrNull { if (it.day != null) 3 else if (it.month != null) 2 else 1 }
-        if (date != null && dates.any { it.year != date.year || it.month != null && date.month != it.month || it.day != null && date.day != it.day }) {
-            malformed("RIS has conflicting publication dates")
+        val date = if (fields[Tag.PY] == null && fields[Tag.DA] == null) {
+            fields[Tag.Y1]?.let(::parseRisDate)
+        } else {
+            val dates = DATE_FIELDS.mapNotNull { fields[it]?.let(::parseRisDate) }
+            val best = dates.maxBy { if (it.day != null) 3 else if (it.month != null) 2 else 1 }
+            if (dates.any { it.year != best.year || it.month != null && best.month != it.month || it.day != null && best.day != it.day }) {
+                malformed("RIS has conflicting publication dates")
+            }
+            best
         }
-        val url = (fields["UR"]?.singleOrNull() ?: fields["L2"]?.singleOrNull())?.trim()?.takeIf(String::isNotEmpty)
+        val url = (fields[Tag.UR] ?: fields[Tag.L2])?.trim()?.takeIf(String::isNotEmpty)
         if (url != null && !isSafeWebUrl(url)) malformed("RIS URL must use HTTP(S)")
-        val recordType = fields["TY"]?.singleOrNull()?.trim()?.uppercase()
+        val recordType = fields[Tag.TY]?.trim()?.uppercase()
             ?.takeIf(String::isNotEmpty) ?: malformed("RIS record has an invalid type")
         return BibliographyEntry(
             title = title,
             authors = authors,
             identifiers = identifiers,
-            abstractText = oneOf("AB", "N2")?.takeIf(String::isNotBlank),
+            abstractText = oneOf(Tag.AB, Tag.N2)?.takeIf(String::isNotBlank),
             publishedAt = date,
             sourceUrl = url,
             entryType = fromRisType(recordType),
@@ -158,10 +176,13 @@ internal class RisParser(private val source: String) {
     private fun problem(code: BibliographyErrorCode, message: String): Nothing = throw ParseProblem(code, message)
 
     private companion object {
-        val DATE_FIELDS = listOf("Y1", "PY", "DA")
-        val AUTHORS = setOf("AU", "A1")
-        val REPEATABLE = AUTHORS + "AN"
-        val IMPORTED = REPEATABLE + setOf("TI", "T1", "DO", "AB", "N2", "Y1", "PY", "DA", "UR", "L2")
+        const val TAG_WIDTH = 'Z' - '0' + 1
+        val DATE_FIELDS = listOf(Tag.Y1, Tag.PY, Tag.DA)
+        val TAGS = arrayOfNulls<Tag>(TAG_WIDTH * TAG_WIDTH).apply {
+            for (tag in Tag.entries) this[tagIndex(tag.name[0], tag.name[1])] = tag
+        }
+
+        fun tagIndex(first: Char, second: Char) = (first - '0') * TAG_WIDTH + (second - '0')
     }
 }
 
@@ -186,7 +207,7 @@ internal object RisWriter {
             entry.keywords.forEach { appendTag("KW", safeLine(it)) }
             entry.abstractText?.let { text ->
                 if ('\r' !in text && '\n' !in text) {
-                    appendTag("AB", safeLine(text))
+                    appendTag("AB", withoutNul(text))
                 } else {
                     text.lineSequence().forEachIndexed { index, line ->
                         if (index == 0) appendTag("AB", safeLine(line))
@@ -225,11 +246,16 @@ internal object RisWriter {
     }
 
     private fun singleLine(value: String): String {
-        if ('\n' !in value && '\r' !in value) return safeLine(value)
+        if ('\n' !in value && '\r' !in value) return withoutNul(value)
         return safeLine(value.replace(WHITESPACE) { match ->
             val run = match.value
             if ('\n' in run || '\r' in run) " " else run
         })
+    }
+
+    private fun withoutNul(value: String): String {
+        require('\u0000' !in value) { "RIS values must not contain line breaks or NUL" }
+        return value
     }
 
     private fun safeLine(value: String): String {

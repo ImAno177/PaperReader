@@ -130,8 +130,11 @@ fun LibraryScreen(
     val addFailedMessage = stringResource(R.string.library_add_to_collection_failed)
     LaunchedEffect(state.collectionAddFailed) {
         if (!state.collectionAddFailed) return@LaunchedEffect
-        snackbarHostState.showSnackbar(addFailedMessage)
-        onAction(LibraryAction.DismissCollectionAddFailure)
+        try {
+            snackbarHostState.showSnackbar(addFailedMessage)
+        } finally {
+            onAction(LibraryAction.DismissCollectionAddFailure)
+        }
     }
     if (addingToCollection) {
         AddToCollectionDialog(

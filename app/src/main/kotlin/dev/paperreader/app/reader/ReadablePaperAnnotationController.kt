@@ -240,9 +240,9 @@ internal class ReadablePaperAnnotationController(
             val created = results.count { it is SaveAnnotationResult.Saved && it.created }
             val saved = results.count { it is SaveAnnotationResult.Saved }
             when {
-                created > 0 && saved < results.size -> Snackbar.make(
+                saved in 1 until results.size -> Snackbar.make(
                     webView,
-                    activity.getString(R.string.readable_reader_annotation_saved_some, created, results.size),
+                    activity.getString(R.string.readable_reader_annotation_saved_some, saved, results.size),
                     Snackbar.LENGTH_LONG,
                 ).show()
                 created > 0 -> Snackbar.make(
@@ -250,7 +250,7 @@ internal class ReadablePaperAnnotationController(
                     activity.resources.getQuantityString(R.plurals.readable_reader_annotation_saved_parts, created, created),
                     Snackbar.LENGTH_LONG,
                 ).show()
-                results.all { it == null } ->
+                results.any { it == null } ->
                     toast(R.string.readable_reader_annotation_save_failed, Toast.LENGTH_LONG)
                 results.any { it == SaveAnnotationResult.OverlapsExisting } ->
                     toast(R.string.readable_reader_annotation_overlap, Toast.LENGTH_LONG)

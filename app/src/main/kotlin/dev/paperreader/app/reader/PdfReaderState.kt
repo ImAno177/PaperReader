@@ -139,7 +139,7 @@ internal fun readerStateForOpen(
         workId = workId,
         manifestationId = manifestationId,
         locator = if (sameDocument) existing!!.locator else ReadingLocator(documentSha256 = documentSha256),
-        status = if (existing?.status == ReadingStatus.FINISHED) ReadingStatus.FINISHED else ReadingStatus.READING,
+        status = existing.statusAfterReading(progressed = false),
         updatedAt = now,
     )
 }
@@ -161,7 +161,7 @@ internal fun readerStateForPosition(
             pageIndex = position.pageIndex,
             progression = position.progression,
         ),
-        status = if (existing?.status == ReadingStatus.FINISHED) ReadingStatus.FINISHED else ReadingStatus.READING,
+        status = existing.statusAfterReading(progressed = position.pageIndex > 0 || position.progression > 0.0),
         updatedAt = now,
     )
 }

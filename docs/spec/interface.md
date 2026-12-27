@@ -25,7 +25,8 @@ title, an optional supporting line, and a trailing chevron, and no leading icon.
 ## Library and paper views
 
 - Tapping a saved paper opens the mobile arXiv version if one exists, otherwise the downloaded PDF. A paper
-  with neither opens Paper details. Each card has a Paper details button, and a long press also opens it.
+  with neither opens Paper details. Each card has a Paper details button. A long press selects the card; while
+  papers are selected, a tap toggles a card and the top bar adds the selection to a collection.
   History and Updates open saved papers the same way.
 - Grid cards wrap full titles, omit authors, and show one compact state row. List cards show at most two
   authors and a remainder count, with the Paper details button beside the source line. Reading-status filters

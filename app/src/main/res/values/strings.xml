@@ -30,6 +30,10 @@
     <string name="filter_all">All</string>
     <string name="filter_annotated">Annotated</string>
     <string name="filter_downloaded">Downloaded</string>
+    <plurals name="readable_reader_annotation_saved_parts">
+        <item quantity="one">%1$d highlight saved</item>
+        <item quantity="other">%1$d highlights saved</item>
+    </plurals>
     <plurals name="paper_highlight_count">
         <item quantity="one">%1$d highlight</item>
         <item quantity="other">%1$d highlights</item>
@@ -431,6 +435,7 @@
     <string name="remove_paper_failed">The paper could not be removed. Nothing was changed.</string>
     <string name="cancel">Cancel</string>
     <string name="close">Close</string>
+    <string name="done">Done</string>
     <string name="abstract_title">Abstract</string>
     <string name="abstract_missing">No abstract available.</string>
     <string name="abstract_expand">Show more</string>
@@ -494,7 +499,6 @@
     <string name="readable_reader_annotation_note_helper">Leave blank for a highlight only.</string>
     <string name="readable_reader_annotation_save_note">Save changes</string>
     <string name="readable_reader_annotation_select_text">Select text, then choose Highlight.</string>
-    <string name="readable_reader_annotation_single_block">Select text within one paragraph, heading, list item, caption, or table cell.</string>
     <string name="readable_reader_annotation_too_long">The selected passage is too long. Select no more than 2,000 characters.</string>
     <string name="readable_reader_annotation_invalid_selection">That selection cannot be anchored safely. Try a shorter passage.</string>
     <string name="readable_reader_annotation_saved">Highlight saved</string>
@@ -626,6 +630,13 @@
     <string name="delete_collection_accessibility">Delete %1$s</string>
     <string name="save">Save</string>
     <string name="manage_collections">Manage collections</string>
+    <string name="library_add_to_collection">Add to collection</string>
+    <string name="library_select_paper">Select paper</string>
+    <string name="library_selection_clear">Clear selection</string>
+    <plurals name="library_selected_count">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
     <string name="paper_collections_title">Paper collections</string>
     <string name="paper_collections_empty">No collections yet.</string>
     <string name="paper_collections_load_failed">Collections could not be loaded. Try again after reopening this screen.</string>

@@ -113,22 +113,24 @@ internal class ReadablePaperAnnotationController(
         }
     }
 
-    fun captureSelection() = captureReadableSelection(forSharing = false, ::saveHighlight)
+    fun captureSelection() = captureReadableSelection(forSharing = false) { saveHighlights(it.parts) }
 
-    fun shareSelection() = captureReadableSelection(forSharing = true, ::shareQuote)
+    fun shareSelection() = captureReadableSelection(forSharing = true) { shareQuote(it.quote) }
 
-    private fun captureReadableSelection(forSharing: Boolean, onReady: (ReadableTextSelection) -> Unit) {
+    private fun captureReadableSelection(
+        forSharing: Boolean,
+        onReady: (ReadableSelectionResult.Ready) -> Unit,
+    ) {
         if (!documentLoaded()) return
         webView.captureTextSelection(forSharing) { result ->
             when (result) {
                 is ReadableSelectionResult.Ready -> {
                     webView.clearTextSelection()
-                    onReady(result.selection)
+                    onReady(result)
                 }
                 is ReadableSelectionResult.Unavailable -> toast(
                     when (result.reason) {
                         ReadableSelectionFailure.EMPTY -> R.string.readable_reader_annotation_select_text
-                        ReadableSelectionFailure.CROSS_BLOCK -> R.string.readable_reader_annotation_single_block
                         ReadableSelectionFailure.TOO_LONG -> R.string.readable_reader_annotation_too_long
                         ReadableSelectionFailure.INVALID -> R.string.readable_reader_annotation_invalid_selection
                     },
@@ -138,7 +140,7 @@ internal class ReadablePaperAnnotationController(
         }
     }
 
-    private fun shareQuote(selection: ReadableTextSelection) {
+    private fun shareQuote(quote: String) {
         val current = document() ?: return
         activity.lifecycleScope.launch {
             val work = try {
@@ -149,7 +151,7 @@ internal class ReadablePaperAnnotationController(
                 null
             }
             val text = readableQuoteShareText(
-                quote = selection.quoteExact,
+                quote = quote,
                 citation = readableQuoteCitation(work, current.title),
                 etAl = activity.getString(R.string.readable_reader_share_quote_et_al),
             )
@@ -202,23 +204,54 @@ internal class ReadablePaperAnnotationController(
         }
     }
 
-    private fun saveHighlight(selection: ReadableTextSelection) {
+    private fun saveHighlights(parts: List<ReadableTextSelection>) {
         val paperDocument = document() ?: return
-        val anchor = runCatching {
-            AnnotationSelection(
-                documentSha256 = paperDocument.documentSha256,
-                blockId = selection.blockId,
-                startOffset = selection.startOffset,
-                endOffset = selection.endOffset,
-                quotePrefix = selection.quotePrefix,
-                quoteExact = selection.quoteExact,
-                quoteSuffix = selection.quoteSuffix,
-            )
-        }.getOrNull()
-        if (anchor == null) {
-            toast(R.string.readable_reader_annotation_invalid_selection, Toast.LENGTH_LONG)
-            return
+        val anchors = parts.map { it.toAnchor(paperDocument.documentSha256) ?: return invalidSelection() }
+        if (anchors.size == 1) saveHighlight(anchors.single()) else saveSplitHighlights(anchors)
+    }
+
+    private fun invalidSelection() = toast(R.string.readable_reader_annotation_invalid_selection, Toast.LENGTH_LONG)
+
+    private fun ReadableTextSelection.toAnchor(documentSha256: String): AnnotationSelection? = runCatching {
+        AnnotationSelection(
+            documentSha256 = documentSha256,
+            blockId = blockId,
+            startOffset = startOffset,
+            endOffset = endOffset,
+            quotePrefix = quotePrefix,
+            quoteExact = quoteExact,
+            quoteSuffix = quoteSuffix,
+        )
+    }.getOrNull()
+
+    private fun saveSplitHighlights(anchors: List<AnnotationSelection>) {
+        activity.lifecycleScope.launch {
+            val results = try {
+                withContext(Dispatchers.IO) {
+                    anchors.map { logic().useCases.saveAnnotation.await(workId(), it, null) }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                toast(R.string.readable_reader_annotation_save_failed, Toast.LENGTH_LONG)
+                return@launch
+            }
+            val created = results.count { it is SaveAnnotationResult.Saved && it.created }
+            when {
+                created > 0 -> Snackbar.make(
+                    webView,
+                    activity.resources.getQuantityString(R.plurals.readable_reader_annotation_saved_parts, created, created),
+                    Snackbar.LENGTH_LONG,
+                ).show()
+                results.any { it == SaveAnnotationResult.OverlapsExisting } ->
+                    toast(R.string.readable_reader_annotation_overlap, Toast.LENGTH_LONG)
+                results.any { it is SaveAnnotationResult.Saved } -> Unit
+                else -> toast(R.string.readable_reader_annotation_stale_document, Toast.LENGTH_LONG)
+            }
         }
+    }
+
+    private fun saveHighlight(anchor: AnnotationSelection) {
         activity.lifecycleScope.launch {
             val result = try {
                 withContext(Dispatchers.IO) { logic().useCases.saveAnnotation.await(workId(), anchor, null) }

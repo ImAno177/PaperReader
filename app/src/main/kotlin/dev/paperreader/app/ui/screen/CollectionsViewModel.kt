@@ -12,13 +12,18 @@ import dev.paperreader.logic.domain.repository.CreateCollectionResult
 import dev.paperreader.logic.domain.repository.DeleteCollectionResult
 import dev.paperreader.logic.domain.repository.RenameCollectionResult
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 
 class CollectionsViewModel(
     private val logic: PaperReaderLogic,
 ) : ViewModel() {
-    val uiState: StateFlow<LoadState<List<PaperCollectionUi>>> = logic.useCases.observeCollections
-        .subscribe()
-        .asLoadState(viewModelScope) { collections -> collections.map { it.toPaperCollectionUi() } }
+    val uiState: StateFlow<LoadState<List<PaperCollectionUi>>> = combine(
+        logic.useCases.observeCollections.subscribe(),
+        logic.useCases.observeLibrary.subscribe(),
+    ) { collections, papers ->
+        val counts = papers.flatMap { it.collectionIds }.groupingBy { it }.eachCount()
+        collections.map { it.toPaperCollectionUi().copy(paperCount = counts[it.id] ?: 0) }
+    }.asLoadState(viewModelScope) { it }
 
     suspend fun createCollection(name: String): CreateCollectionResult = logic.useCases.createCollection.await(name)
 

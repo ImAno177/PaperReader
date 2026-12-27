@@ -177,7 +177,7 @@ internal fun PaperTagEditorDialog(
         },
         dismissButton = {
             PaperTextButton(onClick = onDismiss, enabled = !busy) {
-                Text(stringResource(R.string.cancel))
+                Text(stringResource(R.string.done))
             }
         },
         confirmButton = {

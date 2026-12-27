@@ -1,5 +1,6 @@
 package dev.paperreader.app.ui.screen
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,21 +26,22 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.stringResource
 import dev.paperreader.app.R
-import dev.paperreader.app.ui.components.paperTextFieldColors
-import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.components.PaperSecondaryButton
 import dev.paperreader.app.ui.components.PaperStatePanel
 import dev.paperreader.app.ui.components.PaperSurface
 import dev.paperreader.app.ui.components.PaperTextButton
+import dev.paperreader.app.ui.components.paperTextFieldColors
 import dev.paperreader.app.ui.model.PaperCollectionUi
-import dev.paperreader.app.ui.theme.PaperTheme
-import dev.paperreader.app.ui.theme.primaryForeground
+import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
+import dev.paperreader.app.ui.theme.PaperTheme
+import dev.paperreader.app.ui.theme.primaryForeground
 import dev.paperreader.logic.domain.repository.CreateCollectionResult
 import dev.paperreader.logic.domain.repository.DeleteCollectionResult
 import dev.paperreader.logic.domain.repository.RenameCollectionResult
@@ -52,6 +54,7 @@ fun CollectionsScreen(
     onCreateCollection: suspend (String) -> CreateCollectionResult,
     onRenameCollection: suspend (Long, String) -> RenameCollectionResult,
     onDeleteCollection: suspend (Long) -> DeleteCollectionResult,
+    onOpenCollection: (Long) -> Unit,
     onBack: () -> Unit,
 ) {
     var showEditor by rememberSaveable { mutableStateOf(false) }
@@ -103,6 +106,7 @@ fun CollectionsScreen(
                 items(collections.value, key = PaperCollectionUi::id) { collection ->
                     CollectionRow(
                         collection = collection,
+                        onOpen = { onOpenCollection(collection.id) },
                         onRename = { openEditor(collection) },
                         onDelete = { deleteErrorRes = null; toDelete = collection },
                     )
@@ -249,23 +253,30 @@ fun CollectionsScreen(
 @Composable
 private fun CollectionRow(
     collection: PaperCollectionUi,
+    onOpen: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
 ) {
     PaperSurface(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
         Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onOpen),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             PaperIcon(PaperIconKey.FOLDER, contentDescription = null, tint = PaperTheme.tokens.primaryForeground)
-            Text(
-                collection.name,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    collection.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    pluralStringResource(R.plurals.tag_paper_count, collection.paperCount, collection.paperCount),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = PaperTheme.tokens.inkMuted,
+                )
+            }
             IconButton(onClick = onRename, modifier = Modifier.size(48.dp)) {
                 PaperIcon(
                     PaperIconKey.EDIT,

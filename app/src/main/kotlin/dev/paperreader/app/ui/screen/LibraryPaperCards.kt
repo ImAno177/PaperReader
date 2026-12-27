@@ -47,12 +47,17 @@ internal fun LibraryListPaperCard(
     paper: PaperUi,
     onOpen: () -> Unit,
     onRead: () -> Unit,
+    selected: Boolean,
+    onSelect: () -> Unit,
 ) {
-    PaperSurface(contentPadding = PaddingValues(0.dp)) {
+    PaperSurface(
+        contentPadding = PaddingValues(0.dp),
+        containerColor = if (selected) PaperTheme.tokens.primaryContainer else PaperTheme.tokens.surface,
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .openForReading(onRead = onRead, onOpen = onOpen)
+                .openForReading(onRead = onRead, onSelect = onSelect)
                 .padding(start = 16.dp, top = 4.dp, end = 4.dp, bottom = 16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -106,12 +111,17 @@ internal fun LibraryGridPaperCard(
     paper: PaperUi,
     onOpen: () -> Unit,
     onRead: () -> Unit,
+    selected: Boolean,
+    onSelect: () -> Unit,
 ) {
-    PaperSurface(contentPadding = PaddingValues(0.dp)) {
+    PaperSurface(
+        contentPadding = PaddingValues(0.dp),
+        containerColor = if (selected) PaperTheme.tokens.primaryContainer else PaperTheme.tokens.surface,
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .openForReading(onRead = onRead, onOpen = onOpen)
+                .openForReading(onRead = onRead, onSelect = onSelect)
                 .padding(start = 14.dp, top = 14.dp, end = 4.dp, bottom = 4.dp),
         ) {
             PaperMetaRow(
@@ -219,11 +229,11 @@ private fun LibraryAnnotationBadge(count: Int) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Modifier.openForReading(onRead: () -> Unit, onOpen: () -> Unit): Modifier = combinedClickable(
+private fun Modifier.openForReading(onRead: () -> Unit, onSelect: () -> Unit): Modifier = combinedClickable(
     role = Role.Button,
     onClickLabel = stringResource(R.string.library_read_paper),
-    onLongClickLabel = stringResource(R.string.paper_detail_title),
-    onLongClick = onOpen,
+    onLongClickLabel = stringResource(R.string.library_select_paper),
+    onLongClick = onSelect,
     onClick = onRead,
 )
 

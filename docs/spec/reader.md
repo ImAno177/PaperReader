@@ -1,7 +1,8 @@
 # Mobile reader
 
 The mobile reader is the primary surface. The PDF viewer is the fidelity fallback. The overflow menu marks a
-paper finished or back to reading without leaving the reader. Saving progress keeps a finished paper finished.
+paper finished or back to reading without leaving the reader. Opening a paper leaves it Unread until it scrolls past
+the start. Saving progress then marks it Reading, and keeps a finished paper finished.
 The toolbar subtitle shows how far the paper has been scrolled, as a whole percentage rounded down like the library
 progress bar. A Reading position slider under the toolbar appears when the paper loads, shows and hides with the
 toolbar, and scrolls the paper to the chosen percentage as it moves.
@@ -99,7 +100,8 @@ never renders the mutable copy.
   stays while positions remain. The stack survives recreation with its progressions. An in-page link to a figure, table, equation, or
   section is a jump too.
 - Stable block and source anchors, selectable text, and exact-hash annotations. Highlight in the text-selection
-  menu saves the highlight at once and shows "Highlight saved" with an Add note action. Highlighting the exact range
+  menu saves the highlight at once and shows "Highlight saved" with an Add note action. A selection across paragraphs,
+  up to 12 blocks, saves one highlight per block and shows how many were saved. Highlighting the exact range
   of an existing highlight opens its editor and keeps its note. Tapping a highlight opens one mobile editor for its
   note or deletion. Note-bearing highlights look different, and their anchor does not change.
   More > Highlights opens the reader at the highlight once, with "Back to reading".

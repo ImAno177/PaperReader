@@ -7,16 +7,18 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.paperreader.app.settings.PaperReaderPreferences
 import dev.paperreader.app.ui.model.LibraryLayout
+import dev.paperreader.app.ui.model.LibraryResultsCache
 import dev.paperreader.app.ui.model.LibrarySortOrder
 import dev.paperreader.app.ui.model.LibraryStatusFilter
-import dev.paperreader.app.ui.model.LibraryResultsCache
-import dev.paperreader.app.ui.model.toPaperCollectionUi
 import dev.paperreader.app.ui.model.asLibraryState
 import dev.paperreader.app.ui.model.tagIds
+import dev.paperreader.app.ui.model.toPaperCollectionUi
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.state.toLoadStateFlow
 import dev.paperreader.logic.PaperReaderLogic
+import dev.paperreader.logic.domain.CollectionId
 import dev.paperreader.logic.domain.ManifestationId
+import dev.paperreader.logic.domain.WorkId
 import dev.paperreader.logic.task.DownloadedPaper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -107,6 +109,14 @@ class LibraryViewModel(
             is LibraryAction.SetCollection -> mutableFilters.update { it.copy(selectedCollectionId = action.id) }
             is LibraryAction.SetTagFilter -> mutableFilters.update { it.copy(selectedTagIds = action.ids) }
             is LibraryAction.SetSortOrder -> mutableFilters.update { it.copy(sortOrder = action.sortOrder) }
+            is LibraryAction.AddToCollection -> viewModelScope.launch {
+                action.papers.filter { action.collectionId !in it.collectionIds }.forEach { paper ->
+                    logic.useCases.setPaperCollections.await(
+                        WorkId(paper.id),
+                        (paper.collectionIds + action.collectionId).map(::CollectionId).toSet(),
+                    )
+                }
+            }
         }
     }
 

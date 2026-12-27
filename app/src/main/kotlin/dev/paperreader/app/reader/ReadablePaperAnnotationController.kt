@@ -226,23 +226,32 @@ internal class ReadablePaperAnnotationController(
 
     private fun saveSplitHighlights(anchors: List<AnnotationSelection>) {
         activity.lifecycleScope.launch {
-            val results = try {
-                withContext(Dispatchers.IO) {
-                    anchors.map { logic().useCases.saveAnnotation.await(workId(), it, null) }
+            val results = withContext(Dispatchers.IO) {
+                anchors.map { anchor ->
+                    try {
+                        logic().useCases.saveAnnotation.await(workId(), anchor, null)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
+                    }
                 }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                toast(R.string.readable_reader_annotation_save_failed, Toast.LENGTH_LONG)
-                return@launch
             }
             val created = results.count { it is SaveAnnotationResult.Saved && it.created }
+            val saved = results.count { it is SaveAnnotationResult.Saved }
             when {
+                saved in 1 until results.size -> Snackbar.make(
+                    webView,
+                    activity.getString(R.string.readable_reader_annotation_saved_some, saved, results.size),
+                    Snackbar.LENGTH_LONG,
+                ).show()
                 created > 0 -> Snackbar.make(
                     webView,
                     activity.resources.getQuantityString(R.plurals.readable_reader_annotation_saved_parts, created, created),
                     Snackbar.LENGTH_LONG,
                 ).show()
+                results.any { it == null } ->
+                    toast(R.string.readable_reader_annotation_save_failed, Toast.LENGTH_LONG)
                 results.any { it == SaveAnnotationResult.OverlapsExisting } ->
                     toast(R.string.readable_reader_annotation_overlap, Toast.LENGTH_LONG)
                 results.any { it is SaveAnnotationResult.Saved } -> Unit

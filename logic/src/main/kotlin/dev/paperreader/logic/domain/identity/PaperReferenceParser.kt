@@ -16,23 +16,30 @@ object PaperReferenceParser {
     private val supportedUrlPattern = Regex(
         """https?://(?:(?:www\.)?arxiv\.org/(?:abs|html|pdf)/|(?:dx\.)?doi\.org/)\S+""",
         RegexOption.IGNORE_CASE,
-    )
+    ).toPattern()
 
     fun parseSharedText(raw: String): PaperReferenceQuery? {
         val text = raw.trim()
         if (text.isEmpty() || text.length > MAX_SHARED_TEXT_LENGTH) return null
 
-        val references = buildList {
-            if (!supportedUrlPattern.matches(text)) parseExact(text)?.let(::add)
-            supportedUrlPattern.findAll(text).forEach { match ->
-                parseExact(match.value.withoutTrailingPunctuation())?.let(::add)
-            }
-        }.distinctBy { reference ->
-            "${reference.identifier.type}:${reference.query}"
+        val urls = supportedUrlPattern.matcher(text)
+        if (!urls.find()) return parseExact(text)
+        if (urls.start() == 0 && urls.end() == text.length) {
+            return parseExact(text.withoutTrailingPunctuation())
         }
 
-        return references.singleOrNull()
+        var reference = if (text.mayBeIdentifierContainingUrl()) parseExact(text) else null
+        do {
+            val found = parseExact(text.substring(urls.start(), urls.end()).withoutTrailingPunctuation()) ?: continue
+            if (reference != null && reference != found) return null
+            reference = found
+        } while (urls.find())
+        return reference
     }
+
+    private fun String.mayBeIdentifierContainingUrl(): Boolean =
+        startsWith("10.") || startsWith("doi:", ignoreCase = true) || startsWith("arxiv:", ignoreCase = true) ||
+            startsWith("http", ignoreCase = true) || '%' in this || '?' in this || '#' in this
 
     private fun String.withoutTrailingPunctuation(): String {
         var end = length

@@ -216,7 +216,7 @@ internal class ReadablePaperCache(
             if (assets.isNotEmpty() && assetGroupKey != key) return@runCatching null
             val bytes = bodyPath.readCacheFile(maximumCachedBodyBytes) ?: return@runCatching null
             if (sha256Hex(bytes) != documentSha) return@runCatching null
-            val body = bytes.decodeToString(throwOnInvalidSequence = true)
+            val body = bytes.strictUtf8()
             CachedReadablePaper(
                 bodyHtml = body,
                 sourceUrl = decode(values.getValue("source_url")),
@@ -261,35 +261,9 @@ internal class ReadablePaperCache(
         val path = directory.resolve("$key$MANIFEST_SUFFIX")
         val bytes = path.readCacheFile(MAXIMUM_MANIFEST_BYTES) ?: return@runCatching null
         lastManifest?.let { if (it.key == key && bytes.contentEquals(it.bytes)) return@runCatching it }
-        val text = bytes.decodeToString(throwOnInvalidSequence = true).replace('\r', '\n')
+        val text = bytes.strictUtf8().replace('\r', '\n')
         if (text != CACHE_HEADER && !text.startsWith("$CACHE_HEADER\n")) return@runCatching null
-        val values = buildMap<String, String>(14) {
-            var start = CACHE_HEADER.length + 1
-            while (start < text.length) {
-                val end = text.indexOf('\n', start).takeIf { it >= 0 } ?: text.length
-                var separator = start
-                while (separator < end && text[separator] != '=') separator++
-                if (separator > start && separator < end) {
-                    put(text.substring(start, separator), text.substring(separator + 1, end))
-                }
-                start = end + 1
-            }
-        }
-        CacheIdentityMetadata(
-            bytes = bytes,
-            values = values,
-            identity = ReadablePaperCacheIdentity(
-                values["source_provider"]?.let(::decode).orEmpty(),
-                values["source_record_id"]?.let(::decode).orEmpty(),
-                values["source_version"]?.let(::decode).orEmpty(),
-            ),
-            readableContractVersion = values["readable_contract_version"]?.let(::decode)
-                ?.takeIf(String::isNotBlank)
-                ?: "legacy",
-            rendererContractVersion = values["renderer_contract_version"]?.let(::decode)
-                ?.takeIf(String::isNotBlank)
-                ?: READABLE_RENDERER_CONTRACT_VERSION,
-        )
+        CacheIdentityMetadata(bytes, text)
     }.getOrNull()
 
     @Synchronized
@@ -505,15 +479,32 @@ internal class ReadablePaperCache(
         val keptForOffline: Boolean,
     )
 
-    private class CacheIdentityMetadata(
-        val bytes: ByteArray,
-        val values: Map<String, String>,
-        val identity: ReadablePaperCacheIdentity,
-        val readableContractVersion: String,
-        val rendererContractVersion: String,
-    ) {
+    private class CacheIdentityMetadata(val bytes: ByteArray, private val text: String) {
+        val identity = ReadablePaperCacheIdentity(
+            decodedField("\nsource_provider="),
+            decodedField("\nsource_record_id="),
+            decodedField("\nsource_version="),
+        )
+        val readableContractVersion = decodedField("\nreadable_contract_version=").ifBlank { "legacy" }
+        val rendererContractVersion = decodedField("\nrenderer_contract_version=").ifBlank { READABLE_RENDERER_CONTRACT_VERSION }
         val key by lazy(LazyThreadSafetyMode.NONE) { identity.key(readableContractVersion, rendererContractVersion) }
         val retrievedAt by lazy(LazyThreadSafetyMode.NONE) { Instant.parse(values.getValue("retrieved_at")) }
+        val values by lazy(LazyThreadSafetyMode.NONE) {
+            buildMap {
+                for (line in text.lineSequence()) {
+                    val separator = line.indexOf('=')
+                    if (separator > 0) put(line.substring(0, separator), line.substring(separator + 1))
+                }
+            }
+        }
+
+        private fun decodedField(prefix: String): String {
+            val index = text.lastIndexOf(prefix)
+            if (index < 0) return ""
+            val start = index + prefix.length
+            val end = text.indexOf('\n', start).takeIf { it >= 0 } ?: text.length
+            return decode(text.substring(start, end))
+        }
     }
 
     companion object {
@@ -535,6 +526,11 @@ internal class ReadablePaperCache(
             readableContractVersion: String,
             rendererContractVersion: String,
         ): String = sha256Hex("$providerId\n$providerRecordId\n$sourceVersion\n$readableContractVersion\n$rendererContractVersion")
+
+        private fun ByteArray.strictUtf8(): String {
+            val decoded = decodeToString()
+            return if ('\uFFFD' in decoded) decodeToString(throwOnInvalidSequence = true) else decoded
+        }
 
         private fun encode(value: String): String = Base64.getUrlEncoder().withoutPadding()
             .encodeToString(value.toByteArray(Charsets.UTF_8))

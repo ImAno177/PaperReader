@@ -111,11 +111,35 @@ fun LibraryScreen(
         searchVisible = false
         onAction(LibraryAction.SetQuery(""))
     }
-    BackHandler(enabled = searchVisible && papers.isNotEmpty()) { closeSearch() }
+    var selection by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    val selectedIds = selection.toSet()
+    var addingToCollection by rememberSaveable { mutableStateOf(false) }
+    fun toggleSelection(paper: PaperUi) {
+        selection = ArrayList(if (paper.id in selectedIds) selection - paper.id else selection + paper.id)
+    }
+    BackHandler(enabled = searchVisible && papers.isNotEmpty() && selectedIds.isEmpty()) { closeSearch() }
+    BackHandler(enabled = selectedIds.isNotEmpty()) { selection = arrayListOf() }
+    if (addingToCollection) {
+        AddToCollectionDialog(
+            collections = (state.collections as? LoadState.Ready)?.value.orEmpty(),
+            onPick = { collectionId ->
+                onAction(LibraryAction.AddToCollection(papers.filter { it.id in selectedIds }, collectionId))
+                addingToCollection = false
+                selection = arrayListOf()
+            },
+            onDismiss = { addingToCollection = false },
+        )
+    }
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
+            if (selectedIds.isNotEmpty()) {
+                LibrarySelectionTopBar(
+                    count = selectedIds.size,
+                    onAddToCollection = { addingToCollection = true },
+                    onClose = { selection = arrayListOf() },
+                )
+            } else TopAppBar(
                 modifier = Modifier.paperScrolledHeaderRule(scrollBehavior),
                 title = { PaperAppBarTitle(stringResource(R.string.library_title)) },
                 actions = {
@@ -271,6 +295,8 @@ fun LibraryScreen(
                             onContinueReading = onContinueReading,
                             totalCount = papers.size,
                             continuePaper = continuePaper,
+                            selectedIds = selectedIds,
+                            onSelect = ::toggleSelection,
                         )
                     } else {
                         LibraryList(
@@ -282,6 +308,8 @@ fun LibraryScreen(
                             onContinueReading = onContinueReading,
                             totalCount = papers.size,
                             continuePaper = continuePaper,
+                            selectedIds = selectedIds,
+                            onSelect = ::toggleSelection,
                         )
                     }
                 }
@@ -333,6 +361,8 @@ private fun LibraryList(
     onContinueReading: (PaperUi) -> Unit,
     totalCount: Int,
     continuePaper: PaperUi?,
+    selectedIds: Set<String>,
+    onSelect: (PaperUi) -> Unit,
 ) {
     LazyColumn(
         state = scroll,
@@ -354,7 +384,9 @@ private fun LibraryList(
             LibraryListPaperCard(
                 paper = paper,
                 onOpen = { onOpenPaper(paper.id) },
-                onRead = { onReadPaper(paper) },
+                onRead = { if (selectedIds.isEmpty()) onReadPaper(paper) else onSelect(paper) },
+                selected = paper.id in selectedIds,
+                onSelect = { onSelect(paper) },
             )
         }
     }
@@ -370,6 +402,8 @@ private fun LibraryGrid(
     onContinueReading: (PaperUi) -> Unit,
     totalCount: Int,
     continuePaper: PaperUi?,
+    selectedIds: Set<String>,
+    onSelect: (PaperUi) -> Unit,
 ) {
     LazyVerticalGrid(
         state = scroll,
@@ -397,7 +431,9 @@ private fun LibraryGrid(
             LibraryGridPaperCard(
                 paper = paper,
                 onOpen = { onOpenPaper(paper.id) },
-                onRead = { onReadPaper(paper) },
+                onRead = { if (selectedIds.isEmpty()) onReadPaper(paper) else onSelect(paper) },
+                selected = paper.id in selectedIds,
+                onSelect = { onSelect(paper) },
             )
         }
     }

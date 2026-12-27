@@ -78,6 +78,7 @@ data class PaperUi(
 data class PaperCollectionUi(
     val id: Long,
     val name: String,
+    val paperCount: Int = 0,
 )
 
 @Immutable

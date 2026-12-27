@@ -224,6 +224,9 @@ On cold start, manual refresh, and constrained periodic work, the host refreshes
 a network, signature, schema, rollback, or equivocation check keeps its last verified index. The host still compares package, version,
 API, and signer information for the other stores. Updates are never installed automatically.
 
+If PaperReader may not install unknown apps yet, the host first opens that Android setting and keeps the request waiting. When
+the user returns with the permission granted, the request goes back on the queue. Without it, the request is cancelled.
+
 After the user chooses `Install` or `Update`, the host downloads the APK into bounded app-private staging. It enforces the signed size
 while streaming, verifies SHA-256, and preflights the package name, version code, signer, service class, extension kind, and API
 compatibility. Source and theme APKs use the same verified queue. Only then does the host create an Android `PackageInstaller` session.

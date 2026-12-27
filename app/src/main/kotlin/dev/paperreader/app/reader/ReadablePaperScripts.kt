@@ -11,15 +11,16 @@ internal data class ReadableTextSelection(
     val quoteSuffix: String,
 )
 
+internal const val READABLE_SELECTION_MAX_BLOCKS = 12
+
 internal enum class ReadableSelectionFailure {
     EMPTY,
-    CROSS_BLOCK,
     TOO_LONG,
     INVALID,
 }
 
 internal sealed interface ReadableSelectionResult {
-    data class Ready(val selection: ReadableTextSelection) : ReadableSelectionResult
+    data class Ready(val parts: List<ReadableTextSelection>, val quote: String) : ReadableSelectionResult
     data class Unavailable(val reason: ReadableSelectionFailure) : ReadableSelectionResult
 }
 
@@ -66,38 +67,45 @@ internal fun readableSelectionCaptureScript(forSharing: Boolean = false): String
       const selection = window.getSelection();
       if (!selection || selection.rangeCount !== 1 || selection.isCollapsed) return { status: 'empty' };
       const range = selection.getRangeAt(0);
-      const blockFor = node => {
-        const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
-        return element ? element.closest('[data-paperreader-block-id]') : null;
-      };
-      const startBlock = blockFor(range.startContainer);
-      const endBlock = blockFor(range.endContainer);
-      if (!startBlock || startBlock !== endBlock) return { status: 'cross_block' };
-      const before = range.cloneRange();
-      before.selectNodeContents(startBlock);
-      before.setEnd(range.startContainer, range.startOffset);
-      const start = before.toString().length;
-      const exact = range.toString();
-      const end = start + exact.length;
-      if (!exact.trim()) return { status: 'empty' };
-      let quote = exact;
+      const exactAll = range.toString();
+      if (!exactAll.trim()) return { status: 'empty' };
+      if (!$forSharing && exactAll.length > 2000) return { status: 'too_long' };
+      const blocks = Array.from(document.querySelectorAll('[data-paperreader-block-id]'))
+        .filter(block => range.intersectsNode(block) && !block.querySelector('[data-paperreader-block-id]'));
+      if (!blocks.length || blocks.length > $READABLE_SELECTION_MAX_BLOCKS) return { status: blocks.length ? 'too_long' : 'invalid' };
+      const parts = [];
+      for (const block of blocks) {
+        const part = document.createRange();
+        part.selectNodeContents(block);
+        if (block.contains(range.startContainer)) part.setStart(range.startContainer, range.startOffset);
+        if (block.contains(range.endContainer)) part.setEnd(range.endContainer, range.endOffset);
+        const exact = part.toString();
+        if (!exact.trim()) continue;
+        const before = document.createRange();
+        before.selectNodeContents(block);
+        before.setEnd(part.startContainer, part.startOffset);
+        const start = before.toString().length;
+        const end = start + exact.length;
+        const full = block.textContent || '';
+        if (start < 0 || end > full.length || full.slice(start, end) !== exact) return { status: 'invalid' };
+        parts.push({
+          blockId: block.getAttribute('data-paperreader-block-id'),
+          startOffset: start,
+          endOffset: end,
+          quotePrefix: full.slice(Math.max(0, start - 64), start),
+          quoteExact: exact,
+          quoteSuffix: full.slice(end, Math.min(full.length, end + 64))
+        });
+      }
+      if (!parts.length) return { status: 'empty' };
+      let quote = '';
       if ($forSharing) {
         const shared = range.cloneContents();
         shared.querySelectorAll('annotation, annotation-xml').forEach(node => node.remove());
         quote = shared.textContent.replace(/\s+/g, ' ').trim().slice(0, ${READABLE_QUOTE_SHARE_MAX_CHARS + 1});
         if (!quote) return { status: 'empty' };
-      } else if (exact.length > 2000) return { status: 'too_long' };
-      const full = startBlock.textContent || '';
-      if (start < 0 || end > full.length || full.slice(start, end) !== exact) return { status: 'invalid' };
-      return {
-        status: 'ready',
-        blockId: startBlock.getAttribute('data-paperreader-block-id'),
-        startOffset: start,
-        endOffset: end,
-        quotePrefix: full.slice(Math.max(0, start - 64), start),
-        quoteExact: quote,
-        quoteSuffix: full.slice(end, Math.min(full.length, end + 64))
-      };
+      }
+      return { status: 'ready', parts, quote };
     })()
 """.trimIndent()
 

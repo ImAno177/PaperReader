@@ -56,7 +56,7 @@ internal fun readableStateForOpen(
     } else {
         ReadingLocator(documentSha256 = documentSha256)
     },
-    status = if (existing?.status == ReadingStatus.FINISHED) ReadingStatus.FINISHED else ReadingStatus.READING,
+    status = existing.statusAfterReading(progressed = false),
     updatedAt = now,
 )
 
@@ -74,7 +74,7 @@ internal fun readableStateForProgress(
         documentSha256 = documentSha256,
         progression = progression.coerceIn(0.0, 1.0),
     ),
-    status = if (existing?.status == ReadingStatus.FINISHED) ReadingStatus.FINISHED else ReadingStatus.READING,
+    status = existing.statusAfterReading(progressed = progression > 0.0),
     updatedAt = now,
 )
 
@@ -97,3 +97,9 @@ private const val STATE_MANIFESTATION_ID = "readable_manifestation_id"
 private const val STATE_DOCUMENT_SHA256 = "readable_document_sha256"
 private const val STATE_PROGRESSION = "readable_progression"
 private const val STATE_CITATION_RETURN_PROGRESSIONS = "readable_citation_return_progressions"
+
+internal fun ReadingState?.statusAfterReading(progressed: Boolean): ReadingStatus = when {
+    this?.status == ReadingStatus.FINISHED -> ReadingStatus.FINISHED
+    progressed || this?.status == ReadingStatus.READING -> ReadingStatus.READING
+    else -> ReadingStatus.UNREAD
+}

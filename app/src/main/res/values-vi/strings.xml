@@ -29,6 +29,9 @@
     <string name="filter_all">Tất cả</string>
     <string name="filter_annotated">Có đánh dấu</string>
     <string name="filter_downloaded">Đã tải xuống</string>
+    <plurals name="readable_reader_annotation_saved_parts">
+        <item quantity="other">Đã lưu %1$d đánh dấu</item>
+    </plurals>
     <plurals name="paper_highlight_count">
         <item quantity="other">%1$d đánh dấu</item>
     </plurals>
@@ -413,6 +416,7 @@
     <string name="remove_paper_failed">Không thể gỡ bài báo. Không có gì thay đổi.</string>
     <string name="cancel">Hủy</string>
     <string name="close">Đóng</string>
+    <string name="done">Xong</string>
     <string name="abstract_title">Tóm tắt</string>
     <string name="abstract_missing">Không có tóm tắt.</string>
     <string name="abstract_expand">Hiện thêm</string>
@@ -476,7 +480,6 @@
     <string name="readable_reader_annotation_note_helper">Để trống nếu chỉ đánh dấu.</string>
     <string name="readable_reader_annotation_save_note">Lưu thay đổi</string>
     <string name="readable_reader_annotation_select_text">Chọn văn bản, rồi chọn Đánh dấu.</string>
-    <string name="readable_reader_annotation_single_block">Chọn văn bản trong một đoạn, tiêu đề, mục danh sách, chú thích hoặc ô bảng.</string>
     <string name="readable_reader_annotation_too_long">Đoạn đã chọn quá dài. Chọn không quá 2.000 ký tự.</string>
     <string name="readable_reader_annotation_invalid_selection">Vùng chọn này không thể gắn neo an toàn. Thử đoạn ngắn hơn.</string>
     <string name="readable_reader_annotation_saved">Đã lưu đánh dấu</string>
@@ -608,6 +611,12 @@
     <string name="delete_collection_accessibility">Xóa %1$s</string>
     <string name="save">Lưu</string>
     <string name="manage_collections">Quản lý bộ sưu tập</string>
+    <string name="library_add_to_collection">Thêm vào bộ sưu tập</string>
+    <string name="library_select_paper">Chọn bài báo</string>
+    <string name="library_selection_clear">Bỏ chọn</string>
+    <plurals name="library_selected_count">
+        <item quantity="other">Đã chọn %1$d</item>
+    </plurals>
     <string name="paper_collections_title">Bộ sưu tập của bài báo</string>
     <string name="paper_collections_empty">Chưa có bộ sưu tập nào.</string>
     <string name="paper_collections_load_failed">Không thể tải bộ sưu tập. Thử lại sau khi mở lại màn hình này.</string>

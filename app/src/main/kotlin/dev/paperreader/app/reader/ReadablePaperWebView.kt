@@ -335,19 +335,23 @@ private fun parseReadableSelection(raw: String?): ReadableSelectionResult {
         ?: return ReadableSelectionResult.Unavailable(ReadableSelectionFailure.INVALID)
     return when (json.optString("status")) {
         "ready" -> runCatching {
+            val parts = json.getJSONArray("parts")
             ReadableSelectionResult.Ready(
-                ReadableTextSelection(
-                    blockId = json.getString("blockId"),
-                    startOffset = json.getInt("startOffset"),
-                    endOffset = json.getInt("endOffset"),
-                    quotePrefix = json.getString("quotePrefix"),
-                    quoteExact = json.getString("quoteExact"),
-                    quoteSuffix = json.getString("quoteSuffix"),
-                ),
+                parts = List(parts.length()) { index ->
+                    val part = parts.getJSONObject(index)
+                    ReadableTextSelection(
+                        blockId = part.getString("blockId"),
+                        startOffset = part.getInt("startOffset"),
+                        endOffset = part.getInt("endOffset"),
+                        quotePrefix = part.getString("quotePrefix"),
+                        quoteExact = part.getString("quoteExact"),
+                        quoteSuffix = part.getString("quoteSuffix"),
+                    )
+                },
+                quote = json.optString("quote"),
             )
         }.getOrElse { ReadableSelectionResult.Unavailable(ReadableSelectionFailure.INVALID) }
         "empty" -> ReadableSelectionResult.Unavailable(ReadableSelectionFailure.EMPTY)
-        "cross_block" -> ReadableSelectionResult.Unavailable(ReadableSelectionFailure.CROSS_BLOCK)
         "too_long" -> ReadableSelectionResult.Unavailable(ReadableSelectionFailure.TOO_LONG)
         else -> ReadableSelectionResult.Unavailable(ReadableSelectionFailure.INVALID)
     }

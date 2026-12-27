@@ -1,8 +1,8 @@
 package dev.paperreader.app.ui
 
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import android.os.Build
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,15 +24,13 @@ import dev.paperreader.app.supportedAppLanguageTags
 import dev.paperreader.app.ui.model.LocalPdfImportUiState
 import dev.paperreader.app.ui.model.appLanguageOptions
 import dev.paperreader.app.ui.model.appLanguageSummary
-import dev.paperreader.app.ui.screen.AppLanguageScreen
 import dev.paperreader.app.ui.screen.AboutScreen
+import dev.paperreader.app.ui.screen.AppLanguageScreen
 import dev.paperreader.app.ui.screen.AppearanceAction
 import dev.paperreader.app.ui.screen.AppearanceScreen
 import dev.paperreader.app.ui.screen.AppearanceViewModel
 import dev.paperreader.app.ui.screen.CollectionsScreen
 import dev.paperreader.app.ui.screen.CollectionsViewModel
-import dev.paperreader.app.ui.screen.TagsScreen
-import dev.paperreader.app.ui.screen.TagsViewModel
 import dev.paperreader.app.ui.screen.DataBackupAction
 import dev.paperreader.app.ui.screen.DataBackupScreen
 import dev.paperreader.app.ui.screen.DataBackupViewModel
@@ -41,8 +39,10 @@ import dev.paperreader.app.ui.screen.DownloadQueueScreen
 import dev.paperreader.app.ui.screen.DownloadQueueViewModel
 import dev.paperreader.app.ui.screen.HighlightsScreen
 import dev.paperreader.app.ui.screen.HighlightsViewModel
+import dev.paperreader.app.ui.screen.LibraryAction
 import dev.paperreader.app.ui.screen.LibrarySettingsScreen
 import dev.paperreader.app.ui.screen.LibraryTransferViewModel
+import dev.paperreader.app.ui.screen.LibraryViewModel
 import dev.paperreader.app.ui.screen.MarketplaceScreen
 import dev.paperreader.app.ui.screen.MoreAction
 import dev.paperreader.app.ui.screen.MoreScreen
@@ -58,6 +58,8 @@ import dev.paperreader.app.ui.screen.SourcesScreen
 import dev.paperreader.app.ui.screen.SourcesViewModel
 import dev.paperreader.app.ui.screen.StatsScreen
 import dev.paperreader.app.ui.screen.StatsViewModel
+import dev.paperreader.app.ui.screen.TagsScreen
+import dev.paperreader.app.ui.screen.TagsViewModel
 import dev.paperreader.app.ui.screen.UpdatesNotificationsScreen
 import dev.paperreader.app.ui.screen.blockedExtensionPackages
 import dev.paperreader.app.ui.screen.installedExtensionVersions
@@ -159,16 +161,26 @@ internal fun NavGraphBuilder.registerMoreRoutes(
             onBack = navController::popBackStack,
         )
     }
-    composable(AppRoutes.MORE_COLLECTIONS) {
+    composable(AppRoutes.MORE_COLLECTIONS) { entry ->
         val collectionsViewModel: CollectionsViewModel = viewModel(
             factory = remember(screenViewModelFactory) { screenViewModelFactory.collections() },
         )
         val collectionsState by collectionsViewModel.uiState.collectAsStateWithLifecycle()
+        val libraryEntry = remember(entry) { navController.getBackStackEntry(AppRoutes.LIBRARY) }
+        val libraryViewModel: LibraryViewModel = viewModel(
+            viewModelStoreOwner = libraryEntry,
+            factory = remember(screenViewModelFactory) { screenViewModelFactory.library() },
+        )
         CollectionsScreen(
             collections = collectionsState,
             onCreateCollection = collectionsViewModel::createCollection,
             onRenameCollection = collectionsViewModel::renameCollection,
             onDeleteCollection = collectionsViewModel::deleteCollection,
+            onOpenCollection = { id ->
+                libraryViewModel.onAction(LibraryAction.ClearFilters)
+                libraryViewModel.onAction(LibraryAction.SetCollection(id))
+                navController.navigateToPrimaryDestination(AppRoutes.LIBRARY)
+            },
             onBack = navController::popBackStack,
         )
     }

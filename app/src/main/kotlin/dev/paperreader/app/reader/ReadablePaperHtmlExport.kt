@@ -48,25 +48,6 @@ private fun ReadablePaperDocument.exportMetadata() = ReadablePaperExportMetadata
     rendererContractVersion = EXPORT_RENDERER_CONTRACT_VERSION,
 )
 
-internal fun renderReadablePaperExportHtml(
-    document: ReadablePaperDocument,
-    assetBytes: Map<String, ByteArray> = emptyMap(),
-): String {
-    val assetsById = document.assets.associateBy { it.id }
-    return renderReadablePaperHtml(
-        sanitizedBodyHtml = document.bodyHtml,
-        palette = exportPalette,
-        dark = false,
-        rewriteCitationLinks = false,
-        exportMetadata = document.exportMetadata(),
-        assetUrlForId = { assetId ->
-            val asset = checkNotNull(assetsById[assetId]) { "Readable asset metadata is missing" }
-            val bytes = checkNotNull(assetBytes[assetId]) { "Readable asset bytes are missing" }
-            "data:${asset.mediaType};base64,${Base64.getEncoder().encodeToString(bytes)}"
-        },
-    )
-}
-
 internal suspend fun writeReadablePaperExportHtml(
     document: ReadablePaperDocument,
     readAsset: suspend (ReadablePaperAsset) -> ByteArray?,

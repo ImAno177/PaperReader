@@ -1,12 +1,17 @@
 package dev.paperreader.app.extensions
 
+import android.app.Activity
+import android.app.Application
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
 import dev.paperreader.app.R
 import dev.paperreader.extensions.api.PaperExtensionContract
 import dev.paperreader.logic.plugin.ExtensionReleaseKind
@@ -47,6 +52,7 @@ class ExtensionInstaller(
     private val queue = Channel<InstallRequest>(capacity = Channel.UNLIMITED)
     private val queuedPackages = ConcurrentHashMap.newKeySet<String>()
     private val cancelledPackages = ConcurrentHashMap.newKeySet<String>()
+    private val awaitingInstallPermission = ConcurrentHashMap<String, InstallRequest>()
     private val restoredSessions = readPersistedSessions()
     private val activeSessions = ConcurrentHashMap<String, ActiveInstallSession>(restoredSessions)
     private val downloader = VerifiedExtensionApkDownloader()
@@ -56,11 +62,16 @@ class ExtensionInstaller(
     val states: StateFlow<Map<String, ExtensionInstallState>> = mutableStates.asStateFlow()
 
     init {
+        (applicationContext as? Application)?.registerActivityLifecycleCallbacks(ResumeAfterInstallPermission())
         scope.launch(Dispatchers.IO) { reconcileRestoredSessions(restoredSessions) }
         scope.launch {
             for (release in queue) {
                 try {
                     checkNotCancelled(release.packageName)
+                    if (!applicationContext.packageManager.canRequestPackageInstalls()) {
+                        requestInstallPermission(release)
+                        continue
+                    }
                     installVerifiedRelease(release)
                 } catch (_: UserInstallCancellationException) {
                     setState(release.packageName, ExtensionInstallState.Cancelled)
@@ -108,6 +119,40 @@ class ExtensionInstaller(
         enqueue(request)
     }
 
+    private fun requestInstallPermission(release: InstallRequest) {
+        val settings = Intent(
+            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            Uri.parse("package:${applicationContext.packageName}"),
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        awaitingInstallPermission[release.packageName] = release
+        setState(release.packageName, ExtensionInstallState.AwaitingConfirmation)
+        runCatching { applicationContext.startActivity(settings) }.onFailure {
+            awaitingInstallPermission.remove(release.packageName)
+            setState(
+                release.packageName,
+                ExtensionInstallState.Failed(applicationContext.getString(R.string.extension_install_confirmation_unopened)),
+            )
+        }
+    }
+
+    private inner class ResumeAfterInstallPermission : Application.ActivityLifecycleCallbacks {
+        override fun onActivityResumed(activity: Activity) {
+            if (awaitingInstallPermission.isEmpty()) return
+            val granted = applicationContext.packageManager.canRequestPackageInstalls()
+            awaitingInstallPermission.keys.toList().forEach { packageName ->
+                val release = awaitingInstallPermission.remove(packageName) ?: return@forEach
+                if (granted) enqueue(release) else setState(packageName, ExtensionInstallState.Cancelled)
+            }
+        }
+
+        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+        override fun onActivityStarted(activity: Activity) = Unit
+        override fun onActivityPaused(activity: Activity) = Unit
+        override fun onActivityStopped(activity: Activity) = Unit
+        override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+        override fun onActivityDestroyed(activity: Activity) = Unit
+    }
+
     fun dismiss(packageName: String) {
         val current = mutableStates.value[packageName]
         if (current is ExtensionInstallState.Failed ||
@@ -130,6 +175,10 @@ class ExtensionInstaller(
     }
 
     private fun cancel(packageName: String) {
+        if (awaitingInstallPermission.remove(packageName) != null) {
+            setState(packageName, ExtensionInstallState.Cancelled)
+            return
+        }
         synchronized(sessionCommitLock) {
             cancelledPackages += packageName
             if (!abandonSessionLocked(packageName)) {

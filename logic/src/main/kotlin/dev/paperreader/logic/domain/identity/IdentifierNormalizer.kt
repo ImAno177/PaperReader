@@ -32,8 +32,21 @@ object IdentifierNormalizer {
             }
         }
         candidate = decodePercentEscapes(candidate).trim().lowercase()
-        require(doiPattern.matches(candidate)) { "Invalid DOI: $raw" }
+        require(candidate.isDoi()) { "Invalid DOI: $raw" }
         return candidate
+    }
+
+    private fun String.isDoi(): Boolean {
+        if (!startsWith("10.")) return false
+        var slash = 3
+        while (slash < length && this[slash] in '0'..'9') slash++
+        if (slash >= lastIndex) return false
+        if (this[slash].code > 127) return doiPattern.matches(this)
+        if (this[slash] != '/' || slash - 3 !in 4..9) return false
+        for (index in slash + 1 until length) {
+            if (this[index] !in '!'..'~') return doiPattern.matches(this)
+        }
+        return true
     }
 
     fun arxiv(raw: String): NormalizedArxivId {

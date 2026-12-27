@@ -10,6 +10,7 @@ internal class BibTeXParser(private val source: String) {
 
     fun parse(): List<BibliographyEntry> {
         val entries = mutableListOf<BibliographyEntry>()
+        val fields = HashMap<String, String>()
         while (true) {
             skipWhitespace()
             if (position == source.length) return entries
@@ -33,7 +34,7 @@ internal class BibTeXParser(private val source: String) {
             if (position >= source.length || source[position] != ',') malformed("Expected a comma after citation key")
             position++
 
-            val fields = HashMap<String, String>()
+            fields.clear()
             while (true) {
                 skipWhitespace()
                 if (position >= source.length) malformed("Unterminated BibTeX entry")
@@ -236,6 +237,7 @@ internal object BibTeXWriter {
         val usedKeys = HashSet<String>()
         val nextSuffix = HashMap<String, Int>()
         entries.forEachIndexed { index, entry ->
+            if (index == 1) reserveRemaining()
             if (index > 0) append('\n')
             val baseKey = entry.citationKey ?: stableCitationKey(entry)
             val normalized = baseKey.lowercase(Locale.ROOT)
@@ -361,22 +363,27 @@ private fun decodeBibEscapes(value: String): String {
     return result.append(value, start, value.length).toString()
 }
 
-private fun decodeBibAuthor(raw: String): String {
+private fun decodeBibAuthor(raw: String, from: Int, until: Int): String? {
+    var start = from
+    var end = until
+    while (start < end && raw[start].isWhitespace()) start++
+    while (start < end && raw[end - 1].isWhitespace()) end--
+    if (start == end) return null
     var depth = 0
-    var index = 0
-    var outerGroup = raw.startsWith('{') && raw.endsWith('}')
-    while (index < raw.length && outerGroup) {
+    var index = start
+    var outerGroup = raw[start] == '{' && raw[end - 1] == '}'
+    while (index < end && outerGroup) {
         when (raw[index]) {
             '\\' -> index++
             '{' -> depth++
             '}' -> {
                 depth--
-                if (depth == 0 && index < raw.lastIndex) outerGroup = false
+                if (depth == 0 && index < end - 1) outerGroup = false
             }
         }
         index++
     }
-    return decodeBibEscapes(if (outerGroup) raw.substring(1, raw.lastIndex) else raw)
+    return decodeBibEscapes(if (outerGroup) raw.substring(start + 1, end - 1) else raw.substring(start, end))
 }
 
 private fun splitBibAuthors(value: String): List<String> {
@@ -394,9 +401,8 @@ private fun splitBibAuthors(value: String): List<String> {
                     value.regionMatches(index, "and", 0, 3, ignoreCase = true) &&
                     (index + 3 == value.length || value[index + 3].isWhitespace())
                 ) {
-                    val name = value.substring(start, index).trim()
-                    if (name.isEmpty()) throw ParseProblem(BibliographyErrorCode.MALFORMED, "Empty BibTeX author")
-                    names += decodeBibAuthor(name)
+                    names += decodeBibAuthor(value, start, index)
+                        ?: throw ParseProblem(BibliographyErrorCode.MALFORMED, "Empty BibTeX author")
                     if (names.size >= MAX_AUTHORS_PER_ENTRY) {
                         throw ParseProblem(BibliographyErrorCode.LIMIT_EXCEEDED, "Too many authors")
                     }
@@ -408,8 +414,7 @@ private fun splitBibAuthors(value: String): List<String> {
         }
     }
     if (depth != 0) throw ParseProblem(BibliographyErrorCode.MALFORMED, "Unbalanced author braces")
-    val last = value.substring(start).trim()
-    if (last.isNotEmpty()) names += decodeBibAuthor(last)
+    decodeBibAuthor(value, start, value.length)?.let { names += it }
     if (names.size > MAX_AUTHORS_PER_ENTRY) throw ParseProblem(BibliographyErrorCode.LIMIT_EXCEEDED, "Too many authors")
     return names
 }

@@ -191,6 +191,7 @@ internal object RisWriter {
 
     fun write(entries: List<BibliographyEntry>): String = BoundedBibliographyText(entries).apply {
         entries.forEachIndexed { index, entry ->
+            if (index == 1) reserveRemaining()
             if (index > 0) append('\n')
             appendTag("TY", toRisType(entry.entryType))
             entry.authors.forEach { appendTag("AU", singleLine(it)) }

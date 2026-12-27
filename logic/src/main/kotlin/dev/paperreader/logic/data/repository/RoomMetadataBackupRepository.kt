@@ -145,12 +145,18 @@ internal class RoomMetadataBackupRepository(
         val worksWithAuthors = dao.getWorkIdsWithAuthors().toHashSet()
         val allLocalManifestations = dao.getAllManifestations()
         val localManifestations = LocalManifestations(allLocalManifestations)
-        val localManifestationsById = allLocalManifestations.associateBy(ManifestationEntity::id)
+        val localManifestationsById by lazy(LazyThreadSafetyMode.NONE) {
+            allLocalManifestations.associateBy(ManifestationEntity::id)
+        }
         val issues = mutableListOf<MetadataRestoreIssue>()
 
         val workPlans = proto.works.map { source ->
             val identifiers = canonicalIdentifiers(source)
-            val exactMatches = identifiers.flatMapTo(HashSet()) { localAliases[it.toAliasKey()].orEmpty() }
+            val exactMatches = if (identifiers.size == 1) {
+                localAliases[identifiers.first().toAliasKey()].orEmpty().let { if (it.size < 2) it else it.distinct() }
+            } else {
+                identifiers.flatMapTo(HashSet()) { localAliases[it.toAliasKey()].orEmpty() }
+            }
             val localPdfSha256 = if (exactMatches.isEmpty()) source.localPdfSha256OrNull() else null
             val generatedId = if (exactMatches.isEmpty()) {
                 when {
@@ -180,9 +186,8 @@ internal class RoomMetadataBackupRepository(
                     val key = manifestationKey(manifestation)
                     val current = localManifestations.find(targetId.value, key)
                     val id = current?.id ?: stableRestoredManifestationId(targetId, key)
-                    val globalCollision = localManifestationsById[id]
+                    val globalCollision = if (current == null) localManifestationsById[id] else null
                     if (
-                        current == null &&
                         globalCollision != null &&
                         (globalCollision.workId != targetId.value || manifestationKey(globalCollision) != key)
                     ) {
@@ -206,12 +211,14 @@ internal class RoomMetadataBackupRepository(
         }
 
         val eligibleWorks = workPlans.filter(WorkPlan::eligible)
-        val workBySource = eligibleWorks.associateBy { it.source.sourceId }
-        val manifestationByRef = eligibleWorks.flatMap { work ->
-            work.manifestations.map { manifestation ->
-                ManifestationRef(work.source.sourceId, manifestation.source.sourceId) to manifestation
+        val workBySource by lazy(LazyThreadSafetyMode.NONE) { eligibleWorks.associateBy { it.source.sourceId } }
+        val manifestationByRef by lazy(LazyThreadSafetyMode.NONE) {
+            buildMap {
+                for (work in eligibleWorks) for (manifestation in work.manifestations) {
+                    put(ManifestationRef(work.source.sourceId, manifestation.source.sourceId), manifestation)
+                }
             }
-        }.toMap()
+        }
 
         val memberships = proto.memberships.filter { it.workSourceId in workBySource }
         fun targetWorkId(sourceId: String) = workBySource[sourceId]?.targetId?.value
@@ -399,7 +406,11 @@ internal class RoomMetadataBackupRepository(
             )
         }
 
-        val localAnchors = dao.getLocalDocumentAnchors().mapTo(HashSet()) { LocalAnchor(it.manifestationId, it.documentSha256) }
+        val localAnchors = if (bookmarks.isEmpty() && annotations.isEmpty() && readingStates.none { it.documentSha256 != null }) {
+            emptySet()
+        } else {
+            dao.getLocalDocumentAnchors().mapTo(HashSet()) { LocalAnchor(it.manifestationId, it.documentSha256) }
+        }
         val localWorkHashes = localAnchors.mapNotNullTo(HashSet()) { anchor ->
             localManifestationsById[anchor.manifestationId]?.let { manifestation ->
                 WorkDocumentHash(manifestation.workId, anchor.documentSha256)
@@ -436,12 +447,11 @@ internal class RoomMetadataBackupRepository(
             mergedWorks = eligibleWorks.count { it.existing != null },
             skippedWorks = workPlans.count { !it.eligible },
             conflicts = issues,
-            missingProviders = (
-                eligibleWorks.flatMap { it.source.manifestations }.map(BackupManifestationProto::sourceProvider) +
-                    savedSearchPlans.flatMap { it.sources }.map(SavedSearchSourceEntity::providerId)
-                )
-                .filterNot(installedProviderIds()::contains)
-                .toSet(),
+            missingProviders = buildSet {
+                eligibleWorks.forEach { work -> work.source.manifestations.mapTo(this, BackupManifestationProto::sourceProvider) }
+                savedSearchPlans.forEach { plan -> plan.sources.mapTo(this, SavedSearchSourceEntity::providerId) }
+                removeAll(installedProviderIds())
+            },
             dormantReadingStates = dormantReadingStates,
             dormantBookmarks = dormantBookmarks,
             dormantAnnotations = dormantAnnotations,

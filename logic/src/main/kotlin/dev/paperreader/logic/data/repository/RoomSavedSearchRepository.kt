@@ -43,10 +43,11 @@ internal class RoomSavedSearchRepository(
     private val libraryDao = database.libraryDao()
 
     override val feeds: Flow<List<SavedSearchFeed>> = flow {
+        val cacheBudget = minOf(MAX_CACHED_PAYLOAD_CHARS, Runtime.getRuntime().maxMemory() / 128)
         var previous = emptyMap<String, FeedSnapshot>()
         dao.observeFeeds().collect { rows ->
             val next = mutableMapOf<String, FeedSnapshot>()
-            var remaining = MAX_CACHED_PAYLOAD_CHARS
+            var remaining = cacheBudget
             val feeds = rows.snapshots(previous).map { snapshot ->
                 val id = snapshot.row.search.id
                 if (next.size < MAX_CACHED_FEEDS && snapshot.payloadChars <= remaining) {
@@ -65,8 +66,18 @@ internal class RoomSavedSearchRepository(
             val old = previous[row.search.id]
             if (old != null && old.row == row) old else FeedSnapshot(row, old)
         }
-        if (size < 2 || sumOf { it.hits.size } < PARALLEL_HIT_THRESHOLD) return convert(this)
-        val middle = size / 2
+        if (size < 2) return convert(this)
+        val total = sumOf { it.hits.size }
+        if (total < PARALLEL_HIT_THRESHOLD || Runtime.getRuntime().availableProcessors() < 2) return convert(this)
+        var middle = 0
+        var left = 0
+        while (middle < lastIndex && left < total / 2) {
+            val count = this[middle].hits.size
+            if (middle > 0 && left + count > total - left) break
+            left += count
+            middle++
+        }
+        if (left == 0 || left == total) return convert(this)
         return coroutineScope {
             val second = async { convert(subList(middle, size)) }
             convert(subList(0, middle)) + second.await()

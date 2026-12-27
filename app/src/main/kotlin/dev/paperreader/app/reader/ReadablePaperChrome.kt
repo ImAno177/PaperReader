@@ -378,7 +378,7 @@ internal fun AppCompatActivity.openOriginalPaperPdf(
         val localAndRemote = try {
             withContext(Dispatchers.IO) {
                 val downloaded = try {
-                    app.logic.downloads.downloadedPaper(args.manifestationId)
+                    app.logic.downloads.recordedPaper(args.manifestationId)
                 } catch (_: IOException) {
                     null
                 }

@@ -2,9 +2,12 @@
 
 Search, zoom, page position, validated page jump, exact-file progress, reading sessions, and page bookmarks.
 
-The PDF opens at once from the stored file, and its full SHA-256 check runs in the background. Until that check
-passes, reading progress, reading sessions, and bookmarks are not saved, and the saved page is restored only after it
-passes. A file that fails the check closes the reader with the invalid-request message, and nothing is saved for it.
+The PDF opens at once from the stored file. Opening checks only that the file exists with its recorded size, and the
+full SHA-256 check runs in the background. The saved page for this exact file is restored as soon as the document loads.
+Until the check passes, reading progress, reading sessions, and bookmarks are not saved. A file that fails the check
+closes the reader with the invalid-request message, and nothing is saved for it. Within one app process, a PDF whose SHA-256 passed is not
+hashed again while its size, last-modified time, and file identity stay unchanged. The first check in each process
+always hashes the file.
 
 Contents lists the PDF's own outline, the bookmark tree in the file's `/Outlines` dictionary, with
 nested entries indented under their parents. Entries resolve through direct page destinations, named

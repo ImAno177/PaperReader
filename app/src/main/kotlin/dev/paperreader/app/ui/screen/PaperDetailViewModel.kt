@@ -207,8 +207,8 @@ class PaperDetailViewModel(
     suspend fun removeTag(id: Long): RemovePaperTagResult =
         logic.useCases.removePaperTag.await(WorkId(workId), TagId(id))
 
-    suspend fun downloadedPaper(manifestationId: String): DownloadedPaper? =
-        logic.downloads.downloadedPaper(ManifestationId(manifestationId))
+    suspend fun recordedPaper(manifestationId: String): DownloadedPaper? =
+        logic.downloads.recordedPaper(ManifestationId(manifestationId))
 
     suspend fun loadReadablePaper(
         manifestationId: String,

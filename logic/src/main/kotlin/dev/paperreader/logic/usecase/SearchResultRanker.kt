@@ -27,16 +27,21 @@ object SearchResultRanker {
             val exactIdentifier = exactKeys.isNotEmpty() && cluster.records.any { record ->
                 IdentityResolver.exactKeys(record.identifiers).any(exactKeys::contains)
             }
-            val titles = cluster.records.map { it.title.normalizedSearchText() }
+            val titles = Array(cluster.records.size) { cluster.records[it].title.normalizedSearchText() }
             val exactTitle = normalizedQuery in titles
             val phraseTier = if (queryTokens.size < 2) 0 else cluster.records.indices.maxOf { index ->
                 cluster.records[index].titlePhraseTier(titles[index], queryTokens)
             }
-            val score by lazy(LazyThreadSafetyMode.NONE) {
-                cluster.records.indices.maxOf { index ->
-                    cluster.records[index].textualScore(titles[index], queryTokens)
+            private var cachedScore = -1
+            val score: Int
+                get() {
+                    if (cachedScore < 0) {
+                        cachedScore = cluster.records.indices.maxOf { index ->
+                            cluster.records[index].textualScore(titles[index], queryTokens)
+                        }
+                    }
+                    return cachedScore
                 }
-            }
             val citations = cluster.records.maxOf { record ->
                 record.citationMetrics?.takeIf { it.sourceId == "semanticscholar" }?.count ?: 0
             }
@@ -90,7 +95,12 @@ object SearchResultRanker {
     private fun RemotePaper.authorText(): String = when (authors.size) {
         0 -> ""
         1 -> authors.first().displayName
-        else -> authors.joinToString(" ") { it.displayName }
+        else -> buildString(authors.sumOf { it.displayName.length } + authors.size - 1) {
+            authors.forEachIndexed { index, author ->
+                if (index > 0) append(' ')
+                append(author.displayName)
+            }
+        }
     }
 
     private class QueryTokens(val query: String) {
@@ -101,9 +111,16 @@ object SearchResultRanker {
             .sortedWith(compareBy(String::length, { it })).toTypedArray()
         val size = words.size
         private val byLength = arrayOfNulls<IntRange>((words.lastOrNull()?.length ?: 0) + 1)
+        private val matched = BooleanArray(size)
+        private val initial = BooleanArray(asciiWord.size)
 
         init {
             for ((index, word) in words.withIndex()) {
+                val start = word.first()
+                if (start.code < initial.size) {
+                    initial[start.code] = true
+                    initial[start.uppercaseChar().code] = true
+                }
                 val first = byLength[word.length]?.first ?: index
                 byLength[word.length] = first..index
             }
@@ -111,40 +128,39 @@ object SearchResultRanker {
 
         fun coverage(text: String, weight: Int, normalized: Boolean = false): Int {
             if (text.isEmpty()) return 0
-            val matched = BooleanArray(size)
-            if (normalized) return normalizedMatches(text, matched) * weight / size
+            matched.fill(false)
+            if (normalized) return normalizedMatches(text) * weight / size
             var count = 0
             var start = 0
-            var end = 0
-            while (end < text.length) {
-                val code = text[end].code
-                if (code >= asciiWord.size) {
-                    val last = text.indexOfLast { it.code >= asciiWord.size }
+            while (start < text.length) {
+                val code = text[start].code
+                if (code >= initial.size) {
+                    val last = text.indexOfLast { it.code >= initial.size }
                     val boundary = text.indexOf(' ', last)
                     val unicodePart = if (boundary < 0) text else text.substring(0, boundary)
                     matched.fill(false)
-                    count = normalizedMatches(unicodePart.normalizedSearchText(), matched)
+                    count = normalizedMatches(unicodePart.normalizedSearchText())
                     if (boundary < 0 || count == size) return count * weight / size
-                    end = boundary + 1
-                    start = end
-                    continue
-                }
-                if (!asciiWord[code]) {
-                    val index = wordIndex(text, start, end, normalized = false)
-                    if (index >= 0 && !matched[index]) {
-                        matched[index] = true
-                        if (++count == size) return weight
+                    start = boundary + 1
+                } else if (initial[code] && (start == 0 || !asciiWord[text[start - 1].code])) {
+                    var end = start + 1
+                    while (end < text.length && text[end].code < asciiWord.size && asciiWord[text[end].code]) end++
+                    if (end == text.length || text[end].code < asciiWord.size) {
+                        val index = wordIndex(text, start, end, normalized = false)
+                        if (index >= 0 && !matched[index]) {
+                            matched[index] = true
+                            if (++count == size) return weight
+                        }
                     }
-                    start = end + 1
+                    start = end
+                } else {
+                    start++
                 }
-                end++
             }
-            val last = wordIndex(text, start, end, normalized = false)
-            if (last >= 0 && !matched[last]) count++
             return count * weight / size
         }
 
-        private fun normalizedMatches(text: String, matched: BooleanArray): Int {
+        private fun normalizedMatches(text: String): Int {
             var start = 0
             var count = 0
             while (start < text.length) {
@@ -219,6 +235,20 @@ object SearchResultRanker {
     }
 
     private fun String.normalizedSearchText(): String {
+        if (all { it.code < asciiWord.size }) {
+            return buildString(length) {
+                var separator = false
+                for (char in this@normalizedSearchText) {
+                    if (asciiWord[char.code]) {
+                        if (separator) append(' ')
+                        append(char.lowercaseChar())
+                        separator = false
+                    } else {
+                        separator = isNotEmpty()
+                    }
+                }
+            }
+        }
         val text = Normalizer.normalize(this, Normalizer.Form.NFKD).lowercase()
         return buildString(text.length) {
             var i = 0

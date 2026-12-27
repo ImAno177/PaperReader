@@ -18,6 +18,7 @@ data class LibraryUiState(
     val selectedCollectionId: Long? = null,
     val selectedTagIds: Set<Long> = emptySet(),
     val sortOrder: LibrarySortOrder = LibrarySortOrder.RECENTLY_SAVED,
+    val collectionAddFailed: Boolean = false,
 )
 
 sealed interface LibraryAction {
@@ -29,4 +30,5 @@ sealed interface LibraryAction {
     data class SetTagFilter(val ids: Set<Long>) : LibraryAction
     data class SetSortOrder(val sortOrder: LibrarySortOrder) : LibraryAction
     data class AddToCollection(val papers: List<PaperUi>, val collectionId: Long) : LibraryAction
+    data object DismissCollectionAddFailure : LibraryAction
 }

@@ -29,6 +29,8 @@
     <string name="filter_all">Tất cả</string>
     <string name="filter_annotated">Có đánh dấu</string>
     <string name="filter_downloaded">Đã tải xuống</string>
+    <string name="readable_reader_annotation_saved_some">Đã lưu %1$d/%2$d đánh dấu</string>
+    <string name="library_add_to_collection_failed">Không thể thêm một số bài báo vào bộ sưu tập.</string>
     <plurals name="readable_reader_annotation_saved_parts">
         <item quantity="other">Đã lưu %1$d đánh dấu</item>
     </plurals>

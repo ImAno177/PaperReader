@@ -27,6 +27,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -119,6 +121,18 @@ fun LibraryScreen(
     }
     BackHandler(enabled = searchVisible && papers.isNotEmpty() && selectedIds.isEmpty()) { closeSearch() }
     BackHandler(enabled = selectedIds.isNotEmpty()) { selection = arrayListOf() }
+    LaunchedEffect(state.papers) {
+        val ready = (state.papers as? LoadState.Ready)?.value ?: return@LaunchedEffect
+        val present = ready.mapTo(HashSet()) { it.id }
+        if (selection.any { it !in present }) selection = ArrayList(selection.filter { it in present })
+    }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val addFailedMessage = stringResource(R.string.library_add_to_collection_failed)
+    LaunchedEffect(state.collectionAddFailed) {
+        if (!state.collectionAddFailed) return@LaunchedEffect
+        snackbarHostState.showSnackbar(addFailedMessage)
+        onAction(LibraryAction.DismissCollectionAddFailure)
+    }
     if (addingToCollection) {
         AddToCollectionDialog(
             collections = (state.collections as? LoadState.Ready)?.value.orEmpty(),
@@ -132,6 +146,7 @@ fun LibraryScreen(
     }
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             if (selectedIds.isNotEmpty()) {
                 LibrarySelectionTopBar(

@@ -19,7 +19,9 @@ import dev.paperreader.logic.PaperReaderLogic
 import dev.paperreader.logic.domain.CollectionId
 import dev.paperreader.logic.domain.ManifestationId
 import dev.paperreader.logic.domain.WorkId
+import dev.paperreader.logic.domain.repository.SetPaperCollectionsResult
 import dev.paperreader.logic.task.DownloadedPaper
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -44,6 +46,7 @@ class LibraryViewModel(
     private val preferences: PaperReaderPreferences,
 ) : ViewModel() {
     private val mutableFilters = MutableStateFlow(LibraryFilterState())
+    private val collectionAddFailed = MutableStateFlow(false)
     val resultsCache = LibraryResultsCache()
     val uiState: StateFlow<LibraryUiState> = combine(
         logic.useCases.observeLibrary.subscribe()
@@ -54,7 +57,8 @@ class LibraryViewModel(
         },
         preferences.libraryLayout,
         mutableFilters,
-    ) { (papers, availableTagIds), collections, layout, filters ->
+        collectionAddFailed,
+    ) { (papers, availableTagIds), collections, layout, filters, addFailed ->
         val selectedId = filters.selectedCollectionId?.takeUnless { id ->
             collections is LoadState.Ready && collections.value.none { it.id == id }
         }
@@ -77,6 +81,7 @@ class LibraryViewModel(
             selectedTagIds = availableTagIds?.let { available -> filters.selectedTagIds.intersect(available) }
                 ?: filters.selectedTagIds,
             sortOrder = filters.sortOrder,
+            collectionAddFailed = addFailed,
         )
     }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
@@ -110,13 +115,21 @@ class LibraryViewModel(
             is LibraryAction.SetTagFilter -> mutableFilters.update { it.copy(selectedTagIds = action.ids) }
             is LibraryAction.SetSortOrder -> mutableFilters.update { it.copy(sortOrder = action.sortOrder) }
             is LibraryAction.AddToCollection -> viewModelScope.launch {
-                action.papers.filter { action.collectionId !in it.collectionIds }.forEach { paper ->
-                    logic.useCases.setPaperCollections.await(
-                        WorkId(paper.id),
-                        (paper.collectionIds + action.collectionId).map(::CollectionId).toSet(),
-                    )
+                val failed = action.papers.filter { action.collectionId !in it.collectionIds }.count { paper ->
+                    try {
+                        logic.useCases.setPaperCollections.await(
+                            WorkId(paper.id),
+                            (paper.collectionIds + action.collectionId).map(::CollectionId).toSet(),
+                        ) != SetPaperCollectionsResult.Updated
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        true
+                    }
                 }
+                if (failed > 0) collectionAddFailed.value = true
             }
+            LibraryAction.DismissCollectionAddFailure -> collectionAddFailed.value = false
         }
     }
 

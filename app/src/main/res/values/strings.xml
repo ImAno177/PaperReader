@@ -30,6 +30,8 @@
     <string name="filter_all">All</string>
     <string name="filter_annotated">Annotated</string>
     <string name="filter_downloaded">Downloaded</string>
+    <string name="readable_reader_annotation_saved_some">Saved %1$d of %2$d highlights</string>
+    <string name="library_add_to_collection_failed">Some papers could not be added to the collection.</string>
     <plurals name="readable_reader_annotation_saved_parts">
         <item quantity="one">%1$d highlight saved</item>
         <item quantity="other">%1$d highlights saved</item>

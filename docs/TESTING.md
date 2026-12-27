@@ -54,7 +54,7 @@ Run these only when a change reaches them. They are not part of the gate.
   from a short path such as a `subst` drive, because `adb pull` fails on paths over 260 characters.
 
   ```powershell
-  $env:ANDROID_SERIAL = 'emulator-5558'
+  $env:ANDROID_SERIAL = 'emulator-5554'
   .\gradlew.bat :app:generateReleaseBaselineProfile
   ```
 

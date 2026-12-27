@@ -30,8 +30,8 @@ import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.flow
 
 internal class RoomSavedSearchRepository(
     private val database: LibraryDatabase,
@@ -274,13 +274,13 @@ private val hitOrder = compareByDescending<SavedSearchHit> { it.unread }
 private class FeedSnapshot(val row: SavedSearchAggregate, previous: FeedSnapshot?) {
     val payloadChars = row.hits.sumOf { it.recordPayload.length.toLong() }
     private val hits: List<SavedSearchHit> = row.hits.mapIndexed { index, hit ->
-        val old = previous?.row?.hits?.getOrNull(index)
+        if (previous == null) return@mapIndexed hit.toDomain()
+        val old = previous.row.hits.getOrNull(index) ?: return@mapIndexed hit.toDomain()
         when {
-            old == null -> hit.toDomain()
             old == hit -> previous.hits[index]
-            old.recordPayload == hit.recordPayload && old.fingerprint == hit.fingerprint &&
-                old.providerId == hit.providerId && old.providerRecordId == hit.providerRecordId ->
-                hit.withVerifiedPaper(previous.hits[index].paper)
+            old.providerId == hit.providerId && old.providerRecordId == hit.providerRecordId &&
+                old.fingerprint == hit.fingerprint && old.recordPayload == hit.recordPayload ->
+                hit.toDomain(previous.hits[index].paper)
             else -> hit.toDomain()
         }
     }
@@ -303,7 +303,7 @@ private fun SavedSearchSourceEntity.toDomain() = SavedSearchSource(
     },
 )
 
-private fun SavedSearchHitEntity.toDomain(): SavedSearchHit {
+private fun SavedSearchHitEntity.verifiedPaper(): RemotePaper {
     val paper = SavedSearchRecordCodec.decode(recordPayload)
     require(paper.providerId.lowercase() == providerId && paper.providerRecordId == providerRecordId) {
         "Saved-search snapshot identity does not match its row"
@@ -311,19 +311,21 @@ private fun SavedSearchHitEntity.toDomain(): SavedSearchHit {
     require(SavedSearchRecordCodec.fingerprint(recordPayload) == fingerprint) {
         "Saved-search snapshot fingerprint does not match its row"
     }
-    return withVerifiedPaper(paper)
+    return paper
 }
 
-private fun SavedSearchHitEntity.withVerifiedPaper(paper: RemotePaper) = SavedSearchHit(
-    id = SavedSearchHitId(id),
-    searchId = SavedSearchId(searchId),
-    paper = paper,
-    fingerprint = fingerprint,
-    linkedWorkId = linkedWorkId?.let(::WorkId),
-    firstSeenAt = Instant.ofEpochMilli(firstSeenAtEpochMillis),
-    lastSeenAt = Instant.ofEpochMilli(lastSeenAtEpochMillis),
-    unread = unread,
-)
+private fun SavedSearchHitEntity.toDomain(paper: RemotePaper = verifiedPaper()): SavedSearchHit {
+    return SavedSearchHit(
+        id = SavedSearchHitId(id),
+        searchId = SavedSearchId(searchId),
+        paper = paper,
+        fingerprint = fingerprint,
+        linkedWorkId = linkedWorkId?.let(::WorkId),
+        firstSeenAt = Instant.ofEpochMilli(firstSeenAtEpochMillis),
+        lastSeenAt = Instant.ofEpochMilli(lastSeenAtEpochMillis),
+        unread = unread,
+    )
+}
 
 internal fun stableHitId(searchId: SavedSearchId, providerId: String, providerRecordId: String): String {
     val key = "${searchId.value}|$providerId|$providerRecordId"

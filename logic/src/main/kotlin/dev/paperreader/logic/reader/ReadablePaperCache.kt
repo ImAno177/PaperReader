@@ -99,7 +99,7 @@ internal class ReadablePaperCache(
         Files.newDirectoryStream(directory).use { paths ->
             for (path in paths) {
                 val key = manifestKey(path) ?: continue
-                val metadata = readIdentityMetadata(key)
+                val metadata = readIdentityMetadata(key, path)
                 if (metadata == null) {
                     startedAt = null
                     continue
@@ -257,8 +257,10 @@ internal class ReadablePaperCache(
         return record
     }
 
-    private fun readIdentityMetadata(key: String): CacheIdentityMetadata? = runCatching {
-        val path = directory.resolve("$key$MANIFEST_SUFFIX")
+    private fun readIdentityMetadata(
+        key: String,
+        path: Path = directory.resolve("$key$MANIFEST_SUFFIX"),
+    ): CacheIdentityMetadata? = runCatching {
         val bytes = path.readCacheFile(MAXIMUM_MANIFEST_BYTES) ?: return@runCatching null
         lastManifest?.let { if (it.key == key && bytes.contentEquals(it.bytes)) return@runCatching it }
         val text = bytes.strictUtf8().replace('\r', '\n')
@@ -499,8 +501,13 @@ internal class ReadablePaperCache(
         }
 
         private fun decodedField(prefix: String): String {
-            val index = text.lastIndexOf(prefix)
+            var index = text.indexOf(prefix)
             if (index < 0) return ""
+            while (true) {
+                val next = text.indexOf(prefix, index + prefix.length)
+                if (next < 0) break
+                index = next
+            }
             val start = index + prefix.length
             val end = text.indexOf('\n', start).takeIf { it >= 0 } ?: text.length
             return decode(text.substring(start, end))

@@ -11,12 +11,13 @@ import kotlinx.serialization.protobuf.ProtoBuf
 import kotlinx.serialization.protobuf.ProtoNumber
 
 @OptIn(ExperimentalSerializationApi::class)
-internal fun decodeMetadataPayload(bytes: ByteArray): MetadataBackupProto {
+internal fun decodeMetadataPayload(bytes: ByteArray, length: Int = bytes.size): MetadataBackupProto {
+    require(length in 0..bytes.size)
     val serializer = MetadataBackupProto.serializer()
     return try {
-        serializer.deserialize(OrderedMetadataDecoder(bytes))
+        serializer.deserialize(OrderedMetadataDecoder(bytes, end = length))
     } catch (_: SerializationException) {
-        ProtoBuf.decodeFromByteArray(serializer, bytes)
+        ProtoBuf.decodeFromByteArray(serializer, if (length == bytes.size) bytes else bytes.copyOf(length))
     }
 }
 

@@ -102,29 +102,34 @@ internal object MetadataBackupCodec {
             return invalid("archive_too_large", "Archive exceeds $MAX_METADATA_BACKUP_ARCHIVE_BYTES bytes")
         }
         return try {
-            val payload = ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+            val decoded = ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
                 val first = zip.nextEntry ?: return invalid("missing_entry", "Backup entry is missing")
                 if (first.name != METADATA_BACKUP_ENTRY_NAME || first.isDirectory) {
                     return invalid("invalid_entry", "Backup must contain only $METADATA_BACKUP_ENTRY_NAME")
                 }
-                val output = ByteArrayOutputStream()
-                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                val initial = (bytes.size * 3).coerceIn(DEFAULT_BUFFER_SIZE, 64 * 1024)
+                var payload = ByteArray(initial)
                 var total = 0
                 while (true) {
-                    val count = zip.read(buffer)
+                    if (total == payload.size) {
+                        val next = zip.read()
+                        if (next < 0) break
+                        if (total == MAX_METADATA_BACKUP_PAYLOAD_BYTES) {
+                            return invalid("payload_too_large", "Uncompressed payload exceeds limit")
+                        }
+                        payload = payload.copyOf(minOf(total * 2, MAX_METADATA_BACKUP_PAYLOAD_BYTES))
+                        payload[total++] = next.toByte()
+                    }
+                    val count = zip.read(payload, total, payload.size - total)
                     if (count < 0) break
                     if (count == 0) return invalid("malformed_archive", "Archive returned an empty read")
                     total += count
-                    if (total > MAX_METADATA_BACKUP_PAYLOAD_BYTES) {
-                        return invalid("payload_too_large", "Uncompressed payload exceeds limit")
-                    }
-                    output.write(buffer, 0, count)
                 }
                 if (zip.nextEntry != null) return invalid("extra_entry", "Backup contains extra entries")
-                output.toByteArray()
+                if (total == 0) return invalid("empty_payload", "Payload is empty")
+                decodeMetadataPayload(payload, total)
             }
-            if (payload.isEmpty()) return invalid("empty_payload", "Payload is empty")
-            validate(decodeMetadataPayload(payload))
+            validate(decoded)
         } catch (_: SerializationException) {
             invalid("malformed_payload", "Payload is not valid protobuf")
         } catch (_: IOException) {

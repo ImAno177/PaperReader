@@ -82,11 +82,17 @@ private fun ProviderDescriptor.supportsFreeTextDiscovery(): Boolean =
     ProviderCapability.DISCOVERY in capabilities &&
         (ProviderRole.SEARCH_ENGINE in roles || ProviderRole.CONTENT_SOURCE in roles)
 
+private val PMID_QUERY = Regex("(?i)^pmid:\\s*\\d+$")
+private val PMCID_QUERY = Regex("(?i)^(?:pmcid:\\s*)?PMC\\d+$")
+
 private fun String.exactIdentifierTypeOrNull(): IdentifierType? {
+    val query = trim()
+    if (query.startsWith("pm", ignoreCase = true)) {
+        if (PMID_QUERY.matches(query)) return IdentifierType.PMID
+        if (PMCID_QUERY.matches(query)) return IdentifierType.PMCID
+    }
     if (runCatching { IdentifierNormalizer.doi(this) }.isSuccess) return IdentifierType.DOI
     if (runCatching { IdentifierNormalizer.arxiv(this) }.isSuccess) return IdentifierType.ARXIV
-    if (Regex("(?i)^pmid:\\s*\\d+$").matches(trim())) return IdentifierType.PMID
-    if (Regex("(?i)^(?:pmcid:\\s*)?PMC\\d+$").matches(trim())) return IdentifierType.PMCID
     return null
 }
 

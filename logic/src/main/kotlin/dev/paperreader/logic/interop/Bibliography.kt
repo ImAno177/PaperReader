@@ -271,7 +271,26 @@ private const val MAX_UTF8_BYTES_PER_CODE_UNIT = 3
 private const val ALWAYS_FITS_CHARS = MAX_INPUT_BYTES / MAX_UTF8_BYTES_PER_CODE_UNIT
 
 private fun String.fitsBibliographyLimit(): Boolean =
-    length <= ALWAYS_FITS_CHARS || (length <= MAX_INPUT_BYTES && toByteArray(StandardCharsets.UTF_8).size <= MAX_INPUT_BYTES)
+    length <= ALWAYS_FITS_CHARS || (length <= MAX_INPUT_BYTES && utf8Bytes() <= MAX_INPUT_BYTES)
+
+private fun CharSequence.utf8Bytes(start: Int = 0, end: Int = length): Int {
+    var size = 0
+    var index = start
+    while (index < end) {
+        val c = this[index++]
+        size += when {
+            c < '\u0080' -> 1
+            c < '\u0800' -> 2
+            !c.isSurrogate() -> 3
+            c.isHighSurrogate() && index < end && this[index].isLowSurrogate() -> {
+                index++
+                4
+            }
+            else -> return subSequence(start, end).toString().toByteArray(StandardCharsets.UTF_8).size
+        }
+    }
+    return size
+}
 
 private fun estimatedCharacters(entries: List<BibliographyEntry>): Int {
     var size = 0L
@@ -285,22 +304,34 @@ private fun estimatedCharacters(entries: List<BibliographyEntry>): Int {
 }
 
 internal class BoundedBibliographyText(entries: List<BibliographyEntry>) {
-    private val value = StringBuilder(estimatedCharacters(entries))
+    private val capacity = estimatedCharacters(entries)
+    private val value = StringBuilder(minOf(capacity, 1024))
     private var bytes = -1
 
+    fun reserveRemaining() {
+        value.ensureCapacity(capacity)
+    }
+
+    private fun account(extra: Int) {
+        if (bytes < 0) bytes = value.utf8Bytes()
+        require(extra <= MAX_INPUT_BYTES - bytes) { "Encoded bibliography exceeds the size limit" }
+        bytes += extra
+    }
+
     fun append(text: String): BoundedBibliographyText {
-        if (text.length > ALWAYS_FITS_CHARS - value.length) {
-            if (bytes < 0) bytes = value.toString().toByteArray(StandardCharsets.UTF_8).size
-            val extra = text.toByteArray(StandardCharsets.UTF_8).size
-            require(extra <= MAX_INPUT_BYTES - bytes) { "Encoded bibliography exceeds the size limit" }
-            bytes += extra
-        }
+        if (text.length > ALWAYS_FITS_CHARS - value.length) account(text.utf8Bytes())
         value.append(text)
         return this
     }
 
+    fun append(text: String, start: Int, end: Int): BoundedBibliographyText {
+        if (end - start > ALWAYS_FITS_CHARS - value.length) account(text.utf8Bytes(start, end))
+        value.append(text, start, end)
+        return this
+    }
+
     fun append(character: Char): BoundedBibliographyText {
-        if (value.length >= ALWAYS_FITS_CHARS) return append(character.toString())
+        if (value.length >= ALWAYS_FITS_CHARS) account(if (character.code < 128) 1 else character.toString().utf8Bytes())
         value.append(character)
         return this
     }

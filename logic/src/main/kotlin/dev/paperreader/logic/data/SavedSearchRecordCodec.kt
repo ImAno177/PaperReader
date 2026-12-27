@@ -13,15 +13,21 @@ import java.time.LocalDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.StructureKind
+import kotlinx.serialization.encoding.AbstractEncoder
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.modules.EmptySerializersModule
 
 @OptIn(ExperimentalSerializationApi::class)
 internal object SavedSearchRecordCodec {
     private val json = Json { encodeDefaults = true }
 
     fun encode(record: RemotePaper): String {
-        requireBounded(record)
-        val payload = json.encodeToString(Snapshot.from(record))
+        val characters = requireBounded(record)
+        val writer = SnapshotWriter(characters + 272 + record.authors.size * 70 + record.manifestations.size * 128)
+        Snapshot.serializer().serialize(writer, Snapshot.from(record))
+        val payload = writer.toString()
         require(payload.fitsPayloadLimit()) {
             "Saved-search provider record exceeds the local snapshot limit"
         }
@@ -32,7 +38,7 @@ internal object SavedSearchRecordCodec {
         require(payload.fitsPayloadLimit()) {
             "Saved-search provider record exceeds the local snapshot limit"
         }
-        return json.decodeFromString<Snapshot>(payload).toRemotePaper().also(::requireBounded)
+        return json.decodeFromString<Snapshot>(payload).toRemotePaper().also { requireBounded(it) }
     }
 
     fun onlyCitationCheckTimeChanged(previous: SavedSearchHitEntity, incoming: RemotePaper): Boolean {
@@ -58,7 +64,7 @@ internal object SavedSearchRecordCodec {
         length <= MAX_PAYLOAD_BYTES / MAX_UTF8_BYTES_PER_CODE_UNIT ||
             (length <= MAX_PAYLOAD_BYTES && toByteArray(Charsets.UTF_8).size <= MAX_PAYLOAD_BYTES)
 
-    private fun requireBounded(record: RemotePaper) {
+    private fun requireBounded(record: RemotePaper): Int {
         require(record.authors.size <= MAX_AUTHORS)
         require(record.identifiers.size <= MAX_IDENTIFIERS)
         require(record.subjects.size <= MAX_SUBJECTS)
@@ -92,6 +98,45 @@ internal object SavedSearchRecordCodec {
             account(manifestation.license)
         }
         account(record.citationMetrics?.sourceId)
+        return characters.toInt()
+    }
+
+    private class SnapshotWriter(capacity: Int) : AbstractEncoder() {
+        override val serializersModule = EmptySerializersModule()
+        private val output = StringBuilder(capacity)
+
+        override fun beginStructure(descriptor: SerialDescriptor): SnapshotWriter {
+            output.append(if (descriptor.kind == StructureKind.LIST) '[' else '{')
+            return this
+        }
+
+        override fun endStructure(descriptor: SerialDescriptor) {
+            output.append(if (descriptor.kind == StructureKind.LIST) ']' else '}')
+        }
+
+        override fun shouldEncodeElementDefault(descriptor: SerialDescriptor, index: Int) = true
+
+        override fun encodeElement(descriptor: SerialDescriptor, index: Int): Boolean {
+            val array = descriptor.kind == StructureKind.LIST
+            if (output.last() != (if (array) '[' else '{')) output.append(',')
+            if (!array) output.append('"').append(descriptor.getElementName(index)).append("\":")
+            return true
+        }
+
+        override fun encodeString(value: String) {
+            for (char in value) {
+                if (char < ' ' || char == '"' || char == '\\') {
+                    output.append(json.encodeToString(value))
+                    return
+                }
+            }
+            output.append('"').append(value).append('"')
+        }
+
+        override fun encodeLong(value: Long) { output.append(value) }
+        override fun encodeInt(value: Int) { output.append(value) }
+        override fun encodeNull() { output.append("null") }
+        override fun toString(): String = output.toString()
     }
 
     @Serializable
@@ -217,8 +262,20 @@ internal object SavedSearchRecordCodec {
         val license: String? = null,
         val publishedDateEpochDay: Long? = null,
     ) {
-        val stableKey: String
-            get() = "$type|$version|$landingPageUrl|$pdfUrl|$license|$publishedDateEpochDay"
+        private class SortKey(val snapshot: ManifestationSnapshot) : Comparable<SortKey> {
+            private val prefix = "${snapshot.type}|${snapshot.version}|"
+            private var complete: String? = null
+
+            private fun fullKey(): String = complete ?: with(snapshot) {
+                "$prefix$landingPageUrl|$pdfUrl|$license|$publishedDateEpochDay".also { complete = it }
+            }
+
+            override fun compareTo(other: SortKey): Int {
+                val order = prefix.compareTo(other.prefix)
+                if (order != 0 && !prefix.startsWith(other.prefix) && !other.prefix.startsWith(prefix)) return order
+                return fullKey().compareTo(other.fullKey())
+            }
+        }
 
         fun toDomain() = RemoteManifestation(
             type = ManifestationType.valueOf(type),
@@ -232,12 +289,9 @@ internal object SavedSearchRecordCodec {
         companion object {
             fun sorted(records: List<RemoteManifestation>): List<ManifestationSnapshot> {
                 if (records.size < 2) return records.map(::from)
-                val keyed = records.mapTo(ArrayList(records.size)) { record ->
-                    val snapshot = from(record)
-                    snapshot.stableKey to snapshot
-                }
-                keyed.sortBy { it.first }
-                return keyed.map { it.second }
+                val keyed = records.mapTo(ArrayList(records.size)) { SortKey(from(it)) }
+                keyed.sort()
+                return keyed.map { it.snapshot }
             }
 
             fun from(manifestation: RemoteManifestation) = ManifestationSnapshot(

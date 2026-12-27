@@ -10,6 +10,7 @@ internal class BibTeXParser(private val source: String) {
 
     fun parse(): List<BibliographyEntry> {
         val entries = mutableListOf<BibliographyEntry>()
+        val fields = HashMap<String, String>()
         while (true) {
             skipWhitespace()
             if (position == source.length) return entries
@@ -33,7 +34,7 @@ internal class BibTeXParser(private val source: String) {
             if (position >= source.length || source[position] != ',') malformed("Expected a comma after citation key")
             position++
 
-            val fields = HashMap<String, String>()
+            fields.clear()
             while (true) {
                 skipWhitespace()
                 if (position >= source.length) malformed("Unterminated BibTeX entry")
@@ -128,8 +129,19 @@ internal class BibTeXParser(private val source: String) {
         }
     }
 
+    private var nextEscape = 0
+    private var nextBrace = 0
+
     private fun readBracedValue(): String {
         val start = position + 1
+        if (nextEscape < start) nextEscape = source.indexOf('\\', start).takeIf { it >= 0 } ?: source.length
+        if (nextBrace < start) nextBrace = source.indexOf('{', start).takeIf { it >= 0 } ?: source.length
+        val close = source.indexOf('}', start)
+        if (close >= 0 && close < nextEscape && close < nextBrace) {
+            position = close + 1
+            return source.substring(start, close)
+        }
+
         var index = start
         var depth = 1
         while (index < source.length) {
@@ -225,6 +237,7 @@ internal object BibTeXWriter {
         val usedKeys = HashSet<String>()
         val nextSuffix = HashMap<String, Int>()
         entries.forEachIndexed { index, entry ->
+            if (index == 1) reserveRemaining()
             if (index > 0) append('\n')
             val baseKey = entry.citationKey ?: stableCitationKey(entry)
             val normalized = baseKey.lowercase(Locale.ROOT)
@@ -243,7 +256,7 @@ internal object BibTeXWriter {
                 append("  author = {")
                 entry.authors.forEachIndexed { authorIndex, author ->
                     if (authorIndex > 0) append(" and ")
-                    append('{').append(escapeBibText(author)).append('}')
+                    append('{').appendBibText(author).append('}')
                 }
                 append("},\n")
             }
@@ -252,15 +265,7 @@ internal object BibTeXWriter {
                 date.month?.let { appendField("month", MONTHS[it - 1]) }
                 date.day?.let { appendField("day", it.toString()) }
             }
-            entry.identifiers.filter { it.type == IdentifierType.DOI }
-                .minByOrNull { if (it.value.startsWith(ARXIV_DATACITE_DOI_PREFIX, ignoreCase = true)) 1 else 0 }
-                ?.let { appendField("doi", it.value) }
-            entry.identifiers.firstOrNull { it.type == IdentifierType.ARXIV }?.let {
-                appendField("eprint", it.value)
-                appendField("archiveprefix", "arXiv")
-            }
-            entry.identifiers.firstOrNull { it.type == IdentifierType.PMID }?.let { appendField("pmid", it.value) }
-            entry.identifiers.firstOrNull { it.type == IdentifierType.PMCID }?.let { appendField("pmcid", it.value) }
+            if (entry.identifiers.isNotEmpty()) appendIdentifiers(entry.identifiers)
             if (entry.keywords.isNotEmpty()) appendField("keywords", entry.keywords.joinToString(", "))
             entry.abstractText?.let { appendField("abstract", it) }
             entry.sourceUrl?.let { appendField("url", it) }
@@ -268,8 +273,33 @@ internal object BibTeXWriter {
         }
     }.toString()
 
+    private fun BoundedBibliographyText.appendIdentifiers(identifiers: Set<PaperIdentifier>) {
+        var doi: String? = null
+        var arxiv: String? = null
+        var pmid: String? = null
+        var pmcid: String? = null
+        for (id in identifiers) {
+            when (id.type) {
+                IdentifierType.DOI -> if (doi == null || (doi.startsWith(ARXIV_DATACITE_DOI_PREFIX, ignoreCase = true) &&
+                    !id.value.startsWith(ARXIV_DATACITE_DOI_PREFIX, ignoreCase = true))
+                ) doi = id.value
+                IdentifierType.ARXIV -> if (arxiv == null) arxiv = id.value
+                IdentifierType.PMID -> if (pmid == null) pmid = id.value
+                IdentifierType.PMCID -> if (pmcid == null) pmcid = id.value
+                IdentifierType.PROVIDER -> Unit
+            }
+        }
+        doi?.let { appendField("doi", it) }
+        arxiv?.let {
+            appendField("eprint", it)
+            appendField("archiveprefix", "arXiv")
+        }
+        pmid?.let { appendField("pmid", it) }
+        pmcid?.let { appendField("pmcid", it) }
+    }
+
     private fun BoundedBibliographyText.appendField(name: String, value: String) {
-        append("  ").append(name).append(" = {").append(escapeBibText(value)).append("},\n")
+        append("  ").append(name).append(" = {").appendBibText(value).append("},\n")
     }
 
     private fun stableCitationKey(entry: BibliographyEntry): String {
@@ -284,28 +314,24 @@ internal object BibTeXWriter {
         return "$safe$year"
     }
 
-    private fun escapeBibText(value: String): String {
-        var result: StringBuilder? = null
+    private val escapes = arrayOfNulls<String>(128).apply {
+        for (c in "{}#$%&_") this[c.code] = "\\$c"
+        this['\\'.code] = "\\textbackslash{}"
+        this['^'.code] = "\\textasciicircum{}"
+        this['~'.code] = "\\textasciitilde{}"
+    }
+
+    private fun BoundedBibliographyText.appendBibText(value: String): BoundedBibliographyText {
         var start = 0
         for (index in value.indices) {
-            val escape = when (value[index]) {
-                '\\' -> "\\textbackslash{}"
-                '{' -> "\\{"
-                '}' -> "\\}"
-                '#' -> "\\#"
-                '$' -> "\\$"
-                '%' -> "\\%"
-                '&' -> "\\&"
-                '_' -> "\\_"
-                '^' -> "\\textasciicircum{}"
-                '~' -> "\\textasciitilde{}"
-                else -> continue
-            }
-            if (result == null) result = StringBuilder(value.length + 16)
-            result.append(value, start, index).append(escape)
+            val code = value[index].code
+            if (code >= escapes.size) continue
+            val escape = escapes[code] ?: continue
+            if (start < index) append(value, start, index)
+            append(escape)
             start = index + 1
         }
-        return result?.append(value, start, value.length)?.toString() ?: value
+        return if (start == 0) append(value) else append(value, start, value.length)
     }
 
     private const val ARXIV_DATACITE_DOI_PREFIX = "10.48550/"
@@ -337,22 +363,27 @@ private fun decodeBibEscapes(value: String): String {
     return result.append(value, start, value.length).toString()
 }
 
-private fun decodeBibAuthor(raw: String): String {
+private fun decodeBibAuthor(raw: String, from: Int, until: Int): String? {
+    var start = from
+    var end = until
+    while (start < end && raw[start].isWhitespace()) start++
+    while (start < end && raw[end - 1].isWhitespace()) end--
+    if (start == end) return null
     var depth = 0
-    var index = 0
-    var outerGroup = raw.startsWith('{') && raw.endsWith('}')
-    while (index < raw.length && outerGroup) {
+    var index = start
+    var outerGroup = raw[start] == '{' && raw[end - 1] == '}'
+    while (index < end && outerGroup) {
         when (raw[index]) {
             '\\' -> index++
             '{' -> depth++
             '}' -> {
                 depth--
-                if (depth == 0 && index < raw.lastIndex) outerGroup = false
+                if (depth == 0 && index < end - 1) outerGroup = false
             }
         }
         index++
     }
-    return decodeBibEscapes(if (outerGroup) raw.substring(1, raw.lastIndex) else raw)
+    return decodeBibEscapes(if (outerGroup) raw.substring(start + 1, end - 1) else raw.substring(start, end))
 }
 
 private fun splitBibAuthors(value: String): List<String> {
@@ -366,13 +397,12 @@ private fun splitBibAuthors(value: String): List<String> {
             '{' -> { depth++; index++ }
             '}' -> { depth--; if (depth < 0) throw ParseProblem(BibliographyErrorCode.MALFORMED, "Unbalanced author braces"); index++ }
             else -> {
-                if (depth == 0 && index + 3 <= value.length && value.regionMatches(index, "and", 0, 3, ignoreCase = true) &&
-                    (index == 0 || value[index - 1].isWhitespace()) &&
+                if (depth == 0 && index + 3 <= value.length && (index == 0 || value[index - 1].isWhitespace()) &&
+                    value.regionMatches(index, "and", 0, 3, ignoreCase = true) &&
                     (index + 3 == value.length || value[index + 3].isWhitespace())
                 ) {
-                    val name = value.substring(start, index).trim()
-                    if (name.isEmpty()) throw ParseProblem(BibliographyErrorCode.MALFORMED, "Empty BibTeX author")
-                    names += decodeBibAuthor(name)
+                    names += decodeBibAuthor(value, start, index)
+                        ?: throw ParseProblem(BibliographyErrorCode.MALFORMED, "Empty BibTeX author")
                     if (names.size >= MAX_AUTHORS_PER_ENTRY) {
                         throw ParseProblem(BibliographyErrorCode.LIMIT_EXCEEDED, "Too many authors")
                     }
@@ -384,8 +414,7 @@ private fun splitBibAuthors(value: String): List<String> {
         }
     }
     if (depth != 0) throw ParseProblem(BibliographyErrorCode.MALFORMED, "Unbalanced author braces")
-    val last = value.substring(start).trim()
-    if (last.isNotEmpty()) names += decodeBibAuthor(last)
+    decodeBibAuthor(value, start, value.length)?.let { names += it }
     if (names.size > MAX_AUTHORS_PER_ENTRY) throw ParseProblem(BibliographyErrorCode.LIMIT_EXCEEDED, "Too many authors")
     return names
 }

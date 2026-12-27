@@ -1,7 +1,7 @@
 package dev.paperreader.logic.reader
 
-import java.io.DataInputStream
 import java.io.IOException
+import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
@@ -17,9 +17,12 @@ internal fun Path.readCacheFile(maximumBytes: Long, expectedBytes: Long? = null)
     if (!info.isRegularFile || size > maximumBytes || size > Int.MAX_VALUE) return null
     if (expectedBytes != null && size != expectedBytes) return null
     val bytes = ByteArray(size.toInt())
-    Files.newInputStream(this, LinkOption.NOFOLLOW_LINKS).use { input ->
-        DataInputStream(input).readFully(bytes)
-        if (input.read() != -1) return null
+    Files.newByteChannel(this, LinkOption.NOFOLLOW_LINKS).use { channel ->
+        val buffer = ByteBuffer.wrap(bytes)
+        while (buffer.hasRemaining()) {
+            if (channel.read(buffer) <= 0) return null
+        }
+        if (channel.read(ByteBuffer.allocate(1)) != -1) return null
     }
     return bytes
 }

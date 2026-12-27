@@ -272,23 +272,56 @@ private val hitOrder = compareByDescending<SavedSearchHit> { it.unread }
     .thenBy { it.id.value }
 
 private class FeedSnapshot(val row: SavedSearchAggregate, previous: FeedSnapshot?) {
-    val payloadChars = row.hits.sumOf { it.recordPayload.length.toLong() }
-    private val hits: List<SavedSearchHit> = row.hits.mapIndexed { index, hit ->
-        if (previous == null) return@mapIndexed hit.toDomain()
-        val old = previous.row.hits.getOrNull(index) ?: return@mapIndexed hit.toDomain()
-        when {
-            old == hit -> previous.hits[index]
-            old.providerId == hit.providerId && old.providerRecordId == hit.providerRecordId &&
-                old.fingerprint == hit.fingerprint && old.recordPayload == hit.recordPayload ->
+    val payloadChars: Long
+    private val hits: List<SavedSearchHit>
+    val feed: SavedSearchFeed
+
+    init {
+        var characters = 0L
+        var changes = 0
+        var changedIndex = -1
+        hits = row.hits.mapIndexed { index, hit ->
+            characters += hit.recordPayload.length
+            if (previous == null) return@mapIndexed hit.toDomain()
+            val old = previous.row.hits.getOrNull(index) ?: return@mapIndexed hit.toDomain()
+            if (old == hit) return@mapIndexed previous.hits[index]
+            changes++
+            changedIndex = index
+            if (old.providerId == hit.providerId && old.providerRecordId == hit.providerRecordId &&
+                old.fingerprint == hit.fingerprint && old.recordPayload == hit.recordPayload
+            ) {
                 hit.toDomain(previous.hits[index].paper)
-            else -> hit.toDomain()
+            } else {
+                hit.toDomain()
+            }
         }
+        payloadChars = characters
+        val ordered = when {
+            previous == null || hits.size != previous.hits.size -> hits.sortedWith(hitOrder)
+            changes == 0 -> previous.feed.hits
+            changes == 1 -> previous.replaceHit(changedIndex, hits[changedIndex]) ?: hits.sortedWith(hitOrder)
+            else -> hits.sortedWith(hitOrder)
+        }
+        val search = if (previous != null && previous.row.search == row.search && previous.row.sources == row.sources) {
+            previous.feed.search
+        } else {
+            row.search.toDomain(row.sources)
+        }
+        feed = SavedSearchFeed(search, ordered)
     }
 
-    val feed = SavedSearchFeed(
-        search = row.search.toDomain(row.sources),
-        hits = hits.sortedWith(hitOrder),
-    )
+    private fun replaceHit(index: Int, updated: SavedSearchHit): List<SavedSearchHit>? {
+        val original = hits[index]
+        val ordered = feed.hits
+        val position = ordered.binarySearch(original, hitOrder)
+        if (position < 0 || ordered[position] !== original) return null
+        val copy = ArrayList(ordered)
+        copy.removeAt(position)
+        val destination = copy.binarySearch(updated, hitOrder)
+        if (destination >= 0) return null
+        copy.add(-destination - 1, updated)
+        return copy
+    }
 }
 
 private fun SavedSearchSourceEntity.toDomain() = SavedSearchSource(

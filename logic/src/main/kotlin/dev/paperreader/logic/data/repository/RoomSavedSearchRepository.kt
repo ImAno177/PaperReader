@@ -43,7 +43,7 @@ internal class RoomSavedSearchRepository(
     private val libraryDao = database.libraryDao()
 
     override val feeds: Flow<List<SavedSearchFeed>> = flow {
-        val cacheBudget = minOf(MAX_CACHED_PAYLOAD_CHARS, Runtime.getRuntime().maxMemory() / 128)
+        val cacheBudget = minOf(MAX_CACHED_PAYLOAD_CHARS, Runtime.getRuntime().maxMemory() / 64)
         var previous = emptyMap<String, FeedSnapshot>()
         dao.observeFeeds().collect { rows ->
             val next = mutableMapOf<String, FeedSnapshot>()

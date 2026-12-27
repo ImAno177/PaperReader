@@ -10,6 +10,7 @@ import dev.paperreader.logic.provider.CitationMetrics
 import java.security.MessageDigest
 import java.time.Instant
 import java.time.LocalDate
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -22,12 +23,14 @@ import kotlinx.serialization.modules.EmptySerializersModule
 @OptIn(ExperimentalSerializationApi::class)
 internal object SavedSearchRecordCodec {
     private val json = Json { encodeDefaults = true }
+    private val idleWriter = AtomicReference<SnapshotWriter?>()
 
     fun encode(record: RemotePaper): String {
         val characters = requireBounded(record)
-        val writer = SnapshotWriter(characters + 272 + record.authors.size * 70 + record.manifestations.size * 128)
-        Snapshot.serializer().serialize(writer, Snapshot.from(record))
-        val payload = writer.toString()
+        val capacity = characters + 272 + record.authors.size * 70 + record.manifestations.size * 128
+        val writer = idleWriter.getAndSet(null) ?: SnapshotWriter(capacity)
+        val payload = writer.write(Snapshot.from(record), capacity)
+        if (writer.reusable) idleWriter.compareAndSet(null, writer)
         require(payload.fitsPayloadLimit()) {
             "Saved-search provider record exceeds the local snapshot limit"
         }
@@ -104,6 +107,15 @@ internal object SavedSearchRecordCodec {
     private class SnapshotWriter(capacity: Int) : AbstractEncoder() {
         override val serializersModule = EmptySerializersModule()
         private val output = StringBuilder(capacity)
+        val reusable: Boolean get() = output.capacity() <= MAX_RETAINED_CHARACTERS
+
+        fun write(snapshot: Snapshot, capacity: Int): String {
+            output.ensureCapacity(capacity)
+            Snapshot.serializer().serialize(this, snapshot)
+            val result = output.toString()
+            output.setLength(0)
+            return result
+        }
 
         override fun beginStructure(descriptor: SerialDescriptor): SnapshotWriter {
             output.append(if (descriptor.kind == StructureKind.LIST) '[' else '{')
@@ -136,7 +148,6 @@ internal object SavedSearchRecordCodec {
         override fun encodeLong(value: Long) { output.append(value) }
         override fun encodeInt(value: Int) { output.append(value) }
         override fun encodeNull() { output.append("null") }
-        override fun toString(): String = output.toString()
     }
 
     @Serializable
@@ -305,6 +316,7 @@ internal object SavedSearchRecordCodec {
         }
     }
 
+    private const val MAX_RETAINED_CHARACTERS = 64 * 1024
     private const val SCHEMA_VERSION = 1
     private const val MAX_UTF8_BYTES_PER_CODE_UNIT = 3
     private const val MAX_PAYLOAD_BYTES = 512 * 1024

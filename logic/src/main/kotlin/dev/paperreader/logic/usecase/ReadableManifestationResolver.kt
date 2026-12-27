@@ -32,12 +32,17 @@ internal class ReadableManifestationResolver(
     }
 
     override suspend fun find(paper: RemotePaper): OpenAccessPdfLookup {
-        val identifiers = paper.identifiers
-            .asSequence()
-            .filter { it.type != IdentifierType.PROVIDER }
-            .distinctBy { IdentityResolver.exactKeys(listOf(it)).single() }
-            .toList()
-        if (identifiers.isEmpty()) return OpenAccessPdfLookup.NoSource
+        if (paper.identifiers.all { it.type == IdentifierType.PROVIDER }) return OpenAccessPdfLookup.NoSource
+        val originalKeys = HashSet<String>()
+        val lookupIdentifiers = mutableListOf<PaperIdentifier>()
+        for (identifier in paper.identifiers) {
+            val first = originalKeys.add(IdentityResolver.exactKey(identifier))
+            if (first && identifier.type != IdentifierType.PROVIDER) lookupIdentifiers += identifier
+        }
+
+        fun RemotePaper.matchesOriginal(): Boolean =
+            hasOpenAccessPdf() && (IdentityResolver.exactKeys(identifiers).any(originalKeys::contains) ||
+                (providerId.equals(paper.providerId, ignoreCase = true) && providerRecordId == paper.providerRecordId))
 
         val contentProviders = providers.getAll()
             .filter { ProviderRole.CONTENT_SOURCE in it.descriptor.roles }
@@ -62,7 +67,7 @@ internal class ReadableManifestationResolver(
         }
 
         for (provider in contentProviders) {
-            val supported = identifiers.filter { identifier ->
+            val supported = lookupIdentifiers.filter { identifier ->
                 identifier.type in provider.descriptor.identifierLookupTypes
             }
             if (supported.isEmpty()) continue
@@ -70,7 +75,7 @@ internal class ReadableManifestationResolver(
 
             if (provider.descriptor.id.equals(paper.providerId, ignoreCase = true)) {
                 val refreshed = call { provider.get(paper.providerRecordId) }
-                if (refreshed != null && refreshed.hasOpenAccessPdf() && refreshed.isExactRecordFor(paper)) {
+                if (refreshed != null && refreshed.matchesOriginal()) {
                     return OpenAccessPdfLookup.Found(refreshed)
                 }
                 attempts++
@@ -90,9 +95,7 @@ internal class ReadableManifestationResolver(
                     provider.search(PaperSearchQuery(query, limit = EXACT_LOOKUP_LIMIT, sort = sort))
                 }
                 attempts++
-                val match = page?.items?.firstOrNull { candidate ->
-                    candidate.hasOpenAccessPdf() && candidate.isExactRecordFor(paper)
-                }
+                val match = page?.items?.firstOrNull { it.matchesOriginal() }
                 if (match != null) return OpenAccessPdfLookup.Found(match)
             }
         }
@@ -100,10 +103,6 @@ internal class ReadableManifestationResolver(
     }
 
     private fun RemotePaper.hasOpenAccessPdf(): Boolean = manifestations.any { it.pdfUrl.isSafeHttpsPdfUrl() }
-
-    private fun RemotePaper.isExactRecordFor(original: RemotePaper): Boolean =
-        IdentityResolver.hasExactMatch(identifiers, original.identifiers) ||
-            (providerId.equals(original.providerId, ignoreCase = true) && providerRecordId == original.providerRecordId)
 
     private fun PaperIdentifier.toExactQuery(): String = when (type) {
         IdentifierType.DOI -> "doi:${value.trim().lowercase(Locale.ROOT)}"

@@ -124,7 +124,7 @@ internal object MetadataBackupCodec {
                 output.toByteArray()
             }
             if (payload.isEmpty()) return invalid("empty_payload", "Payload is empty")
-            validate(ProtoBuf.decodeFromByteArray(MetadataBackupProto.serializer(), payload))
+            validate(decodeMetadataPayload(payload))
         } catch (_: SerializationException) {
             invalid("malformed_payload", "Payload is not valid protobuf")
         } catch (_: IOException) {
@@ -172,8 +172,8 @@ internal object MetadataBackupCodec {
 
         val exactAliases = HashSet<String>()
         val identifierlessLocalDocuments = HashSet<String>()
-        val workSourceIds = HashSet<String>()
-        val workManifestations = HashMap<String, Set<String>>()
+        val workManifestations = HashMap<String, Set<String>>(value.works.size)
+        val workSourceIds = workManifestations.keys
         value.works.forEach { work ->
             checkString(work.sourceId)
             checkText(work.title)
@@ -181,24 +181,24 @@ internal object MetadataBackupCodec {
             if (work.sourceId.isBlank() || work.title.isBlank()) {
                 return invalid("invalid_work", "Work identity or title is blank")
             }
-            if (!workSourceIds.add(work.sourceId)) return invalid("duplicate_work", "Duplicate work source ID")
+            if (work.sourceId in workSourceIds) return invalid("duplicate_work", "Duplicate work source ID")
             require(validEpochMillis(work.createdAtEpochMillis) && validEpochMillis(work.updatedAtEpochMillis))
             require(validEpochDay(work.publishedDateEpochDay))
             require(work.publicationYear == null || work.publicationYear in 1..9999)
             require(work.publicationYear == null || work.publishedDateEpochDay == null ||
                 LocalDate.ofEpochDay(work.publishedDateEpochDay).year == work.publicationYear)
             work.subjects.forEach(::checkString)
-            require(work.subjects.size == work.subjects.toSet().size)
+            if (work.subjects.size > 1) require(work.subjects.size == work.subjects.toSet().size)
             require(work.tags.size <= MAX_TAGS_PER_PAPER)
-            val tagKeys = HashSet<String>()
+            val tagKeys = if (work.tags.size > 1) HashSet<String>() else null
             work.tags.forEach { tag ->
                 checkString(tag)
                 require(normalizeTagName(tag) == tag)
-                if (!tagKeys.add(tagNameKey(tag))) return invalid("duplicate_tag", "Duplicate tag on a work")
+                if (tagKeys != null && !tagKeys.add(tagNameKey(tag))) return invalid("duplicate_tag", "Duplicate tag on a work")
             }
-            val authorPositions = HashSet<Int>()
+            val authorPositions = if (work.authors.size > 1) HashSet<Int>() else null
             work.authors.forEach { author ->
-                require(author.position >= 0 && authorPositions.add(author.position))
+                require(author.position >= 0 && authorPositions?.add(author.position) != false)
                 checkString(author.displayName)
                 checkString(author.givenName)
                 checkString(author.familyName)
@@ -220,8 +220,8 @@ internal object MetadataBackupCodec {
                 if (!exactAliases.add(key)) return invalid("duplicate_alias", "Exact identifier occurs more than once")
             }
 
-            val sourceIds = HashSet<String>()
-            val logicalKeys = HashSet<ManifestationLogicalKey>()
+            val sourceIds = if (work.manifestations.size > 1) HashSet<String>() else null
+            val logicalKeys = if (sourceIds != null) HashSet<ManifestationLogicalKey>() else null
             work.manifestations.forEach { manifestation ->
                 checkString(manifestation.sourceId)
                 checkString(manifestation.type)
@@ -239,17 +239,19 @@ internal object MetadataBackupCodec {
                         manifestation.sourceProvider.isNotBlank() &&
                         manifestation.sourceRecordId.isNotBlank(),
                 )
-                if (!sourceIds.add(manifestation.sourceId)) {
+                if (sourceIds?.add(manifestation.sourceId) == false) {
                     return invalid("duplicate_manifestation", "Duplicate manifestation source ID")
                 }
-                val logicalKey = ManifestationLogicalKey(
-                    provider = manifestation.sourceProvider.lowercase(Locale.ROOT),
-                    recordId = manifestation.sourceRecordId,
-                    type = manifestation.type,
-                    version = manifestation.version,
-                )
-                if (!logicalKeys.add(logicalKey)) {
-                    return invalid("duplicate_manifestation", "Duplicate logical manifestation")
+                if (logicalKeys != null) {
+                    val logicalKey = ManifestationLogicalKey(
+                        provider = manifestation.sourceProvider.lowercase(Locale.ROOT),
+                        recordId = manifestation.sourceRecordId,
+                        type = manifestation.type,
+                        version = manifestation.version,
+                    )
+                    if (!logicalKeys.add(logicalKey)) {
+                        return invalid("duplicate_manifestation", "Duplicate logical manifestation")
+                    }
                 }
                 require(validEpochMillis(manifestation.updatedAtEpochMillis))
                 require(validEpochDay(manifestation.publishedDateEpochDay))
@@ -272,6 +274,7 @@ internal object MetadataBackupCodec {
                 }
             }
             workManifestations[work.sourceId] = sourceIds
+                ?: work.manifestations.singleOrNull()?.let { setOf(it.sourceId) }.orEmpty()
         }
 
         val collectionNames = HashSet<String>()

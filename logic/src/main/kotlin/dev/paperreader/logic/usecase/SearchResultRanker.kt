@@ -10,6 +10,7 @@ import java.time.LocalDate
 
 object SearchResultRanker {
     private val mainTitleSeparator = Regex("(?::|\\s[-–—]\\s)")
+    private val asciiWord = BooleanArray(128) { it.toChar().isLetterOrDigit() }
     private val marks = Regex("\\p{M}+")
     private val separators = Regex("[^\\p{L}\\p{N}]+")
     private val pmidPattern = Regex("(?i)^pmid:\\s*(\\d+)$")
@@ -20,7 +21,7 @@ object SearchResultRanker {
         if (clusters.size < 2) return clusters.toList()
         val normalizedQuery = query.normalizedSearchText()
         val queryTokens = QueryTokens(normalizedQuery)
-        val exactKeys = query.exactIdentifierKeys()
+        val exactKeys = if (query.mayBeIdentifier()) query.exactIdentifierKeys() else emptySet()
 
         class RankedCluster(val cluster: SearchResultCluster) {
             val exactIdentifier = exactKeys.isNotEmpty() && cluster.records.any { record ->
@@ -29,11 +30,11 @@ object SearchResultRanker {
             val titles = cluster.records.map { it.title.normalizedSearchText() }
             val exactTitle = normalizedQuery in titles
             val phraseTier = if (queryTokens.size < 2) 0 else cluster.records.indices.maxOf { index ->
-                cluster.records[index].titlePhraseTier(titles[index], normalizedQuery)
+                cluster.records[index].titlePhraseTier(titles[index], queryTokens)
             }
             val score by lazy(LazyThreadSafetyMode.NONE) {
                 cluster.records.indices.maxOf { index ->
-                    cluster.records[index].textualScore(titles[index], normalizedQuery, queryTokens)
+                    cluster.records[index].textualScore(titles[index], queryTokens)
                 }
             }
             val citations = cluster.records.maxOf { record ->
@@ -44,10 +45,8 @@ object SearchResultRanker {
                 record.publishedDate ?: sortOnlyYearStart ?: LocalDate.MIN
             }
             val stableKey by lazy(LazyThreadSafetyMode.NONE) {
-                cluster.records
-                    .map { "${it.providerId.lowercase()}:${it.providerRecordId.lowercase()}" }
-                    .sorted()
-                    .joinToString("|")
+                cluster.records.singleOrNull()?.stableKey()
+                    ?: cluster.records.map { it.stableKey() }.sorted().joinToString("|")
             }
         }
 
@@ -64,31 +63,40 @@ object SearchResultRanker {
         return ranked.map { it.cluster }
     }
 
-    private fun RemotePaper.titlePhraseTier(titleText: String, normalizedQuery: String): Int {
-        val mainTitleText = mainTitleSeparator.find(title)?.let {
-            title.substring(0, it.range.first).normalizedSearchText()
-        } ?: titleText
+    private fun RemotePaper.stableKey() = "${providerId.lowercase()}:${providerRecordId.lowercase()}"
+
+    private fun RemotePaper.titlePhraseTier(titleText: String, tokens: QueryTokens): Int {
+        val mainTitleText = if (':' in title || '-' in title || '–' in title || '—' in title) {
+            mainTitleSeparator.find(title)?.let { title.substring(0, it.range.first).normalizedSearchText() } ?: titleText
+        } else {
+            titleText
+        }
         return when {
-            mainTitleText == normalizedQuery -> 3
-            titleText.startsWith("$normalizedQuery ") -> 2
-            titleText.endsWith(" $normalizedQuery") || titleText.contains(" $normalizedQuery ") -> 1
+            mainTitleText == tokens.query -> 3
+            titleText.startsWith(tokens.prefix) -> 2
+            titleText.endsWith(tokens.suffix) || titleText.contains(tokens.infixPhrase) -> 1
             else -> 0
         }
     }
 
-    private fun RemotePaper.textualScore(
-        titleText: String,
-        normalizedQuery: String,
-        queryTokens: QueryTokens,
-    ): Int {
+    private fun RemotePaper.textualScore(titleText: String, queryTokens: QueryTokens): Int {
         if (queryTokens.size == 0) return 0
         return queryTokens.coverage(titleText, 7_500, normalized = true) +
             queryTokens.coverage(abstractText.orEmpty(), 2_000) +
-            queryTokens.coverage(authors.joinToString(" ") { it.displayName }, 500) +
-            if (titleText.contains(normalizedQuery)) 1_000 else 0
+            queryTokens.coverage(authorText(), 500) +
+            if (titleText.contains(queryTokens.query)) 1_000 else 0
     }
 
-    private class QueryTokens(query: String) {
+    private fun RemotePaper.authorText(): String = when (authors.size) {
+        0 -> ""
+        1 -> authors.first().displayName
+        else -> authors.joinToString(" ") { it.displayName }
+    }
+
+    private class QueryTokens(val query: String) {
+        val prefix = "$query "
+        val suffix = " $query"
+        val infixPhrase = " $query "
         private val words = query.split(' ').filter(String::isNotEmpty).distinct()
             .sortedWith(compareBy(String::length, { it })).toTypedArray()
         val size = words.size
@@ -104,23 +112,52 @@ object SearchResultRanker {
         fun coverage(text: String, weight: Int, normalized: Boolean = false): Int {
             if (text.isEmpty()) return 0
             val matched = BooleanArray(size)
+            if (normalized) return normalizedMatches(text, matched) * weight / size
             var count = 0
             var start = 0
-            for (end in 0..text.length) {
-                val char = if (end == text.length) ' ' else text[end]
-                when {
-                    normalized && char != ' ' -> continue
-                    char.code > 127 -> return coverage(text.normalizedSearchText(), weight, normalized = true)
-                    char.isLetterOrDigit() -> continue
+            var end = 0
+            while (end < text.length) {
+                val code = text[end].code
+                if (code >= asciiWord.size) {
+                    val last = text.indexOfLast { it.code >= asciiWord.size }
+                    val boundary = text.indexOf(' ', last)
+                    val unicodePart = if (boundary < 0) text else text.substring(0, boundary)
+                    matched.fill(false)
+                    count = normalizedMatches(unicodePart.normalizedSearchText(), matched)
+                    if (boundary < 0 || count == size) return count * weight / size
+                    end = boundary + 1
+                    start = end
+                    continue
                 }
-                val index = wordIndex(text, start, end, normalized)
+                if (!asciiWord[code]) {
+                    val index = wordIndex(text, start, end, normalized = false)
+                    if (index >= 0 && !matched[index]) {
+                        matched[index] = true
+                        if (++count == size) return weight
+                    }
+                    start = end + 1
+                }
+                end++
+            }
+            val last = wordIndex(text, start, end, normalized = false)
+            if (last >= 0 && !matched[last]) count++
+            return count * weight / size
+        }
+
+        private fun normalizedMatches(text: String, matched: BooleanArray): Int {
+            var start = 0
+            var count = 0
+            while (start < text.length) {
+                val space = text.indexOf(' ', start)
+                val end = if (space < 0) text.length else space
+                val index = wordIndex(text, start, end, normalized = true)
                 if (index >= 0 && !matched[index]) {
                     matched[index] = true
-                    if (++count == size) return weight
+                    if (++count == size) return count
                 }
                 start = end + 1
             }
-            return count * weight / size
+            return count
         }
 
         private fun wordIndex(text: String, start: Int, end: Int, normalized: Boolean): Int {
@@ -152,6 +189,9 @@ object SearchResultRanker {
             return 0
         }
     }
+
+    private fun String.mayBeIdentifier(): Boolean =
+        '/' in this || '.' in this || ':' in this || '%' in this || trimStart().startsWith("PMC", ignoreCase = true)
 
     private fun String.exactIdentifierKeys(): Set<String> = buildSet {
         runCatching { IdentifierNormalizer.doi(this@exactIdentifierKeys) }

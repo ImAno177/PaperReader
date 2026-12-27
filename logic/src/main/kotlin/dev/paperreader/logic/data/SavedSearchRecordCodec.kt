@@ -118,13 +118,13 @@ internal object SavedSearchRecordCodec {
                 providerRecordId = providerRecordId,
                 title = title,
                 abstractText = abstractText,
-                authors = authors.map(AuthorSnapshot::toDomain),
-                identifiers = identifiers.map(IdentifierSnapshot::toDomain).toSet(),
+                authors = if (authors.isEmpty()) emptyList() else authors.map(AuthorSnapshot::toDomain),
+                identifiers = if (identifiers.isEmpty()) emptySet() else identifiers.mapTo(linkedSetOf(), IdentifierSnapshot::toDomain),
                 subjects = subjects.toSet(),
                 publishedDate = publishedDateEpochDay?.let(LocalDate::ofEpochDay),
                 publicationYear = publicationYear,
                 updatedAt = updatedAtEpochMillis?.let(Instant::ofEpochMilli),
-                manifestations = manifestations.map(ManifestationSnapshot::toDomain),
+                manifestations = if (manifestations.isEmpty()) emptyList() else manifestations.map(ManifestationSnapshot::toDomain),
                 citationMetrics = citationMetrics?.toDomain(),
             )
         }
@@ -136,9 +136,7 @@ internal object SavedSearchRecordCodec {
                 title = record.title,
                 abstractText = record.abstractText,
                 authors = record.authors.map(AuthorSnapshot::from),
-                identifiers = record.identifiers
-                    .map(IdentifierSnapshot::from)
-                    .sortedWith(compareBy(IdentifierSnapshot::type, IdentifierSnapshot::value, IdentifierSnapshot::authority)),
+                identifiers = IdentifierSnapshot.sorted(record.identifiers),
                 subjects = record.subjects.sorted(),
                 publishedDateEpochDay = record.publishedDate?.toEpochDay(),
                 publicationYear = record.publicationYear,
@@ -194,6 +192,14 @@ internal object SavedSearchRecordCodec {
         fun toDomain() = PaperIdentifier(IdentifierType.valueOf(type), value, authority)
 
         companion object {
+            private val order = compareBy(IdentifierSnapshot::type, IdentifierSnapshot::value, IdentifierSnapshot::authority)
+
+            fun sorted(identifiers: Set<PaperIdentifier>): List<IdentifierSnapshot> = when (identifiers.size) {
+                0 -> emptyList()
+                1 -> listOf(from(identifiers.first()))
+                else -> identifiers.map(::from).sortedWith(order)
+            }
+
             fun from(identifier: PaperIdentifier) = IdentifierSnapshot(
                 identifier.type.name,
                 identifier.value,
@@ -212,7 +218,7 @@ internal object SavedSearchRecordCodec {
         val publishedDateEpochDay: Long? = null,
     ) {
         val stableKey: String
-            get() = listOf(type, version, landingPageUrl, pdfUrl, license, publishedDateEpochDay).joinToString("|")
+            get() = "$type|$version|$landingPageUrl|$pdfUrl|$license|$publishedDateEpochDay"
 
         fun toDomain() = RemoteManifestation(
             type = ManifestationType.valueOf(type),
@@ -226,10 +232,12 @@ internal object SavedSearchRecordCodec {
         companion object {
             fun sorted(records: List<RemoteManifestation>): List<ManifestationSnapshot> {
                 if (records.size < 2) return records.map(::from)
-                return records.map { record ->
+                val keyed = records.mapTo(ArrayList(records.size)) { record ->
                     val snapshot = from(record)
                     snapshot.stableKey to snapshot
-                }.sortedBy { it.first }.map { it.second }
+                }
+                keyed.sortBy { it.first }
+                return keyed.map { it.second }
             }
 
             fun from(manifestation: RemoteManifestation) = ManifestationSnapshot(

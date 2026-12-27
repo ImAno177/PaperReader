@@ -24,7 +24,7 @@ internal class BibTeXParser(private val source: String) {
             position++
             val closer = if (opener == '{') '}' else ')'
             val key = readUntilCommaOrClose(closer).trim()
-            if (!CITATION_KEY.matches(key)) {
+            if (!isCitationKey(key)) {
                 malformed("Invalid citation key")
             }
             if (!citationKeys.add(key.lowercase(Locale.ROOT))) {
@@ -33,7 +33,7 @@ internal class BibTeXParser(private val source: String) {
             if (position >= source.length || source[position] != ',') malformed("Expected a comma after citation key")
             position++
 
-            val fields = linkedMapOf<String, String>()
+            val fields = HashMap<String, String>()
             while (true) {
                 skipWhitespace()
                 if (position >= source.length) malformed("Unterminated BibTeX entry")
@@ -70,7 +70,7 @@ internal class BibTeXParser(private val source: String) {
     private fun entry(type: String, key: String, fields: Map<String, String>): BibliographyEntry {
         val title = fields["title"]?.let(::decodeBibEscapes)?.trim().orEmpty()
         if (title.isBlank()) malformed("BibTeX record is missing a title")
-        val authors = fields["author"]?.let(::splitBibAuthors)?.map(::decodeBibAuthor).orEmpty()
+        val authors = fields["author"]?.let(::splitBibAuthors).orEmpty()
         val identifiers = linkedSetOf<PaperIdentifier>()
         fields["doi"]?.let { identifiers += canonicalIdentifier(IdentifierType.DOI, decodeBibEscapes(it)) }
         fields["arxiv"]?.let { identifiers += canonicalIdentifier(IdentifierType.ARXIV, decodeBibEscapes(it)) }
@@ -129,27 +129,17 @@ internal class BibTeXParser(private val source: String) {
     }
 
     private fun readBracedValue(): String {
-        position++
-        val start = position
+        val start = position + 1
+        var index = start
         var depth = 1
-        while (position < source.length) {
-            when (source[position]) {
-                '\\' -> position = (position + 2).coerceAtMost(source.length)
-                '{' -> {
-                    depth++
-                    if (depth > MAX_BRACE_DEPTH) limit("BibTeX brace nesting is too deep")
-                    position++
+        while (index < source.length) {
+            when (source[index++]) {
+                '\\' -> index++
+                '{' -> if (++depth > MAX_BRACE_DEPTH) limit("BibTeX brace nesting is too deep")
+                '}' -> if (--depth == 0) {
+                    position = index
+                    return source.substring(start, index - 1)
                 }
-                '}' -> {
-                    depth--
-                    if (depth == 0) {
-                        val value = source.substring(start, position)
-                        position++
-                        return value
-                    }
-                    position++
-                }
-                else -> position++
             }
         }
         malformed("Unterminated braced BibTeX value")
@@ -231,7 +221,7 @@ internal class BibTeXParser(private val source: String) {
 }
 
 internal object BibTeXWriter {
-    fun write(entries: List<BibliographyEntry>): String = BoundedBibliographyText().apply {
+    fun write(entries: List<BibliographyEntry>): String = BoundedBibliographyText(entries).apply {
         val usedKeys = HashSet<String>()
         val nextSuffix = HashMap<String, Int>()
         entries.forEachIndexed { index, entry ->
@@ -283,8 +273,13 @@ internal object BibTeXWriter {
     }
 
     private fun stableCitationKey(entry: BibliographyEntry): String {
-        val raw = entry.authors.firstOrNull()?.substringBefore(',')?.substringBefore(' ')?.ifBlank { null } ?: "paper"
-        val safe = raw.filter { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' }.take(24).ifBlank { "paper" }
+        val raw = entry.authors.firstOrNull().orEmpty()
+        val safe = buildString {
+            for (c in raw) {
+                if (c == ',' || c == ' ' || length == 24) break
+                if (c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9') append(c)
+            }
+        }.ifBlank { "paper" }
         val year = entry.publishedAt?.year?.toString().orEmpty()
         return "$safe$year"
     }
@@ -375,7 +370,9 @@ private fun splitBibAuthors(value: String): List<String> {
                     (index == 0 || value[index - 1].isWhitespace()) &&
                     (index + 3 == value.length || value[index + 3].isWhitespace())
                 ) {
-                    names += value.substring(start, index).trim().also { if (it.isEmpty()) throw ParseProblem(BibliographyErrorCode.MALFORMED, "Empty BibTeX author") }
+                    val name = value.substring(start, index).trim()
+                    if (name.isEmpty()) throw ParseProblem(BibliographyErrorCode.MALFORMED, "Empty BibTeX author")
+                    names += decodeBibAuthor(name)
                     if (names.size >= MAX_AUTHORS_PER_ENTRY) {
                         throw ParseProblem(BibliographyErrorCode.LIMIT_EXCEEDED, "Too many authors")
                     }
@@ -387,7 +384,8 @@ private fun splitBibAuthors(value: String): List<String> {
         }
     }
     if (depth != 0) throw ParseProblem(BibliographyErrorCode.MALFORMED, "Unbalanced author braces")
-    if (value.substring(start).isNotBlank()) names += value.substring(start).trim()
+    val last = value.substring(start).trim()
+    if (last.isNotEmpty()) names += decodeBibAuthor(last)
     if (names.size > MAX_AUTHORS_PER_ENTRY) throw ParseProblem(BibliographyErrorCode.LIMIT_EXCEEDED, "Too many authors")
     return names
 }

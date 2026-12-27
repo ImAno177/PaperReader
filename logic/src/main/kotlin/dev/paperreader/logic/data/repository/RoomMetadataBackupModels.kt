@@ -102,7 +102,7 @@ internal fun canonicalIdentifiers(work: BackupWorkProto): List<PaperIdentifier> 
             ),
         )
     }
-    .distinctBy(IdentityResolver::exactKey)
+    .let { if (it.size < 2) it else it.distinctBy(IdentityResolver::exactKey) }
 
 internal fun BackupWorkProto.toEntity(workId: WorkId) = WorkEntity(
     id = workId.value,

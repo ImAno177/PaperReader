@@ -79,11 +79,13 @@ data class SavedSearchFeed(
         get() = hits.count(SavedSearchHit::unread)
 }
 
+private val QUERY_WHITESPACE = Regex("\\s+")
+
 fun normalizeSavedSearchQuery(value: String): String? =
     normalizeSavedSearchText(value, MAX_SAVED_SEARCH_QUERY_LENGTH)
 
 private fun normalizeSavedSearchText(value: String, maximumLength: Int): String? {
-    val normalized = value.trim().replace(Regex("\\s+"), " ")
+    val normalized = value.trim().replace(QUERY_WHITESPACE, " ")
     return normalized.takeIf { it.isNotEmpty() && it.length <= maximumLength }
 }
 

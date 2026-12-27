@@ -1,15 +1,19 @@
 package dev.paperreader.logic.reader
 
-import java.io.DataInputStream
 import java.io.IOException
+import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.nio.file.LinkOption
+import java.nio.file.OpenOption
 import java.nio.file.Path
+import java.nio.file.StandardOpenOption
 import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.attribute.FileTime
 import java.util.Locale
 
 internal fun String.normalizedMediaType(): String = substringBefore(';').trim().lowercase(Locale.ROOT)
+
+private val cacheReadOptions = setOf<OpenOption>(StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)
 
 internal fun Path.readCacheFile(maximumBytes: Long, expectedBytes: Long? = null): ByteArray? {
     val info = Files.readAttributes(this, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
@@ -17,9 +21,13 @@ internal fun Path.readCacheFile(maximumBytes: Long, expectedBytes: Long? = null)
     if (!info.isRegularFile || size > maximumBytes || size > Int.MAX_VALUE) return null
     if (expectedBytes != null && size != expectedBytes) return null
     val bytes = ByteArray(size.toInt())
-    Files.newInputStream(this, LinkOption.NOFOLLOW_LINKS).use { input ->
-        DataInputStream(input).readFully(bytes)
-        if (input.read() != -1) return null
+    Files.newByteChannel(this, cacheReadOptions).use { channel ->
+        val target = ByteBuffer.wrap(bytes)
+        while (target.hasRemaining()) {
+            if (channel.read(target) <= 0) return null
+        }
+        val extra = if (bytes.isEmpty()) ByteBuffer.allocate(1) else ByteBuffer.wrap(bytes, 0, 1)
+        if (channel.read(extra) != -1) return null
     }
     return bytes
 }

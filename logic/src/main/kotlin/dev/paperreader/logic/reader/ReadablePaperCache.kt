@@ -1,6 +1,5 @@
 package dev.paperreader.logic.reader
 
-import dev.paperreader.logic.domain.SHA256_HEX
 import dev.paperreader.logic.storage.moveAtomically
 import dev.paperreader.logic.storage.sha256Hex
 import java.io.IOException
@@ -122,8 +121,8 @@ internal class ReadablePaperCache(
         val values = metadata.values
         val documentSha = values["document_sha256"] ?: return@runCatching null
         val sourceSha = values["source_sha256"] ?: return@runCatching null
-        if (!documentSha.matches(SHA256_HEX) || !sourceSha.matches(SHA256_HEX)) return@runCatching null
-        val assetGroupKey = values["asset_group"]?.takeIf { it.matches(SHA256_HEX) }
+        if (!documentSha.isCacheDigest() || !sourceSha.isCacheDigest()) return@runCatching null
+        val assetGroupKey = values["asset_group"]?.takeIf { it.isCacheDigest() }
         val assets = decodeAssets(values["assets"].orEmpty())
         if (assets.isNotEmpty() && assetGroupKey != key) return@runCatching null
         val bodyPath = directory.resolve("$key$BODY_SUFFIX")
@@ -193,25 +192,24 @@ internal class ReadablePaperCache(
         metadata: CacheIdentityMetadata? = null,
         touch: Boolean = true,
     ): CachedReadablePaper? {
-        if (!key.matches(SHA256_HEX)) return null
+        if (!key.isCacheDigest()) return null
         if (prune) {
             try {
                 pruneToBudget(protectedKey = key)
             } catch (_: IOException) {
             }
         }
-        val manifestPath = directory.resolve("$key$MANIFEST_SUFFIX")
         val bodyPath = directory.resolve("$key$BODY_SUFFIX")
         val record = runCatching {
             val header = metadata ?: readIdentityMetadata(key) ?: return@runCatching null
             val values = header.values
             val documentSha = values.getValue("document_sha256")
             val sourceSha = values.getValue("source_sha256")
-            if (!documentSha.matches(SHA256_HEX) || !sourceSha.matches(SHA256_HEX)) {
+            if (!documentSha.isCacheDigest() || !sourceSha.isCacheDigest()) {
                 return@runCatching null
             }
             val assetGroupKey = values["asset_group"]
-                ?.takeIf { it.matches(SHA256_HEX) }
+                ?.takeIf { it.isCacheDigest() }
             val assets = decodeAssets(values["assets"].orEmpty())
             if (assets.isNotEmpty() && assetGroupKey != key) return@runCatching null
             val bytes = bodyPath.readCacheFile(maximumCachedBodyBytes) ?: return@runCatching null
@@ -251,7 +249,6 @@ internal class ReadablePaperCache(
             runCatching {
                 val now = java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis())
                 Files.setLastModifiedTime(bodyPath, now)
-                Files.setLastModifiedTime(manifestPath, now)
             }
         }
         return record
@@ -270,7 +267,7 @@ internal class ReadablePaperCache(
 
     @Synchronized
     fun keepForOffline(key: String, verified: CachedReadablePaper): Boolean {
-        if (!key.matches(SHA256_HEX) || !verified.documentSha256.matches(SHA256_HEX)) return false
+        if (!key.isCacheDigest() || !verified.documentSha256.isCacheDigest()) return false
         if (!matchesVerifiedEntry(key, verified)) return false
         if (verified.keptForOffline) return true
         if (!assetCache.keepForOffline(verified.assetGroupKey ?: key, verified.assets)) return false
@@ -321,7 +318,7 @@ internal class ReadablePaperCache(
 
     @Synchronized
     fun write(key: String, record: CachedReadablePaper) {
-        require(key.matches(SHA256_HEX))
+        require(key.isCacheDigest())
         require(record.assets.isEmpty() || record.assetGroupKey == key)
         val bodyBytes = record.bodyHtml.toByteArray(Charsets.UTF_8)
         require(bodyBytes.size <= maximumCachedBodyBytes)
@@ -383,7 +380,7 @@ internal class ReadablePaperCache(
                     name.endsWith(OFFLINE_SUFFIX) -> name.removeSuffix(OFFLINE_SUFFIX)
                     else -> null
                 }
-                if (key != null && key.matches(SHA256_HEX)) keys += key
+                if (key != null && key.isCacheDigest()) keys += key
             }
         }
         val entries = keys.mapNotNull { key ->
@@ -425,7 +422,7 @@ internal class ReadablePaperCache(
     private fun manifestKey(path: Path): String? = path.fileName.toString()
         .takeIf { it.endsWith(MANIFEST_SUFFIX) }
         ?.removeSuffix(MANIFEST_SUFFIX)
-        ?.takeIf { it.matches(SHA256_HEX) }
+        ?.takeIf { it.isCacheDigest() }
 
     private fun storedKeys(): List<String> {
         if (!Files.isDirectory(directory)) return emptyList()
@@ -533,6 +530,8 @@ internal class ReadablePaperCache(
             readableContractVersion: String,
             rendererContractVersion: String,
         ): String = sha256Hex("$providerId\n$providerRecordId\n$sourceVersion\n$readableContractVersion\n$rendererContractVersion")
+
+        private fun String.isCacheDigest() = length == 64 && all { it in '0'..'9' || it in 'a'..'f' }
 
         private fun ByteArray.strictUtf8(): String {
             val decoded = decodeToString()

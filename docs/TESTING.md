@@ -12,6 +12,12 @@ Use the Gradle wrapper. Toolchain versions, including JDK 21, Android SDK Platfo
 .\gradlew.bat hostUnitTest hostLint :app:assembleDebug
 ```
 
+Lint dominates the gate's time. [`gradle.properties`](../gradle.properties) sets
+`android.experimental.lint.analysisPerComponent=false`, so each module runs one lint analysis that covers its main and test
+sources. With the default per-component analysis, `:app:lintAnalyzeDebug` waits for `:logic:lintAnalyzeDebug`. One analysis per
+module removes that wait, so the two run in parallel, and lint reports the same issues either way. AGP marks the option
+deprecated and prints a warning. If an AGP upgrade removes the option, delete the line.
+
 A documentation change runs the Markdown gate instead. It must report `Summary: 0 issues`:
 
 ```powershell

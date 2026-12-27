@@ -28,10 +28,12 @@ import java.security.MessageDigest
 import java.time.Clock
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 
 internal class RoomSavedSearchRepository(
     private val database: LibraryDatabase,
@@ -45,10 +47,8 @@ internal class RoomSavedSearchRepository(
         dao.observeFeeds().collect { rows ->
             val next = mutableMapOf<String, FeedSnapshot>()
             var remaining = MAX_CACHED_PAYLOAD_CHARS
-            val feeds = rows.map { row ->
-                val id = row.search.id
-                val old = previous[id]
-                val snapshot = if (old != null && old.row == row) old else FeedSnapshot(row, old)
+            val feeds = rows.snapshots(previous).map { snapshot ->
+                val id = snapshot.row.search.id
                 if (next.size < MAX_CACHED_FEEDS && snapshot.payloadChars <= remaining) {
                     next[id] = snapshot
                     remaining -= snapshot.payloadChars
@@ -59,6 +59,19 @@ internal class RoomSavedSearchRepository(
             emit(feeds)
         }
     }.flowOn(Dispatchers.Default).distinctUntilChanged()
+
+    private suspend fun List<SavedSearchAggregate>.snapshots(previous: Map<String, FeedSnapshot>): List<FeedSnapshot> {
+        fun convert(rows: List<SavedSearchAggregate>) = rows.map { row ->
+            val old = previous[row.search.id]
+            if (old != null && old.row == row) old else FeedSnapshot(row, old)
+        }
+        if (size < 2 || sumOf { it.hits.size } < PARALLEL_HIT_THRESHOLD) return convert(this)
+        val middle = size / 2
+        return coroutineScope {
+            val second = async { convert(subList(middle, size)) }
+            convert(subList(0, middle)) + second.await()
+        }
+    }
 
     override suspend fun getRetryDeadlines(): Map<String, Instant> = dao.getRateLimitedSources()
         .groupBy(SavedSearchSourceEntity::providerId)
@@ -254,6 +267,7 @@ internal class RoomSavedSearchRepository(
         val PROVIDER_ID_PATTERN = Regex("[a-z0-9][a-z0-9._-]*")
         const val LOOKUP_BATCH_SIZE = 900
         const val MAX_HITS_PER_SOURCE = 200
+        const val PARALLEL_HIT_THRESHOLD = 512
         const val MAX_CACHED_FEEDS = 128
         const val MAX_CACHED_PAYLOAD_CHARS = 2L * 1024 * 1024
     }

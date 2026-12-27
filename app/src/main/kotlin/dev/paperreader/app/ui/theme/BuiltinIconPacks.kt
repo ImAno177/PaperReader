@@ -51,9 +51,3 @@ internal fun builtinIconResource(family: PaperIconFamily, key: PaperIconKey): In
     }
     PaperIconFamily.COMMUNITY -> error("Community icons are not Android resources")
 }
-
-internal fun requireCompletePaperIconSets() {
-    val expected = PaperIconKey.entries.toSet()
-    check(MATERIAL_SYMBOL_RESOURCES.keys == expected) { "Material Symbols icon map is incomplete" }
-    check(MATERIAL_SYMBOL_RESOURCES.values.all { it != 0 })
-}

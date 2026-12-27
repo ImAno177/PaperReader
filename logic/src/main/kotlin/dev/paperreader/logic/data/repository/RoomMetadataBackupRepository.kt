@@ -33,10 +33,8 @@ import dev.paperreader.logic.backup.MetadataRestorePreviewResult
 import dev.paperreader.logic.backup.MetadataRestoreResult
 import dev.paperreader.logic.data.AnnotationEntity
 import dev.paperreader.logic.data.CollectionEntity
-import dev.paperreader.logic.data.IdentifierEntity
 import dev.paperreader.logic.data.LibraryDatabase
 import dev.paperreader.logic.data.LocalDocumentAnchorRow
-import dev.paperreader.logic.data.ManifestationEntity
 import dev.paperreader.logic.data.ReadingBookmarkEntity
 import dev.paperreader.logic.data.ReadingHistoryEntity
 import dev.paperreader.logic.data.ReadingStateEntity
@@ -47,10 +45,7 @@ import dev.paperreader.logic.data.SavedSearchSourceEntity
 import dev.paperreader.logic.data.TagEntity
 import dev.paperreader.logic.data.WorkCollectionEntity
 import dev.paperreader.logic.data.WorkTagEntity
-import dev.paperreader.logic.data.WorkEntity
-import dev.paperreader.logic.data.stableWorkId
 import dev.paperreader.logic.domain.MAX_TAGS_PER_PAPER
-import dev.paperreader.logic.domain.ManifestationId
 import dev.paperreader.logic.domain.PaperIdentifier
 import dev.paperreader.logic.domain.SavedSearchId
 import dev.paperreader.logic.domain.WorkId
@@ -136,80 +131,11 @@ internal class RoomMetadataBackupRepository(
     }
 
     internal suspend fun analyze(proto: MetadataBackupProto): RestorePlan {
-        val localWorks = dao.getAllWorks()
-        val localWorksById = localWorks.associateBy(WorkEntity::id)
-        val localAliases = dao.getAllIdentifiers().groupBy(
-            { canonicalIdentifier(it).toAliasKey() },
-            IdentifierEntity::workId,
+        val workIndex = RestoreWorkIndex(
+            dao.getAllWorks(), dao.getAllIdentifiers(), dao.getWorkIdsWithAuthors().toHashSet(), dao.getAllManifestations(),
         )
-        val worksWithAuthors = dao.getWorkIdsWithAuthors().toHashSet()
-        val allLocalManifestations = dao.getAllManifestations()
-        val localManifestations = LocalManifestations(allLocalManifestations)
-        val localManifestationsById by lazy(LazyThreadSafetyMode.NONE) {
-            allLocalManifestations.associateBy(ManifestationEntity::id)
-        }
-        val issues = mutableListOf<MetadataRestoreIssue>()
-
-        val workPlans = proto.works.map { source ->
-            val identifiers = canonicalIdentifiers(source)
-            val exactMatches = if (identifiers.size == 1) {
-                localAliases[identifiers.first().toAliasKey()].orEmpty().let { if (it.size < 2) it else it.distinct() }
-            } else {
-                identifiers.flatMapTo(HashSet()) { localAliases[it.toAliasKey()].orEmpty() }
-            }
-            val localPdfSha256 = if (exactMatches.isEmpty()) source.localPdfSha256OrNull() else null
-            val generatedId = if (exactMatches.isEmpty()) {
-                when {
-                    identifiers.isNotEmpty() -> stableWorkId(identifiers)
-                    localPdfSha256 != null -> WorkId("w-local-$localPdfSha256")
-                    else -> null
-                }
-            } else {
-                null
-            }
-            val targetId = exactMatches.singleOrNull()?.let(::WorkId) ?: generatedId
-            val generatedExisting = generatedId?.let { localWorksById[it.value] }
-            val compatibleExistingLocalPdf = localPdfSha256 != null && generatedId != null &&
-                localManifestations.hasLocalPdf(generatedId.value, localPdfSha256)
-            val generatedCollision = generatedExisting != null && !compatibleExistingLocalPdf
-            var conflict = when {
-                exactMatches.size > 1 -> MetadataRestoreIssue("alias_conflict", source.sourceId)
-                identifiers.isEmpty() && localPdfSha256 == null -> {
-                    MetadataRestoreIssue("missing_exact_identity", source.sourceId)
-                }
-                generatedCollision -> MetadataRestoreIssue("work_id_conflict", source.sourceId)
-                else -> null
-            }
-            val existing = targetId?.let { localWorksById[it.value] }
-            val manifestationPlans = if (conflict == null && targetId != null) {
-                source.manifestations.map { manifestation ->
-                    val key = manifestationKey(manifestation)
-                    val current = localManifestations.find(targetId.value, key)
-                    val id = current?.id ?: stableRestoredManifestationId(targetId, key)
-                    val globalCollision = if (current == null) localManifestationsById[id] else null
-                    if (
-                        globalCollision != null &&
-                        (globalCollision.workId != targetId.value || manifestationKey(globalCollision) != key)
-                    ) {
-                        conflict = MetadataRestoreIssue("manifestation_id_conflict", source.sourceId)
-                    }
-                    ManifestationPlan(manifestation, ManifestationId(id), current)
-                }
-            } else {
-                emptyList()
-            }
-            conflict?.let(issues::add)
-            WorkPlan(
-                source = source,
-                identifiers = identifiers,
-                targetId = targetId.takeIf { conflict == null },
-                existing = existing.takeIf { conflict == null },
-                hasExistingAuthors = targetId != null && targetId.value in worksWithAuthors,
-                manifestations = manifestationPlans.takeIf { conflict == null }.orEmpty(),
-                conflict = conflict,
-            )
-        }
-
+        val workPlans = proto.works.map(workIndex::plan)
+        val issues = workPlans.mapNotNullTo(mutableListOf(), WorkPlan::conflict)
         val eligibleWorks = workPlans.filter(WorkPlan::eligible)
         val workBySource by lazy(LazyThreadSafetyMode.NONE) { eligibleWorks.associateBy { it.source.sourceId } }
         val manifestationByRef by lazy(LazyThreadSafetyMode.NONE) {
@@ -412,7 +338,7 @@ internal class RoomMetadataBackupRepository(
             dao.getLocalDocumentAnchors().mapTo(HashSet()) { LocalAnchor(it.manifestationId, it.documentSha256) }
         }
         val localWorkHashes = localAnchors.mapNotNullTo(HashSet()) { anchor ->
-            localManifestationsById[anchor.manifestationId]?.let { manifestation ->
+            workIndex.manifestationsById[anchor.manifestationId]?.let { manifestation ->
                 WorkDocumentHash(manifestation.workId, anchor.documentSha256)
             }
         }
@@ -431,8 +357,9 @@ internal class RoomMetadataBackupRepository(
             WorkDocumentHash(annotation.workId, annotation.documentSha256.lowercase(Locale.ROOT)) !in localWorkHashes
         }
 
-        val skippedWorkSources = workPlans.filterNot(WorkPlan::eligible).mapTo(HashSet()) { it.source.sourceId }
-        val skippedRecords = workPlans.filterNot(WorkPlan::eligible).sumOf { it.source.manifestations.size } +
+        val skipped = workPlans.filterNot(WorkPlan::eligible)
+        val skippedWorkSources = skipped.mapTo(HashSet()) { it.source.sourceId }
+        val skippedRecords = skipped.sumOf { it.source.manifestations.size } +
             proto.memberships.count { it.workSourceId in skippedWorkSources } +
             proto.readingStates.count { it.workSourceId in skippedWorkSources } +
             proto.histories.count { it.workSourceId in skippedWorkSources } +
@@ -440,12 +367,13 @@ internal class RoomMetadataBackupRepository(
             proto.annotations.count { it.workSourceId in skippedWorkSources } +
             annotationConflicts +
             skippedSavedSearchRecords
+        val merged = eligibleWorks.count { it.existing != null }
         val preview = MetadataRestorePreview(
             summary = summary(proto),
             createdAt = Instant.ofEpochMilli(proto.createdAtEpochMillis),
-            newWorks = eligibleWorks.count { it.existing == null },
-            mergedWorks = eligibleWorks.count { it.existing != null },
-            skippedWorks = workPlans.count { !it.eligible },
+            newWorks = eligibleWorks.size - merged,
+            mergedWorks = merged,
+            skippedWorks = skipped.size,
             conflicts = issues,
             missingProviders = buildSet {
                 eligibleWorks.forEach { work -> work.source.manifestations.mapTo(this, BackupManifestationProto::sourceProvider) }

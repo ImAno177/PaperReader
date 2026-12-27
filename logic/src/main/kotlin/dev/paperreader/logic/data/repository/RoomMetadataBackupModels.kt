@@ -16,6 +16,7 @@ import dev.paperreader.logic.data.SavedSearchEntity
 import dev.paperreader.logic.data.SavedSearchHitEntity
 import dev.paperreader.logic.data.SavedSearchSourceEntity
 import dev.paperreader.logic.data.WorkEntity
+import dev.paperreader.logic.data.stableWorkId
 import dev.paperreader.logic.domain.LOCAL_PDF_SOURCE_ID
 import dev.paperreader.logic.domain.ManifestationId
 import dev.paperreader.logic.domain.PaperIdentifier
@@ -225,24 +226,118 @@ internal fun manifestationKey(value: ManifestationEntity) = ManifestationKey(
     version = value.version,
 )
 
+internal class RestoreWorkIndex(
+    works: List<WorkEntity>,
+    aliases: List<IdentifierEntity>,
+    private val worksWithAuthors: Set<String>,
+    manifestations: List<ManifestationEntity>,
+) {
+    private val localWorksById = works.associateBy(WorkEntity::id)
+    private val owner = HashMap<PaperIdentifier, String>(aliases.size)
+    private val ambiguous = HashSet<PaperIdentifier>()
+    private val localManifestations = LocalManifestations(manifestations)
+    val manifestationsById by lazy(LazyThreadSafetyMode.NONE) { manifestations.associateBy(ManifestationEntity::id) }
+
+    init {
+        for (alias in aliases) {
+            val key = canonicalIdentifier(alias)
+            val previous = owner.put(key, alias.workId)
+            if (previous != null && previous != alias.workId) ambiguous.add(key)
+        }
+    }
+
+    fun plan(source: BackupWorkProto): WorkPlan {
+        val identifiers = canonicalIdentifiers(source)
+        var matched: String? = null
+        for (identifier in identifiers) {
+            val id = owner[identifier] ?: continue
+            if (identifier in ambiguous || matched != null && matched != id) {
+                val conflict = MetadataRestoreIssue("alias_conflict", source.sourceId)
+                return WorkPlan(source, identifiers, null, null, false, emptyList(), conflict)
+            }
+            matched = id
+        }
+        val localPdfSha256 = if (matched == null) source.localPdfSha256OrNull() else null
+        val generatedId = if (matched == null) {
+            when {
+                identifiers.isNotEmpty() -> stableWorkId(identifiers)
+                localPdfSha256 != null -> WorkId("w-local-$localPdfSha256")
+                else -> null
+            }
+        } else {
+            null
+        }
+        val targetId = matched?.let(::WorkId) ?: generatedId
+        val generatedExisting = generatedId?.let { localWorksById[it.value] }
+        val compatibleExistingLocalPdf = localPdfSha256 != null && generatedId != null &&
+            localManifestations.hasLocalPdf(generatedId.value, localPdfSha256)
+        val generatedCollision = generatedExisting != null && !compatibleExistingLocalPdf
+        var conflict = when {
+            identifiers.isEmpty() && localPdfSha256 == null -> {
+                MetadataRestoreIssue("missing_exact_identity", source.sourceId)
+            }
+            generatedCollision -> MetadataRestoreIssue("work_id_conflict", source.sourceId)
+            else -> null
+        }
+        val existing = targetId?.let { localWorksById[it.value] }
+        val manifestationPlans = if (conflict == null && targetId != null) {
+            source.manifestations.map { manifestation ->
+                val key = manifestationKey(manifestation)
+                val current = localManifestations.find(targetId.value, key)
+                val id = current?.id ?: stableRestoredManifestationId(targetId, key)
+                val globalCollision = if (current == null) manifestationsById[id] else null
+                if (
+                    globalCollision != null &&
+                    (globalCollision.workId != targetId.value || manifestationKey(globalCollision) != key)
+                ) {
+                    conflict = MetadataRestoreIssue("manifestation_id_conflict", source.sourceId)
+                }
+                ManifestationPlan(manifestation, ManifestationId(id), current)
+            }
+        } else {
+            emptyList()
+        }
+        return WorkPlan(
+            source = source,
+            identifiers = identifiers,
+            targetId = targetId.takeIf { conflict == null },
+            existing = existing.takeIf { conflict == null },
+            hasExistingAuthors = targetId != null && targetId.value in worksWithAuthors,
+            manifestations = manifestationPlans.takeIf { conflict == null }.orEmpty(),
+            conflict = conflict,
+        )
+    }
+}
+
 internal class LocalManifestations(rows: List<ManifestationEntity>) {
-    private val byWork = rows.groupBy(ManifestationEntity::workId)
+    private val first = HashMap<String, ManifestationEntity>(rows.size)
+    private val others = HashMap<String, MutableList<ManifestationEntity>>()
     private val indexes = HashMap<String, Map<ManifestationKey, ManifestationEntity>>()
 
+    init {
+        for (row in rows) {
+            if (first.putIfAbsent(row.workId, row) != null) {
+                others.getOrPut(row.workId) { mutableListOf() }.add(row)
+            }
+        }
+    }
+
     fun find(workId: String, key: ManifestationKey): ManifestationEntity? {
-        val local = byWork[workId] ?: return null
-        if (local.size == 1) return local.first().takeIf { manifestationKey(it) == key }
+        val primary = first[workId] ?: return null
+        val extra = others[workId] ?: return primary.takeIf { manifestationKey(it) == key }
         val index = indexes.getOrPut(workId) {
             buildMap {
-                for (row in local) putIfAbsent(manifestationKey(row), row)
+                put(manifestationKey(primary), primary)
+                for (row in extra) putIfAbsent(manifestationKey(row), row)
             }
         }
         return index[key]
     }
 
-    fun hasLocalPdf(workId: String, sha: String): Boolean = byWork[workId].orEmpty().any {
-        it.sourceProvider.equals(LOCAL_PDF_SOURCE_ID, ignoreCase = true) &&
-            it.sourceRecordId.equals(sha, ignoreCase = true)
+    fun hasLocalPdf(workId: String, sha: String): Boolean {
+        fun matches(row: ManifestationEntity) = row.sourceProvider.equals(LOCAL_PDF_SOURCE_ID, ignoreCase = true) &&
+            row.sourceRecordId.equals(sha, ignoreCase = true)
+        return first[workId]?.let(::matches) == true || others[workId].orEmpty().any(::matches)
     }
 }
 

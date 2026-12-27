@@ -85,6 +85,8 @@ PRs to update and be checked again.
 - Device, screenshot, and theme-check recipes, including the Git Bash `adb` setup, are in
   [`docs/TESTING.md`](docs/TESTING.md#device-and-screenshot-checks). Verify Neobrutalism colors in both modes against
   [`docs/spec/appearance.md`](docs/spec/appearance.md#visual-preset).
+- Start the emulator headless by default (`-no-window -no-audio -no-boot-anim`) to save memory and CPU. Show a window
+  only when the user asks to watch.
 - Write generated files with LF, as [`.gitattributes`](.gitattributes) requires, even with `core.autocrlf=true`. Stage paths
   explicitly, because `git commit -a` would stage `external/` submodule pointers.
 - Never uninstall or clear `dev.paperreader.app`, and never change its app data through `adb shell`, `run-as`, or `su`.

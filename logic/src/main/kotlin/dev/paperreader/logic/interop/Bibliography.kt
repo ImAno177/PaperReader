@@ -3,19 +3,19 @@ package dev.paperreader.logic.interop
 import dev.paperreader.logic.domain.IdentifierType
 import dev.paperreader.logic.domain.PaperIdentifier
 import dev.paperreader.logic.domain.identity.IdentifierNormalizer
-import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
-import java.nio.charset.CodingErrorAction
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.time.DateTimeException
 import java.time.LocalDate
 
-private val ENTRY_TYPE = Regex("[A-Za-z][A-Za-z0-9_-]{0,31}")
-internal val CITATION_KEY = Regex("[A-Za-z0-9_:.+/-]{1,128}")
 private val PMID = Regex("[0-9]{1,12}")
 private val PMCID = Regex("PMC[0-9]{1,12}")
 private val PUBLICATION_DATE = Regex("^(\\d{4})(?:[-/](\\d{1,2})(?:[-/](\\d{1,2}))?)?$")
+
+internal fun isCitationKey(key: String): Boolean = key.length in 1..128 && key.all {
+    it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it in "_:.+/-"
+}
 
 enum class BibliographyFormat {
     BIBTEX,
@@ -65,9 +65,9 @@ data class BibliographyEntry(
         require(authors.size <= MAX_AUTHORS_PER_ENTRY)
         require(authors.all { it.isNotBlank() && it == it.trim() && it.length <= MAX_FIELD_CHARACTERS })
         require(abstractText == null || (abstractText.isNotBlank() && abstractText.length <= MAX_FIELD_CHARACTERS))
-        require(ENTRY_TYPE.matches(entryType))
-        require(entryType == entryType.lowercase())
-        require(citationKey == null || CITATION_KEY.matches(citationKey))
+        require(entryType.length in 1..32 && entryType.first() in 'a'..'z')
+        require(entryType.all { it in 'a'..'z' || it in '0'..'9' || it == '_' || it == '-' })
+        require(citationKey == null || isCitationKey(citationKey))
         require(sourceUrl == null || isSafeWebUrl(sourceUrl))
         require(identifiers.all { it.type != IdentifierType.PROVIDER })
         require(identifiers.all { canonicalIdentifier(it.type, it.value) == it }) {
@@ -98,11 +98,8 @@ object BibliographyCodec {
     fun parse(format: BibliographyFormat, input: ByteArray): BibliographyParseResult {
         if (input.size > MAX_INPUT_BYTES) return failure(BibliographyErrorCode.TOO_LARGE, "Input exceeds the size limit")
         val text = try {
-            StandardCharsets.UTF_8.newDecoder()
-                .onMalformedInput(CodingErrorAction.REPORT)
-                .onUnmappableCharacter(CodingErrorAction.REPORT)
-                .decode(ByteBuffer.wrap(input))
-                .toString()
+            val decoded = input.decodeToString()
+            if ('\uFFFD' in decoded) input.decodeToString(throwOnInvalidSequence = true) else decoded
         } catch (_: CharacterCodingException) {
             return failure(BibliographyErrorCode.INVALID_UTF8, "Input is not valid UTF-8")
         }
@@ -276,8 +273,19 @@ private const val ALWAYS_FITS_CHARS = MAX_INPUT_BYTES / MAX_UTF8_BYTES_PER_CODE_
 private fun String.fitsBibliographyLimit(): Boolean =
     length <= ALWAYS_FITS_CHARS || (length <= MAX_INPUT_BYTES && toByteArray(StandardCharsets.UTF_8).size <= MAX_INPUT_BYTES)
 
-internal class BoundedBibliographyText {
-    private val value = StringBuilder()
+private fun estimatedCharacters(entries: List<BibliographyEntry>): Int {
+    var size = 0L
+    for (entry in entries) {
+        size += 64L + entry.title.length + (entry.abstractText?.length ?: 0)
+        size += entry.authors.sumOf { it.length + 8L }
+        if (entry.publishedAt != null) size += 64
+        if (size >= MAX_INPUT_BYTES) return MAX_INPUT_BYTES
+    }
+    return size.toInt()
+}
+
+internal class BoundedBibliographyText(entries: List<BibliographyEntry>) {
+    private val value = StringBuilder(estimatedCharacters(entries))
     private var bytes = -1
 
     fun append(text: String): BoundedBibliographyText {
@@ -291,7 +299,11 @@ internal class BoundedBibliographyText {
         return this
     }
 
-    fun append(character: Char): BoundedBibliographyText = append(character.toString())
+    fun append(character: Char): BoundedBibliographyText {
+        if (value.length >= ALWAYS_FITS_CHARS) return append(character.toString())
+        value.append(character)
+        return this
+    }
 
     override fun toString(): String = value.toString()
 }

@@ -8,11 +8,10 @@ private const val ABSTRACT_INDENT = "      "
 internal class RisParser(private val source: String) {
     fun parse(): List<BibliographyEntry> {
         val entries = mutableListOf<BibliographyEntry>()
-        var fields: LinkedHashMap<String, MutableList<String>>? = null
+        var fields: HashMap<String, MutableList<String>>? = null
         var recordFieldCount = 0
         var abstractField: MutableList<String>? = null
         val abstractBuffer = StringBuilder()
-        val fieldMatcher = TAG.matcher("")
         forEachNonEmptyLine { start, end ->
             val field = abstractField
             if (field != null && source.startsWith(ABSTRACT_INDENT, start)) {
@@ -23,27 +22,28 @@ internal class RisParser(private val source: String) {
                 abstractBuffer.append('\n').append(source, contentStart, end)
                 return@forEachNonEmptyLine
             }
-            val line = source.substring(start, end)
-            if (line.isBlank()) return@forEachNonEmptyLine
+            if (source[start].isWhitespace() && source.substring(start, end).isBlank()) return@forEachNonEmptyLine
             if (field != null && abstractBuffer.isNotEmpty()) {
                 field[0] = abstractBuffer.toString()
                 abstractBuffer.clear()
             }
             abstractField = null
-            if (!fieldMatcher.reset(line).matches()) {
-                malformed("RIS input must contain a tagged field or indented abstract continuation")
-            }
-            val tag = fieldMatcher.group(1).orEmpty()
+            val valueStart = fieldValueStart(start, end)
+            val tag = source.substring(start, start + 2)
             val currentFields = fields
             if (currentFields == null) {
                 if (tag != "TY") malformed("RIS record must begin with TY")
-                fields = linkedMapOf("TY" to mutableListOf(fieldMatcher.group(2).orEmpty()))
+                fields = HashMap<String, MutableList<String>>().apply {
+                    put("TY", mutableListOf(source.substring(valueStart, end)))
+                }
                 recordFieldCount = 1
                 return@forEachNonEmptyLine
             }
             if (tag == "TY") malformed("RIS record is missing ER")
             if (tag == "ER") {
-                if (!fieldMatcher.group(2).isNullOrBlank()) malformed("RIS ER terminator must have an empty value")
+                if (source.substring(valueStart, end).isNotBlank()) {
+                    malformed("RIS ER terminator must have an empty value")
+                }
                 entries += makeEntry(currentFields)
                 fields = null
                 recordFieldCount = 0
@@ -54,20 +54,35 @@ internal class RisParser(private val source: String) {
             if (tag !in REPEATABLE && currentFields.containsKey(tag)) {
                 problem(BibliographyErrorCode.DUPLICATE_FIELD, "Duplicate RIS field '$tag'")
             }
-            val values = currentFields.getOrPut(tag) { mutableListOf() }
-            if (tag in AUTHORS) {
+            val author = tag in AUTHORS
+            val values = currentFields.getOrPut(tag) { ArrayList<String>(if (author) 4 else 1) }
+            if (author) {
                 if (values.size >= MAX_AUTHORS_PER_ENTRY) limit("Too many RIS authors")
             } else {
                 if (recordFieldCount >= MAX_FIELDS_PER_RECORD) limit("Too many RIS fields")
                 recordFieldCount++
             }
-            val value = fieldMatcher.group(2).orEmpty()
-            if (value.length > MAX_FIELD_CHARACTERS) limit("RIS field is too long")
-            values += value
+            if (end - valueStart > MAX_FIELD_CHARACTERS) limit("RIS field is too long")
+            values += source.substring(valueStart, end)
             if (tag == "AB" || tag == "N2") abstractField = values
         }
         if (fields != null) malformed("RIS record is missing ER")
         return entries
+    }
+
+    private fun fieldValueStart(start: Int, end: Int): Int {
+        fun Char.isTagCharacter() = this in 'A'..'Z' || this in '0'..'9'
+        fun invalid(): Nothing = malformed("RIS input must contain a tagged field or indented abstract continuation")
+        if (end - start < 5 || !source[start].isTagCharacter() || !source[start + 1].isTagCharacter() ||
+            !source.startsWith("  -", start + 2)
+        ) invalid()
+        val value = start + 5
+        for (index in value until end) {
+            when (source[index]) {
+                '\u0085', '\u2028', '\u2029' -> invalid()
+            }
+        }
+        return if (value < end && source[value] == ' ') value + 1 else value
     }
 
     private inline fun forEachNonEmptyLine(consume: (start: Int, end: Int) -> Unit) {
@@ -99,12 +114,16 @@ internal class RisParser(private val source: String) {
             return result
         }
 
-        val title = oneOf("TI", "T1")?.trim().orEmpty()
+        val title = oneOf("TI", "T1").orEmpty()
         if (title.isBlank()) malformed("RIS record is missing a title")
-        val authors = (fields["AU"].orEmpty() + fields["A1"].orEmpty()).map(String::trim)
+        val primary = fields["AU"].orEmpty()
+        val alternate = fields["A1"].orEmpty()
+        val authors = ArrayList<String>(primary.size + alternate.size)
+        primary.mapTo(authors, String::trim)
+        alternate.mapTo(authors, String::trim)
         if (authors.size > MAX_AUTHORS_PER_ENTRY || authors.any(String::isBlank)) limit("Invalid or excessive RIS authors")
         val identifiers = linkedSetOf<PaperIdentifier>()
-        oneOf("DO")?.let { identifiers += canonicalIdentifier(IdentifierType.DOI, it) }
+        fields["DO"]?.singleOrNull()?.let { identifiers += canonicalIdentifier(IdentifierType.DOI, it) }
         fields["AN"].orEmpty().forEach { accession ->
             val value = accession.trim()
             when {
@@ -114,7 +133,7 @@ internal class RisParser(private val source: String) {
                 value.startsWith("doi:", ignoreCase = true) -> identifiers += canonicalIdentifier(IdentifierType.DOI, value)
             }
         }
-        val dates = listOf("Y1", "PY", "DA").mapNotNull { fields[it]?.singleOrNull()?.let(::parseRisDate) }
+        val dates = DATE_FIELDS.mapNotNull { fields[it]?.singleOrNull()?.let(::parseRisDate) }
         val date = dates.maxByOrNull { if (it.day != null) 3 else if (it.month != null) 2 else 1 }
         if (date != null && dates.any { it.year != date.year || it.month != null && date.month != it.month || it.day != null && date.day != it.day }) {
             malformed("RIS has conflicting publication dates")
@@ -139,7 +158,7 @@ internal class RisParser(private val source: String) {
     private fun problem(code: BibliographyErrorCode, message: String): Nothing = throw ParseProblem(code, message)
 
     private companion object {
-        val TAG = java.util.regex.Pattern.compile("^([A-Z0-9]{2})  - ?(.*)$")
+        val DATE_FIELDS = listOf("Y1", "PY", "DA")
         val AUTHORS = setOf("AU", "A1")
         val REPEATABLE = AUTHORS + "AN"
         val IMPORTED = REPEATABLE + setOf("TI", "T1", "DO", "AB", "N2", "Y1", "PY", "DA", "UR", "L2")
@@ -149,34 +168,21 @@ internal class RisParser(private val source: String) {
 internal object RisWriter {
     private val WHITESPACE = Regex("\\s+")
 
-    fun write(entries: List<BibliographyEntry>): String = BoundedBibliographyText().apply {
+    fun write(entries: List<BibliographyEntry>): String = BoundedBibliographyText(entries).apply {
         entries.forEachIndexed { index, entry ->
             if (index > 0) append('\n')
             appendTag("TY", toRisType(entry.entryType))
             entry.authors.forEach { appendTag("AU", singleLine(it)) }
             appendTag("TI", singleLine(entry.title))
             entry.publishedAt?.let { date ->
-                val value = buildString {
-                    append(date.year.toString().padStart(4, '0'))
-                    date.month?.let { append('/'); append(it.toString().padStart(2, '0')) }
-                    date.day?.let { append('/'); append(it.toString().padStart(2, '0')) }
-                }
-                appendTag(if (date.month == null) "PY" else "Y1", value)
+                append(if (date.month == null) "PY  - " else "Y1  - ")
+                appendTwoDigits(date.year / 100)
+                appendTwoDigits(date.year % 100)
+                date.month?.let { append('/'); appendTwoDigits(it) }
+                date.day?.let { append('/'); appendTwoDigits(it) }
+                append("\r\n")
             }
-            val doiIdentifiers = entry.identifiers.filter { it.type == IdentifierType.DOI }.sortedBy(PaperIdentifier::value)
-            doiIdentifiers.firstOrNull()?.let { appendTag("DO", safeLine(it.value)) }
-            (entry.identifiers.filter { it.type != IdentifierType.DOI } + doiIdentifiers.drop(1))
-                .sortedBy { it.type.name }
-                .forEach { identifier ->
-                    val label = when (identifier.type) {
-                        IdentifierType.ARXIV -> "arXiv"
-                        IdentifierType.PMID -> "PMID"
-                        IdentifierType.PMCID -> "PMCID"
-                        IdentifierType.DOI -> "DOI"
-                        IdentifierType.PROVIDER -> error("Provider IDs are not bibliographic")
-                    }
-                    appendTag("AN", "$label:${safeLine(identifier.value)}")
-                }
+            if (entry.identifiers.isNotEmpty()) appendIdentifiers(entry.identifiers)
             entry.keywords.forEach { appendTag("KW", safeLine(it)) }
             entry.abstractText?.let { text ->
                 if ('\r' !in text && '\n' !in text) {
@@ -192,6 +198,27 @@ internal object RisWriter {
             appendTag("ER", "")
         }
     }.toString()
+
+    private fun BoundedBibliographyText.appendTwoDigits(value: Int) {
+        append((value / 10).digitToChar()).append((value % 10).digitToChar())
+    }
+
+    private fun BoundedBibliographyText.appendIdentifiers(identifiers: Set<PaperIdentifier>) {
+        val doiIdentifiers = identifiers.filter { it.type == IdentifierType.DOI }.sortedBy(PaperIdentifier::value)
+        doiIdentifiers.firstOrNull()?.let { appendTag("DO", safeLine(it.value)) }
+        (identifiers.filter { it.type != IdentifierType.DOI } + doiIdentifiers.drop(1))
+            .sortedBy { it.type.name }
+            .forEach { identifier ->
+                val label = when (identifier.type) {
+                    IdentifierType.ARXIV -> "arXiv"
+                    IdentifierType.PMID -> "PMID"
+                    IdentifierType.PMCID -> "PMCID"
+                    IdentifierType.DOI -> "DOI"
+                    IdentifierType.PROVIDER -> error("Provider IDs are not bibliographic")
+                }
+                appendTag("AN", "$label:${safeLine(identifier.value)}")
+            }
+    }
 
     private fun BoundedBibliographyText.appendTag(tag: String, value: String) {
         append(tag).append("  - ").append(value).append("\r\n")
@@ -225,7 +252,23 @@ private val RIS_SLASH_DATE = Regex("^(\\d{4}(?:/\\d{1,2}){0,2})/+(?:[^\\d/].*)?$
 
 private fun parseRisDate(value: String): BibliographyDate {
     val date = value.trim()
+    if (date.length == 10 && date[4] == '/' && date[7] == '/') {
+        val year = date.decimal(0, 4)
+        val month = date.decimal(5, 7)
+        val day = date.decimal(8, 10)
+        if (year != null && month != null && day != null) return BibliographyDate(year, month, day)
+    }
     return parseDate(RIS_SLASH_DATE.matchEntire(date)?.groupValues?.get(1) ?: date)
+}
+
+private fun String.decimal(start: Int, end: Int): Int? {
+    var result = 0
+    for (index in start until end) {
+        val digit = this[index] - '0'
+        if (digit !in 0..9) return null
+        result = result * 10 + digit
+    }
+    return result
 }
 
 private fun fromRisType(type: String): String = when (type) {

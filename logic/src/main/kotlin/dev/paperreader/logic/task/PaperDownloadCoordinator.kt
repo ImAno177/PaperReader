@@ -8,6 +8,7 @@ import dev.paperreader.logic.domain.repository.LibraryRepository
 import dev.paperreader.logic.domain.repository.LocalFileRepository
 import dev.paperreader.logic.network.PdfDownloadException
 import dev.paperreader.logic.network.PdfDownloader
+import dev.paperreader.logic.storage.VerifiedFileMemo
 import dev.paperreader.logic.storage.sha256Hex
 import java.io.IOException
 import java.net.URI
@@ -83,6 +84,7 @@ class PaperDownloadCoordinator internal constructor(
     private val maximumAttempts: Int = 3,
 ) {
     private val transferLock = Mutex()
+    private val verifiedFiles = VerifiedFileMemo(MAXIMUM_VERIFIED_PAPERS)
     private val activeTransfers = mutableMapOf<TaskId, ActiveTransfer>()
     private val filesRoot = filesDirectory.toAbsolutePath().normalize()
     private val papersRoot = filesRoot.resolve(PAPERS_DIRECTORY).normalize()
@@ -326,10 +328,11 @@ class PaperDownloadCoordinator internal constructor(
                     Files.notExists(path) -> false
                     !Files.exists(path) -> throw IOException("Cannot tell whether the stored PDF exists")
                     !Files.isRegularFile(path) -> false
-                    else -> Files.size(path) == artifact.byteLength &&
+                    else -> verifiedFiles.matches(path, artifact.sha256, artifact.byteLength) {
                         Files.newInputStream(path).use {
                             it.sha256Hex(checkActive = { currentCoroutineContext().ensureActive() })
-                        }.equals(artifact.sha256, ignoreCase = true)
+                        }
+                    }
                 }
             } catch (_: NoSuchFileException) {
                 false
@@ -452,6 +455,7 @@ class PaperDownloadCoordinator internal constructor(
 
     companion object {
         private const val PAPERS_DIRECTORY = "papers"
+        private const val MAXIMUM_VERIFIED_PAPERS = 256
         private const val PDF_MIME_TYPE = "application/pdf"
         private const val FAILURE_TASK_NOT_FOUND = "TASK_NOT_FOUND"
         private const val FAILURE_INVALID_TASK = "INVALID_TASK"

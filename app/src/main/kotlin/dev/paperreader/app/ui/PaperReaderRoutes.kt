@@ -150,7 +150,7 @@ internal fun AppNavHost(
             val libraryState by libraryViewModel.uiState.collectAsStateWithLifecycle()
             val readLibraryPaper: (PaperUi, Boolean) -> Unit = { paper, resume ->
                 scope.launch {
-                    if (!openPaperForReading(context, paper, settings, libraryViewModel::downloadedPaper, resume = resume)) {
+                    if (!openPaperForReading(context, paper, settings, libraryViewModel::recordedPaper, resume = resume)) {
                         navController.navigate(AppRoutes.detail(paper.id))
                     }
                 }
@@ -265,7 +265,7 @@ internal fun AppNavHost(
                 launched = true
                 val paper = (paperState as? LoadState.Ready)?.value
                 val opened = paper != null &&
-                    openPaperForReading(context, paper, settings, readViewModel::downloadedPaper, annotationId)
+                    openPaperForReading(context, paper, settings, readViewModel::recordedPaper, annotationId)
                 if (opened) {
                     navController.popBackStack()
                 } else {
@@ -319,7 +319,7 @@ internal fun AppNavHost(
                 onStatusChange = { detailViewModel.onAction(PaperDetailAction.SetStatus(it)) },
                 onRepairSavedPaper = { detailViewModel.onAction(PaperDetailAction.RepairSavedPaper) },
                 onRequestDownload = { detailViewModel.onAction(PaperDetailAction.RequestDownload(it)) },
-                onGetDownloadedPaper = detailViewModel::downloadedPaper,
+                onGetDownloadedPaper = detailViewModel::recordedPaper,
                 onLoadReadablePaper = detailViewModel::loadReadablePaper,
                 onReadReadableAsset = detailViewModel::readReadablePaperAsset,
                 onDeleteDownload = detailViewModel::deleteDownload,

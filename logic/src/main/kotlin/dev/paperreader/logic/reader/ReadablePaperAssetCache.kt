@@ -1,13 +1,13 @@
 package dev.paperreader.logic.reader
 
 import dev.paperreader.logic.domain.SHA256_HEX
+import dev.paperreader.logic.storage.VerifiedFileMemo
 import dev.paperreader.logic.storage.moveAtomically
 import dev.paperreader.logic.storage.sha256Hex
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
-import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.attribute.FileTime
 import kotlinx.coroutines.CancellationException
 
@@ -17,10 +17,7 @@ internal class ReadablePaperAssetCache(
     private val maximumTotalCacheBytes: Long = DEFAULT_MAXIMUM_TOTAL_CACHE_BYTES,
     private val maximumRetainedBytes: Long = maximumTotalCacheBytes * 3L / 4L,
 ) {
-    private val verifiedFiles = object : LinkedHashMap<String, VerifiedFile>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, VerifiedFile>?): Boolean =
-            size > MAXIMUM_VERIFIED_FILES
-    }
+    private val verifiedFiles = VerifiedFileMemo(MAXIMUM_VERIFIED_FILES)
 
     init {
         require(maximumAssetBytes > 0)
@@ -63,7 +60,7 @@ internal class ReadablePaperAssetCache(
         val path = assetPath(group, asset.id)
         if (!isVerifiedFile(path, asset)) return null
         touch(path, group)
-        rememberTouchedFile(path)
+        verifiedFiles.refresh(path)
         return runCatching {
             ReadablePaperAssetContent(
                 mediaType = asset.mediaType,
@@ -199,28 +196,11 @@ internal class ReadablePaperAssetCache(
 
     private fun isVerifiedFile(path: Path, asset: ReadablePaperAsset): Boolean {
         if (asset.byteLength > maximumAssetBytes) return false
-        val key = path.toString()
-        val attributes = runCatching {
-            Files.readAttributes(path, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
-        }.getOrNull()
-        if (attributes == null || !attributes.isRegularFile || attributes.size() != asset.byteLength) {
-            verifiedFiles.remove(key)
-            return false
-        }
-        val fingerprint = VerifiedFile(asset.sha256, attributes.size(), attributes.lastModifiedTime())
-        if (verifiedFiles[key] == fingerprint) return true
-        verifiedFiles.remove(key)
-        if (!isValidFile(path, asset, verifyContent = true)) return false
-        verifiedFiles[key] = fingerprint
-        return true
-    }
-
-    private fun rememberTouchedFile(path: Path) {
-        val key = path.toString()
-        val verified = verifiedFiles[key] ?: return
-        val lastModified = runCatching { Files.getLastModifiedTime(path, LinkOption.NOFOLLOW_LINKS) }
-            .getOrNull() ?: return
-        verifiedFiles[key] = verified.copy(lastModified = lastModified)
+        return runCatching {
+            verifiedFiles.matches(path, asset.sha256, asset.byteLength) {
+                Files.newInputStream(path).use { it.sha256Hex() }
+            }
+        }.getOrDefault(false)
     }
 
     private fun isValidFile(
@@ -330,12 +310,6 @@ internal class ReadablePaperAssetCache(
         val bytes: Long,
         val lastUsedMillis: Long,
         val keptForOffline: Boolean,
-    )
-
-    private data class VerifiedFile(
-        val sha256: String,
-        val byteLength: Long,
-        val lastModified: FileTime,
     )
 
     companion object {

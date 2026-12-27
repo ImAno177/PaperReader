@@ -110,6 +110,6 @@ class LibraryViewModel(
         }
     }
 
-    suspend fun downloadedPaper(manifestationId: String): DownloadedPaper? =
-        logic.downloads.downloadedPaper(ManifestationId(manifestationId))
+    suspend fun recordedPaper(manifestationId: String): DownloadedPaper? =
+        logic.downloads.recordedPaper(ManifestationId(manifestationId))
 }

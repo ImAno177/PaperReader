@@ -135,7 +135,7 @@ internal object SavedSearchRecordCodec {
                 providerRecordId = record.providerRecordId,
                 title = record.title,
                 abstractText = record.abstractText,
-                authors = if (record.authors.isEmpty()) emptyList() else record.authors.map(AuthorSnapshot::from),
+                authors = record.authors.map(AuthorSnapshot::from),
                 identifiers = IdentifierSnapshot.sorted(record.identifiers),
                 subjects = record.subjects.sorted(),
                 publishedDateEpochDay = record.publishedDate?.toEpochDay(),
@@ -231,8 +231,7 @@ internal object SavedSearchRecordCodec {
 
         companion object {
             fun sorted(records: List<RemoteManifestation>): List<ManifestationSnapshot> {
-                if (records.isEmpty()) return emptyList()
-                if (records.size == 1) return listOf(from(records.first()))
+                if (records.size < 2) return records.map(::from)
                 val keyed = records.mapTo(ArrayList(records.size)) { record ->
                     val snapshot = from(record)
                     snapshot.stableKey to snapshot

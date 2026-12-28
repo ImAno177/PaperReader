@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.RectF
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.SparseArray
@@ -37,8 +38,6 @@ import dev.paperreader.logic.domain.WorkId
 import dev.paperreader.logic.task.DownloadedPaper
 import java.util.concurrent.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -54,7 +53,6 @@ class PdfReaderActivity : AppCompatActivity() {
     private var restoreRead = false
     private var restorePageAtOpen: Int? = null
     private var latestPosition: ReaderPosition? = null
-    private var progressSaveJob: Job? = null
     private val sessionState: ReaderSessionViewModel by viewModels()
     private var errorDialog: AlertDialog? = null
     private var jumpPageDialog: AlertDialog? = null
@@ -71,6 +69,11 @@ class PdfReaderActivity : AppCompatActivity() {
     private var renderedIndicatorPage = -1
     private var renderedIndicatorPageCount = -1
     private var lastScheduledPosition: ReaderPosition? = null
+    private val progressSave by lazy(LazyThreadSafetyMode.NONE) {
+        ReaderProgressDebounce(lifecycleScope) {
+            lastScheduledPosition?.let { persistPosition(it) }
+        }
+    }
 
     private val viewportListener = object : PdfView.OnViewportChangedListener {
         override fun onViewportChanged(
@@ -79,33 +82,23 @@ class PdfReaderActivity : AppCompatActivity() {
             pageLocations: SparseArray<RectF>,
             zoomLevel: Float,
         ) {
+            if (pageCount <= 0) return
             val view = pdfView
-            val locations = buildList(pageLocations.size()) {
-                for (index in 0 until pageLocations.size()) {
-                    val bounds = pageLocations.valueAt(index)
-                    add(
-                        ReaderPageLocation(
-                            pageIndex = pageLocations.keyAt(index),
-                            left = bounds.left,
-                            top = bounds.top,
-                            right = bounds.right,
-                            bottom = bounds.bottom,
-                        ),
-                    )
-                }
-            }
-            val position = calculateDominantReaderPosition(
+            val dominantPage = dominantReaderPage(
                 firstVisiblePage = firstVisiblePage,
                 pageCount = pageCount,
                 viewportWidth = view?.width ?: 0,
                 viewportHeight = view?.height ?: 0,
-                pageLocations = locations,
-            )?.let { dominant ->
-                calculateReaderPosition(anchorPageForLayout(dominant.pageIndex, activePageLayout()), pageCount)
-            } ?: return
-            latestPosition = position
-            updatePageIndicator(position)
-            bookmarkController.updateActions()
+                pageLocations = pageLocations,
+            )
+            val anchor = anchorPageForLayout(dominantPage, activePageLayout())
+            val position = latestPosition?.takeIf { it.pageIndex == anchor }
+                ?: calculateReaderPosition(anchor, pageCount) ?: return
+            if (position !== latestPosition) {
+                latestPosition = position
+                updatePageIndicator(position)
+                bookmarkController.updateActions()
+            }
             if (restorationReady) schedulePositionSave(position)
         }
     }
@@ -205,6 +198,7 @@ class PdfReaderActivity : AppCompatActivity() {
         pdfView?.removeOnViewportChangedListener(viewportListener)
         pdfView = view.apply {
             isFormFillingEnabled = false
+            if (Build.VERSION.SDK_INT >= 35) requestedFrameRate = View.REQUESTED_FRAME_RATE_CATEGORY_HIGH
             addOnViewportChangedListener(viewportListener)
         }
         applyPageLayout()
@@ -216,6 +210,7 @@ class PdfReaderActivity : AppCompatActivity() {
             onPdfDocumentError()
             return
         }
+        progressSave.cancel()
         pageCount = loadedPageCount
         documentLoaded = true
         restorationReady = false
@@ -485,11 +480,7 @@ class PdfReaderActivity : AppCompatActivity() {
     private fun schedulePositionSave(position: ReaderPosition) {
         if (position == lastScheduledPosition) return
         lastScheduledPosition = position
-        progressSaveJob?.cancel()
-        progressSaveJob = lifecycleScope.launch {
-            delay(PROGRESS_SAVE_DEBOUNCE_MILLIS)
-            persistPosition(position)
-        }
+        progressSave.schedule()
     }
 
     private suspend fun persistPosition(position: ReaderPosition) {
@@ -506,7 +497,7 @@ class PdfReaderActivity : AppCompatActivity() {
     }
 
     private fun flushReaderState(includeSession: Boolean) {
-        progressSaveJob?.cancel()
+        progressSave.cancel()
         if (!::readerStatePersistence.isInitialized || !artifactVerified) return
         val position = latestPosition.takeIf { restorationReady }
         val sessionDuration = if (includeSession) {
@@ -556,7 +547,6 @@ class PdfReaderActivity : AppCompatActivity() {
         private const val PDF_FRAGMENT_TAG = "paper_pdf_viewer"
         internal const val EXTRA_THEME_PRESET = PDF_READER_EXTRA_THEME_PRESET
         internal const val EXTRA_THEME_MODE = PDF_READER_EXTRA_THEME_MODE
-        private const val PROGRESS_SAVE_DEBOUNCE_MILLIS = 750L
         private const val MINIMUM_READING_SESSION_MILLIS = 1_000L
 
         fun createIntent(

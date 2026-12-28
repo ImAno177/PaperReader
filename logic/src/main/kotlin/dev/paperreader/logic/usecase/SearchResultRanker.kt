@@ -210,11 +210,9 @@ object SearchResultRanker {
         '/' in this || '.' in this || ':' in this || '%' in this || trimStart().startsWith("PMC", ignoreCase = true)
 
     private fun String.exactIdentifierKeys(): Set<String> = buildSet {
-        runCatching { IdentifierNormalizer.doi(this@exactIdentifierKeys) }
-            .getOrNull()
+        IdentifierNormalizer.doiOrNull(this@exactIdentifierKeys)
             ?.let { add(IdentityResolver.exactKey(PaperIdentifier(IdentifierType.DOI, it))) }
-        runCatching { IdentifierNormalizer.arxiv(this@exactIdentifierKeys).baseId }
-            .getOrNull()
+        IdentifierNormalizer.arxivOrNull(this@exactIdentifierKeys)?.baseId
             ?.let { add(IdentityResolver.exactKey(PaperIdentifier(IdentifierType.ARXIV, it))) }
         pmidPattern.matchEntire(trim())?.groupValues?.get(1)?.let { value ->
             add(IdentityResolver.exactKey(PaperIdentifier(IdentifierType.PMID, value)))

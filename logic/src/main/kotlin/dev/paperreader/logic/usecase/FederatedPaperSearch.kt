@@ -91,8 +91,8 @@ private fun String.exactIdentifierTypeOrNull(): IdentifierType? {
         if (PMID_QUERY.matches(query)) return IdentifierType.PMID
         if (PMCID_QUERY.matches(query)) return IdentifierType.PMCID
     }
-    if (runCatching { IdentifierNormalizer.doi(this) }.isSuccess) return IdentifierType.DOI
-    if (runCatching { IdentifierNormalizer.arxiv(this) }.isSuccess) return IdentifierType.ARXIV
+    if (IdentifierNormalizer.doiOrNull(this) != null) return IdentifierType.DOI
+    if (IdentifierNormalizer.arxivOrNull(this) != null) return IdentifierType.ARXIV
     return null
 }
 

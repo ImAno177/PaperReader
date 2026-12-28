@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.LocalBackgroundTextMeasurementExecutor
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -33,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -41,11 +43,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.paperreader.app.R
@@ -66,6 +70,7 @@ import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
 import dev.paperreader.app.ui.theme.PaperTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -114,7 +119,7 @@ fun LibraryScreen(
         onAction(LibraryAction.SetQuery(""))
     }
     var selection by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
-    val selectedIds = selection.toSet()
+    val selectedIds = remember(selection) { selection.toSet() }
     var addingToCollection by rememberSaveable { mutableStateOf(false) }
     fun toggleSelection(paper: PaperUi) {
         selection = ArrayList(if (paper.id in selectedIds) selection - paper.id else selection + paper.id)
@@ -122,6 +127,7 @@ fun LibraryScreen(
     BackHandler(enabled = searchVisible && papers.isNotEmpty() && selectedIds.isEmpty()) { closeSearch() }
     BackHandler(enabled = selectedIds.isNotEmpty()) { selection = arrayListOf() }
     LaunchedEffect(state.papers) {
+        if (selection.isEmpty()) return@LaunchedEffect
         val ready = (state.papers as? LoadState.Ready)?.value ?: return@LaunchedEffect
         val present = ready.mapTo(HashSet()) { it.id }
         if (selection.any { it !in present }) selection = ArrayList(selection.filter { it in present })
@@ -303,32 +309,37 @@ fun LibraryScreen(
                             },
                             modifier = Modifier.weight(1f),
                         )
-                    } else if (grid) {
-                        LibraryGrid(
-                            scroll = gridState,
-                            papers = visiblePapers,
-                            padding = PaddingValues(0.dp),
-                            onOpenPaper = onOpenPaper,
-                            onReadPaper = onReadPaper,
-                            onContinueReading = onContinueReading,
-                            totalCount = papers.size,
-                            continuePaper = continuePaper,
-                            selectedIds = selectedIds,
-                            onSelect = ::toggleSelection,
-                        )
                     } else {
-                        LibraryList(
-                            scroll = listState,
-                            papers = visiblePapers,
-                            padding = PaddingValues(0.dp),
-                            onOpenPaper = onOpenPaper,
-                            onReadPaper = onReadPaper,
-                            onContinueReading = onContinueReading,
-                            totalCount = papers.size,
-                            continuePaper = continuePaper,
-                            selectedIds = selectedIds,
-                            onSelect = ::toggleSelection,
-                        )
+                        val executor = remember { Dispatchers.Default.limitedParallelism(1).asExecutor() }
+                        CompositionLocalProvider(LocalBackgroundTextMeasurementExecutor provides executor) {
+                            if (grid) {
+                                LibraryGrid(
+                                    scroll = gridState,
+                                    papers = visiblePapers,
+                                    padding = PaddingValues(0.dp),
+                                    onOpenPaper = onOpenPaper,
+                                    onReadPaper = onReadPaper,
+                                    onContinueReading = onContinueReading,
+                                    totalCount = papers.size,
+                                    continuePaper = continuePaper,
+                                    selectedIds = selectedIds,
+                                    onSelect = ::toggleSelection,
+                                )
+                            } else {
+                                LibraryList(
+                                    scroll = listState,
+                                    papers = visiblePapers,
+                                    padding = PaddingValues(0.dp),
+                                    onOpenPaper = onOpenPaper,
+                                    onReadPaper = onReadPaper,
+                                    onContinueReading = onContinueReading,
+                                    totalCount = papers.size,
+                                    continuePaper = continuePaper,
+                                    selectedIds = selectedIds,
+                                    onSelect = ::toggleSelection,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -384,7 +395,7 @@ private fun LibraryList(
 ) {
     LazyColumn(
         state = scroll,
-        modifier = Modifier.fillMaxSize().padding(padding),
+        modifier = Modifier.fillMaxSize().padding(padding).preferredFrameRate(FrameRateCategory.High),
         contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -426,7 +437,7 @@ private fun LibraryGrid(
     LazyVerticalGrid(
         state = scroll,
         columns = GridCells.Adaptive(minSize = 152.dp),
-        modifier = Modifier.fillMaxSize().padding(padding),
+        modifier = Modifier.fillMaxSize().padding(padding).preferredFrameRate(FrameRateCategory.High),
         contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 32.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),

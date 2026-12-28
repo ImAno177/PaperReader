@@ -79,6 +79,8 @@ data class ExtensionFailure(
 }
 
 object ExtensionPayloadValidator {
+    private val WEB_SCHEMES = setOf("http", "https")
+
     fun requireBinderSafe(bundle: Bundle, maximumBytes: Int = PaperExtensionContract.MAX_BINDER_PAYLOAD_BYTES) {
         require(maximumBytes in 1..PaperExtensionContract.MAX_BINDER_PAYLOAD_BYTES)
         val parcel = Parcel.obtain()
@@ -96,7 +98,7 @@ object ExtensionPayloadValidator {
         if (value == null) return
         require(value.length <= 2_048)
         val uri = runCatching { URI(value) }.getOrNull()
-        require(uri != null && uri.scheme?.lowercase() in setOf("http", "https") && uri.host != null) {
+        require(uri != null && uri.scheme?.lowercase() in WEB_SCHEMES && uri.host != null) {
             "URL must use HTTP(S) with a host"
         }
     }

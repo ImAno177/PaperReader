@@ -61,13 +61,13 @@ internal fun LibraryListPaperCard(
                 .padding(start = 16.dp, top = 4.dp, end = 4.dp, bottom = 16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) {
-                    PaperMetaRow(
-                        source = paper.sources.joinToString { it.displayProviderName() }.ifBlank { null },
-                        year = (paper.publishedDate?.year ?: paper.publicationYear)?.toString(),
-                        identifier = paper.primaryIdentifier?.displayValue(),
-                    )
-                }
+                PaperMetaRow(
+                    source = paper.sources.singleOrNull()?.displayProviderName()
+                        ?: paper.sources.joinToString { it.displayProviderName() },
+                    year = (paper.publishedDate?.year ?: paper.publicationYear)?.toString(),
+                    identifier = paper.primaryIdentifier?.displayValue(),
+                    modifier = Modifier.weight(1f),
+                )
                 LibraryInfoButton(onOpen)
             }
             Column(Modifier.padding(end = 12.dp)) {
@@ -78,22 +78,20 @@ internal fun LibraryListPaperCard(
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(4.dp))
                 Text(
                     text = paperAuthorSummary(paper.authors),
+                    modifier = Modifier.padding(top = 4.dp),
                     style = MaterialTheme.typography.bodyMedium,
                     color = PaperTheme.tokens.inkMuted,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (paper.progress > 0f) {
-                    Spacer(Modifier.height(12.dp))
-                    PaperProgress(paper.progress, showPercentage = true)
+                    PaperProgress(paper.progress, modifier = Modifier.padding(top = 12.dp), showPercentage = true)
                 }
                 val showStatus = paper.showsStatusBadge()
                 if (showStatus || paper.annotationCount > 0) {
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(modifier = Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (showStatus) LibraryStatusBadge(paper)
                         if (paper.annotationCount > 0) LibraryAnnotationBadge(paper.annotationCount)
                     }
@@ -129,22 +127,22 @@ internal fun LibraryGridPaperCard(
                 year = (paper.publishedDate?.year ?: paper.publicationYear)?.toString(),
                 identifier = null,
             )
-            Spacer(Modifier.height(8.dp))
             Text(
                 text = paper.title,
-                modifier = Modifier.padding(end = 10.dp).semantics { contentDescription = paper.title },
+                modifier = Modifier.padding(top = 8.dp, end = 10.dp).semantics { contentDescription = paper.title },
                 style = MaterialTheme.typography.titleMedium,
                 color = PaperTheme.tokens.ink,
             )
             if (paper.progress > 0f) {
-                Spacer(Modifier.height(10.dp))
-                PaperProgress(paper.progress, modifier = Modifier.padding(end = 10.dp))
+                PaperProgress(paper.progress, modifier = Modifier.padding(top = 10.dp, end = 10.dp))
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) {
-                    if (paper.showsStatusBadge() || paper.annotationCount > 0) LibraryGridStateBadge(paper)
+            if (paper.showsStatusBadge() || paper.annotationCount > 0) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { LibraryGridStateBadge(paper) }
+                    LibraryInfoButton(onOpen)
                 }
-                LibraryInfoButton(onOpen)
+            } else {
+                LibraryInfoButton(onOpen, Modifier.align(Alignment.End))
             }
         }
     }
@@ -238,8 +236,8 @@ private fun Modifier.openForReading(onRead: () -> Unit, onSelect: () -> Unit): M
 )
 
 @Composable
-private fun LibraryInfoButton(onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
+private fun LibraryInfoButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    IconButton(onClick = onClick, modifier = modifier.size(48.dp)) {
         PaperIcon(
             PaperIconKey.INFO,
             contentDescription = stringResource(R.string.paper_detail_title),

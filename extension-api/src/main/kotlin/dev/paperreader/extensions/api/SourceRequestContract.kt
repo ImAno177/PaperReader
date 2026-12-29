@@ -133,7 +133,7 @@ data class SourceManifestation(
     val publishedDate: String? = null,
 ) {
     init {
-        require(type in setOf("preprint", "accepted_manuscript", "version_of_record", "other"))
+        require(type in VALID_TYPES)
         require(version == null || version.length <= 64)
         ExtensionPayloadValidator.requireSafeWebUrl(landingPageUrl)
         ExtensionPayloadValidator.requireSafeWebUrl(pdfUrl)
@@ -151,6 +151,8 @@ data class SourceManifestation(
     }
 
     companion object {
+        private val VALID_TYPES = setOf("preprint", "accepted_manuscript", "version_of_record", "other")
+
         fun fromBundle(bundle: Bundle): SourceManifestation = SourceManifestation(
             type = bundle.requiredString(Keys.TYPE),
             version = bundle.getString(Keys.VERSION),

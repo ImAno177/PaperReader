@@ -87,13 +87,13 @@ object PaperReferenceParser {
     }
 
     private fun parseExact(raw: String): PaperReferenceQuery? {
-        runCatching { IdentifierNormalizer.doi(raw) }.getOrNull()?.let { doi ->
+        IdentifierNormalizer.doiOrNull(raw)?.let { doi ->
             return PaperReferenceQuery(
                 identifier = PaperIdentifier(IdentifierType.DOI, doi),
                 query = doi,
             )
         }
-        runCatching { IdentifierNormalizer.arxiv(raw) }.getOrNull()?.let { arxiv ->
+        IdentifierNormalizer.arxivOrNull(raw)?.let { arxiv ->
             return PaperReferenceQuery(
                 identifier = PaperIdentifier(IdentifierType.ARXIV, arxiv.baseId),
                 query = arxiv.versionedId,

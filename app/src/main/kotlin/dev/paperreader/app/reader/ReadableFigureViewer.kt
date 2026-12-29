@@ -6,14 +6,14 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
-import android.graphics.Matrix
-import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.view.GestureDetector
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
+import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageButton
@@ -73,7 +73,10 @@ internal suspend fun PaperReaderLogic.loadReadableFigure(
     maxEdgePx: Int,
 ): Bitmap? =
     try {
-        withContext(Dispatchers.IO) { readReadablePaperAsset(document, assetId)?.let { decodeReadableFigure(it, maxEdgePx) } }
+        withContext(Dispatchers.IO) {
+            val bytes = readReadablePaperAsset(document, assetId) ?: return@withContext null
+            decodeReadableFigure(bytes, maxEdgePx)?.also { it.prepareToDraw() }
+        }
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: OutOfMemoryError) {
@@ -84,15 +87,10 @@ internal suspend fun PaperReaderLogic.loadReadableFigure(
 
 internal fun showReadableFigure(context: Context, figure: Bitmap, icons: PaperIconSet, owner: LifecycleOwner): Dialog {
     val dialog = Dialog(context, android.R.style.Theme_Light_NoTitleBar_Fullscreen)
-    val root = FrameLayout(context).apply { setBackgroundColor(Color.WHITE) }
-    val figureView = ZoomableFigureView(context).apply {
-        setImageBitmap(figure)
-        contentDescription = context.getString(R.string.readable_reader_figure)
+    val root = ZoomableFigureView(context).apply {
+        setBackgroundColor(Color.WHITE)
+        image.setImageBitmap(figure)
     }
-    root.addView(
-        figureView,
-        FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
-    )
     val size = (48 * context.resources.displayMetrics.density).toInt()
     root.addView(
         ImageButton(context).apply {
@@ -112,7 +110,7 @@ internal fun showReadableFigure(context: Context, figure: Bitmap, icons: PaperIc
     )
     dialog.setContentView(root)
     dialog.dismissOnDestroy(owner) {
-        figureView.setImageDrawable(null)
+        root.image.setImageDrawable(null)
         figure.recycle()
     }
     dialog.show()
@@ -123,17 +121,24 @@ internal fun boundedFigureZoom(target: Float): Float = target.coerceIn(1f, MAX_F
 
 internal fun doubleTapZoom(current: Float): Float = if (current > 1.01f) 1f else DOUBLE_TAP_ZOOM
 
-internal fun figureSettleOffset(start: Float, end: Float, viewport: Float): Float = when {
-    end - start <= viewport -> (viewport - (end - start)) / 2f - start
-    start > 0f -> -start
-    end < viewport -> viewport - end
-    else -> 0f
-}
+private fun figurePosition(start: Float, extent: Float, viewport: Float): Float =
+    if (extent <= viewport) (viewport - extent) / 2f else start.coerceIn(viewport - extent, 0f)
 
-private class ZoomableFigureView(context: Context) : AppCompatImageView(context) {
-    private val transform = Matrix()
-    private var fitScale = 1f
-    private var zoom = 1f
+private class ZoomableFigureView(context: Context) : FrameLayout(context) {
+    val image = AppCompatImageView(context).apply {
+        scaleType = android.widget.ImageView.ScaleType.FIT_START
+        pivotX = 0f
+        pivotY = 0f
+        contentDescription = context.getString(R.string.readable_reader_figure)
+    }
+
+    init {
+        addView(image, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    }
+
+    private var fittedWidth = 0f
+    private var fittedHeight = 0f
+    private val zoom get() = image.scaleX
 
     private val scaleDetector = ScaleGestureDetector(
         context,
@@ -149,8 +154,7 @@ private class ZoomableFigureView(context: Context) : AppCompatImageView(context)
         context,
         object : GestureDetector.SimpleOnGestureListener() {
             override fun onScroll(e1: MotionEvent?, e2: MotionEvent, dx: Float, dy: Float): Boolean {
-                transform.postTranslate(-dx, -dy)
-                settle()
+                moveTo(image.translationX - dx, image.translationY - dy)
                 return true
             }
 
@@ -161,25 +165,29 @@ private class ZoomableFigureView(context: Context) : AppCompatImageView(context)
         },
     )
 
-    init {
-        scaleType = android.widget.ImageView.ScaleType.MATRIX
-    }
-
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        val image = drawable ?: return
-        val width = image.intrinsicWidth.toFloat()
-        val height = image.intrinsicHeight.toFloat()
+        val drawable = image.drawable ?: return
+        val width = drawable.intrinsicWidth.toFloat()
+        val height = drawable.intrinsicHeight.toFloat()
         if (width <= 0f || height <= 0f || w == 0 || h == 0) return
-        fitScale = minOf(w / width, h / height)
-        zoom = 1f
-        transform.setScale(fitScale, fitScale)
-        transform.postTranslate((w - width * fitScale) / 2f, (h - height * fitScale) / 2f)
-        imageMatrix = transform
+        val fit = minOf(w / width, h / height)
+        fittedWidth = width * fit
+        fittedHeight = height * fit
+        image.scaleX = 1f
+        image.scaleY = 1f
+        moveTo(0f, 0f)
     }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (Build.VERSION.SDK_INT >= 35) {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> image.requestedFrameRate = View.REQUESTED_FRAME_RATE_CATEGORY_HIGH
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                    image.requestedFrameRate = View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT
+            }
+        }
         scaleDetector.onTouchEvent(event)
         if (!scaleDetector.isInProgress) gestureDetector.onTouchEvent(event)
         return true
@@ -187,19 +195,17 @@ private class ZoomableFigureView(context: Context) : AppCompatImageView(context)
 
     private fun zoomTo(target: Float, focusX: Float, focusY: Float) {
         val bounded = boundedFigureZoom(target)
-        transform.postScale(bounded / zoom, bounded / zoom, focusX, focusY)
-        zoom = bounded
-        settle()
+        val factor = bounded / zoom
+        image.scaleX = bounded
+        image.scaleY = bounded
+        moveTo(
+            focusX + (image.translationX - focusX) * factor,
+            focusY + (image.translationY - focusY) * factor,
+        )
     }
 
-    private fun settle() {
-        val image = drawable ?: return
-        val rect = RectF(0f, 0f, image.intrinsicWidth.toFloat(), image.intrinsicHeight.toFloat())
-        transform.mapRect(rect)
-        transform.postTranslate(
-            figureSettleOffset(rect.left, rect.right, width.toFloat()),
-            figureSettleOffset(rect.top, rect.bottom, height.toFloat()),
-        )
-        imageMatrix = transform
+    private fun moveTo(x: Float, y: Float) {
+        image.translationX = figurePosition(x, fittedWidth * zoom, width.toFloat())
+        image.translationY = figurePosition(y, fittedHeight * zoom, height.toFloat())
     }
 }

@@ -416,12 +416,31 @@ private data class AnnotationEditor(
     val close: MaterialButton,
 )
 
+private const val PREVIEW_LENGTH = 72
+private val PREVIEW_WHITESPACE = Regex("\\s+").toPattern()
 private val READABLE_ANNOTATION_ID = Regex("ann-[0-9a-f]{64}")
 
 internal fun readableAnnotationJumpId(raw: String?): String? = raw?.takeIf(READABLE_ANNOTATION_ID::matches)
 
 internal fun readableAnnotationLabel(quoteExact: String, note: String?): String {
-    val quote = quoteExact.replace(Regex("\\s+"), " ").trim().take(72)
-    val notePreview = note?.replace(Regex("\\s+"), " ")?.trim()?.take(72).orEmpty()
+    val quote = quoteExact.annotationPreview()
+    val notePreview = note?.annotationPreview().orEmpty()
     return if (notePreview.isBlank()) quote else "$quote\n$notePreview"
+}
+
+private fun String.annotationPreview(): String {
+    val whitespace = PREVIEW_WHITESPACE.matcher(this)
+    if (!whitespace.find()) return trim().take(PREVIEW_LENGTH)
+
+    val preview = StringBuilder(PREVIEW_LENGTH)
+    var start = 0
+    do {
+        preview.append(this, start, whitespace.start())
+        if (preview.length >= PREVIEW_LENGTH && !preview.first().isWhitespace() && !preview.last().isWhitespace()) {
+            return preview.substring(0, PREVIEW_LENGTH)
+        }
+        if (preview.isNotEmpty()) preview.append(' ')
+        start = whitespace.end()
+    } while (whitespace.find())
+    return preview.append(this, start, length).toString().trim().take(PREVIEW_LENGTH)
 }

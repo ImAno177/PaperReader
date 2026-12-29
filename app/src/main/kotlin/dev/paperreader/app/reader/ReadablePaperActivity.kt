@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.KeyEvent
@@ -45,6 +46,7 @@ class ReadablePaperActivity : AppCompatActivity() {
     private lateinit var readerArgs: ReadableReaderArgs
     private lateinit var toolbar: Toolbar
     private lateinit var webView: ReadablePaperWebView
+    private lateinit var progressViews: ReadablePaperProgressViews
     private lateinit var loading: View
     private lateinit var errorContainer: LinearLayout
     private lateinit var errorBody: TextView
@@ -171,7 +173,8 @@ class ReadablePaperActivity : AppCompatActivity() {
     private fun bindViews() {
         toolbar = findViewById(R.id.readable_reader_toolbar)
         webView = findViewById(R.id.readable_reader_webview)
-        bindReadablePaperPositionSlider(findViewById(R.id.readable_reader_position), webView)
+        if (Build.VERSION.SDK_INT >= 35) webView.requestedFrameRate = View.REQUESTED_FRAME_RATE_CATEGORY_HIGH
+        progressViews = ReadablePaperProgressViews(toolbar, findViewById(R.id.readable_reader_position), webView)
         loading = findViewById(R.id.readable_reader_loading)
         errorContainer = findViewById(R.id.readable_reader_error)
         errorBody = findViewById(R.id.readable_reader_error_body)
@@ -261,7 +264,7 @@ class ReadablePaperActivity : AppCompatActivity() {
             },
             onPageReady = ::finishReadablePageLoad,
             onProgressionChanged = { progression ->
-                showReadablePaperProgress(toolbar, progression)
+                if (readerChromeVisible) progressViews.show(progression)
                 if (restorationReady) {
                     currentDocument?.let { document ->
                         progressCoordinator.scheduleProgressSave(document, progression)
@@ -387,7 +390,7 @@ class ReadablePaperActivity : AppCompatActivity() {
         webView.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         documentLoaded = true
         webView.restoreProgression(pendingRestoreProgression)
-        showReadablePaperProgress(toolbar, pendingRestoreProgression)
+        progressViews.show(pendingRestoreProgression)
         restoredCitationReturnProgressions?.let { progressions ->
             returnPoint.restore(progressions)
             citationReturnButton.showReadableCitationReturn()
@@ -471,6 +474,7 @@ class ReadablePaperActivity : AppCompatActivity() {
     private fun showReaderChrome() {
         if (readerChromeVisible) return
         readerChromeVisible = true
+        progressViews.show(webView.currentProgression())
         setReadableReaderChromeVisible(toolbar = toolbar, visible = true)
     }
 

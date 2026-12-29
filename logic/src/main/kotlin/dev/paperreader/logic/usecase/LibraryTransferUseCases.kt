@@ -62,25 +62,25 @@ class PreviewBibliographyImport(private val library: LibraryRepository) {
         }
         val entries = (parsed as BibliographyParseResult.Success).entries
         val papers = library.library.first()
-        val owners = mutableMapOf<String, MutableList<Int>>()
+        val owners = HashMap<String, MutableList<Int>>()
         papers.forEachIndexed { index, paper ->
             currentCoroutineContext().ensureActive()
-            for (key in IdentityResolver.exactKeys(paper.work.identifiers)) {
-                owners.getOrPut(key) { mutableListOf() }.add(index)
+            for (identifier in paper.work.identifiers) {
+                val key = IdentityResolver.exactKey(identifier)
+                owners.getOrPut(key) { ArrayList(1) }.add(index)
             }
         }
         val candidates = entries.mapIndexed { index, entry ->
             currentCoroutineContext().ensureActive()
             val stableId = stableBibliographyRecordId(entry)
-            val incoming = entry.identifiers + PaperIdentifier(
-                IdentifierType.PROVIDER,
-                stableId,
-                BIBLIOGRAPHY_IMPORT_PROVIDER,
-            )
-            val matched = IdentityResolver.exactKeys(incoming)
-                .flatMap { owners[it].orEmpty() }
-                .sorted()
-                .mapTo(linkedSetOf()) { papers[it].work.id }
+            val indices = mutableListOf<Int>()
+            for (identifier in entry.identifiers) {
+                owners[IdentityResolver.exactKey(identifier)]?.let(indices::addAll)
+            }
+            val imported = PaperIdentifier(IdentifierType.PROVIDER, stableId, BIBLIOGRAPHY_IMPORT_PROVIDER)
+            owners[IdentityResolver.exactKey(imported)]?.let(indices::addAll)
+            indices.sort()
+            val matched = indices.mapTo(linkedSetOf()) { papers[it].work.id }
             BibliographyImportCandidate(
                 index = index,
                 entry = entry,

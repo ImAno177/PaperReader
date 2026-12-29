@@ -4,6 +4,8 @@ import android.os.Bundle
 
 const val LEGACY_READABLE_CONTRACT_VERSION = "legacy"
 
+private val SOURCE_VERSION_PATTERN = Regex("v[1-9][0-9]*")
+
 data class SourceGetReadableDocumentRequest(
     val requestId: String,
     val providerRecordId: String,
@@ -12,7 +14,7 @@ data class SourceGetReadableDocumentRequest(
     init {
         requireValidRequestId(requestId)
         require(providerRecordId.isNotBlank() && providerRecordId.length <= 256)
-        require(version.matches(VERSION_PATTERN))
+        require(version.matches(SOURCE_VERSION_PATTERN))
     }
 
     fun toBundle(): Bundle = Bundle().apply {
@@ -27,8 +29,6 @@ data class SourceGetReadableDocumentRequest(
             providerRecordId = bundle.requiredString(Keys.READABLE_PROVIDER_RECORD_ID),
             version = bundle.requiredString(Keys.READABLE_VERSION),
         )
-
-        private val VERSION_PATTERN = Regex("v[1-9][0-9]*")
     }
 }
 
@@ -112,12 +112,17 @@ data class SourceReadableDocumentMetadata(
         require(title.isNotBlank() && title.length <= PaperExtensionContract.MAX_TITLE_CHARACTERS)
         require(contractVersion.matches(CONTRACT_VERSION_PATTERN))
         ExtensionPayloadValidator.requireSafeWebUrl(sourceUrl)
-        require(sourceVersion.matches(Regex("v[1-9][0-9]*")))
+        require(sourceVersion.matches(SOURCE_VERSION_PATTERN))
         require(license == null || license.length <= 160)
         require(sourceSha256.matches(SHA256_PATTERN))
         require(documentSha256.matches(SHA256_PATTERN))
-        require(sections.distinctBy(SourceReadableSection::anchor).size == sections.size)
-        require(assets.distinctBy(SourceReadableAsset::id).size == assets.size)
+        require(sections.hasUniqueKeys(SourceReadableSection::anchor))
+        require(assets.hasUniqueKeys(SourceReadableAsset::id))
+    }
+
+    private inline fun <T> List<T>.hasUniqueKeys(key: (T) -> String): Boolean {
+        val seen = HashSet<String>(size)
+        return all { seen.add(key(it)) }
     }
 
     fun toBundle(): Bundle = Bundle().apply {

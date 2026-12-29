@@ -93,6 +93,8 @@ object IdentifierNormalizer {
 }
 
 object IdentityResolver {
+    private val keyPrefixes = IdentifierType.entries.map { "${it.name.lowercase()}:" }
+
     fun exactKeys(identifiers: Iterable<PaperIdentifier>): Set<String> =
         identifiers.mapTo(linkedSetOf(), ::exactKey)
 
@@ -101,7 +103,7 @@ object IdentityResolver {
         return when (identifier.type) {
             IdentifierType.PROVIDER ->
                 "provider:${identifier.authority}:${identifier.value}"
-            else -> "${identifier.type.name.lowercase()}:${identifier.value}"
+            else -> keyPrefixes[identifier.type.ordinal] + identifier.value
         }
     }
 

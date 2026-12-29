@@ -23,7 +23,11 @@ object IdentifierNormalizer {
     private val legacyArxivPattern =
         Regex("^([a-z][a-z0-9.-]*/\\d{7})(?:v(\\d+))?$", RegexOption.IGNORE_CASE)
 
-    fun doi(raw: String): String {
+    fun doi(raw: String): String = requireNotNull(parseDoi(raw)) { "Invalid DOI: $raw" }
+
+    internal fun doiOrNull(raw: String): String? = runCatching { parseDoi(raw) }.getOrNull()
+
+    private fun parseDoi(raw: String): String? {
         var candidate = raw.trim()
         if (!candidate.startsWith("10.")) {
             candidate = candidate.replace(doiLabel, "")
@@ -32,8 +36,7 @@ object IdentifierNormalizer {
             }
         }
         candidate = decodePercentEscapes(candidate).trim().lowercase()
-        require(candidate.isDoi()) { "Invalid DOI: $raw" }
-        return candidate
+        return candidate.takeIf { it.isDoi() }
     }
 
     private fun String.isDoi(): Boolean {
@@ -49,7 +52,11 @@ object IdentifierNormalizer {
         return true
     }
 
-    fun arxiv(raw: String): NormalizedArxivId {
+    fun arxiv(raw: String): NormalizedArxivId = requireNotNull(parseArxiv(raw)) { "Invalid arXiv ID: $raw" }
+
+    internal fun arxivOrNull(raw: String): NormalizedArxivId? = runCatching { parseArxiv(raw) }.getOrNull()
+
+    private fun parseArxiv(raw: String): NormalizedArxivId? {
         var candidate = raw.trim()
         if (candidate.isNotEmpty() && !candidate.first().isDigit()) {
             candidate = candidate.replace(arxivLabel, "")
@@ -60,7 +67,7 @@ object IdentifierNormalizer {
 
         val match = modernArxivPattern.matchEntire(candidate)
             ?: legacyArxivPattern.matchEntire(candidate)
-            ?: throw IllegalArgumentException("Invalid arXiv ID: $raw")
+            ?: return null
         return NormalizedArxivId(
             baseId = match.groupValues[1].lowercase(),
             version = match.groupValues[2].takeIf(String::isNotEmpty)?.toInt(),

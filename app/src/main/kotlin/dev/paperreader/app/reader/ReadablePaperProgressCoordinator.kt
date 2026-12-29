@@ -7,9 +7,6 @@ import dev.paperreader.logic.reader.ReadablePaperDocument
 import dev.paperreader.logic.reader.ReadablePaperFailure
 import java.time.Duration
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 internal fun readableFailureMessageRes(reason: ReadablePaperFailure): Int = when (reason) {
     ReadablePaperFailure.PAPER_NOT_FOUND -> R.string.readable_reader_paper_missing
@@ -25,11 +22,19 @@ internal fun readableFailureMessageRes(reason: ReadablePaperFailure): Int = when
 
 internal class ReadablePaperProgressCoordinator(
     private val persistence: ReaderStatePersistence,
-    private val scope: CoroutineScope,
+    scope: CoroutineScope,
     private val workId: WorkId,
     private val manifestationId: ManifestationId,
 ) {
-    private var progressSaveJob: Job? = null
+    private lateinit var pendingDocumentSha256: String
+    private var pendingProgression = 0.0
+    private val progressSave = ReaderProgressDebounce(scope) {
+        val documentSha256 = pendingDocumentSha256
+        val progression = pendingProgression
+        persistence.persist { existing, now ->
+            readableStateForProgress(existing, workId, manifestationId, documentSha256, progression, now)
+        }
+    }
 
     suspend fun prepareOpen(document: ReadablePaperDocument): Double? =
         persistence.open(
@@ -52,20 +57,9 @@ internal class ReadablePaperProgressCoordinator(
         )
 
     fun scheduleProgressSave(document: ReadablePaperDocument, progression: Double) {
-        progressSaveJob?.cancel()
-        progressSaveJob = scope.launch {
-            delay(PROGRESS_SAVE_DEBOUNCE_MILLIS)
-            persistence.persist { existing, now ->
-                readableStateForProgress(
-                    existing,
-                    workId,
-                    manifestationId,
-                    document.documentSha256,
-                    progression,
-                    now,
-                )
-            }
-        }
+        pendingDocumentSha256 = document.documentSha256
+        pendingProgression = progression
+        progressSave.schedule()
     }
 
     fun flush(
@@ -73,7 +67,7 @@ internal class ReadablePaperProgressCoordinator(
         progression: Double?,
         sessionDuration: Duration?,
     ) {
-        progressSaveJob?.cancel()
+        progressSave.cancel()
         persistence.flush(
             stateForUpdate = if (document != null && progression != null) {
                 { existing, now ->
@@ -94,10 +88,6 @@ internal class ReadablePaperProgressCoordinator(
     }
 
     fun cancel() {
-        progressSaveJob?.cancel()
-    }
-
-    private companion object {
-        const val PROGRESS_SAVE_DEBOUNCE_MILLIS = 750L
+        progressSave.cancel()
     }
 }

@@ -1,5 +1,7 @@
 package dev.paperreader.app.reader
 
+import android.graphics.RectF
+import android.util.SparseArray
 import dev.paperreader.logic.domain.ManifestationId
 import dev.paperreader.logic.domain.ReadingBookmark
 import dev.paperreader.logic.domain.ReadingLocator
@@ -9,6 +11,7 @@ import dev.paperreader.logic.domain.WorkId
 import androidx.lifecycle.ViewModel
 import java.time.Duration
 import java.time.Instant
+import kotlin.math.abs
 
 internal class ReaderSessionViewModel : ViewModel() {
     private var accumulatedMillis = 0L
@@ -37,14 +40,6 @@ internal data class ReaderPosition(
     val progression: Double,
 )
 
-internal data class ReaderPageLocation(
-    val pageIndex: Int,
-    val left: Float,
-    val top: Float,
-    val right: Float,
-    val bottom: Float,
-)
-
 internal fun calculateReaderPosition(firstVisiblePage: Int, pageCount: Int): ReaderPosition? {
     if (pageCount <= 0) return null
     val pageIndex = firstVisiblePage.coerceIn(0, pageCount - 1)
@@ -54,46 +49,36 @@ internal fun calculateReaderPosition(firstVisiblePage: Int, pageCount: Int): Rea
     )
 }
 
-internal fun calculateDominantReaderPosition(
+internal fun dominantReaderPage(
     firstVisiblePage: Int,
     pageCount: Int,
     viewportWidth: Int,
     viewportHeight: Int,
-    pageLocations: List<ReaderPageLocation>,
-): ReaderPosition? {
-    val fallback = calculateReaderPosition(firstVisiblePage, pageCount) ?: return null
-    if (viewportWidth <= 0 || viewportHeight <= 0) return fallback
-
-    val dominantPage = pageLocations
-        .asSequence()
-        .filter { location ->
-            location.pageIndex in 0 until pageCount &&
-                location.left.isFinite() && location.top.isFinite() &&
-                location.right.isFinite() && location.bottom.isFinite()
-        }
-        .mapNotNull { location ->
-            val visibleWidth = (
-                minOf(location.right, viewportWidth.toFloat()) - maxOf(location.left, 0f)
-                ).coerceAtLeast(0f)
-            val visibleHeight = (
-                minOf(location.bottom, viewportHeight.toFloat()) - maxOf(location.top, 0f)
-                ).coerceAtLeast(0f)
-            val visibleArea = visibleWidth * visibleHeight
-            if (visibleArea <= 0f || !visibleArea.isFinite()) return@mapNotNull null
-            val centerDistance = kotlin.math.abs(
-                (location.top + location.bottom) / 2f - viewportHeight / 2f,
-            )
-            Triple(location.pageIndex, visibleArea, centerDistance)
-        }
-        .maxWithOrNull(
-            compareBy<Triple<Int, Float, Float>> { it.second }
-                .thenBy { -it.third }
-                .thenBy { -it.first },
-        )
-        ?.first
-        ?: fallback.pageIndex
-
-    return calculateReaderPosition(dominantPage, pageCount)
+    pageLocations: SparseArray<RectF>,
+): Int {
+    var bestPage = firstVisiblePage.coerceIn(0, pageCount - 1)
+    if (viewportWidth <= 0 || viewportHeight <= 0) return bestPage
+    var bestArea = 0f
+    var bestDistance = Float.POSITIVE_INFINITY
+    for (index in 0 until pageLocations.size()) {
+        val page = pageLocations.keyAt(index)
+        if (page !in 0 until pageCount) continue
+        val bounds = pageLocations.valueAt(index)
+        if (!bounds.left.isFinite() || !bounds.top.isFinite() ||
+            !bounds.right.isFinite() || !bounds.bottom.isFinite()
+        ) continue
+        val width = minOf(bounds.right, viewportWidth.toFloat()) - maxOf(bounds.left, 0f)
+        val height = minOf(bounds.bottom, viewportHeight.toFloat()) - maxOf(bounds.top, 0f)
+        if (width <= 0f || height <= 0f) continue
+        val area = width * height
+        if (area <= 0f || area < bestArea) continue
+        val distance = abs((bounds.top + bounds.bottom) / 2f - viewportHeight / 2f)
+        if (area == bestArea && distance >= bestDistance) continue
+        bestPage = page
+        bestArea = area
+        bestDistance = distance
+    }
+    return bestPage
 }
 
 internal fun selectInitialReaderPosition(

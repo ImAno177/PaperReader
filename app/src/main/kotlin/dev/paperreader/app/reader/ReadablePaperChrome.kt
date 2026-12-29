@@ -292,31 +292,39 @@ internal fun resolveReadablePaperPrimaryActionStyle(
     )
 }
 
-internal fun showReadablePaperProgress(toolbar: Toolbar, progression: Double) {
-    val percent = (progression.toFloat().coerceIn(0f, 1f) * 100).toInt()
-    val label = toolbar.context.getString(R.string.readable_reader_progress, percent)
-    if (toolbar.subtitle?.toString() != label) toolbar.subtitle = label
-    val slider = (toolbar.parent as View).findViewById<SeekBar>(R.id.readable_reader_position)
-    slider.visibility = View.VISIBLE
-    if (slider.tag != SLIDER_DRAGGING && slider.progress != percent) slider.progress = percent
-}
+internal class ReadablePaperProgressViews(
+    private val toolbar: Toolbar,
+    private val slider: SeekBar,
+    private val webView: ReadablePaperWebView,
+) : SeekBar.OnSeekBarChangeListener {
+    private var displayedPercent = -1
+    private var dragging = false
 
-internal fun bindReadablePaperPositionSlider(slider: SeekBar, webView: ReadablePaperWebView) {
-    slider.setOnSeekBarChangeListener(
-        object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                if (fromUser) webView.scrollToPercent(progress)
-            }
+    init {
+        slider.setOnSeekBarChangeListener(this)
+    }
 
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-                seekBar.tag = SLIDER_DRAGGING
-            }
+    fun show(progression: Double) {
+        val percent = (progression.toFloat().coerceIn(0f, 1f) * 100).toInt()
+        if (displayedPercent != percent) {
+            displayedPercent = percent
+            toolbar.subtitle = toolbar.context.getString(R.string.readable_reader_progress, percent)
+            if (slider.visibility != View.VISIBLE) slider.visibility = View.VISIBLE
+        }
+        if (!dragging && slider.progress != percent) slider.progress = percent
+    }
 
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                seekBar.tag = null
-            }
-        },
-    )
+    override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+        if (fromUser) webView.scrollToPercent(progress)
+    }
+
+    override fun onStartTrackingTouch(seekBar: SeekBar) {
+        dragging = true
+    }
+
+    override fun onStopTrackingTouch(seekBar: SeekBar) {
+        dragging = false
+    }
 }
 
 internal fun applyReadablePaperCommunityChrome(
@@ -437,5 +445,3 @@ private fun AppCompatActivity.showOriginalUnavailable() {
 
 private const val CITATION_RETURN_MOTION_MILLIS = 160L
 private const val READER_CHROME_MOTION_MILLIS = 220L
-
-private const val SLIDER_DRAGGING = "dragging"

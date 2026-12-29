@@ -63,11 +63,17 @@ fun PaperMetaRow(
     identifier: String?,
     modifier: Modifier = Modifier,
 ) {
-    val metadata = listOfNotNull(
-        source?.takeIf(String::isNotBlank),
-        year?.takeIf(String::isNotBlank),
-        identifier?.takeIf(String::isNotBlank),
-    ).joinToString(" · ")
+    val metadata = buildString {
+        if (!source.isNullOrBlank()) append(source)
+        if (!year.isNullOrBlank()) {
+            if (isNotEmpty()) append(" · ")
+            append(year)
+        }
+        if (!identifier.isNullOrBlank()) {
+            if (isNotEmpty()) append(" · ")
+            append(identifier)
+        }
+    }
     Text(
         text = metadata,
         modifier = modifier.fillMaxWidth(),
@@ -124,6 +130,10 @@ fun PaperIdentityBlock(
 
 @Composable
 fun paperAuthorSummary(authors: List<String>): String {
-    val shown = authors.take(2).joinToString().ifBlank { stringResource(R.string.unknown_authors) }
+    val shown = when (authors.size) {
+        0 -> ""
+        1 -> authors[0]
+        else -> "${authors[0]}, ${authors[1]}"
+    }.ifBlank { stringResource(R.string.unknown_authors) }
     return if (authors.size > 2) stringResource(R.string.authors_and_more, shown, authors.size - 2) else shown
 }

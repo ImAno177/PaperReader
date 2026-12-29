@@ -71,15 +71,16 @@ internal class PdfLexer(private val source: PdfByteSource) {
     var position: Long = 0L
     private var window = ByteArray(0)
     private var windowStart = 0L
+    private val wordBuffer = StringBuilder()
 
     fun byteAt(offset: Long): Int {
         if (offset < 0L || offset >= source.size) return -1
-        if (offset < windowStart || offset >= windowStart + window.size) {
-            windowStart = offset
-            window = source.read(offset, minOf(WINDOW_BYTES.toLong(), source.size - offset).exactInt(0..WINDOW_BYTES))
-            if (window.isEmpty()) return -1
-        }
-        return window[(offset - windowStart).exactInt(0..window.size)].toInt() and 0xff
+        val index = offset - windowStart
+        if (index >= 0 && index < window.size) return window[index.toInt()].toInt() and 0xff
+        windowStart = offset
+        window = source.read(offset, minOf(WINDOW_BYTES.toLong(), source.size - offset).exactInt(0..WINDOW_BYTES))
+        if (window.isEmpty()) return -1
+        return window[0].toInt() and 0xff
     }
 
     fun peek(): Int = byteAt(position)
@@ -88,7 +89,7 @@ internal class PdfLexer(private val source: PdfByteSource) {
         while (true) {
             val b = peek()
             when {
-                b in WHITESPACE -> position++
+                isWhitespace(b) -> position++
                 b == PERCENT -> {
                     while (peek().let { it >= 0 && it != LF && it != CR }) position++
                 }
@@ -99,15 +100,15 @@ internal class PdfLexer(private val source: PdfByteSource) {
 
     fun readWord(): String {
         skipWhitespace()
-        val out = StringBuilder()
+        wordBuffer.clear()
         while (true) {
             val b = peek()
             if (b < 0 || isDelimiterOrWhitespace(b)) break
-            if (out.length >= MAX_TOKEN_LENGTH) throw PdfFormatException("Token is too long")
-            out.append(b.toChar())
+            if (wordBuffer.length >= MAX_TOKEN_LENGTH) throw PdfFormatException("Token is too long")
+            wordBuffer.append(b.toChar())
             position++
         }
-        return out.toString()
+        return wordBuffer.toString()
     }
 
     fun readInteger(): Int = readWord().toIntOrNull()?.takeIf { it >= 0 }
@@ -128,7 +129,7 @@ internal class PdfLexer(private val source: PdfByteSource) {
             LEFT_PAREN -> parseLiteralString()
             LESS_THAN -> if (byteAt(position + 1) == LESS_THAN) parseDictionary(depth) else parseHexString()
             LEFT_BRACKET -> parseArray(depth)
-            in NUMBER_START -> parseNumberOrReference()
+            '+'.code, '-'.code, '.'.code, in '0'.code..'9'.code -> parseNumberOrReference()
             else -> when (val word = readWord()) {
                 "true" -> true
                 "false" -> false
@@ -216,7 +217,7 @@ internal class PdfLexer(private val source: PdfByteSource) {
         while (true) {
             val b = nextByte()
             if (b == GREATER_THAN) break
-            if (b in WHITESPACE) continue
+            if (isWhitespace(b)) continue
             val nibble = hexValue(b) ?: throw PdfFormatException("Invalid hexadecimal string")
             val high = pendingHigh
             if (high == null) {
@@ -289,7 +290,16 @@ internal class PdfLexer(private val source: PdfByteSource) {
         else -> null
     }
 
-    private fun isDelimiterOrWhitespace(b: Int): Boolean = b in WHITESPACE || b in DELIMITERS
+    private fun isWhitespace(b: Int): Boolean = when (b) {
+        0, 9, LF, 12, CR, 32 -> true
+        else -> false
+    }
+
+    private fun isDelimiterOrWhitespace(b: Int): Boolean = when (b) {
+        LEFT_PAREN, RIGHT_PAREN, LESS_THAN, GREATER_THAN, LEFT_BRACKET, RIGHT_BRACKET,
+        '{'.code, '}'.code, SLASH, PERCENT -> true
+        else -> isWhitespace(b)
+    }
 
     private companion object {
         const val WINDOW_BYTES = 64 * 1024
@@ -310,11 +320,5 @@ internal class PdfLexer(private val source: PdfByteSource) {
         const val GREATER_THAN = '>'.code
         const val LEFT_BRACKET = '['.code
         const val RIGHT_BRACKET = ']'.code
-        val WHITESPACE = setOf(0, 9, LF, 12, CR, 32)
-        val DELIMITERS = setOf(
-            LEFT_PAREN, RIGHT_PAREN, LESS_THAN, GREATER_THAN, LEFT_BRACKET, RIGHT_BRACKET,
-            '{'.code, '}'.code, SLASH, PERCENT,
-        )
-        val NUMBER_START = setOf('+'.code, '-'.code, '.'.code) + ('0'.code..'9'.code)
     }
 }

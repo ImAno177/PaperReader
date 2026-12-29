@@ -246,9 +246,13 @@ internal object BibTeXWriter {
             } else {
                 require(entry.citationKey == null) { "Duplicate BibTeX citation key" }
                 var suffix = nextSuffix[normalized] ?: 2
-                while (!usedKeys.add("$normalized-$suffix")) suffix++
+                var candidate = "$normalized-$suffix"
+                while (!usedKeys.add(candidate)) {
+                    suffix++
+                    candidate = "$normalized-$suffix"
+                }
                 nextSuffix[normalized] = suffix + 1
-                "$baseKey-$suffix"
+                if (baseKey == normalized) candidate else "$baseKey-$suffix"
             }
             append('@').append(entry.entryType).append('{').append(key).append(",\n")
             appendField("title", entry.title)
@@ -304,14 +308,15 @@ internal object BibTeXWriter {
 
     private fun stableCitationKey(entry: BibliographyEntry): String {
         val raw = entry.authors.firstOrNull().orEmpty()
-        val safe = buildString {
+        if (raw.isEmpty() && entry.publishedAt == null) return "paper"
+        return buildString {
             for (c in raw) {
                 if (c == ',' || c == ' ' || length == 24) break
                 if (c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9') append(c)
             }
-        }.ifBlank { "paper" }
-        val year = entry.publishedAt?.year?.toString().orEmpty()
-        return "$safe$year"
+            if (isEmpty()) append("paper")
+            entry.publishedAt?.let { append(it.year) }
+        }
     }
 
     private val escapes = arrayOfNulls<String>(128).apply {

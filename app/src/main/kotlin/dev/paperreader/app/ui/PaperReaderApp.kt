@@ -132,7 +132,7 @@ private fun PaperReaderContent(
         )
     }
     val screenViewModelFactory = remember(logic, downloadWorkScheduler, restoreSessionStore, preferences) {
-        ScreenViewModelFactory(logic, preferences, downloadWorkScheduler, restoreSessionStore)
+        ScreenViewModelFactory(logic, preferences, downloadWorkScheduler, restoreSessionStore, application.paperRemovals)
     }
     val automaticRefreshEnabled by preferences.automaticSavedSearchRefreshEnabled
         .collectAsStateWithLifecycle(false)

@@ -635,6 +635,44 @@
     <string name="library_add_to_collection">Add to collection</string>
     <string name="library_select_paper">Select paper</string>
     <string name="library_selection_clear">Clear selection</string>
+    <string name="library_selection_more">More selection actions</string>
+    <string name="library_selection_add_tags">Add tags</string>
+    <string name="library_selection_set_status">Set reading status</string>
+    <string name="library_selection_remove">Remove from library</string>
+    <plurals name="library_remove_selected_title">
+        <item quantity="one">Remove %1$d paper?</item>
+        <item quantity="other">Remove %1$d papers?</item>
+    </plurals>
+    <plurals name="library_add_tags_title">
+        <item quantity="one">Add a tag to %1$d paper</item>
+        <item quantity="other">Add a tag to %1$d papers</item>
+    </plurals>
+    <plurals name="library_removed_count">
+        <item quantity="one">Removed %1$d paper</item>
+        <item quantity="other">Removed %1$d papers</item>
+    </plurals>
+    <string name="library_undo">Undo</string>
+    <plurals name="library_removal_kept">
+        <item quantity="one">%1$d paper could not be removed and stays in your library.</item>
+        <item quantity="other">%1$d papers could not be removed and stay in your library.</item>
+    </plurals>
+    <plurals name="library_removal_blocked">
+        <item quantity="one">%1$d paper has local files or an active task and stays in your library.</item>
+        <item quantity="other">%1$d papers have local files or an active task and stay in your library.</item>
+    </plurals>
+    <plurals name="library_tags_added">
+        <item quantity="one">Tag added to %1$d paper.</item>
+        <item quantity="other">Tag added to %1$d papers.</item>
+    </plurals>
+    <plurals name="library_tags_limited">
+        <item quantity="one">%1$d paper already has the 50-tag limit.</item>
+        <item quantity="other">%1$d papers already have the 50-tag limit.</item>
+    </plurals>
+    <plurals name="library_status_set">
+        <item quantity="one">Reading status changed for %1$d paper.</item>
+        <item quantity="other">Reading status changed for %1$d papers.</item>
+    </plurals>
+    <string name="library_selection_failed">Some changes could not be saved.</string>
     <plurals name="library_selected_count">
         <item quantity="one">%1$d selected</item>
         <item quantity="other">%1$d selected</item>

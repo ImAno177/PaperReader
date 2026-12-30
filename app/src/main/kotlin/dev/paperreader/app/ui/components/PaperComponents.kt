@@ -67,7 +67,6 @@ import dev.paperreader.app.ui.theme.controlBorder
 import dev.paperreader.app.ui.theme.controlFill
 import dev.paperreader.app.ui.theme.headingFont
 import dev.paperreader.app.ui.theme.PaperThemeTokens
-import dev.paperreader.app.ui.theme.primaryForeground
 
 @Composable
 fun PaperAppBarTitle(text: String) {
@@ -284,7 +283,6 @@ fun PaperSurface(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tokens = PaperTheme.tokens
-    val shape = remember(tokens.cornerRadius) { RoundedCornerShape(tokens.cornerRadius) }
     val surfaceModifier = if (onClick == null) {
         Modifier.fillMaxWidth()
     } else {
@@ -335,7 +333,7 @@ fun PaperSurface(
     ) {
         Surface(
             modifier = surfaceModifier,
-            shape = shape,
+            shape = MaterialTheme.shapes.small,
             color = containerColor,
             contentColor = tokens.ink,
             border = if (tokens.outlined) BorderStroke(tokens.borderWidth, tokens.border) else BorderStroke(1.dp, tokens.divider),
@@ -470,9 +468,10 @@ private fun Modifier.paperHardShadow(
     color: Color,
     offset: Dp,
     cornerRadius: Dp,
-): Modifier = drawBehind {
-    val shift = offset.toPx()
-    if (shift > 0f) {
+): Modifier {
+    if (offset == 0.dp) return this
+    return drawBehind {
+        val shift = offset.toPx()
         val radius = cornerRadius.toPx()
         drawRoundRect(
             color = color,
@@ -480,8 +479,8 @@ private fun Modifier.paperHardShadow(
             size = Size((size.width - shift).coerceAtLeast(0f), (size.height - shift).coerceAtLeast(0f)),
             cornerRadius = CornerRadius(radius, radius),
         )
-    }
-}.padding(end = offset, bottom = offset)
+    }.padding(end = offset, bottom = offset)
+}
 
 internal fun PaperThemeTokens.statusBadgeOutline(accent: Color): Color =
     if (borderWidth >= 2.dp) border else accent.copy(alpha = 0.70f)
@@ -496,13 +495,14 @@ fun StatusBadge(
     val tokens = PaperTheme.tokens
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(tokens.cornerRadius / 2),
+        shape = MaterialTheme.shapes.extraSmall,
         color = color.copy(alpha = 0.18f).compositeOver(tokens.surface),
         contentColor = tokens.ink,
-        border = BorderStroke(
-            (tokens.borderWidth - 0.5.dp).coerceAtLeast(1.dp),
-            tokens.statusBadgeOutline(color),
-        ).takeIf { tokens.outlined },
+        border = if (tokens.outlined) {
+            BorderStroke((tokens.borderWidth - 0.5.dp).coerceAtLeast(1.dp), tokens.statusBadgeOutline(color))
+        } else {
+            null
+        },
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -531,7 +531,7 @@ fun PaperProgress(
 ) {
     val tokens = PaperTheme.tokens
     val boundedProgress = progress.coerceIn(0f, 1f)
-    val barShape = RoundedCornerShape(tokens.cornerRadius / 2)
+    val barShape = MaterialTheme.shapes.extraSmall
     val barBorderColor = tokens.border.copy(alpha = 0.35f)
     if (label != null) {
         Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -549,7 +549,7 @@ fun PaperProgress(
                     .height(8.dp)
                     .clip(barShape)
                     .border(1.dp, barBorderColor, barShape),
-                color = tokens.primaryForeground,
+                color = MaterialTheme.colorScheme.primary,
                 trackColor = tokens.surfaceMuted,
                 gapSize = 0.dp,
                 drawStopIndicator = {},
@@ -568,7 +568,7 @@ fun PaperProgress(
                     .height(8.dp)
                     .clip(barShape)
                     .border(1.dp, barBorderColor, barShape),
-                color = tokens.primaryForeground,
+                color = MaterialTheme.colorScheme.primary,
                 trackColor = tokens.surfaceMuted,
                 gapSize = 0.dp,
                 drawStopIndicator = {},
@@ -583,7 +583,7 @@ fun PaperProgress(
                 .height(8.dp)
                 .clip(barShape)
                 .border(1.dp, barBorderColor, barShape),
-            color = tokens.primaryForeground,
+            color = MaterialTheme.colorScheme.primary,
             trackColor = tokens.surfaceMuted,
             gapSize = 0.dp,
             drawStopIndicator = {},

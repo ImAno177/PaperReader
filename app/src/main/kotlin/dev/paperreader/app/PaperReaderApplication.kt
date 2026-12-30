@@ -3,6 +3,7 @@ package dev.paperreader.app
 import android.app.Application
 import android.os.Looper
 import android.webkit.WebView
+import dev.paperreader.app.continuereading.observeContinueReadingSurfaces
 import dev.paperreader.app.search.GOOGLE_SEARCH_DATA_SUFFIX
 import dev.paperreader.app.download.DownloadWorkScheduler
 import dev.paperreader.app.extensions.CommunityThemeExtensionManager
@@ -12,11 +13,13 @@ import dev.paperreader.app.extensions.SourceExtensionUpdateScheduler
 import dev.paperreader.app.extensions.refreshExtensionCatalogs
 import dev.paperreader.app.extensions.reconcileInstalledExtensions
 import dev.paperreader.app.extensions.TrustedThemeExtension
+import dev.paperreader.app.library.PaperRemovalQueue
 import dev.paperreader.app.settings.PaperReaderPreferences
 import dev.paperreader.app.updates.SavedSearchNotificationPublisher
 import dev.paperreader.app.updates.SavedSearchRefreshScheduler
 import dev.paperreader.logic.PaperReaderConfiguration
 import dev.paperreader.logic.PaperReaderLogic
+import dev.paperreader.logic.domain.WorkId
 import dev.paperreader.logic.plugin.TrustedSourceExtension
 import dev.paperreader.logic.plugin.ExtensionStoreRegistry
 import dev.paperreader.extensions.api.SourceCapability
@@ -36,6 +39,13 @@ class PaperReaderApplication : Application() {
     internal var startupExtensionReconcile: Job? = null
         private set
     val preferences: PaperReaderPreferences by lazy { PaperReaderPreferences(this) }
+    val paperRemovals: PaperRemovalQueue by lazy {
+        PaperRemovalQueue(
+            scope = applicationIoScope,
+            preflight = { logic.useCases.removePaper.preflight(WorkId(it)) },
+            remove = { logic.useCases.removePaper.await(WorkId(it)) },
+        )
+    }
     val extensionStoreRegistry: ExtensionStoreRegistry
         get() = logic.extensionStores
     val themeExtensionManager: CommunityThemeExtensionManager by lazy {
@@ -87,6 +97,7 @@ class PaperReaderApplication : Application() {
             sourceExtensionUpdateScheduler.schedule()
             savedSearchRefreshScheduler.reconcile()
         }
+        applicationIoScope.launch { observeContinueReadingSurfaces() }
         val startupReconcile = applicationIoScope.launch { reconcileInstalledExtensions() }
         startupExtensionReconcile = startupReconcile
         applicationIoScope.launch {

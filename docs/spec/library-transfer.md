@@ -8,6 +8,9 @@ Settings > Data and backup holds these formats. Every import shows a preview and
 stays supported. Each work lists its tag names. The year-only date field is optional, so the wire version does not change.
 A backup without tag data restores with no tags. A restore reuses a tag whose name matches ignoring case. A paper already at
 its 50-tag limit keeps its tags, and each restored tag that does not fit is reported as a `tag_limit_reached` restore conflict.
+Metadata backup also carries each paper's note and its Read later position as optional fields. A backup without them restores
+with no note and no queue entry. A restored note never replaces a note already on the device; it fills only a paper that has none.
+Restored queue entries append in backup position order, and a paper already queued keeps its place.
 Metadata backup excludes PDFs, readable HTML caches, extension APKs, credentials, and local filesystem paths.
 
 **Full library backup** contains `library.json`, `metadata.backup`, and generated `documents/*.pdf` entries. PDFs are streamed
@@ -47,7 +50,8 @@ warning, because the domain does not store month-only dates. No missing date com
 
 ## Notes
 
-Markdown export includes annotated papers, note text, exact quotes, canonical identifiers, document SHA-256, block and offset anchors,
+Markdown export includes annotated papers and papers that have only a paper note. A paper note appears in its own
+`Paper note` section. Each exported paper includes its note text, exact quotes, canonical identifiers, document SHA-256, block and offset anchors,
 page numbers when known, and surrounding quote context. Text is escaped as literal blocks. It is a read-only export, not a note-import
 or cross-revision re-anchoring format.
 

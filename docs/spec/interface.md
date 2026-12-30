@@ -4,7 +4,7 @@
 
 Root destinations are Library, Search, Updates, History, and More. More groups settings into branches:
 
-- Library: Collections, Tags, Highlights, and Stats.
+- Library: Collections, Tags, Highlights, Read later, and Stats.
 - Add papers: Import PDF, Download queue, Sources, and Marketplace.
 - App: Settings and About.
 
@@ -26,7 +26,8 @@ title, an optional supporting line, and a trailing chevron, and no leading icon.
 
 - Tapping a saved paper opens the mobile arXiv version if one exists, otherwise the downloaded PDF. A paper
   with neither opens Paper details. Each card has a Paper details button. A long press selects the card; while
-  papers are selected, a tap toggles a card and the top bar adds the selection to a collection.
+  papers are selected, a tap toggles a card. The top bar adds the selection to a collection, and its overflow menu adds
+  tags, sets reading status, or removes the papers. Removal is undoable for 5 seconds, as in [Library](library.md#removing-papers).
   History and Updates open saved papers the same way.
 - Grid cards wrap full titles, omit authors, and show one compact state row. List cards show at most two
   authors and a remainder count, with the Paper details button beside the source line. Reading-status filters
@@ -49,6 +50,19 @@ title, an optional supporting line, and a trailing chevron, and no leading icon.
   unfiltered list at its own scroll position.
 - Paper Detail shows DOI and license labels as text, not status badges.
 - A zero-percent reading state reserves no space for a progress bar.
+
+## Entry points
+
+- A `https://arxiv.org` link (`/abs/`, `/pdf/`, or `/html/`, also `www.arxiv.org`) or a `https://doi.org` link (also
+  `dx.doi.org`) opens PaperReader through the same identifier routing as shared text. An exact arXiv ID and version or a
+  DOI opens the search preview, and the app never fetches the link itself. A link that is not an exact identifier shows
+  the invalid-input message.
+- The launcher has a static Search shortcut that opens the Search root. A dynamic Continue reading shortcut resumes the
+  paper that the Library's Continue reading card resumes. It appears only while such a paper exists, and it updates when
+  reading state changes.
+- A home-screen Continue reading widget shows that paper's title and reading progress. Tapping it resumes the paper the
+  same way. With nothing in progress, it shows an empty state with Open PaperReader, which opens the app. The widget
+  refreshes after reading state changes, coalesced into one background refresh.
 
 ## Download queue
 

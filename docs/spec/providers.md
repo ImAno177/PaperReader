@@ -12,11 +12,16 @@ Providers are Android APKs from a separate repository. Each declares one or more
 | Crossref | Metadata engine | Exact normalized DOI only; never fuzzy discovery |
 | arXiv | Content source | Phrase-aware title search plus exact identifier and version lookup, and manifestations |
 | Europe PMC | Content source | Biomedical discovery, DOI, PMID, and PMCID lookup, and manifestations |
+| OpenAlex | Content source | DOI, PMID, and OpenAlex ID lookup, first-page relevance search, and open-access PDF manifestations, without an API key |
+| dblp | Search engine | Computer science discovery and dblp key details; electronic-edition links carry no license |
+| OpenReview | Content source | Free-text article search, with the PDF link and license the API returns |
+| INSPIRE-HEP | Content source | High-energy physics discovery, DOI and arXiv lookup, the citation graph, and open full-text manifestations with the license the API returns |
 
 Each extension ships its own signed APK, version, release notes, and registry record from
 [`PaperReader-sources`](https://github.com/ImAno177/PaperReader-sources), so a provider upgrade needs no host
 rebuild. Semantic Scholar is the preferred natural-language engine. arXiv and Europe PMC also answer
-discovery, so search works when Semantic Scholar is rate-limited or unavailable.
+discovery, so search works when Semantic Scholar is rate-limited or unavailable. OpenAlex pages past the first
+result page only with an API key, which is not supported, so it returns one page.
 
 ## Federated search
 

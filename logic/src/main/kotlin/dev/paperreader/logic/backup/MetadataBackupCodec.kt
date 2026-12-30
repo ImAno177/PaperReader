@@ -9,7 +9,10 @@ import dev.paperreader.logic.domain.SHA256_HEX
 import dev.paperreader.logic.domain.SavedSearchFailureKind
 import dev.paperreader.logic.domain.identity.IdentifierNormalizer
 import dev.paperreader.logic.domain.identity.IdentityResolver
+import dev.paperreader.logic.domain.MAX_PAPER_NOTE_LENGTH
 import dev.paperreader.logic.domain.MAX_TAGS_PER_PAPER
+import dev.paperreader.logic.domain.normalizePaperNote
+import dev.paperreader.logic.domain.paperNoteLength
 import dev.paperreader.logic.domain.normalizeCollectionName
 import dev.paperreader.logic.domain.normalizeTagName
 import dev.paperreader.logic.domain.tagNameKey
@@ -201,6 +204,11 @@ internal object MetadataBackupCodec {
                 require(normalizeTagName(tag) == tag)
                 if (tagKeys != null && !tagKeys.add(tagNameKey(tag))) return invalid("duplicate_tag", "Duplicate tag on a work")
             }
+            work.paperNote?.let { note ->
+                require(normalizePaperNote(note) == note && paperNoteLength(note) <= MAX_PAPER_NOTE_LENGTH)
+                require('\u0000' !in note)
+            }
+            require(work.readLaterPosition == null || work.readLaterPosition >= 0)
             val authorPositions = if (work.authors.size > 1) HashSet<Int>() else null
             work.authors.forEach { author ->
                 require(author.position >= 0 && authorPositions?.add(author.position) != false)

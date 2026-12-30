@@ -65,6 +65,10 @@ fun PaperReaderApp(
     onOpenUpdatesConsumed: (Long) -> Unit,
     openExtensionsRequestId: Long?,
     onOpenExtensionsConsumed: (Long) -> Unit,
+    openSearchRequestId: Long?,
+    onOpenSearchConsumed: (Long) -> Unit,
+    continueReadingRequestId: Long?,
+    onContinueReadingConsumed: (Long) -> Unit,
 ) {
     val themeKey by preferences.themeKey.collectAsStateWithLifecycle(PaperThemePreset.WARM_PAPER.storageKey)
     val themeMode by preferences.themeMode.collectAsStateWithLifecycle(PaperThemeMode.SYSTEM)
@@ -101,6 +105,10 @@ fun PaperReaderApp(
                     onOpenUpdatesConsumed = onOpenUpdatesConsumed,
                     openExtensionsRequestId = openExtensionsRequestId,
                     onOpenExtensionsConsumed = onOpenExtensionsConsumed,
+                    openSearchRequestId = openSearchRequestId,
+                    onOpenSearchConsumed = onOpenSearchConsumed,
+                    continueReadingRequestId = continueReadingRequestId,
+                    onContinueReadingConsumed = onContinueReadingConsumed,
                 ),
             )
         }
@@ -132,7 +140,7 @@ private fun PaperReaderContent(
         )
     }
     val screenViewModelFactory = remember(logic, downloadWorkScheduler, restoreSessionStore, preferences) {
-        ScreenViewModelFactory(logic, preferences, downloadWorkScheduler, restoreSessionStore)
+        ScreenViewModelFactory(logic, preferences, downloadWorkScheduler, restoreSessionStore, application.paperRemovals)
     }
     val automaticRefreshEnabled by preferences.automaticSavedSearchRefreshEnabled
         .collectAsStateWithLifecycle(false)

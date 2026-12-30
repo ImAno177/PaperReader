@@ -22,6 +22,7 @@ import dev.paperreader.logic.domain.AnnotationSelection
 import dev.paperreader.logic.domain.MAX_ANNOTATION_NOTE_LENGTH
 import dev.paperreader.logic.domain.WorkId
 import dev.paperreader.logic.domain.repository.RemoveAnnotationResult
+import dev.paperreader.logic.domain.repository.RestoreAnnotationResult
 import dev.paperreader.logic.domain.repository.SaveAnnotationResult
 import dev.paperreader.logic.domain.repository.UpdateAnnotationNoteResult
 import dev.paperreader.logic.reader.ReadablePaperDocument
@@ -370,15 +371,43 @@ internal class ReadablePaperAnnotationController(
                         toast(R.string.readable_reader_annotation_delete_failed, Toast.LENGTH_LONG)
                         return@launch
                     }
-                    toast(
-                        if (result == RemoveAnnotationResult.Removed) R.string.readable_reader_annotation_deleted
-                        else R.string.readable_reader_annotation_missing,
-                        Toast.LENGTH_SHORT,
-                    )
+                    if (result == RemoveAnnotationResult.Removed) {
+                        showDeletedAnnotationSnackbar(annotation)
+                    } else {
+                        toast(R.string.readable_reader_annotation_missing, Toast.LENGTH_SHORT)
+                    }
                     onDeleted()
                 }
             }
             .show()
+    }
+
+    private fun showDeletedAnnotationSnackbar(annotation: Annotation) {
+        Snackbar.make(webView, R.string.readable_reader_annotation_deleted, ANNOTATION_UNDO_WINDOW_MILLIS)
+            .setAction(R.string.readable_reader_annotation_undo) { restoreDeletedAnnotation(annotation) }
+            .show()
+    }
+
+    private fun restoreDeletedAnnotation(annotation: Annotation) {
+        activity.lifecycleScope.launch {
+            val result = try {
+                withContext(Dispatchers.IO) { logic().useCases.restoreAnnotation.await(annotation) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                toast(R.string.readable_reader_annotation_save_failed, Toast.LENGTH_LONG)
+                return@launch
+            }
+            when (result) {
+                RestoreAnnotationResult.Restored,
+                RestoreAnnotationResult.AlreadyExists,
+                -> Unit
+                RestoreAnnotationResult.OverlapsExisting ->
+                    toast(R.string.readable_reader_annotation_overlap, Toast.LENGTH_LONG)
+                RestoreAnnotationResult.PaperNotFound ->
+                    toast(R.string.readable_reader_annotation_missing, Toast.LENGTH_LONG)
+            }
+        }
     }
 
     private fun showInvalidNote(editor: AnnotationEditor) {
@@ -417,6 +446,7 @@ private data class AnnotationEditor(
 )
 
 private const val PREVIEW_LENGTH = 72
+private const val ANNOTATION_UNDO_WINDOW_MILLIS = 5_000
 private val PREVIEW_WHITESPACE = Regex("\\s+").toPattern()
 private val READABLE_ANNOTATION_ID = Regex("ann-[0-9a-f]{64}")
 

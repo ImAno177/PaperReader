@@ -97,6 +97,7 @@ internal object AppRoutes {
     const val MORE_DOWNLOAD_QUEUE = "more/download-queue"
     const val MORE_STATS = "more/stats"
     const val MORE_HIGHLIGHTS = "more/highlights"
+    const val MORE_READ_LATER = "more/read-later"
     const val MORE_SETTINGS = "more/settings"
     const val MORE_LIBRARY_SETTINGS = "more/settings/library"
     const val MORE_READER_SETTINGS = "more/settings/reader"
@@ -170,6 +171,10 @@ internal data class IncomingNavigationRequests(
     val onOpenUpdatesConsumed: (Long) -> Unit,
     val openExtensionsRequestId: Long?,
     val onOpenExtensionsConsumed: (Long) -> Unit,
+    val openSearchRequestId: Long?,
+    val onOpenSearchConsumed: (Long) -> Unit,
+    val continueReadingRequestId: Long?,
+    val onContinueReadingConsumed: (Long) -> Unit,
 )
 
 internal fun isMoreRoute(route: String?): Boolean =

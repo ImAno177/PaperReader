@@ -14,9 +14,11 @@ data class AnnotatedPaperSnapshot(
     val title: String,
     val identifiers: Set<PaperIdentifier>,
     val annotations: List<Annotation>,
+    val paperNote: String? = null,
 ) {
     init {
         require(title.isNotBlank() && title.length <= MAX_FIELD_CHARACTERS)
+        require(paperNote == null || paperNote.length <= MAX_FIELD_CHARACTERS)
         require(identifiers.all { it.type != IdentifierType.PROVIDER })
         require(identifiers.all { it.value.length <= MAX_FIELD_CHARACTERS })
         require(identifiers.all { IdentifierNormalizer.canonical(it) == it })
@@ -48,10 +50,15 @@ object AnnotationMarkdownRenderer {
                         .forEach { append("- ").append(it.type.name).append(": ").appendInlineCode(it.value).append('\n') }
                     append('\n')
                 }
-                append("## Notes and highlights\n")
+                paper.paperNote?.let { note ->
+                    append("## Paper note\n\n")
+                    appendBlock(note)
+                    append("\n\n")
+                }
                 val annotations = paper.annotations.sortedWith(
                     compareBy<Annotation>({ it.documentSha256 }, { it.pageIndex ?: Int.MAX_VALUE }, { it.blockId }, { it.startOffset }, { it.endOffset }),
                 )
+                if (annotations.isNotEmpty()) append("## Notes and highlights\n")
                 annotations.forEach { annotation ->
                     append("\n### ")
                     append(if (annotation.note.isNullOrBlank()) "Highlight" else "Note")
@@ -74,7 +81,7 @@ object AnnotationMarkdownRenderer {
                     append("\n")
                 }
             }
-            if (papers.isEmpty()) append("# Notes and highlights\n\nNo annotated papers.")
+            if (papers.isEmpty()) append("# Notes and highlights\n\nNo annotated or noted papers.")
         }.toString()
     }
 
@@ -83,7 +90,7 @@ object AnnotationMarkdownRenderer {
             ESTIMATED_PAPER_HEADER_CHARS + paper.title.length + paper.annotations.sumOf { annotation ->
                 ESTIMATED_ANNOTATION_METADATA_CHARS + annotation.quoteExact.length * 2L +
                     annotation.quotePrefix.length + annotation.quoteSuffix.length + (annotation.note?.length ?: 0)
-            }
+            } + (paper.paperNote?.length ?: 0)
         }
         return length.coerceAtMost(MAX_MARKDOWN_CHARACTERS.toLong()).toInt()
     }

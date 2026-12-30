@@ -104,6 +104,9 @@ never renders the mutable copy.
   up to 12 blocks, saves one highlight per block and shows how many were saved. Highlighting the exact range
   of an existing highlight opens its editor and keeps its note. Tapping a highlight opens one mobile editor for its
   note or deletion. Note-bearing highlights look different, and their anchor does not change.
+  Deleting a highlight there removes it at once and shows "Highlight deleted" with Undo for 5 seconds. Undo re-inserts
+  the same highlight with its document hash, anchors, quote, note, and creation time. Undo is refused when a new highlight
+  now overlaps that passage or the paper has been removed. If the app closes before Undo, the highlight stays deleted.
   More > Highlights opens the reader at the highlight once, with "Back to reading".
 - Offline reopening from the verified cache. Eligible exported versions stay in the bounded offline pool in
   [Offline copies](#offline-copies).

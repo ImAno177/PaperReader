@@ -29,7 +29,9 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -49,10 +51,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.paperreader.app.R
+import dev.paperreader.app.library.PaperRemovalQueue
 import dev.paperreader.app.ui.components.PaperAppBarTitle
 import dev.paperreader.app.ui.components.PaperLabel
 import dev.paperreader.app.ui.components.PaperStatePanel
@@ -70,6 +74,8 @@ import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
 import dev.paperreader.app.ui.theme.PaperTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.withContext
 
@@ -121,6 +127,7 @@ fun LibraryScreen(
     var selection by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     val selectedIds = remember(selection) { selection.toSet() }
     var addingToCollection by rememberSaveable { mutableStateOf(false) }
+    var selectionDialog by rememberSaveable { mutableStateOf<LibrarySelectionDialog?>(null) }
     fun toggleSelection(paper: PaperUi) {
         selection = ArrayList(if (paper.id in selectedIds) selection - paper.id else selection + paper.id)
     }
@@ -142,6 +149,62 @@ fun LibraryScreen(
             onAction(LibraryAction.DismissCollectionAddFailure)
         }
     }
+    val pendingRemoval = state.pendingRemoval
+    val removedText = pendingRemoval?.let { batch ->
+        pluralStringResource(R.plurals.library_removed_count, batch.ids.size, batch.ids.size)
+    }.orEmpty()
+    val undoLabel = stringResource(R.string.library_undo)
+    LaunchedEffect(pendingRemoval?.token) {
+        val batch = pendingRemoval ?: return@LaunchedEffect
+        val windowEnd = launch {
+            delay(PaperRemovalQueue.UNDO_WINDOW_MILLIS)
+            snackbarHostState.currentSnackbarData?.dismiss()
+        }
+        val result = snackbarHostState.showSnackbar(
+            message = removedText,
+            actionLabel = undoLabel,
+            duration = SnackbarDuration.Indefinite,
+        )
+        windowEnd.cancel()
+        if (result == SnackbarResult.ActionPerformed) {
+            onAction(LibraryAction.UndoRemoval(batch.token))
+        } else {
+            onAction(LibraryAction.CommitRemoval(batch.token))
+        }
+    }
+    val noticeText = state.notice?.let { libraryNoticeText(it) }.orEmpty()
+    LaunchedEffect(state.notice) {
+        if (state.notice == null) return@LaunchedEffect
+        try {
+            snackbarHostState.showSnackbar(noticeText)
+        } finally {
+            onAction(LibraryAction.DismissNotice)
+        }
+    }
+    selectionDialog?.let { dialog ->
+        val ids = selectedIds.toList()
+        fun finishSelectionAction(action: LibraryAction) {
+            onAction(action)
+            selectionDialog = null
+            selection = arrayListOf()
+        }
+        when (dialog) {
+            LibrarySelectionDialog.REMOVE -> RemoveSelectedDialog(
+                count = ids.size,
+                onConfirm = { finishSelectionAction(LibraryAction.RemoveSelected(ids)) },
+                onDismiss = { selectionDialog = null },
+            )
+            LibrarySelectionDialog.ADD_TAGS -> AddTagsDialog(
+                count = ids.size,
+                onAdd = { name -> finishSelectionAction(LibraryAction.AddTagToSelected(ids, name)) },
+                onDismiss = { selectionDialog = null },
+            )
+            LibrarySelectionDialog.SET_STATUS -> SetStatusDialog(
+                onPick = { status -> finishSelectionAction(LibraryAction.SetStatusForSelected(ids, status)) },
+                onDismiss = { selectionDialog = null },
+            )
+        }
+    }
     if (addingToCollection) {
         AddToCollectionDialog(
             collections = (state.collections as? LoadState.Ready)?.value.orEmpty(),
@@ -161,6 +224,9 @@ fun LibraryScreen(
                 LibrarySelectionTopBar(
                     count = selectedIds.size,
                     onAddToCollection = { addingToCollection = true },
+                    onAddTags = { selectionDialog = LibrarySelectionDialog.ADD_TAGS },
+                    onSetStatus = { selectionDialog = LibrarySelectionDialog.SET_STATUS },
+                    onRemove = { selectionDialog = LibrarySelectionDialog.REMOVE },
                     onClose = { selection = arrayListOf() },
                 )
             } else TopAppBar(

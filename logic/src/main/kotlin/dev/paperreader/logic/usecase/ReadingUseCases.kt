@@ -13,6 +13,7 @@ import dev.paperreader.logic.domain.WorkId
 import dev.paperreader.logic.domain.repository.AnnotationRepository
 import dev.paperreader.logic.domain.repository.LibraryRepository
 import dev.paperreader.logic.domain.repository.RemoveAnnotationResult
+import dev.paperreader.logic.domain.repository.RestoreAnnotationResult
 import dev.paperreader.logic.domain.repository.SaveAnnotationResult
 import dev.paperreader.logic.domain.repository.UpdateAnnotationNoteResult
 import dev.paperreader.logic.domain.repository.ReadingBookmarkRepository
@@ -80,6 +81,10 @@ class UpdateAnnotationNote(private val repository: AnnotationRepository) {
 
 class RemoveAnnotation(private val repository: AnnotationRepository) {
     suspend fun await(id: String): RemoveAnnotationResult = repository.remove(id)
+}
+
+class RestoreAnnotation(private val repository: AnnotationRepository) {
+    suspend fun await(annotation: Annotation): RestoreAnnotationResult = repository.restore(annotation)
 }
 
 class SetReadingStatus(

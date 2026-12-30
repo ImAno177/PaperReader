@@ -1,9 +1,5 @@
 package dev.paperreader.app.ui.screen
 
-import dev.paperreader.logic.domain.isSafeHttpsPdfUrl
-import dev.paperreader.logic.provider.PaperRelation
-import androidx.compose.material3.HorizontalDivider
-import dev.paperreader.app.ui.components.PaperPreferenceRow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -48,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import dev.paperreader.app.R
 import dev.paperreader.app.ui.components.PaperAppBarTitle
 import dev.paperreader.app.ui.components.PaperIdentityBlock
+import dev.paperreader.app.ui.components.PaperPreferenceRow
 import dev.paperreader.app.ui.components.PaperProgress
 import dev.paperreader.app.ui.components.PaperSectionHeader
 import dev.paperreader.app.ui.components.PaperSegmentOption
@@ -59,8 +57,8 @@ import dev.paperreader.app.ui.components.paperAuthorSummary
 import dev.paperreader.app.ui.components.paperTopRule
 import dev.paperreader.app.ui.model.ManifestationUi
 import dev.paperreader.app.ui.model.PaperCollectionUi
-import dev.paperreader.app.ui.model.TagSummaryUi
 import dev.paperreader.app.ui.model.PaperUi
+import dev.paperreader.app.ui.model.TagSummaryUi
 import dev.paperreader.app.ui.model.displayProviderName
 import dev.paperreader.app.ui.model.displayValue
 import dev.paperreader.app.ui.state.LoadState
@@ -71,18 +69,23 @@ import dev.paperreader.app.ui.theme.PaperThemeMode
 import dev.paperreader.app.ui.theme.PaperThemePreset
 import dev.paperreader.logic.domain.IdentifierType
 import dev.paperreader.logic.domain.ReadingStatus
-import dev.paperreader.logic.domain.repository.RemovePaperResult
-import dev.paperreader.logic.domain.repository.SetPaperCollectionsResult
+import dev.paperreader.logic.domain.isSafeHttpsPdfUrl
 import dev.paperreader.logic.domain.repository.AddPaperTagResult
+import dev.paperreader.logic.domain.repository.AddToReadLaterResult
+import dev.paperreader.logic.domain.repository.RemoveFromReadLaterResult
+import dev.paperreader.logic.domain.repository.RemovePaperResult
 import dev.paperreader.logic.domain.repository.RemovePaperTagResult
+import dev.paperreader.logic.domain.repository.SetPaperCollectionsResult
+import dev.paperreader.logic.domain.repository.SetPaperNoteResult
+import dev.paperreader.logic.provider.PaperRelation
 import dev.paperreader.logic.reader.ReadablePaperDocument
 import dev.paperreader.logic.reader.ReadablePaperFailure
 import dev.paperreader.logic.reader.ReadablePaperResult
 import dev.paperreader.logic.task.DeleteDownloadResult
 import dev.paperreader.logic.task.DownloadedPaper
 import dev.paperreader.logic.task.PaperTask
-import java.util.concurrent.CancellationException
 import kotlinx.coroutines.launch
+import java.util.concurrent.CancellationException
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -114,6 +117,9 @@ fun DetailScreen(
     tags: LoadState<List<TagSummaryUi>> = LoadState.Loading,
     onAddTag: suspend (String) -> AddPaperTagResult = { AddPaperTagResult.PaperNotFound },
     onRemoveTag: suspend (Long) -> RemovePaperTagResult = { RemovePaperTagResult.NotFound },
+    onSetPaperNote: suspend (String) -> SetPaperNoteResult = { SetPaperNoteResult.PaperNotFound },
+    onAddToReadLater: suspend () -> AddToReadLaterResult = { AddToReadLaterResult.PaperNotFound },
+    onRemoveFromReadLater: suspend () -> RemoveFromReadLaterResult = { RemoveFromReadLaterResult.NotQueued },
     onRemoved: () -> Unit,
     showCitations: Boolean = false,
     onOpenRelated: (PaperRelation) -> Unit = {},
@@ -125,7 +131,15 @@ fun DetailScreen(
     var removalErrorRes by rememberSaveable { mutableStateOf<Int?>(null) }
     var showCollectionDialog by rememberSaveable { mutableStateOf(false) }
     var showTagDialog by rememberSaveable { mutableStateOf(false) }
+    var showNoteDialog by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val toggleReadLater: () -> Unit = {
+        val queued = (state as? LoadState.Ready)?.value?.readLaterPosition != null
+        scope.launch {
+            if (queued) onRemoveFromReadLater() else onAddToReadLater()
+            Unit
+        }
+    }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -230,6 +244,8 @@ fun DetailScreen(
                     onStatusChange = onStatusChange,
                     onManageCollections = { showCollectionDialog = true },
                     onEditTags = { showTagDialog = true },
+                    onEditNote = { showNoteDialog = true },
+                    onToggleReadLater = toggleReadLater,
                     onRepairSavedPaper = onRepairSavedPaper,
                     onRequestDownload = onRequestDownload,
                     onGetDownloadedPaper = onGetDownloadedPaper,
@@ -329,6 +345,13 @@ fun DetailScreen(
             onRemove = onRemoveTag,
         )
     }
+    if (showNoteDialog && paper != null) {
+        PaperNoteEditorDialog(
+            note = paper.paperNote,
+            onDismiss = { showNoteDialog = false },
+            onSave = onSetPaperNote,
+        )
+    }
 }
 
 @Composable
@@ -347,6 +370,8 @@ private fun PaperDetailContent(
     onStatusChange: (ReadingStatus) -> Unit,
     onManageCollections: () -> Unit,
     onEditTags: () -> Unit,
+    onEditNote: () -> Unit,
+    onToggleReadLater: () -> Unit,
     onRepairSavedPaper: (String) -> Unit,
     onRequestDownload: (String) -> Unit,
     onGetDownloadedPaper: suspend (String) -> DownloadedPaper?,
@@ -429,6 +454,12 @@ private fun PaperDetailContent(
         }
         item(contentType = "tags") {
             PaperDetailTags(tags = paper.tags, onEdit = onEditTags)
+        }
+        item(contentType = "note") {
+            PaperDetailNote(note = paper.paperNote, onEdit = onEditNote)
+        }
+        item(contentType = "read-later") {
+            PaperDetailReadLater(queued = paper.readLaterPosition != null, onToggle = onToggleReadLater)
         }
         item(contentType = "abstract") {
             PaperSurface {
@@ -550,42 +581,3 @@ private fun PaperDetailContent(
         }
     }
 }
-
-@Composable
-private fun ReadingStatusSection(
-    status: ReadingStatus,
-    progress: Float,
-    onStatusChange: (ReadingStatus) -> Unit,
-) {
-    val options = ReadingStatus.entries.map { option ->
-        PaperSegmentOption(value = option, label = readingStatusLabel(option))
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = stringResource(R.string.reading_status_title),
-            style = MaterialTheme.typography.labelLarge,
-            color = PaperTheme.tokens.inkMuted,
-        )
-        PaperSegmentedControl(
-            options = options,
-            selected = status,
-            onSelect = onStatusChange,
-        )
-        if (progress > 0f) {
-            Spacer(Modifier.height(2.dp))
-            PaperProgress(
-                progress = progress,
-                label = stringResource(R.string.reading_progress_label),
-            )
-        }
-    }
-}
-
-@Composable
-private fun readingStatusLabel(status: ReadingStatus): String = stringResource(
-    when (status) {
-        ReadingStatus.UNREAD -> R.string.status_unread
-        ReadingStatus.READING -> R.string.status_reading
-        ReadingStatus.FINISHED -> R.string.status_finished
-    },
-)

@@ -67,6 +67,6 @@ class LibraryDatabaseMigrationTest {
         }
 
     private companion object {
-        const val LATEST_VERSION = 7
+        const val LATEST_VERSION = 8
     }
 }

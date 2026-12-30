@@ -1,17 +1,16 @@
 package dev.paperreader.app.ui.screen
 
-import kotlinx.coroutines.flow.map
-import dev.paperreader.logic.provider.ProviderCapability
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.paperreader.app.download.DownloadWorkScheduler
+import dev.paperreader.app.library.PaperRemovalQueue
 import dev.paperreader.app.ui.model.PaperCollectionUi
 import dev.paperreader.app.ui.model.PaperUi
 import dev.paperreader.app.ui.model.TagSummaryUi
 import dev.paperreader.app.ui.model.toPaperCollectionUi
-import dev.paperreader.app.ui.model.toTagSummaryUi
 import dev.paperreader.app.ui.model.toPaperUi
+import dev.paperreader.app.ui.model.toTagSummaryUi
 import dev.paperreader.app.ui.state.DownloadActionUiState
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.state.toLoadStateFlow
@@ -22,9 +21,13 @@ import dev.paperreader.logic.domain.ReadingStatus
 import dev.paperreader.logic.domain.TagId
 import dev.paperreader.logic.domain.WorkId
 import dev.paperreader.logic.domain.repository.AddPaperTagResult
+import dev.paperreader.logic.domain.repository.AddToReadLaterResult
+import dev.paperreader.logic.domain.repository.RemoveFromReadLaterResult
 import dev.paperreader.logic.domain.repository.RemovePaperResult
 import dev.paperreader.logic.domain.repository.RemovePaperTagResult
 import dev.paperreader.logic.domain.repository.SetPaperCollectionsResult
+import dev.paperreader.logic.domain.repository.SetPaperNoteResult
+import dev.paperreader.logic.provider.ProviderCapability
 import dev.paperreader.logic.reader.ReadablePaperCacheReadiness
 import dev.paperreader.logic.reader.ReadablePaperDocument
 import dev.paperreader.logic.reader.ReadablePaperResult
@@ -32,18 +35,19 @@ import dev.paperreader.logic.task.DeleteDownloadResult
 import dev.paperreader.logic.task.DownloadRequestResult
 import dev.paperreader.logic.task.DownloadedPaper
 import dev.paperreader.logic.task.PaperTask
-import java.util.concurrent.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.CancellationException
 
 @Immutable
 data class PaperDetailUiState(
@@ -65,6 +69,7 @@ sealed interface PaperDetailAction {
 class PaperDetailViewModel(
     private val logic: PaperReaderLogic,
     private val downloadWorkScheduler: DownloadWorkScheduler,
+    private val paperRemovals: PaperRemovalQueue,
     private val workId: String,
 ) : ViewModel() {
     private val mutableDownloadActions = MutableStateFlow(DownloadActionUiState())
@@ -197,7 +202,10 @@ class PaperDetailViewModel(
         }
     }
 
-    suspend fun remove(): RemovePaperResult = logic.useCases.removePaper.await(WorkId(workId))
+    suspend fun remove(): RemovePaperResult {
+        val outcome = paperRemovals.schedule(listOf(workId))
+        return if (outcome.scheduled > 0) RemovePaperResult.Removed else outcome.reason
+    }
 
     suspend fun setCollections(collectionIds: Set<Long>): SetPaperCollectionsResult =
         logic.useCases.setPaperCollections.await(WorkId(workId), collectionIds.map(::CollectionId).toSet())
@@ -206,6 +214,14 @@ class PaperDetailViewModel(
 
     suspend fun removeTag(id: Long): RemovePaperTagResult =
         logic.useCases.removePaperTag.await(WorkId(workId), TagId(id))
+
+    suspend fun setPaperNote(text: String): SetPaperNoteResult =
+        logic.useCases.setPaperNote.await(WorkId(workId), text)
+
+    suspend fun addToReadLater(): AddToReadLaterResult = logic.useCases.addToReadLater.await(WorkId(workId))
+
+    suspend fun removeFromReadLater(): RemoveFromReadLaterResult =
+        logic.useCases.removeFromReadLater.await(WorkId(workId))
 
     suspend fun recordedPaper(manifestationId: String): DownloadedPaper? =
         logic.downloads.recordedPaper(ManifestationId(manifestationId))

@@ -1,38 +1,41 @@
 package dev.paperreader.app.ui
 
-import dev.paperreader.app.ui.screen.RelatedPapersViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.paperreader.app.backup.MetadataRestoreSessionStore
 import dev.paperreader.app.download.DownloadWorkScheduler
+import dev.paperreader.app.library.PaperRemovalQueue
 import dev.paperreader.app.settings.PaperReaderPreferences
-import dev.paperreader.logic.PaperReaderLogic
-import dev.paperreader.app.ui.screen.LibraryViewModel
-import dev.paperreader.app.ui.screen.DiscoverViewModel
-import dev.paperreader.app.ui.screen.HistoryViewModel
-import dev.paperreader.app.ui.screen.UpdatesViewModel
 import dev.paperreader.app.ui.screen.AppearanceViewModel
 import dev.paperreader.app.ui.screen.CollectionsViewModel
-import dev.paperreader.app.ui.screen.TagsViewModel
 import dev.paperreader.app.ui.screen.DataBackupViewModel
+import dev.paperreader.app.ui.screen.DiscoverViewModel
 import dev.paperreader.app.ui.screen.DownloadQueueViewModel
 import dev.paperreader.app.ui.screen.HighlightsViewModel
+import dev.paperreader.app.ui.screen.HistoryViewModel
+import dev.paperreader.app.ui.screen.LibraryViewModel
 import dev.paperreader.app.ui.screen.MoreViewModel
 import dev.paperreader.app.ui.screen.PaperDetailViewModel
+import dev.paperreader.app.ui.screen.ReadLaterViewModel
 import dev.paperreader.app.ui.screen.ReadingImportsViewModel
+import dev.paperreader.app.ui.screen.RelatedPapersViewModel
 import dev.paperreader.app.ui.screen.SettingsViewModel
 import dev.paperreader.app.ui.screen.SourcesViewModel
 import dev.paperreader.app.ui.screen.StatsViewModel
+import dev.paperreader.app.ui.screen.TagsViewModel
+import dev.paperreader.app.ui.screen.UpdatesViewModel
+import dev.paperreader.logic.PaperReaderLogic
 
 internal class ScreenViewModelFactory(
     internal val logic: PaperReaderLogic,
     internal val preferences: PaperReaderPreferences,
     internal val downloadWorkScheduler: DownloadWorkScheduler,
     internal val metadataRestoreSessionStore: MetadataRestoreSessionStore,
+    internal val paperRemovals: PaperRemovalQueue,
 ) {
     internal fun library(): ViewModelProvider.Factory = viewModelFactory {
-        initializer { LibraryViewModel(logic, preferences) }
+        initializer { LibraryViewModel(logic, preferences, paperRemovals) }
     }
 
     internal fun discover(): ViewModelProvider.Factory = viewModelFactory {
@@ -56,7 +59,7 @@ internal class ScreenViewModelFactory(
     }
 
     internal fun detail(workId: String): ViewModelProvider.Factory = viewModelFactory {
-        initializer { PaperDetailViewModel(logic, downloadWorkScheduler, workId) }
+        initializer { PaperDetailViewModel(logic, downloadWorkScheduler, paperRemovals, workId) }
     }
 
     internal fun related(workId: String, relation: dev.paperreader.logic.provider.PaperRelation): ViewModelProvider.Factory =
@@ -102,5 +105,9 @@ internal class ScreenViewModelFactory(
 
     internal fun highlights(): ViewModelProvider.Factory = viewModelFactory {
         initializer { HighlightsViewModel(logic) }
+    }
+
+    internal fun readLater(): ViewModelProvider.Factory = viewModelFactory {
+        initializer { ReadLaterViewModel(logic) }
     }
 }

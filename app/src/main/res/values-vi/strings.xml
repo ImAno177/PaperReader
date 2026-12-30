@@ -498,6 +498,7 @@
     <string name="readable_reader_annotation_save_failed">Không thể lưu đánh dấu. Thử lại.</string>
     <string name="readable_reader_annotation_delete_failed">Không thể xóa đánh dấu. Thử lại.</string>
     <string name="readable_reader_annotation_deleted">Đã xóa đánh dấu.</string>
+    <string name="readable_reader_annotation_undo">Hoàn tác</string>
     <string name="readable_reader_annotation_delete_title">Xóa đánh dấu này?</string>
     <string name="readable_reader_annotation_delete_body">Đánh dấu này và ghi chú của nó sẽ bị xóa.</string>
     <string name="readable_reader_search_hint">Tìm văn bản trong bài báo này</string>
@@ -616,6 +617,36 @@
     <string name="library_add_to_collection">Thêm vào bộ sưu tập</string>
     <string name="library_select_paper">Chọn bài báo</string>
     <string name="library_selection_clear">Bỏ chọn</string>
+    <string name="library_selection_more">Thao tác với các mục đã chọn</string>
+    <string name="library_selection_add_tags">Thêm thẻ</string>
+    <string name="library_selection_set_status">Đặt trạng thái đọc</string>
+    <string name="library_selection_remove">Xóa khỏi thư viện</string>
+    <plurals name="library_remove_selected_title">
+        <item quantity="other">Xóa %1$d bài báo?</item>
+    </plurals>
+    <plurals name="library_add_tags_title">
+        <item quantity="other">Thêm thẻ cho %1$d bài báo</item>
+    </plurals>
+    <plurals name="library_removed_count">
+        <item quantity="other">Đã xóa %1$d bài báo</item>
+    </plurals>
+    <string name="library_undo">Hoàn tác</string>
+    <plurals name="library_removal_kept">
+        <item quantity="other">%1$d bài báo không thể xóa và vẫn ở trong thư viện.</item>
+    </plurals>
+    <plurals name="library_removal_blocked">
+        <item quantity="other">%1$d bài báo có tệp cục bộ hoặc tác vụ đang chạy nên vẫn ở trong thư viện.</item>
+    </plurals>
+    <plurals name="library_tags_added">
+        <item quantity="other">Đã thêm thẻ cho %1$d bài báo.</item>
+    </plurals>
+    <plurals name="library_tags_limited">
+        <item quantity="other">%1$d bài báo đã đủ 50 thẻ.</item>
+    </plurals>
+    <plurals name="library_status_set">
+        <item quantity="other">Đã đổi trạng thái đọc của %1$d bài báo.</item>
+    </plurals>
+    <string name="library_selection_failed">Một số thay đổi chưa được lưu.</string>
     <plurals name="library_selected_count">
         <item quantity="other">Đã chọn %1$d</item>
     </plurals>
@@ -936,4 +967,33 @@
     <string name="marketplace_empty_body">Hãy làm mới các kho hoặc thêm kho trong mục Nguồn.</string>
     <string name="marketplace_no_results">Không có tiện ích phù hợp</string>
     <string name="marketplace_store_issues">Không kiểm tra được một số kho.</string>
+    <string name="shortcut_search_short">Tìm kiếm</string>
+    <string name="shortcut_search_long">Tìm bài báo</string>
+    <string name="shortcut_continue_reading_short">Tiếp tục đọc</string>
+    <string name="shortcut_continue_reading_long">Tiếp tục đọc: %1$s</string>
+    <string name="widget_continue_reading_description">Hiển thị bài báo bạn đang đọc và tiến độ.</string>
+    <string name="widget_continue_progress">Đã đọc %1$d%%</string>
+    <string name="widget_continue_empty">Chưa có bài đang đọc</string>
+    <string name="widget_open_app">Mở PaperReader</string>
+    <string name="paper_note_title">Ghi chú</string>
+    <string name="paper_note_add">Thêm ghi chú</string>
+    <string name="paper_note_edit">Sửa</string>
+    <string name="paper_note_dialog_title">Ghi chú bài báo</string>
+    <string name="paper_note_field">Ghi chú</string>
+    <string name="paper_note_limit">%1$d/%2$d ký tự</string>
+    <string name="paper_note_too_long">Ghi chú dài hơn 20.000 ký tự.</string>
+    <string name="paper_note_save_failed">Không thể lưu ghi chú.</string>
+    <string name="read_later_title">Đọc sau</string>
+    <string name="read_later_add">Thêm vào Đọc sau</string>
+    <string name="read_later_remove">Xóa khỏi Đọc sau</string>
+    <string name="read_later_queued">Bài báo này đang nằm trong danh sách Đọc sau.</string>
+    <string name="read_later_loading">Đang tải Đọc sau</string>
+    <string name="read_later_unavailable">Không thể mở Đọc sau</string>
+    <string name="read_later_empty_title">Chưa có bài nào để đọc sau</string>
+    <string name="read_later_empty_body">Thêm một bài đã lưu từ trang chi tiết để xếp vào danh sách này.</string>
+    <string name="read_later_move_up">Lên</string>
+    <string name="read_later_move_down">Xuống</string>
+    <string name="read_later_move_up_accessibility">Chuyển %1$s lên trên</string>
+    <string name="read_later_move_down_accessibility">Chuyển %1$s xuống dưới</string>
+    <string name="read_later_remove_accessibility">Xóa %1$s khỏi Đọc sau</string>
 </resources>

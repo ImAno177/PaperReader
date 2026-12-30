@@ -76,6 +76,8 @@ class RemovePaper(
     private val exclusiveRemoval: suspend (WorkId, suspend () -> RemovePaperResult) -> RemovePaperResult =
         { _, remove -> remove() },
 ) {
+    suspend fun preflight(workId: WorkId): RemovePaperResult = repository.checkRemoval(workId)
+
     suspend fun await(workId: WorkId): RemovePaperResult {
         val manifestations = repository.get(workId)?.manifestations.orEmpty()
         val result = exclusiveRemoval(workId) { repository.remove(workId) }

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.paperreader.app.download.DownloadWorkScheduler
+import dev.paperreader.app.library.PaperRemovalQueue
 import dev.paperreader.app.ui.model.PaperCollectionUi
 import dev.paperreader.app.ui.model.PaperUi
 import dev.paperreader.app.ui.model.TagSummaryUi
@@ -68,6 +69,7 @@ sealed interface PaperDetailAction {
 class PaperDetailViewModel(
     private val logic: PaperReaderLogic,
     private val downloadWorkScheduler: DownloadWorkScheduler,
+    private val paperRemovals: PaperRemovalQueue,
     private val workId: String,
 ) : ViewModel() {
     private val mutableDownloadActions = MutableStateFlow(DownloadActionUiState())
@@ -200,7 +202,10 @@ class PaperDetailViewModel(
         }
     }
 
-    suspend fun remove(): RemovePaperResult = logic.useCases.removePaper.await(WorkId(workId))
+    suspend fun remove(): RemovePaperResult {
+        val outcome = paperRemovals.schedule(listOf(workId))
+        return if (outcome.scheduled > 0) RemovePaperResult.Removed else outcome.reason
+    }
 
     suspend fun setCollections(collectionIds: Set<Long>): SetPaperCollectionsResult =
         logic.useCases.setPaperCollections.await(WorkId(workId), collectionIds.map(::CollectionId).toSet())

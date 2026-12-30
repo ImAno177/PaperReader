@@ -5,6 +5,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.paperreader.app.backup.MetadataRestoreSessionStore
 import dev.paperreader.app.download.DownloadWorkScheduler
+import dev.paperreader.app.library.PaperRemovalQueue
 import dev.paperreader.app.settings.PaperReaderPreferences
 import dev.paperreader.app.ui.screen.AppearanceViewModel
 import dev.paperreader.app.ui.screen.CollectionsViewModel
@@ -31,9 +32,10 @@ internal class ScreenViewModelFactory(
     internal val preferences: PaperReaderPreferences,
     internal val downloadWorkScheduler: DownloadWorkScheduler,
     internal val metadataRestoreSessionStore: MetadataRestoreSessionStore,
+    internal val paperRemovals: PaperRemovalQueue,
 ) {
     internal fun library(): ViewModelProvider.Factory = viewModelFactory {
-        initializer { LibraryViewModel(logic, preferences) }
+        initializer { LibraryViewModel(logic, preferences, paperRemovals) }
     }
 
     internal fun discover(): ViewModelProvider.Factory = viewModelFactory {
@@ -57,7 +59,7 @@ internal class ScreenViewModelFactory(
     }
 
     internal fun detail(workId: String): ViewModelProvider.Factory = viewModelFactory {
-        initializer { PaperDetailViewModel(logic, downloadWorkScheduler, workId) }
+        initializer { PaperDetailViewModel(logic, downloadWorkScheduler, paperRemovals, workId) }
     }
 
     internal fun related(workId: String, relation: dev.paperreader.logic.provider.PaperRelation): ViewModelProvider.Factory =

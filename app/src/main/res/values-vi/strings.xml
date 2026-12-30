@@ -498,6 +498,7 @@
     <string name="readable_reader_annotation_save_failed">Không thể lưu đánh dấu. Thử lại.</string>
     <string name="readable_reader_annotation_delete_failed">Không thể xóa đánh dấu. Thử lại.</string>
     <string name="readable_reader_annotation_deleted">Đã xóa đánh dấu.</string>
+    <string name="readable_reader_annotation_undo">Hoàn tác</string>
     <string name="readable_reader_annotation_delete_title">Xóa đánh dấu này?</string>
     <string name="readable_reader_annotation_delete_body">Đánh dấu này và ghi chú của nó sẽ bị xóa.</string>
     <string name="readable_reader_search_hint">Tìm văn bản trong bài báo này</string>
@@ -616,6 +617,36 @@
     <string name="library_add_to_collection">Thêm vào bộ sưu tập</string>
     <string name="library_select_paper">Chọn bài báo</string>
     <string name="library_selection_clear">Bỏ chọn</string>
+    <string name="library_selection_more">Thao tác với các mục đã chọn</string>
+    <string name="library_selection_add_tags">Thêm thẻ</string>
+    <string name="library_selection_set_status">Đặt trạng thái đọc</string>
+    <string name="library_selection_remove">Xóa khỏi thư viện</string>
+    <plurals name="library_remove_selected_title">
+        <item quantity="other">Xóa %1$d bài báo?</item>
+    </plurals>
+    <plurals name="library_add_tags_title">
+        <item quantity="other">Thêm thẻ cho %1$d bài báo</item>
+    </plurals>
+    <plurals name="library_removed_count">
+        <item quantity="other">Đã xóa %1$d bài báo</item>
+    </plurals>
+    <string name="library_undo">Hoàn tác</string>
+    <plurals name="library_removal_kept">
+        <item quantity="other">%1$d bài báo không thể xóa và vẫn ở trong thư viện.</item>
+    </plurals>
+    <plurals name="library_removal_blocked">
+        <item quantity="other">%1$d bài báo có tệp cục bộ hoặc tác vụ đang chạy nên vẫn ở trong thư viện.</item>
+    </plurals>
+    <plurals name="library_tags_added">
+        <item quantity="other">Đã thêm thẻ cho %1$d bài báo.</item>
+    </plurals>
+    <plurals name="library_tags_limited">
+        <item quantity="other">%1$d bài báo đã đủ 50 thẻ.</item>
+    </plurals>
+    <plurals name="library_status_set">
+        <item quantity="other">Đã đổi trạng thái đọc của %1$d bài báo.</item>
+    </plurals>
+    <string name="library_selection_failed">Một số thay đổi chưa được lưu.</string>
     <plurals name="library_selected_count">
         <item quantity="other">Đã chọn %1$d</item>
     </plurals>

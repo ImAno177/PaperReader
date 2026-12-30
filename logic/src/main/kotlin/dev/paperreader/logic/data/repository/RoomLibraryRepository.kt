@@ -113,6 +113,13 @@ internal class RoomLibraryRepository(
         database.withTransaction { dao.upsertReadingState(state.toEntity()) }
     }
 
+    override suspend fun checkRemoval(workId: WorkId): RemovePaperResult = when {
+        dao.getWork(workId.value) == null -> RemovePaperResult.NotFound
+        dao.countLocalArtifacts(workId.value) > 0 -> RemovePaperResult.HasLocalArtifacts
+        dao.countActiveTasks(workId.value) > 0 -> RemovePaperResult.HasActiveTasks
+        else -> RemovePaperResult.Removed
+    }
+
     override suspend fun remove(workId: WorkId): RemovePaperResult = database.withTransaction {
         if (dao.getWork(workId.value) == null) return@withTransaction RemovePaperResult.NotFound
         if (dao.countLocalArtifacts(workId.value) > 0) {

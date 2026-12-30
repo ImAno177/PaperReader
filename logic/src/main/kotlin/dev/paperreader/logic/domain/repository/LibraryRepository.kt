@@ -69,6 +69,8 @@ interface LibraryRepository {
 
     suspend fun remove(workId: WorkId): RemovePaperResult
 
+    suspend fun checkRemoval(workId: WorkId): RemovePaperResult
+
     suspend fun createCollection(name: String): CreateCollectionResult
 
     suspend fun renameCollection(id: CollectionId, name: String): RenameCollectionResult

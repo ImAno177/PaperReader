@@ -26,6 +26,13 @@ sealed interface RemoveAnnotationResult {
     data object NotFound : RemoveAnnotationResult
 }
 
+sealed interface RestoreAnnotationResult {
+    data object Restored : RestoreAnnotationResult
+    data object AlreadyExists : RestoreAnnotationResult
+    data object PaperNotFound : RestoreAnnotationResult
+    data object OverlapsExisting : RestoreAnnotationResult
+}
+
 interface AnnotationRepository {
     fun observe(workId: WorkId, documentSha256: String): Flow<List<Annotation>>
 
@@ -42,4 +49,6 @@ interface AnnotationRepository {
     suspend fun updateNote(id: String, note: String?): UpdateAnnotationNoteResult
 
     suspend fun remove(id: String): RemoveAnnotationResult
+
+    suspend fun restore(annotation: Annotation): RestoreAnnotationResult
 }

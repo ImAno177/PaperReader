@@ -53,6 +53,32 @@ routing as Library, and has Up, Down, and Remove actions. Up and Down swap a pap
 papers have no action past the edge. Remove takes a paper off the queue and keeps it in the library. The screen shows a
 message when the queue is empty.
 
+## Removing papers
+
+Remove from library, in Paper details or from the selection overflow, asks for confirmation with the number of papers. A
+paper with a local PDF or an active download or extraction task stays in the library, and Paper details or the snackbar
+says so. The other papers are hidden at once, and the snackbar reads "Removed N papers" with Undo for 5 seconds.
+
+- Undo restores every hidden paper unchanged. Nothing is deleted until the removal commits.
+- The removal commits when the 5 seconds end, when the snackbar is dismissed, or when a second removal starts. Commit
+  runs the same checks again. A paper that is refused at commit reappears, and the library reports how many stayed.
+- Nothing about a pending removal is stored. If the app closes before the commit, the papers stay in the library.
+- Commit deletes the saved metadata, identifiers, authors, reading progress, reading history, highlights, bookmarks,
+  download task records, tag links, and collection links. It then deletes the paper's readable-document copy. These
+  deletions cannot be undone after the commit.
+- History and Updates may list a hidden paper until its removal commits.
+
+## Batch actions on selected papers
+
+While papers are selected, the top bar keeps Add to collection and shows an overflow menu with three actions:
+
+- Add tags adds one tag name to every selected paper. The name is normalized as a tag name is elsewhere, and each paper
+  keeps the 50-tag limit. The result reports how many papers received the tag and how many were already at the limit.
+- Set reading status sets Unread, Reading, or Finished on every selected paper.
+- Remove from library starts the removal described above.
+
+A batch action that a paper refuses leaves that paper unchanged and reports that some changes could not be saved.
+
 ## Stats
 
 More > Stats shows the library totals and a This week section. The section has one bar for each of the last seven days,

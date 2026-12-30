@@ -15,19 +15,16 @@ class IdentifierNormalizerTest {
             "10.1038/s41586-020-2649-2",
             IdentifierNormalizer.doi("https://doi.org/10.1038%2Fs41586-020-2649-2"),
         )
-        assertEquals(
-            "10.1000/xyz",
-            IdentifierNormalizer.doi("DOI: https://dx.doi.org/10.1000/XYZ?query#part"),
-        )
+        assertEquals("10.1000/xyz", IdentifierNormalizer.doi("DOI: https://dx.doi.org/10.1000/XYZ?query#part"))
         assertEquals("10.1000/xyz?literal", IdentifierNormalizer.doi("10.1000/XYZ?literal"))
-        assertEquals(
-            "10.1000/xyz?literal#part",
-            IdentifierNormalizer.doi("10.1000%2FXYZ?literal#part"),
-        )
-        assertEquals(
-            "10.1000/xyz",
-            IdentifierNormalizer.doi("https://doi.org/10.1000/XYZ?utm_source=share#details"),
-        )
+        assertEquals("10.1000/xyz?literal#part", IdentifierNormalizer.doi("10.1000%2FXYZ?literal#part"))
+        assertEquals("10.1000/xyz", IdentifierNormalizer.doi("https://doi.org/10.1000/XYZ?utm_source=share#details"))
+    }
+
+    @Test
+    fun `shared arxiv links preserve the revision across an encoded archive separator`() {
+        val link = "https://arxiv.org/pdf/hep-th%2F9901001v2.pdf?source=share#page=3"
+        assertEquals("hep-th/9901001v2", PaperReferenceParser.parseSharedText(link)?.query)
     }
 
     @Test

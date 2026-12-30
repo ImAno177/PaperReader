@@ -72,7 +72,8 @@ import dev.paperreader.app.ui.model.PaperDateFormat
 import dev.paperreader.app.ui.theme.paperIconPainter
 import dev.paperreader.app.ui.theme.PaperIconKey
 import dev.paperreader.app.ui.theme.PaperTheme
-import dev.paperreader.app.ui.theme.outlined
+import dev.paperreader.app.ui.theme.onSelectedFill
+import dev.paperreader.app.ui.theme.selectedFill
 import dev.paperreader.app.ui.theme.PaperThemeMode
 import dev.paperreader.app.ui.theme.PaperThemePreset
 import dev.paperreader.logic.plugin.VerifiedExtensionRelease
@@ -355,8 +356,8 @@ private fun PaperDestinationItem(
                 .testTag("$PRIMARY_NAVIGATION_ITEM_VISUAL_TEST_TAG_PREFIX$testKey")
                 .drawBehind {
                     val radius = CornerRadius(tokens.cornerRadius.toPx())
-                    drawRoundRect(lerp(Color.Transparent, tokens.primaryContainer, selection), cornerRadius = radius)
-                    val stroke = if (tokens.outlined) tokens.borderWidth.toPx() * selection else 0f
+                    drawRoundRect(lerp(Color.Transparent, tokens.selectedFill, selection), cornerRadius = radius)
+                    val stroke = if (tokens.outlined) tokens.borderWidth.coerceAtLeast(1.dp).toPx() * selection else 0f
                     if (stroke > 0f) {
                         val inset = stroke / 2f
                         drawRoundRect(
@@ -370,7 +371,7 @@ private fun PaperDestinationItem(
                 }
                 .clipToBounds(),
         ) {
-            val contentColor = ColorProducer { lerp(tokens.inkMuted, tokens.onPrimaryContainer, selection) }
+            val contentColor = ColorProducer { lerp(tokens.inkMuted, tokens.onSelectedFill, selection) }
             Column(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 2.dp, vertical = 2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

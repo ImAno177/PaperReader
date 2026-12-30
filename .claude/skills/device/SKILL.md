@@ -15,4 +15,3 @@ Follow the device rules in [AGENTS.md](../../../AGENTS.md#local-environment) and
   Pass an index from `screen`, such as `tap =Library 2`.
 - BACK at the Library root exits the app.
 - uiautomator lags the reader WebView. Judge reader content from a screenshot.
-- Report the AVD, API level, screen size, and exact actions.

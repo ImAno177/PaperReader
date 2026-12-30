@@ -96,7 +96,9 @@ data class PaperThemeTokens(
     val decoration: PaperDecoration,
     val divider: Color = border,
     val outlined: Boolean = true,
-)
+) {
+    internal val useInkForSelection = outlined && borderWidth == 0.dp && contrastRatio(primaryContainer, surface) < 3f
+}
 
 internal fun paperThemeTokens(preset: PaperThemePreset, dark: Boolean): PaperThemeTokens = when (preset) {
     PaperThemePreset.WARM_PAPER -> warmPaperThemeTokens(dark)
@@ -187,9 +189,17 @@ fun PaperThemeTokens.controlBorder(color: Color = border): BorderStroke? =
 
 val PaperThemeTokens.controlFill: Color get() = if (outlined) surface else surfaceMuted
 
-val PaperThemeTokens.selectedFill: Color get() = if (outlined) primaryContainer else primary
+val PaperThemeTokens.selectedFill: Color get() = when {
+    useInkForSelection -> ink
+    outlined -> primaryContainer
+    else -> primary
+}
 
-val PaperThemeTokens.onSelectedFill: Color get() = if (outlined) onPrimaryContainer else onPrimary
+val PaperThemeTokens.onSelectedFill: Color get() = when {
+    useInkForSelection -> surface
+    outlined -> onPrimaryContainer
+    else -> onPrimary
+}
 
 val PaperThemeTokens.ruleWidth: Dp get() = if (outlined) borderWidth else 1.dp
 

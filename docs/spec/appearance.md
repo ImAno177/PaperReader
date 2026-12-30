@@ -26,6 +26,9 @@ preset. Its neutrals are warm and low in chroma, so color belongs to content.
   and label at 4.5:1 contrast in both modes.
 - The reader uses the `reader_warm_*` color resources, checked by `PaperThemeContrastTest`.
 
+For community themes with zero border width, selected tabs, chips, and segments use the theme's ink
+and surface colors when the primary container has less than 3:1 contrast against the surface.
+
 The Neobrutalism preset is a flat, warm paper variant. It has no offset shadows.
 
 - Corners are 12 dp. Outlines are 2 dp.

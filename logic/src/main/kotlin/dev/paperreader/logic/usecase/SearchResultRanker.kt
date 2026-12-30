@@ -25,7 +25,7 @@ object SearchResultRanker {
 
         class RankedCluster(val cluster: SearchResultCluster) {
             val exactIdentifier = exactKeys.isNotEmpty() && cluster.records.any { record ->
-                IdentityResolver.exactKeys(record.identifiers).any(exactKeys::contains)
+                record.identifiers.any { IdentityResolver.exactKey(it) in exactKeys }
             }
             val titles = Array(cluster.records.size) { cluster.records[it].title.normalizedSearchText() }
             val exactTitle = normalizedQuery in titles
@@ -49,10 +49,9 @@ object SearchResultRanker {
                 val sortOnlyYearStart = record.publicationYear?.let { LocalDate.of(it, 1, 1) }
                 record.publishedDate ?: sortOnlyYearStart ?: LocalDate.MIN
             }
-            val stableKey by lazy(LazyThreadSafetyMode.NONE) {
-                cluster.records.singleOrNull()?.stableKey()
-                    ?: cluster.records.map { it.stableKey() }.sorted().joinToString("|")
-            }
+            private var cachedKey: String? = null
+            val stableKey: String
+                get() = cachedKey ?: cluster.stableKey().also { cachedKey = it }
         }
 
         val ranked = clusters.mapTo(ArrayList(clusters.size), ::RankedCluster)
@@ -60,12 +59,19 @@ object SearchResultRanker {
             compareByDescending<RankedCluster> { it.exactIdentifier }
                 .thenByDescending { it.exactTitle }
                 .thenByDescending { it.phraseTier }
-                .thenByDescending { it.score }
-                .thenByDescending { it.citations }
+                .thenComparator { left, right -> right.score.compareTo(left.score) }
+                .thenComparator { left, right -> right.citations.compareTo(left.citations) }
                 .thenByDescending { it.published }
                 .thenBy { it.stableKey },
         )
         return ranked.map { it.cluster }
+    }
+
+    private fun SearchResultCluster.stableKey(): String {
+        records.singleOrNull()?.let { return it.stableKey() }
+        val keys = records.mapTo(ArrayList(records.size)) { it.stableKey() }
+        keys.sort()
+        return keys.joinToString("|")
     }
 
     private fun RemotePaper.stableKey() = "${providerId.lowercase()}:${providerRecordId.lowercase()}"

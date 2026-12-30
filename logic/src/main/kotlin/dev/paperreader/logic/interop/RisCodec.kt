@@ -225,21 +225,25 @@ internal object RisWriter {
         append((value / 10).digitToChar()).append((value % 10).digitToChar())
     }
 
+    private val identifierOrder = compareBy<PaperIdentifier> { it.type.name }
+        .thenBy { if (it.type == IdentifierType.DOI) it.value else null }
+
     private fun BoundedBibliographyText.appendIdentifiers(identifiers: Set<PaperIdentifier>) {
-        val doiIdentifiers = identifiers.filter { it.type == IdentifierType.DOI }.sortedBy(PaperIdentifier::value)
-        doiIdentifiers.firstOrNull()?.let { appendTag("DO", safeLine(it.value)) }
-        (identifiers.filter { it.type != IdentifierType.DOI } + doiIdentifiers.drop(1))
-            .sortedBy { it.type.name }
-            .forEach { identifier ->
-                val label = when (identifier.type) {
-                    IdentifierType.ARXIV -> "arXiv"
-                    IdentifierType.PMID -> "PMID"
-                    IdentifierType.PMCID -> "PMCID"
-                    IdentifierType.DOI -> "DOI"
-                    IdentifierType.PROVIDER -> error("Provider IDs are not bibliographic")
-                }
-                appendTag("AN", "$label:${safeLine(identifier.value)}")
+        val ordered = identifiers.sortedWith(identifierOrder)
+        val primaryDoi = ordered.firstOrNull { it.type == IdentifierType.DOI }
+        primaryDoi?.let { appendTag("DO", safeLine(it.value)) }
+        for (identifier in ordered) {
+            if (identifier == primaryDoi) continue
+            val label = when (identifier.type) {
+                IdentifierType.ARXIV -> "arXiv"
+                IdentifierType.PMID -> "PMID"
+                IdentifierType.PMCID -> "PMCID"
+                IdentifierType.DOI -> "DOI"
+                IdentifierType.PROVIDER -> error("Provider IDs are not bibliographic")
             }
+            val value = safeLine(identifier.value)
+            append("AN  - ").append(label).append(':').append(value).append("\r\n")
+        }
     }
 
     private fun BoundedBibliographyText.appendTag(tag: String, value: String) {

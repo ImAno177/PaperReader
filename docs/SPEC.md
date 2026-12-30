@@ -15,7 +15,7 @@ Providers install separately. A provider is unavailable until its signed extensi
 
 | Area | Implemented behavior |
 | --- | --- |
-| Discovery | Semantic Scholar, arXiv, and Europe PMC free-text search; Crossref exact DOI enrichment; exact-identifier routing; citation-aware ranking; references and citing papers; open-access PDF lookup by exact DOI or PMID from enabled content sources, never by title. |
+| Discovery | Semantic Scholar, arXiv, Europe PMC, OpenAlex, dblp, OpenReview, and INSPIRE-HEP free-text search; Crossref exact DOI enrichment; exact-identifier routing; citation-aware ranking; references and citing papers; open-access PDF lookup by exact DOI or PMID from enabled content sources, never by title. |
 | Google handoff | In-app `site:arxiv.org/abs` search. `/abs/`, `/html/`, or `/pdf/` URLs resolve to an exact arXiv ID and version. |
 | Library | Room-backed papers, versions, and files; list and grid; collections; tags; reading status; history; bookmarks; annotations; saved searches; update snapshots; downloads; local PDF import; metadata and PDF backup; BibTeX and RIS; Markdown notes export. |
 | Mobile reader | Verified arXiv HTML cache; bounded offline artifacts; sanitization; offline WebView rendering; table of contents; in-document search; return to the reading position after jumps; text and layout controls; figures; MathML; wide-table scrolling; read aloud with the on-device text-to-speech engine. |

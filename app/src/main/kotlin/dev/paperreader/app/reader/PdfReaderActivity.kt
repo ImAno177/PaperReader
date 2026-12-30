@@ -201,7 +201,7 @@ class PdfReaderActivity : AppCompatActivity() {
             if (Build.VERSION.SDK_INT >= 35) requestedFrameRate = View.REQUESTED_FRAME_RATE_CATEGORY_HIGH
             addOnViewportChangedListener(viewportListener)
         }
-        applyPageLayout()
+        applyPageLayout(restorePosition = true)
         pageIndicator.bringToFront()
     }
 
@@ -273,12 +273,20 @@ class PdfReaderActivity : AppCompatActivity() {
     }
 
     private fun activePageLayout(): PdfPageLayout =
-        if (isWideReaderWidth(resources.configuration.screenWidthDp)) pageLayout else PdfPageLayout.SINGLE_PAGE
+        if (pageLayout == PdfPageLayout.TWO_PAGES && isWideReaderWidth(resources.configuration.screenWidthDp)) {
+            PdfPageLayout.TWO_PAGES
+        } else {
+            PdfPageLayout.SINGLE_PAGE
+        }
 
-    private fun applyPageLayout() {
+    private fun applyPageLayout(restorePosition: Boolean = false) {
         val view = pdfView ?: return
         val pagesPerRow = activePageLayout().pagesPerRow
-        if (view.pagesPerRow != pagesPerRow) view.pagesPerRow = pagesPerRow
+        if (view.pagesPerRow != pagesPerRow) {
+            view.pagesPerRow = pagesPerRow
+        } else if (!restorePosition) {
+            return
+        }
         if (documentLoaded) latestPosition?.pageIndex?.let(::jumpToPage)
     }
 

@@ -10,6 +10,7 @@ import dev.paperreader.logic.domain.SavedSearchFailureKind
 import dev.paperreader.logic.domain.identity.IdentifierNormalizer
 import dev.paperreader.logic.domain.identity.IdentityResolver
 import dev.paperreader.logic.domain.MAX_PAPER_NOTE_LENGTH
+import dev.paperreader.logic.domain.isSha256HexIgnoringCase
 import dev.paperreader.logic.domain.MAX_TAGS_PER_PAPER
 import dev.paperreader.logic.domain.normalizePaperNote
 import dev.paperreader.logic.domain.paperNoteLength
@@ -270,14 +271,7 @@ internal object MetadataBackupCodec {
                 require(validEpochDay(manifestation.publishedDateEpochDay))
             }
             if (work.identifiers.isEmpty()) {
-                val localPdfSha256 = work.manifestations
-                    .asSequence()
-                    .filter { it.sourceProvider.equals(LOCAL_PDF_SOURCE_ID, ignoreCase = true) }
-                    .map { it.sourceRecordId.lowercase(Locale.ROOT) }
-                    .filter { it.matches(SHA256_HEX) }
-                    .distinct()
-                    .toList()
-                    .singleOrNull()
+                val localPdfSha256 = work.localPdfSha256OrNull()
                     ?: return invalid(
                         "identifierless_work",
                         "Identifierless work has no unambiguous local PDF identity",
@@ -488,6 +482,18 @@ internal object MetadataBackupCodec {
     private fun invalidLocalData() = MetadataBackupEncodingException(
         rejected("invalid_local_data", "Local metadata contains values that cannot be backed up safely"),
     )
+}
+
+internal fun BackupWorkProto.localPdfSha256OrNull(): String? {
+    var hash: String? = null
+    for (manifestation in manifestations) {
+        if (!manifestation.sourceProvider.equals(LOCAL_PDF_SOURCE_ID, ignoreCase = true)) continue
+        val candidate = manifestation.sourceRecordId.lowercase(Locale.ROOT)
+        if (!candidate.isSha256HexIgnoringCase()) continue
+        if (hash != null && hash != candidate) return null
+        hash = candidate
+    }
+    return hash
 }
 
 private fun String.isSafeWebUrl(): Boolean = runCatching {

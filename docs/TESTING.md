@@ -79,8 +79,10 @@ Run these only when a change reaches them. They are not part of the gate.
   [SearchClusterBenchmark.kt](../tools/SearchClusterBenchmark.kt) times alias clustering (set `COROUTINES_JAR` to the matching
   `kotlinx-coroutines-core-jvm` JAR). Run the same file against both revisions, three JVMs each, and check that the output hashes agree.
   For `logic` code that no harness covers, put a throwaway test class under
-  `logic/src/test/kotlin/dev/paperreader/logic/scratchprobe/`, run it at both revisions with
-  `--tests "dev.paperreader.logic.scratchprobe.*"`, and delete it before committing, because it would count against the test budget.
+  `logic/src/test/kotlin/dev/paperreader/logic/scratchprobe/` that prints the median time, allocated bytes from
+  `ThreadMXBean`, and an output hash. Run `./gradlew :logic:testDebugUnitTest --rerun --tests "dev.paperreader.logic.scratchprobe.*" -i`
+  three times at each revision; a hash mismatch means behavior changed. Report the input size and both SHAs, and delete the
+  probe before committing, because it would count against the test budget.
 
   ```bash
   src=logic/src/main/kotlin/dev/paperreader/logic

@@ -30,12 +30,16 @@ internal fun Intent.incomingPaperReferencePayloadOrNull(): IncomingPaperReferenc
 
         else -> return@runCatching null
     }
-    val reference = PaperReferenceParser.parseSharedText(sharedText.toString())
-    when {
-        reference != null -> IncomingPaperReferencePayload.Valid(reference)
-        action == Intent.ACTION_SEND -> IncomingPaperReferencePayload.Invalid
-        else -> null
-    }
+    incomingPaperReferencePayload(sharedText.toString())
 }.getOrNull()
+
+internal fun incomingPaperReferencePayload(sharedText: String): IncomingPaperReferencePayload {
+    val reference = PaperReferenceParser.parseSharedText(sharedText)
+    return if (reference != null) {
+        IncomingPaperReferencePayload.Valid(reference)
+    } else {
+        IncomingPaperReferencePayload.Invalid
+    }
+}
 
 private const val TEXT_MIME_TYPE = "text/plain"

@@ -12,6 +12,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.produceState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.paperreader.app.entry.ACTION_CONTINUE_READING
+import dev.paperreader.app.entry.ACTION_SEARCH
 import dev.paperreader.app.extensions.ExtensionNotificationPublisher
 import dev.paperreader.app.importer.IncomingPdfRequest
 import dev.paperreader.app.importer.IncomingPaperReferenceRequest
@@ -33,6 +35,8 @@ class MainActivity : ComponentActivity() {
     private val incomingPaperReferenceRequest = MutableStateFlow<IncomingPaperReferenceRequest?>(null)
     private val openUpdatesRequest = MutableStateFlow<Long?>(null)
     private val openExtensionsRequest = MutableStateFlow<Long?>(null)
+    private val openSearchRequest = MutableStateFlow<Long?>(null)
+    private val continueReadingRequest = MutableStateFlow<Long?>(null)
     private val incomingRequestIds = AtomicLong()
 
     override fun attachBaseContext(newBase: Context) {
@@ -45,6 +49,8 @@ class MainActivity : ComponentActivity() {
         acceptIncomingPaperReference(intent)
         acceptOpenUpdates(intent)
         acceptOpenExtensions(intent)
+        acceptOpenSearch(intent)
+        acceptContinueReading(intent)
         enableEdgeToEdge()
         val app = application as PaperReaderApplication
         setContent {
@@ -55,6 +61,8 @@ class MainActivity : ComponentActivity() {
             val pendingPaperReference by incomingPaperReferenceRequest.collectAsStateWithLifecycle()
             val pendingOpenUpdates by openUpdatesRequest.collectAsStateWithLifecycle()
             val pendingOpenExtensions by openExtensionsRequest.collectAsStateWithLifecycle()
+            val pendingOpenSearch by openSearchRequest.collectAsStateWithLifecycle()
+            val pendingContinueReading by continueReadingRequest.collectAsStateWithLifecycle()
             val logic by produceState<PaperReaderLogic?>(initialValue = null, app) {
                 value = withContext(Dispatchers.IO) { app.logic }
             }
@@ -77,6 +85,10 @@ class MainActivity : ComponentActivity() {
                 onOpenUpdatesConsumed = ::consumeOpenUpdates,
                 openExtensionsRequestId = pendingOpenExtensions,
                 onOpenExtensionsConsumed = ::consumeOpenExtensions,
+                openSearchRequestId = pendingOpenSearch,
+                onOpenSearchConsumed = ::consumeOpenSearch,
+                continueReadingRequestId = pendingContinueReading,
+                onContinueReadingConsumed = ::consumeContinueReading,
             )
         }
     }
@@ -88,7 +100,9 @@ class MainActivity : ComponentActivity() {
                 acceptIncomingPdf(intent) ||
                     acceptIncomingPaperReference(intent) ||
                     acceptOpenUpdates(intent) ||
-                    acceptOpenExtensions(intent)
+                    acceptOpenExtensions(intent) ||
+                    acceptOpenSearch(intent) ||
+                    acceptContinueReading(intent)
                 )
         ) {
             return
@@ -98,8 +112,7 @@ class MainActivity : ComponentActivity() {
     private fun acceptIncomingPdf(source: Intent): Boolean {
         val uri = source.incomingPdfUriOrNull() ?: return false
         incomingPaperReferenceRequest.value = null
-        openUpdatesRequest.value = null
-        openExtensionsRequest.value = null
+        clearOtherEntryRequests()
         incomingPdfRequest.value = IncomingPdfRequest(incomingRequestIds.incrementAndGet(), uri)
         return true
     }
@@ -114,8 +127,7 @@ class MainActivity : ComponentActivity() {
     private fun acceptIncomingPaperReference(source: Intent): Boolean {
         val payload = source.incomingPaperReferencePayloadOrNull() ?: return false
         incomingPdfRequest.value = null
-        openUpdatesRequest.value = null
-        openExtensionsRequest.value = null
+        clearOtherEntryRequests()
         incomingPaperReferenceRequest.value = IncomingPaperReferenceRequest(
             incomingRequestIds.incrementAndGet(),
             payload,
@@ -133,7 +145,7 @@ class MainActivity : ComponentActivity() {
         if (source.action != SavedSearchNotificationPublisher.ACTION_OPEN_UPDATES) return false
         incomingPdfRequest.value = null
         incomingPaperReferenceRequest.value = null
-        openExtensionsRequest.value = null
+        clearOtherEntryRequests()
         openUpdatesRequest.value = incomingRequestIds.incrementAndGet()
         return true
     }
@@ -148,7 +160,7 @@ class MainActivity : ComponentActivity() {
         if (source.action != ExtensionNotificationPublisher.ACTION_OPEN_EXTENSIONS) return false
         incomingPdfRequest.value = null
         incomingPaperReferenceRequest.value = null
-        openUpdatesRequest.value = null
+        clearOtherEntryRequests()
         openExtensionsRequest.value = incomingRequestIds.incrementAndGet()
         return true
     }
@@ -157,6 +169,43 @@ class MainActivity : ComponentActivity() {
         if (openExtensionsRequest.value != id) return
         openExtensionsRequest.value = null
         neutralizeConsumedIntent()
+    }
+
+    private fun acceptOpenSearch(source: Intent): Boolean {
+        if (source.action != ACTION_SEARCH) return false
+        incomingPdfRequest.value = null
+        incomingPaperReferenceRequest.value = null
+        clearOtherEntryRequests()
+        openSearchRequest.value = incomingRequestIds.incrementAndGet()
+        return true
+    }
+
+    private fun consumeOpenSearch(id: Long) {
+        if (openSearchRequest.value != id) return
+        openSearchRequest.value = null
+        neutralizeConsumedIntent()
+    }
+
+    private fun acceptContinueReading(source: Intent): Boolean {
+        if (source.action != ACTION_CONTINUE_READING) return false
+        incomingPdfRequest.value = null
+        incomingPaperReferenceRequest.value = null
+        clearOtherEntryRequests()
+        continueReadingRequest.value = incomingRequestIds.incrementAndGet()
+        return true
+    }
+
+    private fun consumeContinueReading(id: Long) {
+        if (continueReadingRequest.value != id) return
+        continueReadingRequest.value = null
+        neutralizeConsumedIntent()
+    }
+
+    private fun clearOtherEntryRequests() {
+        openUpdatesRequest.value = null
+        openExtensionsRequest.value = null
+        openSearchRequest.value = null
+        continueReadingRequest.value = null
     }
 
     private fun neutralizeConsumedIntent() {

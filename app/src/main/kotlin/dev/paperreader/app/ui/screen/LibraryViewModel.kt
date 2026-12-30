@@ -5,11 +5,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.paperreader.app.continuereading.continueReadingPaper
 import dev.paperreader.app.settings.PaperReaderPreferences
 import dev.paperreader.app.ui.model.LibraryLayout
 import dev.paperreader.app.ui.model.LibraryResultsCache
 import dev.paperreader.app.ui.model.LibrarySortOrder
 import dev.paperreader.app.ui.model.LibraryStatusFilter
+import dev.paperreader.app.ui.model.PaperUi
 import dev.paperreader.app.ui.model.asLibraryState
 import dev.paperreader.app.ui.model.tagIds
 import dev.paperreader.app.ui.model.toPaperCollectionUi
@@ -27,11 +29,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private data class LibraryFilterState(
     val query: String = "",
@@ -135,4 +139,8 @@ class LibraryViewModel(
 
     suspend fun recordedPaper(manifestationId: String): DownloadedPaper? =
         logic.downloads.recordedPaper(ManifestationId(manifestationId))
+
+    suspend fun continueReadingPaper(): PaperUi? = withContext(Dispatchers.IO) {
+        logic.useCases.observeLibrary.subscribe().first().continueReadingPaper()
+    }
 }

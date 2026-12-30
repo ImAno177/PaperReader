@@ -936,4 +936,12 @@
     <string name="marketplace_empty_body">Hãy làm mới các kho hoặc thêm kho trong mục Nguồn.</string>
     <string name="marketplace_no_results">Không có tiện ích phù hợp</string>
     <string name="marketplace_store_issues">Không kiểm tra được một số kho.</string>
+    <string name="shortcut_search_short">Tìm kiếm</string>
+    <string name="shortcut_search_long">Tìm bài báo</string>
+    <string name="shortcut_continue_reading_short">Tiếp tục đọc</string>
+    <string name="shortcut_continue_reading_long">Tiếp tục đọc: %1$s</string>
+    <string name="widget_continue_reading_description">Hiển thị bài báo bạn đang đọc và tiến độ.</string>
+    <string name="widget_continue_progress">Đã đọc %1$d%%</string>
+    <string name="widget_continue_empty">Chưa có bài đang đọc</string>
+    <string name="widget_open_app">Mở PaperReader</string>
 </resources>

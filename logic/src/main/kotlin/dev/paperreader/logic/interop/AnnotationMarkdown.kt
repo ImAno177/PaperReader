@@ -34,6 +34,13 @@ data class AnnotatedPaperSnapshot(
 }
 
 object AnnotationMarkdownRenderer {
+    private val identifierOrder = compareBy<PaperIdentifier> { it.type.name }.thenBy { it.value }
+    private val annotationOrder = compareBy<Annotation> { it.documentSha256 }
+        .thenComparator { a, b -> (a.pageIndex ?: Int.MAX_VALUE).compareTo(b.pageIndex ?: Int.MAX_VALUE) }
+        .thenBy { it.blockId }
+        .thenComparator { a, b -> a.startOffset.compareTo(b.startOffset) }
+        .thenComparator { a, b -> a.endOffset.compareTo(b.endOffset) }
+
     fun render(papers: List<AnnotatedPaperSnapshot>): String {
         require(papers.size <= MAX_RECORDS) { "Too many papers to export" }
         val annotationCount = papers.sumOf { it.annotations.size.toLong() }
@@ -46,8 +53,9 @@ object AnnotationMarkdownRenderer {
                 append("\n\n")
                 if (paper.identifiers.isNotEmpty()) {
                     append("Identifiers\n\n")
-                    paper.identifiers.sortedWith(compareBy({ it.type.name }, { it.value }))
-                        .forEach { append("- ").append(it.type.name).append(": ").appendInlineCode(it.value).append('\n') }
+                    paper.identifiers.sortedIfNeeded(identifierOrder).forEach {
+                        append("- ").append(it.type.name).append(": ").appendInlineCode(it.value).append('\n')
+                    }
                     append('\n')
                 }
                 paper.paperNote?.let { note ->
@@ -55,9 +63,7 @@ object AnnotationMarkdownRenderer {
                     appendBlock(note)
                     append("\n\n")
                 }
-                val annotations = paper.annotations.sortedWith(
-                    compareBy<Annotation>({ it.documentSha256 }, { it.pageIndex ?: Int.MAX_VALUE }, { it.blockId }, { it.startOffset }, { it.endOffset }),
-                )
+                val annotations = paper.annotations.sortedIfNeeded(annotationOrder)
                 if (annotations.isNotEmpty()) append("## Notes and highlights\n")
                 annotations.forEach { annotation ->
                     append("\n### ")
@@ -72,10 +78,12 @@ object AnnotationMarkdownRenderer {
                         appendBlock(note)
                         append("\n\n")
                     }
-                    append("Document SHA-256: ").appendInlineCode(annotation.documentSha256).append("  \n")
+                    append("Document SHA-256: `").append(annotation.documentSha256).append("`  \n")
                     append("Anchor: ").appendInlineCode(annotation.blockId)
-                    append(" offsets ").appendInlineCode("${annotation.startOffset}..${annotation.endOffset}").append("  \n")
-                    append("Page: ").appendInlineCode(annotation.pageIndex?.plus(1)?.toString() ?: "unknown").append("  \n")
+                    append(" offsets `").append(annotation.startOffset).append("..").append(annotation.endOffset).append("`  \n")
+                    append("Page: `")
+                    if (annotation.pageIndex == null) append("unknown") else append(annotation.pageIndex + 1)
+                    append("`  \n")
                     append("Quote context\n\n")
                     appendQuoteContext(annotation, quoteTicks)
                     append("\n")
@@ -84,6 +92,9 @@ object AnnotationMarkdownRenderer {
             if (papers.isEmpty()) append("# Notes and highlights\n\nNo annotated or noted papers.")
         }.toString()
     }
+
+    private fun <T> Collection<T>.sortedIfNeeded(order: Comparator<T>): Collection<T> =
+        if (size < 2) this else sortedWith(order)
 
     private fun estimatedLength(papers: List<AnnotatedPaperSnapshot>): Int {
         val length = papers.sumOf { paper ->
@@ -101,6 +112,12 @@ object AnnotationMarkdownRenderer {
         fun append(text: String): BoundedMarkdownBuilder {
             require(text.length <= MAX_MARKDOWN_CHARACTERS - value.length) { "Markdown export exceeds the size limit" }
             value.append(text)
+            return this
+        }
+
+        fun append(number: Int): BoundedMarkdownBuilder {
+            if (MAX_MARKDOWN_CHARACTERS - value.length < MAX_INT_CHARS) return append(number.toString())
+            value.append(number)
             return this
         }
 
@@ -159,5 +176,6 @@ object AnnotationMarkdownRenderer {
     private const val ESTIMATED_PAPER_HEADER_CHARS = 128
     private const val ESTIMATED_ANNOTATION_METADATA_CHARS = 256
     private const val MAX_MARKDOWN_ANNOTATIONS = 100_000L
+    private const val MAX_INT_CHARS = 11
     private const val MAX_MARKDOWN_CHARACTERS = 4 * 1024 * 1024
 }

@@ -57,12 +57,13 @@ object IdentifierNormalizer {
     internal fun arxivOrNull(raw: String): NormalizedArxivId? = runCatching { parseArxiv(raw) }.getOrNull()
 
     private fun parseArxiv(raw: String): NormalizedArxivId? {
-        var candidate = raw.trim()
+        var candidate = raw.trim().substringBefore('?').substringBefore('#')
         if (candidate.isNotEmpty() && !candidate.first().isDigit()) {
             candidate = candidate.replace(arxivLabel, "")
-            candidate = candidate.replace(arxivUrl, "")
+            arxivUrl.find(candidate)?.let { prefix ->
+                candidate = decodePercentEscapes(candidate.drop(prefix.value.length))
+            }
         }
-        candidate = candidate.substringBefore('?').substringBefore('#')
         if (candidate.endsWith(PDF_SUFFIX, ignoreCase = true)) candidate = candidate.dropLast(PDF_SUFFIX.length)
 
         val match = modernArxivPattern.matchEntire(candidate)

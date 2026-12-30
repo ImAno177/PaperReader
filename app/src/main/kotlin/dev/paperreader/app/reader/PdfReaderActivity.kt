@@ -5,7 +5,6 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.RectF
-import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.SparseArray
@@ -29,6 +28,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.pdf.view.PdfView
 import dev.paperreader.app.PaperReaderApplication
 import dev.paperreader.app.R
+import dev.paperreader.app.ui.preferReaderFrameRate
 import dev.paperreader.app.ui.theme.PaperThemePreset
 import dev.paperreader.app.ui.theme.PaperThemeMode
 import dev.paperreader.app.ui.theme.CommunityPaperTheme
@@ -198,7 +198,7 @@ class PdfReaderActivity : AppCompatActivity() {
         pdfView?.removeOnViewportChangedListener(viewportListener)
         pdfView = view.apply {
             isFormFillingEnabled = false
-            if (Build.VERSION.SDK_INT >= 35) requestedFrameRate = View.REQUESTED_FRAME_RATE_CATEGORY_HIGH
+            preferReaderFrameRate(this)
             addOnViewportChangedListener(viewportListener)
         }
         applyPageLayout(restorePosition = true)

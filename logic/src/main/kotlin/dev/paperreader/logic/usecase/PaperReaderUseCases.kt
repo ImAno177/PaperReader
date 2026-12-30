@@ -14,6 +14,13 @@ import dev.paperreader.logic.domain.repository.DeleteTagResult
 import dev.paperreader.logic.domain.repository.RemovePaperTagResult
 import dev.paperreader.logic.domain.repository.RenameTagResult
 import dev.paperreader.logic.domain.repository.TagRepository
+import dev.paperreader.logic.domain.repository.PaperNoteRepository
+import dev.paperreader.logic.domain.repository.ReadLaterRepository
+import dev.paperreader.logic.domain.repository.SetPaperNoteResult
+import dev.paperreader.logic.domain.repository.AddToReadLaterResult
+import dev.paperreader.logic.domain.repository.MoveReadLaterResult
+import dev.paperreader.logic.domain.repository.ReadLaterDirection
+import dev.paperreader.logic.domain.repository.RemoveFromReadLaterResult
 import dev.paperreader.logic.domain.LibraryStats
 import dev.paperreader.logic.domain.repository.LibraryRepository
 import dev.paperreader.logic.domain.repository.LibraryStatsRepository
@@ -59,6 +66,10 @@ data class PaperReaderUseCases(
     val removePaperTag: RemovePaperTag,
     val renameTag: RenameTag,
     val deleteTag: DeleteTag,
+    val setPaperNote: SetPaperNote,
+    val addToReadLater: AddToReadLater,
+    val removeFromReadLater: RemoveFromReadLater,
+    val moveReadLater: MoveReadLater,
     val updateReadingState: UpdateReadingState,
     val observeReadingBookmarks: ObserveReadingBookmarks,
     val toggleReadingBookmark: ToggleReadingBookmark,
@@ -116,6 +127,8 @@ internal fun paperReaderUseCases(
     annotationSnapshot: suspend () -> List<dev.paperreader.logic.interop.AnnotatedPaperSnapshot> = { emptyList() },
     libraryStatsRepository: LibraryStatsRepository = UnavailableLibraryStatsRepository,
     tagRepository: TagRepository = UnavailableTagRepository,
+    paperNoteRepository: PaperNoteRepository = UnavailablePaperNoteRepository,
+    readLaterRepository: ReadLaterRepository = UnavailableReadLaterRepository,
 ) : PaperReaderUseCases {
     val refreshSavedSearch = RefreshSavedSearch(savedSearchRepository, providerManager)
     val savedPaperEnricher = ReadableManifestationResolver(providerManager)
@@ -143,6 +156,10 @@ internal fun paperReaderUseCases(
     removePaperTag = RemovePaperTag(tagRepository),
     renameTag = RenameTag(tagRepository),
     deleteTag = DeleteTag(tagRepository),
+    setPaperNote = SetPaperNote(paperNoteRepository),
+    addToReadLater = AddToReadLater(readLaterRepository),
+    removeFromReadLater = RemoveFromReadLater(readLaterRepository),
+    moveReadLater = MoveReadLater(readLaterRepository),
     updateReadingState = UpdateReadingState(repository),
     observeReadingBookmarks = ObserveReadingBookmarks(bookmarkRepository),
     toggleReadingBookmark = ToggleReadingBookmark(bookmarkRepository),
@@ -278,4 +295,18 @@ private object UnavailableSavedSearchRepository : SavedSearchRepository {
         id: dev.paperreader.logic.domain.SavedSearchHitId,
         workId: WorkId,
     ) = false
+}
+
+private object UnavailablePaperNoteRepository : PaperNoteRepository {
+    override suspend fun setNote(workId: WorkId, text: String): SetPaperNoteResult =
+        SetPaperNoteResult.PaperNotFound
+}
+
+private object UnavailableReadLaterRepository : ReadLaterRepository {
+    override suspend fun add(workId: WorkId): AddToReadLaterResult = AddToReadLaterResult.PaperNotFound
+
+    override suspend fun remove(workId: WorkId): RemoveFromReadLaterResult = RemoveFromReadLaterResult.NotQueued
+
+    override suspend fun move(workId: WorkId, direction: ReadLaterDirection): MoveReadLaterResult =
+        MoveReadLaterResult.NotQueued
 }

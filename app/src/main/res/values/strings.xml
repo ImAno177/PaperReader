@@ -979,4 +979,25 @@
     <string name="marketplace_empty_body">Refresh the stores, or add one in Sources.</string>
     <string name="marketplace_no_results">No matching extensions</string>
     <string name="marketplace_store_issues">Some stores could not be checked.</string>
+    <string name="paper_note_title">Note</string>
+    <string name="paper_note_add">Add note</string>
+    <string name="paper_note_edit">Edit</string>
+    <string name="paper_note_dialog_title">Paper note</string>
+    <string name="paper_note_field">Note</string>
+    <string name="paper_note_limit">%1$d of %2$d characters</string>
+    <string name="paper_note_too_long">This note is longer than 20,000 characters.</string>
+    <string name="paper_note_save_failed">The note could not be saved.</string>
+    <string name="read_later_title">Read later</string>
+    <string name="read_later_add">Add to Read later</string>
+    <string name="read_later_remove">Remove from Read later</string>
+    <string name="read_later_queued">This paper is in your Read later queue.</string>
+    <string name="read_later_loading">Loading Read later</string>
+    <string name="read_later_unavailable">Read later is unavailable</string>
+    <string name="read_later_empty_title">Nothing to read later</string>
+    <string name="read_later_empty_body">Add a saved paper from its details to queue it here.</string>
+    <string name="read_later_move_up">Up</string>
+    <string name="read_later_move_down">Down</string>
+    <string name="read_later_move_up_accessibility">Move %1$s up</string>
+    <string name="read_later_move_down_accessibility">Move %1$s down</string>
+    <string name="read_later_remove_accessibility">Remove %1$s from Read later</string>
 </resources>

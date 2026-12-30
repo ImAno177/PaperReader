@@ -128,6 +128,8 @@ internal class RoomLibraryRepository(
         dao.deleteReadingState(workId.value)
         dao.deleteReadingHistory(workId.value)
         dao.deleteTasks(workId.value)
+        database.paperNoteDao().delete(workId.value)
+        database.readLaterDao().delete(workId.value)
         dao.deleteManifestations(workId.value)
         dao.deleteIdentifiers(workId.value)
         dao.deleteAuthors(workId.value)

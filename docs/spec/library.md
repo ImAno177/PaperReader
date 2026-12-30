@@ -10,7 +10,11 @@
 - Paper details show a Tags section. With no tags it is one row with Add tags; otherwise it lists the tags with
   Edit tags. Either button adds a tag by typing a name or choosing one, and removes a tag by tapping it again.
   More > Tags renames and deletes tags, and deleting asks for confirmation.
-- Library search matches titles, authors, subjects, identifiers, abstracts, publication years, tag names, and the
+- Paper details show a Note section. With no note it is one row with Add note; otherwise it shows the note with Edit.
+  The note is free text, trimmed, at most 20,000 characters, and empty means no note. Each paper has at most one note.
+- Paper details show a Read later row with Add to Read later or Remove from Read later. A paper in the queue keeps its
+  position, and new papers join the end. Removing a paper from the library also removes it from the queue.
+- Library search matches titles, authors, subjects, identifiers, abstracts, publication years, tag names, paper notes, and the
   quotes and notes of highlights. A query with several words also matches a phrase across authors, subjects,
   identifiers, or highlight text. Matching ignores case, and the query is trimmed.
 - The Paper details header shows the source and year, with the DOI under the authors. Other identifiers appear once,
@@ -41,6 +45,13 @@
 - Metadata backup is bounded, versioned, and validated. Formats and limits are in [Library transfer](library-transfer.md).
 - Local PDF import copies and validates content into app-private staging before confirmation. Staging survives process
   recreation.
+
+## Read later
+
+More > Library > Read later lists the queued papers in their queue order. Each row opens the paper in the reader using the same
+routing as Library, and has Up, Down, and Remove actions. Up and Down swap a paper with its neighbor, and the first and last
+papers have no action past the edge. Remove takes a paper off the queue and keeps it in the library. The screen shows a
+message when the queue is empty.
 
 ## Stats
 

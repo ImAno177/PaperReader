@@ -23,8 +23,10 @@ import androidx.room.RoomDatabase
         SavedSearchEntity::class,
         SavedSearchSourceEntity::class,
         SavedSearchHitEntity::class,
+        PaperNoteEntity::class,
+        ReadLaterEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 abstract class LibraryDatabase : RoomDatabase() {
@@ -36,4 +38,6 @@ abstract class LibraryDatabase : RoomDatabase() {
     internal abstract fun readingDayDao(): ReadingDayDao
     internal abstract fun savedSearchDao(): SavedSearchDao
     internal abstract fun tagDao(): TagDao
+    internal abstract fun paperNoteDao(): PaperNoteDao
+    internal abstract fun readLaterDao(): ReadLaterDao
 }

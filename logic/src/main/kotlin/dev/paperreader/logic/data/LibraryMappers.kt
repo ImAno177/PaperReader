@@ -52,6 +52,9 @@ internal fun LibraryPaperAggregate.toDomain(): LibraryPaper = work.toDomain(
     collections = collections,
     tags = tags,
     annotationCount = annotationCount,
+).copy(
+    paperNote = paperNote?.body,
+    readLaterPosition = readLater?.position,
 )
 
 internal fun TagEntity.toDomain() = PaperTag(

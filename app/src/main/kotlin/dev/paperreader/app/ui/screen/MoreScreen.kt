@@ -41,6 +41,7 @@ fun MoreScreen(
     onOpenDownloadQueue: () -> Unit = {},
     onOpenStats: () -> Unit = {},
     onOpenHighlights: () -> Unit = {},
+    onOpenReadLater: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -80,6 +81,11 @@ fun MoreScreen(
                     PaperPreferenceRow(
                         title = stringResource(R.string.highlights_title),
                         onClick = onOpenHighlights,
+                    )
+                    MoreHubDivider()
+                    PaperPreferenceRow(
+                        title = stringResource(R.string.read_later_title),
+                        onClick = onOpenReadLater,
                     )
                     MoreHubDivider()
                     PaperPreferenceRow(

@@ -1,15 +1,11 @@
 package dev.paperreader.app.ui.model
 
-import java.time.Instant
-import java.util.Locale
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.state.asLoadState
 import dev.paperreader.logic.domain.LibraryHighlightText
 import dev.paperreader.logic.domain.LibraryPaper
 import dev.paperreader.logic.domain.ReadingStatus
 import dev.paperreader.logic.domain.WorkId
-import kotlin.coroutines.CoroutineContext
-import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -18,6 +14,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import java.time.Instant
+import java.util.Locale
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 
 internal fun Flow<Map<WorkId, String>>.asTaskTitlesState(scope: CoroutineScope): StateFlow<LoadState<List<PaperTitleUi>>> =
     map { titles -> titles.map { (id, title) -> TaskPaperTitleUi(id.value, title) } }
@@ -127,6 +127,7 @@ private class LibrarySearchEntry(val paper: PaperUi) {
     private val identifiers = paper.identifiers.map { it.displayValue().foldCase() }
     private val abstractText = paper.abstractText?.foldCase()
     private val highlightTexts = paper.highlightTexts.map { it.foldCase() }
+    private val paperNote = paper.paperNote?.foldCase()
     private val year = paper.publishedDate?.year ?: paper.publicationYear
     private val joinedAuthors by lazy { authors.joinToString(" ") }
     private val joinedSubjects by lazy { subjects.joinToString(" ") }
@@ -139,7 +140,8 @@ private class LibrarySearchEntry(val paper: PaperUi) {
         if (joinedAuthors.contains(foldedQuery) ||
             joinedSubjects.contains(foldedQuery) ||
             joinedIdentifiers.contains(foldedQuery) ||
-            joinedHighlightTexts.contains(foldedQuery)
+            joinedHighlightTexts.contains(foldedQuery) ||
+            paperNote?.contains(foldedQuery) == true
         ) {
             return true
         }
@@ -154,7 +156,8 @@ private class LibrarySearchEntry(val paper: PaperUi) {
             identifiers.any { it.contains(foldedTerm) } ||
             (year != null && year.toString().contains(term)) ||
             abstractText?.contains(foldedTerm) == true ||
-            highlightTexts.any { it.contains(foldedTerm) }
+            highlightTexts.any { it.contains(foldedTerm) } ||
+            paperNote?.contains(foldedTerm) == true
 }
 
 private val WHITESPACE = Regex("\\s+")

@@ -34,6 +34,8 @@ import dev.paperreader.logic.backup.MetadataRestoreResult
 import dev.paperreader.logic.data.AnnotationEntity
 import dev.paperreader.logic.data.CollectionEntity
 import dev.paperreader.logic.data.LibraryDatabase
+import dev.paperreader.logic.data.PaperNoteEntity
+import dev.paperreader.logic.data.ReadLaterEntity
 import dev.paperreader.logic.data.LocalDocumentAnchorRow
 import dev.paperreader.logic.data.ReadingBookmarkEntity
 import dev.paperreader.logic.data.ReadingHistoryEntity
@@ -69,6 +71,8 @@ internal class RoomMetadataBackupRepository(
     private val dao = database.libraryDao()
     private val bookmarkDao = database.readingBookmarkDao()
     private val savedSearchDao = database.savedSearchDao()
+    private val paperNoteDao = database.paperNoteDao()
+    private val readLaterDao = database.readLaterDao()
 
     override suspend fun export(): MetadataBackupExportResult = try {
         val proto = database.withTransaction { buildMetadataBackupProto(database, clock) }
@@ -417,6 +421,9 @@ internal class RoomMetadataBackupRepository(
                 )
             } ?: incoming
             dao.upsertWork(merged)
+            workPlan.source.paperNote?.let { note ->
+                paperNoteDao.insertIfAbsent(PaperNoteEntity(workId.value, note, clock.millis()))
+            }
             if (!workPlan.hasExistingAuthors) {
                 dao.upsertAuthors(workPlan.source.authors.map { author -> author.toEntity(workId) })
             }
@@ -455,6 +462,11 @@ internal class RoomMetadataBackupRepository(
         val tagIssues = eligibleWorks.flatMap { workPlan ->
             restoreTags(checkNotNull(workPlan.targetId), workPlan.source.tags)
         }
+        restoreReadLater(
+            eligibleWorks.filter { it.source.readLaterPosition != null }
+                .sortedWith(compareBy({ it.source.readLaterPosition }, { it.source.sourceId }))
+                .map { checkNotNull(it.targetId) },
+        )
         dao.upsertReadingStates(plan.readingStates)
         dao.upsertReadingHistory(plan.histories)
         bookmarkDao.upsertAll(plan.bookmarks)
@@ -482,6 +494,14 @@ internal class RoomMetadataBackupRepository(
             appliedSavedSearchHits = plan.savedSearches.sumOf { it.hits.size },
             skippedRecords = plan.preview.skippedRecords,
         )
+    }
+
+    private suspend fun restoreReadLater(workIds: List<WorkId>) {
+        workIds.forEach { workId ->
+            if (readLaterDao.countFor(workId.value) == 0) {
+                readLaterDao.insert(ReadLaterEntity(workId.value, readLaterDao.maxPosition() + 1, clock.millis()))
+            }
+        }
     }
 
     private suspend fun restoreTags(workId: WorkId, names: List<String>): List<MetadataRestoreIssue> {

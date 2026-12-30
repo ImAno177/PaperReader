@@ -18,6 +18,8 @@ import dev.paperreader.logic.data.repository.RoomMetadataBackupRepository
 import dev.paperreader.logic.data.repository.RoomLocalPdfImportRepository
 import dev.paperreader.logic.data.repository.RoomLibraryStatsRepository
 import dev.paperreader.logic.data.repository.RoomSavedSearchRepository
+import dev.paperreader.logic.data.repository.RoomPaperNoteRepository
+import dev.paperreader.logic.data.repository.RoomReadLaterRepository
 import dev.paperreader.logic.data.repository.RoomTagRepository
 import dev.paperreader.logic.local.AndroidLocalPdfSourceResolver
 import dev.paperreader.logic.domain.LOCAL_PDF_SOURCE_ID
@@ -195,6 +197,8 @@ class PaperReaderLogic private constructor(
                     annotationSnapshot = annotations::snapshotForMarkdown,
                     libraryStatsRepository = RoomLibraryStatsRepository(database),
                     tagRepository = RoomTagRepository(database),
+                    paperNoteRepository = RoomPaperNoteRepository(database),
+                    readLaterRepository = RoomReadLaterRepository(database),
                 ),
                 providers = providers,
                 tasks = tasks,

@@ -517,6 +517,7 @@
     <string name="readable_reader_annotation_save_failed">The highlight could not be saved. Try again.</string>
     <string name="readable_reader_annotation_delete_failed">The highlight could not be deleted. Try again.</string>
     <string name="readable_reader_annotation_deleted">Highlight deleted.</string>
+    <string name="readable_reader_annotation_undo">Undo</string>
     <string name="readable_reader_annotation_delete_title">Delete this highlight?</string>
     <string name="readable_reader_annotation_delete_body">This highlight and its note will be deleted.</string>
     <string name="readable_reader_search_hint">Find text in this paper</string>

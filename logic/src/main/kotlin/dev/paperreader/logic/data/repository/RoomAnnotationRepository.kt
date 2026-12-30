@@ -13,6 +13,7 @@ import dev.paperreader.logic.domain.annotationId
 import dev.paperreader.logic.domain.canonicalDocumentSha256
 import dev.paperreader.logic.domain.repository.AnnotationRepository
 import dev.paperreader.logic.domain.repository.RemoveAnnotationResult
+import dev.paperreader.logic.domain.repository.RestoreAnnotationResult
 import dev.paperreader.logic.domain.repository.SaveAnnotationResult
 import dev.paperreader.logic.domain.repository.UpdateAnnotationNoteResult
 import java.time.Clock
@@ -123,6 +124,21 @@ internal class RoomAnnotationRepository(
     override suspend fun remove(id: String): RemoveAnnotationResult =
         if (dao.deleteAnnotation(id) == 1) RemoveAnnotationResult.Removed else RemoveAnnotationResult.NotFound
 
+    override suspend fun restore(annotation: Annotation): RestoreAnnotationResult = database.withTransaction {
+        if (dao.getWork(annotation.workId.value) == null) return@withTransaction RestoreAnnotationResult.PaperNotFound
+        if (dao.getAnnotation(annotation.id) != null) return@withTransaction RestoreAnnotationResult.AlreadyExists
+        val overlaps = dao.getOverlappingAnnotations(
+            workId = annotation.workId.value,
+            documentSha256 = annotation.documentSha256,
+            blockId = annotation.blockId,
+            startOffset = annotation.startOffset,
+            endOffset = annotation.endOffset,
+        )
+        if (overlaps.isNotEmpty()) return@withTransaction RestoreAnnotationResult.OverlapsExisting
+        dao.upsertAnnotation(annotation.toEntity())
+        RestoreAnnotationResult.Restored
+    }
+
     private fun normalizedNote(note: String?): String? = note
         ?.trim()
         ?.takeIf(String::isNotEmpty)
@@ -132,6 +148,23 @@ internal class RoomAnnotationRepository(
         const val HIGHLIGHT_COLOR = "highlight"
     }
 }
+
+private fun Annotation.toEntity() = AnnotationEntity(
+    id = id,
+    workId = workId.value,
+    documentSha256 = documentSha256,
+    blockId = blockId,
+    startOffset = startOffset,
+    endOffset = endOffset,
+    quotePrefix = quotePrefix,
+    quoteExact = quoteExact,
+    quoteSuffix = quoteSuffix,
+    pageIndex = pageIndex,
+    note = note,
+    color = color,
+    createdAtEpochMillis = createdAt.toEpochMilli(),
+    updatedAtEpochMillis = updatedAt.toEpochMilli(),
+)
 
 private fun AnnotationEntity.toDomain() = Annotation(
     id = id,

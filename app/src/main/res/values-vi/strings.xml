@@ -498,6 +498,7 @@
     <string name="readable_reader_annotation_save_failed">Không thể lưu đánh dấu. Thử lại.</string>
     <string name="readable_reader_annotation_delete_failed">Không thể xóa đánh dấu. Thử lại.</string>
     <string name="readable_reader_annotation_deleted">Đã xóa đánh dấu.</string>
+    <string name="readable_reader_annotation_undo">Hoàn tác</string>
     <string name="readable_reader_annotation_delete_title">Xóa đánh dấu này?</string>
     <string name="readable_reader_annotation_delete_body">Đánh dấu này và ghi chú của nó sẽ bị xóa.</string>
     <string name="readable_reader_search_hint">Tìm văn bản trong bài báo này</string>

@@ -19,6 +19,7 @@ import dev.paperreader.logic.domain.repository.LibraryRepository
 import dev.paperreader.logic.domain.repository.LibraryStatsRepository
 import dev.paperreader.logic.domain.repository.AnnotationRepository
 import dev.paperreader.logic.domain.repository.RemoveAnnotationResult
+import dev.paperreader.logic.domain.repository.RestoreAnnotationResult
 import dev.paperreader.logic.domain.repository.SaveAnnotationResult
 import dev.paperreader.logic.domain.repository.UpdateAnnotationNoteResult
 import dev.paperreader.logic.domain.repository.LocalPdfImportRepository
@@ -69,6 +70,7 @@ data class PaperReaderUseCases(
     val saveAnnotation: SaveAnnotation,
     val updateAnnotationNote: UpdateAnnotationNote,
     val removeAnnotation: RemoveAnnotation,
+    val restoreAnnotation: RestoreAnnotation,
     val setReadingStatus: SetReadingStatus,
     val searchPapers: SearchPapers,
     val loadRelatedPapers: LoadRelatedPapers,
@@ -153,6 +155,7 @@ internal fun paperReaderUseCases(
     saveAnnotation = SaveAnnotation(annotationRepository),
     updateAnnotationNote = UpdateAnnotationNote(annotationRepository),
     removeAnnotation = RemoveAnnotation(annotationRepository),
+    restoreAnnotation = RestoreAnnotation(annotationRepository),
     setReadingStatus = SetReadingStatus(repository),
     searchPapers = SearchPapers(search),
     loadRelatedPapers = LoadRelatedPapers(repository, providerManager),
@@ -203,6 +206,8 @@ private object UnavailableAnnotationRepository : AnnotationRepository {
         UpdateAnnotationNoteResult.NotFound
 
     override suspend fun remove(id: String): RemoveAnnotationResult = RemoveAnnotationResult.NotFound
+
+    override suspend fun restore(annotation: Annotation): RestoreAnnotationResult = RestoreAnnotationResult.PaperNotFound
 }
 
 private object UnavailableTagRepository : TagRepository {

@@ -1,6 +1,7 @@
 package dev.paperreader.app.reader
 
 import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
 import java.util.zip.DataFormatException
 import java.util.zip.Inflater
 
@@ -16,7 +17,7 @@ internal class PdfDocumentReader(
     private var resolveDepth = 0
     private var workRemaining = MAX_WORK_UNITS
     private var decodedBytesRemaining = MAX_TOTAL_DECODED_BYTES
-    private val namedDestinations = HashMap<String, Any?>()
+    private val nameTreeDestinations = HashMap<ByteBuffer, Any?>()
     private var trailer: PdfDictionary? = null
 
     private sealed interface PdfXrefEntry {
@@ -77,8 +78,11 @@ internal class PdfDocumentReader(
             is PdfRef -> destinationPageIndex(objectValue(destination.number), pageIndexes, depth + 1)
             is List<*> -> (destination.firstOrNull() as? PdfRef)?.let { pageIndexes[it.number] }
             is PdfDictionary -> destinationPageIndex(dereference(destination["D"]), pageIndexes, depth + 1)
-            is PdfName -> destinationPageIndex(namedDestination(destination.value), pageIndexes, depth + 1)
-            is PdfString -> destinationPageIndex(namedDestination(decodePdfText(destination.bytes)), pageIndexes, depth + 1)
+            is PdfName -> {
+                val destinations = dereference(catalog()["Dests"]) as? PdfDictionary
+                destinationPageIndex(destinations?.get(destination.value), pageIndexes, depth + 1)
+            }
+            is PdfString -> destinationPageIndex(nameTreeDestination(destination.bytes), pageIndexes, depth + 1)
             else -> null
         }
     }
@@ -419,19 +423,14 @@ internal class PdfDocumentReader(
         return true
     }
 
-    private fun namedDestination(name: String): Any? {
-        if (namedDestinations.containsKey(name)) return namedDestinations[name]
-        return resolveNamedDestination(name).also { namedDestinations[name] = it }
+    private fun nameTreeDestination(name: ByteArray): Any? {
+        val key = ByteBuffer.wrap(name)
+        if (nameTreeDestinations.containsKey(key)) return nameTreeDestinations[key]
+        val names = dereference(catalog()["Names"]) as? PdfDictionary
+        return NameTreeSearch(name).find(names?.get("Dests"), 0).also { nameTreeDestinations[key] = it }
     }
 
-    private fun resolveNamedDestination(name: String): Any? {
-        val catalog = catalog()
-        (dereference(catalog["Dests"]) as? PdfDictionary)?.get(name)?.let { return dereference(it) }
-        val names = dereference(catalog["Names"]) as? PdfDictionary
-        return NameTreeSearch(name).find(names?.get("Dests"), 0)
-    }
-
-    private inner class NameTreeSearch(private val name: String) {
+    private inner class NameTreeSearch(private val name: ByteArray) {
         private val visited = HashSet<Int>()
 
         fun find(reference: Any?, depth: Int): Any? {
@@ -445,7 +444,7 @@ internal class PdfDocumentReader(
                     checkActive()
                     if (!spend(1)) return null
                     val key = dereference(pairs[index]) as? PdfString ?: continue
-                    if (decodePdfText(key.bytes) == name) return dereference(pairs[index + 1])
+                    if (key.bytes.contentEquals(name)) return dereference(pairs[index + 1])
                 }
             }
             val kids = dereference(node["Kids"]) as? List<*> ?: return null

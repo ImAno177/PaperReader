@@ -3,6 +3,7 @@ package dev.paperreader.app
 import android.app.Application
 import android.os.Looper
 import android.webkit.WebView
+import dev.paperreader.app.continuereading.observeContinueReadingSurfaces
 import dev.paperreader.app.search.GOOGLE_SEARCH_DATA_SUFFIX
 import dev.paperreader.app.download.DownloadWorkScheduler
 import dev.paperreader.app.extensions.CommunityThemeExtensionManager
@@ -87,6 +88,7 @@ class PaperReaderApplication : Application() {
             sourceExtensionUpdateScheduler.schedule()
             savedSearchRefreshScheduler.reconcile()
         }
+        applicationIoScope.launch { observeContinueReadingSurfaces() }
         val startupReconcile = applicationIoScope.launch { reconcileInstalledExtensions() }
         startupExtensionReconcile = startupReconcile
         applicationIoScope.launch {

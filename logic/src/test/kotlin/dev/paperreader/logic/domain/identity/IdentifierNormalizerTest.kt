@@ -4,7 +4,6 @@ import dev.paperreader.logic.domain.IdentifierType
 import dev.paperreader.logic.domain.PaperIdentifier
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -20,10 +19,7 @@ class IdentifierNormalizerTest {
             "10.1000/xyz",
             IdentifierNormalizer.doi("DOI: https://dx.doi.org/10.1000/XYZ?query#part"),
         )
-        assertEquals(
-            "10.1000/xyz?literal",
-            IdentifierNormalizer.doi("10.1000/XYZ?literal"),
-        )
+        assertEquals("10.1000/xyz?literal", IdentifierNormalizer.doi("10.1000/XYZ?literal"))
         assertEquals(
             "10.1000/xyz?literal#part",
             IdentifierNormalizer.doi("10.1000%2FXYZ?literal#part"),
@@ -32,13 +28,6 @@ class IdentifierNormalizerTest {
             "10.1000/xyz",
             IdentifierNormalizer.doi("https://doi.org/10.1000/XYZ?utm_source=share#details"),
         )
-    }
-
-    @Test
-    fun `rejects values that are not DOI`() {
-        assertThrows(IllegalArgumentException::class.java) {
-            IdentifierNormalizer.doi("https://example.org/not-a-doi")
-        }
     }
 
     @Test

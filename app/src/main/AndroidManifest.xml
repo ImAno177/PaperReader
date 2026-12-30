@@ -60,7 +60,34 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="arxiv.org" android:pathPrefix="/abs/" />
+                <data android:scheme="https" android:host="arxiv.org" android:pathPrefix="/pdf/" />
+                <data android:scheme="https" android:host="arxiv.org" android:pathPrefix="/html/" />
+                <data android:scheme="https" android:host="www.arxiv.org" android:pathPrefix="/abs/" />
+                <data android:scheme="https" android:host="www.arxiv.org" android:pathPrefix="/pdf/" />
+                <data android:scheme="https" android:host="www.arxiv.org" android:pathPrefix="/html/" />
+                <data android:scheme="https" android:host="doi.org" android:pathPrefix="/" />
+                <data android:scheme="https" android:host="dx.doi.org" android:pathPrefix="/" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
+        <receiver
+            android:name=".widget.ContinueReadingWidgetProvider"
+            android:exported="false"
+            android:label="@string/library_continue_reading">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/continue_reading_widget_info" />
+        </receiver>
         <activity
             android:name=".reader.PdfReaderActivity"
             android:exported="false"

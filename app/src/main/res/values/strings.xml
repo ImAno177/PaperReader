@@ -979,4 +979,12 @@
     <string name="marketplace_empty_body">Refresh the stores, or add one in Sources.</string>
     <string name="marketplace_no_results">No matching extensions</string>
     <string name="marketplace_store_issues">Some stores could not be checked.</string>
+    <string name="shortcut_search_short">Search</string>
+    <string name="shortcut_search_long">Search papers</string>
+    <string name="shortcut_continue_reading_short">Continue reading</string>
+    <string name="shortcut_continue_reading_long">Continue reading: %1$s</string>
+    <string name="widget_continue_reading_description">Shows the paper you are reading and its progress.</string>
+    <string name="widget_continue_progress">%1$d%% read</string>
+    <string name="widget_continue_empty">Nothing in progress</string>
+    <string name="widget_open_app">Open PaperReader</string>
 </resources>

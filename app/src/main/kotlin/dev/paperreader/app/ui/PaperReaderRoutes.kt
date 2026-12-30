@@ -112,6 +112,21 @@ internal fun AppNavHost(
         incomingRequests.onOpenUpdatesConsumed(requestId)
     }
 
+    LaunchedEffect(incomingRequests.openSearchRequestId) {
+        val requestId = incomingRequests.openSearchRequestId ?: return@LaunchedEffect
+        if (navController.currentDestination?.route != AppRoutes.DISCOVER) {
+            navController.navigate(AppRoutes.DISCOVER) { launchSingleTop = true }
+        }
+        incomingRequests.onOpenSearchConsumed(requestId)
+    }
+
+    LaunchedEffect(incomingRequests.continueReadingRequestId) {
+        if (incomingRequests.continueReadingRequestId == null) return@LaunchedEffect
+        if (navController.currentDestination?.route != AppRoutes.LIBRARY) {
+            navController.navigate(AppRoutes.LIBRARY) { launchSingleTop = true }
+        }
+    }
+
     LaunchedEffect(incomingRequests.openExtensionsRequestId) {
         val requestId = incomingRequests.openExtensionsRequestId ?: return@LaunchedEffect
         if (navController.currentDestination?.route != AppRoutes.MORE_SOURCES) {
@@ -154,6 +169,11 @@ internal fun AppNavHost(
                         navController.navigate(AppRoutes.detail(paper.id))
                     }
                 }
+            }
+            LaunchedEffect(incomingRequests.continueReadingRequestId) {
+                val requestId = incomingRequests.continueReadingRequestId ?: return@LaunchedEffect
+                libraryViewModel.continueReadingPaper()?.let { readLibraryPaper(it, true) }
+                incomingRequests.onContinueReadingConsumed(requestId)
             }
             LibraryScreen(
                 state = libraryState.copy(query = libraryViewModel.query),

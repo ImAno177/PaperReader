@@ -169,6 +169,10 @@ internal data class IncomingNavigationRequests(
     val onOpenUpdatesConsumed: (Long) -> Unit,
     val openExtensionsRequestId: Long?,
     val onOpenExtensionsConsumed: (Long) -> Unit,
+    val openSearchRequestId: Long?,
+    val onOpenSearchConsumed: (Long) -> Unit,
+    val continueReadingRequestId: Long?,
+    val onContinueReadingConsumed: (Long) -> Unit,
 )
 
 internal fun isMoreRoute(route: String?): Boolean =

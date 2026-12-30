@@ -50,6 +50,19 @@ title, an optional supporting line, and a trailing chevron, and no leading icon.
 - Paper Detail shows DOI and license labels as text, not status badges.
 - A zero-percent reading state reserves no space for a progress bar.
 
+## Entry points
+
+- A `https://arxiv.org` link (`/abs/`, `/pdf/`, or `/html/`, also `www.arxiv.org`) or a `https://doi.org` link (also
+  `dx.doi.org`) opens PaperReader through the same identifier routing as shared text. An exact arXiv ID and version or a
+  DOI opens the search preview, and the app never fetches the link itself. A link that is not an exact identifier shows
+  the invalid-input message.
+- The launcher has a static Search shortcut that opens the Search root. A dynamic Continue reading shortcut resumes the
+  paper that the Library's Continue reading card resumes. It appears only while such a paper exists, and it updates when
+  reading state changes.
+- A home-screen Continue reading widget shows that paper's title and reading progress. Tapping it resumes the paper the
+  same way. With nothing in progress, it shows an empty state with Open PaperReader, which opens the app. The widget
+  refreshes after reading state changes, coalesced into one background refresh.
+
 ## Download queue
 
 The Download queue groups queued and running work, failed and cancelled work, and succeeded work. An

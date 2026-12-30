@@ -25,11 +25,7 @@ object SearchResultRanker {
 
         class RankedCluster(val cluster: SearchResultCluster) {
             val exactIdentifier = exactKeys.isNotEmpty() && cluster.records.any { record ->
-                var matched = false
-                for (identifier in record.identifiers) {
-                    if (IdentityResolver.exactKey(identifier) in exactKeys) matched = true
-                }
-                matched
+                record.identifiers.any { IdentityResolver.exactKey(it) in exactKeys }
             }
             val titles = Array(cluster.records.size) { cluster.records[it].title.normalizedSearchText() }
             val exactTitle = normalizedQuery in titles

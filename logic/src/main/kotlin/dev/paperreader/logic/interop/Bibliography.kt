@@ -183,18 +183,11 @@ internal fun isSafeWebUrl(raw: String): Boolean = runCatching {
     uri.scheme?.lowercase() in setOf("http", "https") && !uri.host.isNullOrBlank() && uri.userInfo == null
 }.getOrDefault(false)
 
+private val recordIdentifierOrder = compareBy<PaperIdentifier> { it.type.name }.thenBy { it.value }
+
 fun stableBibliographyRecordId(entry: BibliographyEntry): String {
     val digest = MessageDigest.getInstance("SHA-256")
-    val fields = buildList {
-        add(entry.entryType.lowercase())
-        add(entry.title.trim())
-        addAll(entry.authors.map(String::trim))
-        addAll(entry.identifiers.sortedWith(compareBy({ it.type.name }, { it.value })).map { "${it.type.name}:${it.value}" })
-        entry.publishedAt?.let { add(it.toString()) }
-        entry.abstractText?.let { add(it.trim()) }
-        entry.sourceUrl?.let { add(it.trim()) }
-    }
-    fields.forEach { field ->
+    fun updateField(field: String) {
         val bytes = field.toByteArray(StandardCharsets.UTF_8)
         digest.update((bytes.size ushr 24).toByte())
         digest.update((bytes.size ushr 16).toByte())
@@ -202,6 +195,15 @@ fun stableBibliographyRecordId(entry: BibliographyEntry): String {
         digest.update(bytes.size.toByte())
         digest.update(bytes)
     }
+
+    updateField(entry.entryType.lowercase())
+    updateField(entry.title.trim())
+    for (author in entry.authors) updateField(author.trim())
+    val identifiers = if (entry.identifiers.size > 1) entry.identifiers.sortedWith(recordIdentifierOrder) else entry.identifiers
+    for (identifier in identifiers) updateField("${identifier.type.name}:${identifier.value}")
+    entry.publishedAt?.let { updateField(it.toString()) }
+    entry.abstractText?.let { updateField(it.trim()) }
+    entry.sourceUrl?.let { updateField(it.trim()) }
     val hex = digest.digest().toHexString()
     return "bib-$hex"
 }

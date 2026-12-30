@@ -1,6 +1,9 @@
 package dev.paperreader.logic.data
 
+import dev.paperreader.logic.data.repository.ManifestationKey
 import dev.paperreader.logic.data.repository.manifestationKey
+import dev.paperreader.logic.data.repository.normalizedManifestationRecord
+import dev.paperreader.logic.data.repository.stableManifestationId
 import dev.paperreader.logic.domain.Annotation
 import dev.paperreader.logic.domain.CollectionId
 import dev.paperreader.logic.domain.IdentifierType
@@ -133,15 +136,23 @@ internal fun RemotePaper.toEntities(
     workId: WorkId,
     now: Instant,
     canonicalIdentifiers: List<PaperIdentifier>,
+    existingManifestations: List<ManifestationEntity>,
 ): RemotePaperEntities {
     val identifiers = canonicalIdentifiers.distinctBy(IdentityResolver::exactKey)
+    val existingIds = existingManifestations.associate { manifestationKey(it) to it.id }
     return RemotePaperEntities(
         work = WorkEntity(workId.value, title, abstractText, subjects.joinToString(SUBJECT_SEPARATOR), publishedDate?.toEpochDay(), now.toEpochMilli(), (updatedAt ?: now).toEpochMilli(), publicationYear),
         authors = authors.mapIndexed { index, author -> AuthorEntity(workId.value, index, author.displayName, author.givenName, author.familyName, author.orcid) },
         identifiers = identifiers.map { IdentifierEntity(workId.value, it.type.name, it.value, it.authority.orEmpty()) },
-        manifestations = manifestations.mapIndexed { index, manifestation ->
+        manifestations = manifestations.map { manifestation ->
+            val key = ManifestationKey(
+                provider = providerId.lowercase(),
+                record = providerRecordId.normalizedManifestationRecord(providerId),
+                type = manifestation.type.name,
+                version = manifestation.version,
+            )
             ManifestationEntity(
-                id = "m-" + sha256Hex("${workId.value}|$providerId|$providerRecordId|$index"),
+                id = existingIds[key] ?: stableManifestationId(workId, key),
                 workId = workId.value, type = manifestation.type.name, sourceProvider = providerId,
                 sourceRecordId = providerRecordId, version = manifestation.version,
                 landingPageUrl = manifestation.landingPageUrl, pdfUrl = manifestation.pdfUrl,
@@ -163,20 +174,6 @@ internal fun mergeIdentifiers(
     existing: List<IdentifierEntity>,
     incoming: List<IdentifierEntity>,
 ): List<IdentifierEntity> = (existing + incoming).distinct()
-
-internal fun mergeManifestations(
-    existing: List<ManifestationEntity>,
-    incoming: List<ManifestationEntity>,
-): List<ManifestationEntity> {
-    val existingIds = existing.mapTo(HashSet()) { it.id }
-    val incomingIds = incoming.mapTo(HashSet()) { it.id }
-    val restoredIds = existing.filter { it.id !in incomingIds }.associate { manifestationKey(it) to it.id }
-    val matched = incoming.map { manifestation ->
-        val id = manifestation.id.takeIf { it in existingIds } ?: restoredIds[manifestationKey(manifestation)]
-        if (id == null) manifestation else manifestation.copy(id = id)
-    }
-    return (existing + matched).associateBy { it.id }.values.toList()
-}
 
 internal fun mergeWork(existing: WorkEntity?, incoming: WorkEntity): WorkEntity {
     if (existing == null) return incoming

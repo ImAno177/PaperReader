@@ -16,8 +16,8 @@ preset. Its neutrals are warm and low in chroma, so color belongs to content.
 - Neutrals are defined in OKLCH and converted to sRGB by `ui/theme/Oklch.kt`. Light paper is
   `oklch(97.5% .012 85)` with ink `oklch(26% .02 55)`. Dark paper is `oklch(20.5% .012 60)` with ink
   `oklch(94% .01 85)`.
-- Selected chips and the primary action use an ink fill with paper-colored text. Raised surfaces, not
-  outlines, separate controls from the page.
+- Selected tabs, chips, and the primary action use an ink fill with paper-colored text. The selected tab
+  remains distinct when large text settings hide the labels. Raised surfaces separate controls from the page.
 - Corners are 14 dp. Screens use 24 dp side margins and 32 dp between sections.
 - Paper titles use Fraunces. Interface text, including Stats totals, uses Figtree.
 - Research-field colors are planned, and no screen uses them yet. `ui/model/ResearchField.kt` maps arXiv

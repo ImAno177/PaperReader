@@ -95,6 +95,7 @@ data class PaperThemeTokens(
     val labelFont: FontFamily,
     val decoration: PaperDecoration,
     val divider: Color = border,
+    val outlined: Boolean = true,
 )
 
 internal fun paperThemeTokens(preset: PaperThemePreset, dark: Boolean): PaperThemeTokens = when (preset) {
@@ -178,8 +179,6 @@ internal fun PaperThemeTokens.materialScheme(dark: Boolean): ColorScheme = if (d
         inversePrimary = primary,
     )
 }
-
-val PaperThemeTokens.outlined: Boolean get() = borderWidth > 0.dp
 
 val PaperThemeTokens.headingFont: FontFamily get() = if (outlined) titleFont else bodyFont
 

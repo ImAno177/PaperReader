@@ -66,7 +66,6 @@ import dev.paperreader.app.ui.theme.PaperTheme
 import dev.paperreader.app.ui.theme.controlBorder
 import dev.paperreader.app.ui.theme.controlFill
 import dev.paperreader.app.ui.theme.headingFont
-import dev.paperreader.app.ui.theme.outlined
 import dev.paperreader.app.ui.theme.PaperThemeTokens
 import dev.paperreader.app.ui.theme.primaryForeground
 

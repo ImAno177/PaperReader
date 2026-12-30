@@ -7,6 +7,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -47,6 +48,8 @@ import dev.paperreader.app.ui.screen.MarketplaceScreen
 import dev.paperreader.app.ui.screen.MoreAction
 import dev.paperreader.app.ui.screen.MoreScreen
 import dev.paperreader.app.ui.screen.MoreViewModel
+import dev.paperreader.app.ui.screen.ReadLaterScreen
+import dev.paperreader.app.ui.screen.ReadLaterViewModel
 import dev.paperreader.app.ui.screen.ReaderSettingsScreen
 import dev.paperreader.app.ui.screen.ReadingImportsAction
 import dev.paperreader.app.ui.screen.ReadingImportsScreen
@@ -63,6 +66,7 @@ import dev.paperreader.app.ui.screen.TagsViewModel
 import dev.paperreader.app.ui.screen.UpdatesNotificationsScreen
 import dev.paperreader.app.ui.screen.blockedExtensionPackages
 import dev.paperreader.app.ui.screen.installedExtensionVersions
+import kotlinx.coroutines.launch
 
 internal fun NavGraphBuilder.registerMoreRoutes(
     navController: NavHostController,
@@ -99,6 +103,7 @@ internal fun NavGraphBuilder.registerMoreRoutes(
             onOpenDownloadQueue = { navController.navigateToMoreBranch(AppRoutes.MORE_DOWNLOAD_QUEUE) },
             onOpenStats = { navController.navigateToMoreBranch(AppRoutes.MORE_STATS) },
             onOpenHighlights = { navController.navigateToMoreBranch(AppRoutes.MORE_HIGHLIGHTS) },
+            onOpenReadLater = { navController.navigateToMoreBranch(AppRoutes.MORE_READ_LATER) },
             onOpenSettings = { navController.navigateToMoreBranch(AppRoutes.MORE_SETTINGS) },
             onOpenAbout = { navController.navigateToMoreBranch(AppRoutes.MORE_ABOUT) },
         )
@@ -292,6 +297,27 @@ internal fun NavGraphBuilder.registerMoreRoutes(
         val statsState by statsViewModel.uiState.collectAsStateWithLifecycle()
         StatsScreen(
             stats = statsState,
+            onBack = navController::popBackStack,
+        )
+    }
+    composable(AppRoutes.MORE_READ_LATER) {
+        val context = LocalContext.current
+        val scope = rememberCoroutineScope()
+        val readLaterViewModel: ReadLaterViewModel = viewModel(
+            factory = remember(screenViewModelFactory) { screenViewModelFactory.readLater() },
+        )
+        val readLaterState by readLaterViewModel.uiState.collectAsStateWithLifecycle()
+        ReadLaterScreen(
+            state = readLaterState,
+            onReadPaper = { paper ->
+                scope.launch {
+                    if (!openPaperForReading(context, paper, settings, readLaterViewModel::recordedPaper)) {
+                        navController.navigate(AppRoutes.detail(paper.id))
+                    }
+                }
+            },
+            onMove = { workId, direction -> scope.launch { readLaterViewModel.move(workId, direction) } },
+            onRemove = { workId -> scope.launch { readLaterViewModel.remove(workId) } },
             onBack = navController::popBackStack,
         )
     }

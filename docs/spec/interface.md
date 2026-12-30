@@ -4,7 +4,7 @@
 
 Root destinations are Library, Search, Updates, History, and More. More groups settings into branches:
 
-- Library: Collections, Tags, Highlights, and Stats.
+- Library: Collections, Tags, Highlights, Read later, and Stats.
 - Add papers: Import PDF, Download queue, Sources, and Marketplace.
 - App: Settings and About.
 

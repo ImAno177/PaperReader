@@ -944,4 +944,25 @@
     <string name="widget_continue_progress">Đã đọc %1$d%%</string>
     <string name="widget_continue_empty">Chưa có bài đang đọc</string>
     <string name="widget_open_app">Mở PaperReader</string>
+    <string name="paper_note_title">Ghi chú</string>
+    <string name="paper_note_add">Thêm ghi chú</string>
+    <string name="paper_note_edit">Sửa</string>
+    <string name="paper_note_dialog_title">Ghi chú bài báo</string>
+    <string name="paper_note_field">Ghi chú</string>
+    <string name="paper_note_limit">%1$d/%2$d ký tự</string>
+    <string name="paper_note_too_long">Ghi chú dài hơn 20.000 ký tự.</string>
+    <string name="paper_note_save_failed">Không thể lưu ghi chú.</string>
+    <string name="read_later_title">Đọc sau</string>
+    <string name="read_later_add">Thêm vào Đọc sau</string>
+    <string name="read_later_remove">Xóa khỏi Đọc sau</string>
+    <string name="read_later_queued">Bài báo này đang nằm trong danh sách Đọc sau.</string>
+    <string name="read_later_loading">Đang tải Đọc sau</string>
+    <string name="read_later_unavailable">Không thể mở Đọc sau</string>
+    <string name="read_later_empty_title">Chưa có bài nào để đọc sau</string>
+    <string name="read_later_empty_body">Thêm một bài đã lưu từ trang chi tiết để xếp vào danh sách này.</string>
+    <string name="read_later_move_up">Lên</string>
+    <string name="read_later_move_down">Xuống</string>
+    <string name="read_later_move_up_accessibility">Chuyển %1$s lên trên</string>
+    <string name="read_later_move_down_accessibility">Chuyển %1$s xuống dưới</string>
+    <string name="read_later_remove_accessibility">Xóa %1$s khỏi Đọc sau</string>
 </resources>

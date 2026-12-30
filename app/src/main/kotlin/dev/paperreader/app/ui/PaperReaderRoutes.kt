@@ -10,16 +10,16 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
@@ -39,6 +39,7 @@ import androidx.navigation.navArgument
 import dev.paperreader.app.PaperReaderApplication
 import dev.paperreader.app.R
 import dev.paperreader.app.search.GoogleSearchActivity
+import dev.paperreader.app.ui.components.PaperStatePanel
 import dev.paperreader.app.ui.model.PaperUi
 import dev.paperreader.app.ui.screen.DetailScreen
 import dev.paperreader.app.ui.screen.DiscoverAction
@@ -52,18 +53,17 @@ import dev.paperreader.app.ui.screen.LibraryViewModel
 import dev.paperreader.app.ui.screen.OpenAccessPdfSection
 import dev.paperreader.app.ui.screen.PaperDetailAction
 import dev.paperreader.app.ui.screen.PaperDetailViewModel
-import dev.paperreader.app.ui.screen.RelatedPapersScreen
-import dev.paperreader.app.ui.screen.RelatedPapersViewModel
-import dev.paperreader.logic.provider.PaperRelation
 import dev.paperreader.app.ui.screen.ReadingImportsAction
 import dev.paperreader.app.ui.screen.ReadingImportsViewModel
+import dev.paperreader.app.ui.screen.RelatedPapersScreen
+import dev.paperreader.app.ui.screen.RelatedPapersViewModel
 import dev.paperreader.app.ui.screen.UpdatesAction
 import dev.paperreader.app.ui.screen.UpdatesScreen
 import dev.paperreader.app.ui.screen.UpdatesViewModel
-import dev.paperreader.app.ui.components.PaperStatePanel
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.theme.PaperTheme
 import dev.paperreader.logic.domain.WorkId
+import dev.paperreader.logic.provider.PaperRelation
 import kotlinx.coroutines.launch
 
 @Composable
@@ -348,6 +348,9 @@ internal fun AppNavHost(
                 tags = detailState.tags,
                 onAddTag = detailViewModel::addTag,
                 onRemoveTag = detailViewModel::removeTag,
+                onSetPaperNote = detailViewModel::setPaperNote,
+                onAddToReadLater = detailViewModel::addToReadLater,
+                onRemoveFromReadLater = detailViewModel::removeFromReadLater,
                 onRemoved = navController::popBackStack,
                 showCitations = citationGraphAvailable,
                 onOpenRelated = { relation -> navController.navigate(AppRoutes.related(workId, relation)) },

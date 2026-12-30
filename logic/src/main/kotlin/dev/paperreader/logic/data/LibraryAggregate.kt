@@ -58,6 +58,10 @@ data class LibraryPaperAggregate(
         ),
     )
     val tags: List<TagEntity>,
+    @Relation(parentColumn = "id", entityColumn = "workId")
+    val paperNote: PaperNoteEntity?,
+    @Relation(parentColumn = "id", entityColumn = "workId")
+    val readLater: ReadLaterEntity?,
 )
 
 data class ManifestationWithFiles(

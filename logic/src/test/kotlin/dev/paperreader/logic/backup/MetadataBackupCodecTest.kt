@@ -84,6 +84,8 @@ class MetadataBackupCodecTest {
         title = "Paper",
         createdAtEpochMillis = 1,
         updatedAtEpochMillis = 1,
+        paperNote = "Compare with section 4",
+        readLaterPosition = 0,
         identifiers = listOf(BackupIdentifierProto("DOI", "10.1000/example")),
         manifestations = listOf(BackupManifestationProto("m", "PREPRINT", "arxiv", "1234.5678", updatedAtEpochMillis = 1)),
     )

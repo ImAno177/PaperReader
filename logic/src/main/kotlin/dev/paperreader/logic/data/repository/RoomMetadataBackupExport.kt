@@ -21,6 +21,8 @@ import dev.paperreader.logic.data.AuthorEntity
 import dev.paperreader.logic.data.CollectionEntity
 import dev.paperreader.logic.data.IdentifierEntity
 import dev.paperreader.logic.data.LibraryDatabase
+import dev.paperreader.logic.data.PaperNoteEntity
+import dev.paperreader.logic.data.ReadLaterEntity
 import dev.paperreader.logic.data.ManifestationEntity
 import dev.paperreader.logic.data.SavedSearchHitEntity
 import dev.paperreader.logic.data.SavedSearchRecordCodec
@@ -44,6 +46,8 @@ internal suspend fun buildMetadataBackupProto(
     val collections = dao.getAllCollections()
     val collectionNames = collections.associateBy(CollectionEntity::id, CollectionEntity::name)
     val workTags = database.tagDao().getAllWorkTags().groupBy(WorkTagRow::workId, WorkTagRow::name)
+    val paperNotes = database.paperNoteDao().getAll().associateBy(PaperNoteEntity::workId)
+    val readLaterPositions = database.readLaterDao().getAll().associateBy(ReadLaterEntity::workId)
     val workIds = works.mapTo(HashSet(), WorkEntity::id)
     val savedSearchSources = savedSearchDao.getAllSources().groupBy(SavedSearchSourceEntity::searchId)
     val savedSearchHits = savedSearchDao.getAllHits().groupBy(SavedSearchHitEntity::searchId)
@@ -61,6 +65,8 @@ internal suspend fun buildMetadataBackupProto(
                 publishedDateEpochDay = work.publishedDateEpochDay,
                 publicationYear = work.publicationYear,
                 tags = workTags[work.id].orEmpty(),
+                paperNote = paperNotes[work.id]?.body,
+                readLaterPosition = readLaterPositions[work.id]?.position,
                 createdAtEpochMillis = work.createdAtEpochMillis,
                 updatedAtEpochMillis = work.updatedAtEpochMillis,
                 authors = authors[work.id].orEmpty().map { author ->

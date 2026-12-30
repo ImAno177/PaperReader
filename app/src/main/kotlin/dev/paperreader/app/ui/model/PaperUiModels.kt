@@ -2,21 +2,21 @@ package dev.paperreader.app.ui.model
 
 import androidx.compose.runtime.Immutable
 import dev.paperreader.logic.domain.IdentifierType
-import dev.paperreader.logic.domain.PaperCollection
-import dev.paperreader.logic.domain.TagSummary
 import dev.paperreader.logic.domain.LibraryPaper
 import dev.paperreader.logic.domain.ManifestationType
+import dev.paperreader.logic.domain.PaperCollection
 import dev.paperreader.logic.domain.PaperIdentifier
 import dev.paperreader.logic.domain.ReadingStatus
+import dev.paperreader.logic.domain.TagSummary
 import dev.paperreader.logic.domain.WorkId
-import dev.paperreader.logic.domain.identity.IdentityResolver
 import dev.paperreader.logic.domain.history.ReadingHistoryEntry
+import dev.paperreader.logic.domain.identity.IdentityResolver
 import dev.paperreader.logic.provider.RemotePaper
 import dev.paperreader.logic.usecase.SearchResultCluster
+import java.net.URI
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
-import java.net.URI
 
 @Immutable
 data class ManifestationUi(
@@ -72,6 +72,8 @@ data class PaperUi(
     val lastReadAt: Instant? = null,
     val lastReadManifestationId: String? = null,
     val lastReadInPdf: Boolean = false,
+    val paperNote: String? = null,
+    val readLaterPosition: Int? = null,
 ) : PaperTitleUi
 
 @Immutable
@@ -196,6 +198,8 @@ fun LibraryPaper.toPaperUi(highlightTexts: List<String> = emptyList()): PaperUi 
             ?.updatedAt,
         lastReadManifestationId = readingState?.manifestationId?.value,
         lastReadInPdf = readingState?.locator?.pageIndex != null,
+        paperNote = paperNote,
+        readLaterPosition = readLaterPosition,
     )
 }
 

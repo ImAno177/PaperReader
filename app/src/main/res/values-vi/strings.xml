@@ -620,19 +620,19 @@
     <string name="library_selection_more">Thao tác với các mục đã chọn</string>
     <string name="library_selection_add_tags">Thêm thẻ</string>
     <string name="library_selection_set_status">Đặt trạng thái đọc</string>
-    <string name="library_selection_remove">Xóa khỏi thư viện</string>
+    <string name="library_selection_remove">Gỡ khỏi thư viện</string>
     <plurals name="library_remove_selected_title">
-        <item quantity="other">Xóa %1$d bài báo?</item>
+        <item quantity="other">Gỡ %1$d bài báo?</item>
     </plurals>
     <plurals name="library_add_tags_title">
         <item quantity="other">Thêm thẻ cho %1$d bài báo</item>
     </plurals>
     <plurals name="library_removed_count">
-        <item quantity="other">Đã xóa %1$d bài báo</item>
+        <item quantity="other">Đã gỡ %1$d bài báo</item>
     </plurals>
     <string name="library_undo">Hoàn tác</string>
     <plurals name="library_removal_kept">
-        <item quantity="other">%1$d bài báo không thể xóa và vẫn ở trong thư viện.</item>
+        <item quantity="other">%1$d bài báo không thể gỡ và vẫn ở trong thư viện.</item>
     </plurals>
     <plurals name="library_removal_blocked">
         <item quantity="other">%1$d bài báo có tệp cục bộ hoặc tác vụ đang chạy nên vẫn ở trong thư viện.</item>
@@ -985,7 +985,7 @@
     <string name="paper_note_save_failed">Không thể lưu ghi chú.</string>
     <string name="read_later_title">Đọc sau</string>
     <string name="read_later_add">Thêm vào Đọc sau</string>
-    <string name="read_later_remove">Xóa khỏi Đọc sau</string>
+    <string name="read_later_remove">Bỏ khỏi Đọc sau</string>
     <string name="read_later_queued">Bài báo này đang nằm trong danh sách Đọc sau.</string>
     <string name="read_later_loading">Đang tải Đọc sau</string>
     <string name="read_later_unavailable">Không thể mở Đọc sau</string>
@@ -995,5 +995,5 @@
     <string name="read_later_move_down">Xuống</string>
     <string name="read_later_move_up_accessibility">Chuyển %1$s lên trên</string>
     <string name="read_later_move_down_accessibility">Chuyển %1$s xuống dưới</string>
-    <string name="read_later_remove_accessibility">Xóa %1$s khỏi Đọc sau</string>
+    <string name="read_later_remove_accessibility">Bỏ %1$s khỏi Đọc sau</string>
 </resources>

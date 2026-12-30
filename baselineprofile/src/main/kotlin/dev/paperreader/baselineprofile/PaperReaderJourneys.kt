@@ -56,7 +56,8 @@ internal fun MacrobenchmarkScope.openFirstPaper() {
 private fun MacrobenchmarkScope.importSeedLibrary() {
     writeSeedBibtex()
     clickDescription("More")
-    clickText("Backup")
+    clickText("Settings")
+    clickText("Data and backup")
     repeat(5) {
         if (device.hasObject(By.text("Import BibTeX"))) return@repeat
         device.findObject(By.scrollable(true))?.scroll(Direction.DOWN, 0.8f)
@@ -71,8 +72,7 @@ private fun MacrobenchmarkScope.importSeedLibrary() {
     device.wait(Until.hasObject(By.text("Import bibliography?")), TIMEOUT_MS)
     clickText("Import")
     device.wait(Until.hasObject(By.textContains("exact matches")), IMPORT_TIMEOUT_MS)
-    device.pressBack()
-    device.pressBack()
+    repeat(3) { device.pressBack() }
     clickDescription("Library")
     device.wait(Until.hasObject(By.desc(LIBRARY_READY)), TIMEOUT_MS)
 }

@@ -146,6 +146,10 @@ internal class CommunitySourceProvider(
             identifiers.forEach { identifier ->
                 dev.paperreader.logic.domain.identity.IdentifierNormalizer.canonical(identifier)
             }
+            val publishedDate = record.publishedDate?.let(LocalDate::parse)
+            fun parseDate(raw: String): LocalDate =
+                if (publishedDate != null && raw == record.publishedDate) publishedDate else LocalDate.parse(raw)
+
             RemotePaper(
                 providerId = descriptor.id,
                 providerRecordId = record.providerRecordId,
@@ -154,9 +158,11 @@ internal class CommunitySourceProvider(
                 authors = record.authors.map(::PaperAuthor),
                 identifiers = identifiers,
                 subjects = record.subjects,
-                publishedDate = record.publishedDate?.let(LocalDate::parse),
+                publishedDate = publishedDate,
                 publicationYear = record.publicationYear,
-                updatedAt = record.updatedAt?.let(::parseUpdatedAt),
+                updatedAt = record.updatedAt?.let { raw ->
+                    parseInstantOrNull(raw) ?: parseDate(raw).atStartOfDay(ZoneOffset.UTC).toInstant()
+                },
                 manifestations = record.manifestations.map { manifestation ->
                     RemoteManifestation(
                         type = when (manifestation.type) {
@@ -169,7 +175,7 @@ internal class CommunitySourceProvider(
                         landingPageUrl = manifestation.landingPageUrl,
                         pdfUrl = manifestation.pdfUrl,
                         license = manifestation.license,
-                        publishedDate = manifestation.publishedDate?.let(LocalDate::parse),
+                        publishedDate = manifestation.publishedDate?.let(::parseDate),
                     )
                 },
                 citationMetrics = record.citationCount?.let { count ->
@@ -183,10 +189,10 @@ internal class CommunitySourceProvider(
         }
     }
 
-    private fun parseUpdatedAt(raw: String): Instant = try {
-        Instant.parse(raw)
+    private fun parseInstantOrNull(raw: String): Instant? = try {
+        if (raw.length == ISO_DATE_LENGTH) null else Instant.parse(raw)
     } catch (_: DateTimeParseException) {
-        LocalDate.parse(raw).atStartOfDay(ZoneOffset.UTC).toInstant()
+        null
     }
 
     private suspend fun <T> translateFailures(block: suspend () -> T): T = try {
@@ -215,6 +221,7 @@ internal class CommunitySourceProvider(
     private fun newRequestId(): String = UUID.randomUUID().toString()
 }
 
+private const val ISO_DATE_LENGTH = 10
 private const val DEFAULT_RATE_LIMIT_BACKOFF_MILLIS = 60_000L
 
 internal class SourceExtensionRequestException(

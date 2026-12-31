@@ -189,6 +189,12 @@ private fun manifestationIds(
     keys.indices.forEach { index ->
         claim(index) { it.landingPageUrl == incoming[index].landingPageUrl && it.pdfUrl == incoming[index].pdfUrl }
     }
+    keys.indices.filter { ids[it] == null && incoming[it].landingPageUrl != null }.forEach { index ->
+        claim(index) { it.landingPageUrl == incoming[index].landingPageUrl }
+    }
+    keys.indices.filter { ids[it] == null && incoming[it].pdfUrl != null }.forEach { index ->
+        claim(index) { it.pdfUrl == incoming[index].pdfUrl }
+    }
     keys.indices.filter { ids[it] == null }.forEach { index -> claim(index) { it.id == expected[index] } }
     val expectedIds = expected.toHashSet()
     keys.indices.filter { ids[it] == null }.forEach { index -> claim(index) { it.id !in expectedIds } }

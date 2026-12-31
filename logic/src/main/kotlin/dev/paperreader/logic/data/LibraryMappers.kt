@@ -192,6 +192,20 @@ private fun manifestationIds(
     keys.indices.forEach { index ->
         claim(index) { it.landingPageUrl == incoming[index].landingPageUrl && it.pdfUrl == incoming[index].pdfUrl }
     }
+    fun claimUniqueUrls(incomingUrl: (RemoteManifestation) -> String?, savedUrl: (ManifestationEntity) -> String?) {
+        val pending = keys.indices.filter { ids[it] == null }.groupBy { keys[it] to incomingUrl(incoming[it]) }
+        for ((identity, indices) in pending) {
+            val (key, url) = identity
+            if (url == null) continue
+            val index = indices.singleOrNull() ?: continue
+            val rows = unclaimed[key] ?: continue
+            val row = rows.singleOrNull { savedUrl(it) == url } ?: continue
+            rows.remove(row)
+            ids[index] = row.id
+        }
+    }
+    claimUniqueUrls(RemoteManifestation::landingPageUrl, ManifestationEntity::landingPageUrl)
+    claimUniqueUrls(RemoteManifestation::pdfUrl, ManifestationEntity::pdfUrl)
     keys.indices.filter { ids[it] == null && incoming[it].landingPageUrl != null }.forEach { index ->
         claim(index) { it.landingPageUrl == incoming[index].landingPageUrl }
     }

@@ -311,11 +311,11 @@ internal class PluginReadablePaperLoader(
         val body = decodeUtf8(remote.body) ?: return null
         val parsed = Jsoup.parseBodyFragment(body, metadata.sourceUrl)
         if (parsed.body().text().length < MINIMUM_ARTICLE_TEXT_LENGTH) return null
-        if (parsed.select(EXECUTABLE_SELECTORS).isNotEmpty()) return null
-        if (parsed.allElements.any { element ->
-                element.attributes().any { attribute -> attribute.key.startsWith("on", ignoreCase = true) }
-            }
-        ) return null
+        for (element in parsed) {
+            if (element.normalName() in EXECUTABLE_TAGS) return null
+            if (element.attributesSize() == 0) continue
+            if (element.attributes().any { it.key.startsWith("on", ignoreCase = true) }) return null
+        }
         if (parsed.select("img[src]").any { image -> !READABLE_ASSET_REFERENCE.matches(image.attr("src")) }) return null
         val assetIds = remote.metadata.assets.mapTo(hashSetOf(), dev.paperreader.extensions.api.SourceReadableAsset::id)
         if (READABLE_ASSET_REFERENCE.findAll(body).any { it.groupValues[1] !in assetIds }) return null
@@ -330,7 +330,7 @@ internal class PluginReadablePaperLoader(
         val href = link.attr("href")
         if (href.startsWith("#")) return true
         val uri = runCatching { URI(href) }.getOrNull() ?: return false
-        return uri.scheme in setOf("https", "mailto") && uri.userInfo == null
+        return (uri.scheme == "https" || uri.scheme == "mailto") && uri.userInfo == null
     }
 
     private fun identityFor(manifestation: PaperManifestation): ReadablePaperCacheIdentity? {
@@ -387,7 +387,9 @@ internal class PluginReadablePaperLoader(
         const val MAXIMUM_PROVIDER_RECORD_ID_LENGTH = 256
         val VERSION_PATTERN = Regex("v[1-9][0-9]*")
         val CONTRACT_VERSION_PATTERN = Regex("[a-z0-9][a-z0-9._-]{0,63}")
-        const val EXECUTABLE_SELECTORS =
-            "script, style, link, base, iframe, frame, object, embed, form, input, button, textarea, select, svg"
+        val EXECUTABLE_TAGS = setOf(
+            "script", "style", "link", "base", "iframe", "frame", "object", "embed",
+            "form", "input", "button", "textarea", "select", "svg",
+        )
     }
 }

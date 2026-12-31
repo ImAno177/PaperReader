@@ -37,7 +37,9 @@ internal class ReadableAssetSanitizer(
         document.select("img[src^='paperreader-asset://']").toList().forEach { image ->
             val assetId = image.attr("src").removePrefix("paperreader-asset://")
             if (assetId in unavailableIds) {
-                image.replaceWith(unavailableFigurePlaceholder(image.attr("alt")))
+                val placeholder = unavailableFigurePlaceholder(image.attr("alt"))
+                if (SECTION_ANCHOR.matches(image.id())) placeholder.attr("id", image.id())
+                image.replaceWith(placeholder)
             }
         }
         return document.body().html().trim()

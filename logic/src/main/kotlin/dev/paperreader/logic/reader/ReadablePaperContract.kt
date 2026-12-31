@@ -52,7 +52,7 @@ data class ReadablePaperAssetContent(
     val inputStream: InputStream,
 )
 
-private val SECTION_ANCHOR = Regex("[A-Za-z0-9._:-]{1,160}")
+internal val SECTION_ANCHOR = Regex("[A-Za-z0-9._:-]{1,160}")
 
 data class ReadablePaperSection(
     val anchor: String,

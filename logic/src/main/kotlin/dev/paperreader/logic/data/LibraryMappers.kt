@@ -22,6 +22,7 @@ import dev.paperreader.logic.domain.ReadingStatus
 import dev.paperreader.logic.domain.TagId
 import dev.paperreader.logic.domain.WorkId
 import dev.paperreader.logic.domain.identity.IdentityResolver
+import dev.paperreader.logic.provider.RemoteManifestation
 import dev.paperreader.logic.provider.RemotePaper
 import dev.paperreader.logic.storage.sha256Hex
 import java.time.Instant
@@ -139,24 +140,22 @@ internal fun RemotePaper.toEntities(
     existingManifestations: List<ManifestationEntity>,
 ): RemotePaperEntities {
     val identifiers = canonicalIdentifiers.distinctBy(IdentityResolver::exactKey)
-    val existingIds = existingManifestations.sortedBy { it.id }.groupBy(::manifestationKey) { it.id }
-    val occurrences = HashMap<ManifestationKey, Int>()
+    val keys = manifestations.map { manifestation ->
+        ManifestationKey(
+            provider = providerId.lowercase(),
+            record = providerRecordId.normalizedManifestationRecord(providerId),
+            type = manifestation.type.name,
+            version = manifestation.version,
+        )
+    }
+    val ids = manifestationIds(workId, keys, manifestations, existingManifestations)
     return RemotePaperEntities(
         work = WorkEntity(workId.value, title, abstractText, subjects.joinToString(SUBJECT_SEPARATOR), publishedDate?.toEpochDay(), now.toEpochMilli(), (updatedAt ?: now).toEpochMilli(), publicationYear),
         authors = authors.mapIndexed { index, author -> AuthorEntity(workId.value, index, author.displayName, author.givenName, author.familyName, author.orcid) },
         identifiers = identifiers.map { IdentifierEntity(workId.value, it.type.name, it.value, it.authority.orEmpty()) },
-        manifestations = manifestations.map { manifestation ->
-            val key = ManifestationKey(
-                provider = providerId.lowercase(),
-                record = providerRecordId.normalizedManifestationRecord(providerId),
-                type = manifestation.type.name,
-                version = manifestation.version,
-            )
-            val occurrence = occurrences.merge(key, 1, Int::plus)!! - 1
-            val stableId = stableManifestationId(workId, key)
+        manifestations = manifestations.mapIndexed { index, manifestation ->
             ManifestationEntity(
-                id = existingIds[key]?.getOrNull(occurrence)
-                    ?: if (occurrence == 0) stableId else "m-" + sha256Hex("$stableId|$occurrence"),
+                id = ids[index],
                 workId = workId.value, type = manifestation.type.name, sourceProvider = providerId,
                 sourceRecordId = providerRecordId, version = manifestation.version,
                 landingPageUrl = manifestation.landingPageUrl, pdfUrl = manifestation.pdfUrl,
@@ -165,6 +164,40 @@ internal fun RemotePaper.toEntities(
             )
         },
     )
+}
+
+private fun manifestationIds(
+    workId: WorkId,
+    keys: List<ManifestationKey>,
+    incoming: List<RemoteManifestation>,
+    existing: List<ManifestationEntity>,
+): List<String> {
+    val occurrences = HashMap<ManifestationKey, Int>()
+    val expected = keys.map { key ->
+        val occurrence = occurrences.merge(key, 1, Int::plus)!! - 1
+        val stableId = stableManifestationId(workId, key)
+        if (occurrence == 0) stableId else "m-" + sha256Hex("$stableId|$occurrence")
+    }
+    val unclaimed = existing.groupByTo(HashMap(), ::manifestationKey) { it }
+    val ids = arrayOfNulls<String>(keys.size)
+    fun claim(index: Int, matches: (ManifestationEntity) -> Boolean) {
+        val rows = unclaimed[keys[index]] ?: return
+        val row = rows.firstOrNull(matches) ?: return
+        rows.remove(row)
+        ids[index] = row.id
+    }
+    keys.indices.forEach { index ->
+        claim(index) { it.landingPageUrl == incoming[index].landingPageUrl && it.pdfUrl == incoming[index].pdfUrl }
+    }
+    keys.indices.filter { ids[it] == null }.forEach { index -> claim(index) { it.id == expected[index] } }
+    val expectedIds = expected.toHashSet()
+    keys.indices.filter { ids[it] == null }.forEach { index -> claim(index) { it.id !in expectedIds } }
+    val taken = ids.filterNotNullTo(HashSet())
+    return keys.indices.map { index ->
+        ids[index] ?: generateSequence(expected[index]) { "m-" + sha256Hex("$it|$index") }
+            .first { it !in taken }
+            .also(taken::add)
+    }
 }
 
 internal data class RemotePaperEntities(

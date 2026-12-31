@@ -110,10 +110,13 @@ data class LibraryPaper(
 ) {
     init {
         require(annotationCount >= 0) { "Annotation count cannot be negative" }
+        require(tags.size <= MAX_TAGS_PER_PAPER) { "Paper has too many tags" }
+        if (tags.size > 1) {
+            val keys = HashSet<String>(tags.size)
+            require(tags.all { keys.add(tagNameKey(it.name)) }) { "Paper tags must be unique" }
+        }
         require(paperNote == null || normalizePaperNote(paperNote) == paperNote)
         require(paperNote == null || paperNoteLength(paperNote) <= MAX_PAPER_NOTE_LENGTH)
         require(readLaterPosition == null || readLaterPosition >= 0) { "Read later position cannot be negative" }
-        require(tags.size <= MAX_TAGS_PER_PAPER) { "Paper has too many tags" }
-        require(tags.map { tagNameKey(it.name) }.distinct().size == tags.size) { "Paper tags must be unique" }
     }
 }

@@ -33,6 +33,8 @@ internal fun WorkEntity.toDomain(
     collections: List<CollectionEntity> = emptyList(),
     tags: List<TagEntity> = emptyList(),
     annotationCount: Int = 0,
+    paperNote: String? = null,
+    readLaterPosition: Int? = null,
 ): LibraryPaper = LibraryPaper(
     work = toDomain(authors, identifiers),
     manifestations = manifestations.sortedBy { it.id }.map(ManifestationEntity::toDomain),
@@ -41,6 +43,8 @@ internal fun WorkEntity.toDomain(
     collectionIds = collections.map { CollectionId(it.id) }.toSet(),
     tags = tags.sortedBy(TagEntity::nameKey).map(TagEntity::toDomain),
     annotationCount = annotationCount,
+    paperNote = paperNote,
+    readLaterPosition = readLaterPosition,
 )
 
 internal fun LibraryPaperAggregate.toDomain(): LibraryPaper = work.toDomain(
@@ -52,7 +56,6 @@ internal fun LibraryPaperAggregate.toDomain(): LibraryPaper = work.toDomain(
     collections = collections,
     tags = tags,
     annotationCount = annotationCount,
-).copy(
     paperNote = paperNote?.body,
     readLaterPosition = readLater?.position,
 )

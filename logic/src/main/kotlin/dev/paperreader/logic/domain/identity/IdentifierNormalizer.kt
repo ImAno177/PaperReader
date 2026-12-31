@@ -65,6 +65,7 @@ object IdentifierNormalizer {
         candidate = candidate.substringBefore('?').substringBefore('#')
         if (candidate.endsWith(PDF_SUFFIX, ignoreCase = true)) candidate = candidate.dropLast(PDF_SUFFIX.length)
 
+        candidate.modernAsciiArxivId()?.let { return it }
         val match = modernArxivPattern.matchEntire(candidate)
             ?: legacyArxivPattern.matchEntire(candidate)
             ?: return null
@@ -72,6 +73,20 @@ object IdentifierNormalizer {
             baseId = match.groupValues[1].lowercase(),
             version = match.groupValues[2].takeIf(String::isNotEmpty)?.toInt(),
         )
+    }
+
+    private fun String.modernAsciiArxivId(): NormalizedArxivId? {
+        if (length < 9 || this[4] != '.') return null
+        val baseLength = if (length > 9 && this[9] in '0'..'9') 10 else 9
+        for (index in 0 until baseLength) {
+            if (index != 4 && this[index] !in '0'..'9') return null
+        }
+        if (length == baseLength) return NormalizedArxivId(this, null)
+        if (lastIndex == baseLength || (this[baseLength] != 'v' && this[baseLength] != 'V')) return null
+        for (index in baseLength + 1 until length) {
+            if (this[index] !in '0'..'9') return null
+        }
+        return NormalizedArxivId(substring(0, baseLength), substring(baseLength + 1).toInt())
     }
 
     fun canonical(identifier: PaperIdentifier): PaperIdentifier = when (identifier.type) {

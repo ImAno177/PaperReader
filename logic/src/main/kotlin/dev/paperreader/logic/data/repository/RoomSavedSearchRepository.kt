@@ -305,17 +305,30 @@ private class FeedSnapshot(val row: SavedSearchAggregate, previous: FeedSnapshot
         var characters = 0L
         var changes = 0
         var changedIndex = -1
+        var previousPositions: Map<String, Int>? = null
         hits = row.hits.mapIndexed { index, hit ->
             characters += hit.recordPayload.length
             if (previous == null) return@mapIndexed hit.toDomain()
-            val old = previous.row.hits.getOrNull(index) ?: return@mapIndexed hit.toDomain()
-            if (old == hit) return@mapIndexed previous.hits[index]
+            val atIndex = previous.row.hits.getOrNull(index)
+            if (atIndex == hit) return@mapIndexed previous.hits[index]
             changes++
             changedIndex = index
+            val oldIndex = when {
+                atIndex?.id == hit.id -> index
+                atIndex == null && previousPositions == null -> return@mapIndexed hit.toDomain()
+                else -> {
+                    val positions = previousPositions ?: previous.row.hits.indices
+                        .associateBy { previous.row.hits[it].id }
+                        .also { previousPositions = it }
+                    positions[hit.id] ?: return@mapIndexed hit.toDomain()
+                }
+            }
+            val old = previous.row.hits[oldIndex]
+            if (oldIndex != index && old == hit) return@mapIndexed previous.hits[oldIndex]
             if (old.providerId == hit.providerId && old.providerRecordId == hit.providerRecordId &&
                 old.fingerprint == hit.fingerprint && old.recordPayload == hit.recordPayload
             ) {
-                hit.toDomain(previous.hits[index].paper)
+                hit.toDomain(previous.hits[oldIndex].paper)
             } else {
                 hit.toDomain()
             }

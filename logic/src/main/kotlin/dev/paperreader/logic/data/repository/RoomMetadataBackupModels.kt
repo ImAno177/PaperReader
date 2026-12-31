@@ -8,6 +8,7 @@ import dev.paperreader.logic.backup.MetadataBackupError
 import dev.paperreader.logic.backup.MetadataBackupProto
 import dev.paperreader.logic.backup.MetadataBackupSummary
 import dev.paperreader.logic.backup.MetadataRestoreIssue
+import dev.paperreader.logic.backup.localPdfSha256OrNull
 import dev.paperreader.logic.data.AnnotationEntity
 import dev.paperreader.logic.data.AuthorEntity
 import dev.paperreader.logic.data.IdentifierEntity
@@ -340,15 +341,6 @@ internal class LocalManifestations(rows: List<ManifestationEntity>) {
         return first[workId]?.let(::matches) == true || others[workId].orEmpty().any(::matches)
     }
 }
-
-internal fun BackupWorkProto.localPdfSha256OrNull(): String? = manifestations
-    .asSequence()
-    .filter { it.sourceProvider.equals(LOCAL_PDF_SOURCE_ID, ignoreCase = true) }
-    .map { it.sourceRecordId.lowercase(Locale.ROOT) }
-    .filter { it.matches(SHA256_HEX) }
-    .distinct()
-    .toList()
-    .singleOrNull()
 
 internal fun String.normalizedManifestationRecord(provider: String): String =
     if (provider.equals(LOCAL_PDF_SOURCE_ID, ignoreCase = true)) lowercase(Locale.ROOT) else this

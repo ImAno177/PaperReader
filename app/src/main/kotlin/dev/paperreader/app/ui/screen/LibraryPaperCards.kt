@@ -4,13 +4,10 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.IconButton
@@ -137,8 +134,12 @@ internal fun LibraryGridPaperCard(
                 PaperProgress(paper.progress, modifier = Modifier.padding(top = 10.dp, end = 10.dp))
             }
             if (paper.showsStatusBadge() || paper.annotationCount > 0) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { LibraryGridStateBadge(paper) }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LibraryGridStateBadge(paper, Modifier.weight(1f, fill = false))
                     LibraryInfoButton(onOpen)
                 }
             } else {
@@ -162,23 +163,22 @@ internal fun ContinueReadingCard(paper: PaperUi, onRead: () -> Unit) {
                 .padding(horizontal = 16.dp, vertical = 16.dp),
         ) {
             PaperLabel(stringResource(R.string.library_continue_reading), color = PaperTheme.tokens.secondary)
-            Spacer(Modifier.height(8.dp))
             Text(
                 text = paper.title,
+                modifier = Modifier.padding(top = 8.dp),
                 style = MaterialTheme.typography.titleLarge,
                 fontFamily = PaperTheme.tokens.titleFont,
                 color = PaperTheme.tokens.ink,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(12.dp))
-            PaperProgress(paper.progress, showPercentage = true)
+            PaperProgress(paper.progress, modifier = Modifier.padding(top = 12.dp), showPercentage = true)
         }
     }
 }
 
 @Composable
-private fun LibraryGridStateBadge(paper: PaperUi) {
+private fun LibraryGridStateBadge(paper: PaperUi, modifier: Modifier) {
     val status = libraryReadingStatusLabel(paper.status)
     val description = if (paper.annotationCount > 0) {
         stringResource(
@@ -200,7 +200,7 @@ private fun LibraryGridStateBadge(paper: PaperUi) {
             ReadingStatus.READING -> PaperTheme.tokens.primary
             ReadingStatus.FINISHED -> PaperTheme.tokens.success
         },
-        modifier = Modifier.clearAndSetSemantics { contentDescription = description },
+        modifier = modifier.clearAndSetSemantics { contentDescription = description },
     )
 }
 

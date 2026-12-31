@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.KeyEvent
@@ -24,6 +23,7 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import dev.paperreader.app.PaperReaderApplication
 import dev.paperreader.app.R
+import dev.paperreader.app.ui.preferReaderFrameRate
 import dev.paperreader.app.ui.theme.PaperThemePreset
 import dev.paperreader.app.ui.theme.PaperThemeMode
 import dev.paperreader.app.ui.theme.CommunityPaperTheme
@@ -173,7 +173,7 @@ class ReadablePaperActivity : AppCompatActivity() {
     private fun bindViews() {
         toolbar = findViewById(R.id.readable_reader_toolbar)
         webView = findViewById(R.id.readable_reader_webview)
-        if (Build.VERSION.SDK_INT >= 35) webView.requestedFrameRate = View.REQUESTED_FRAME_RATE_CATEGORY_HIGH
+        preferReaderFrameRate(webView)
         progressViews = ReadablePaperProgressViews(toolbar, findViewById(R.id.readable_reader_position), webView)
         loading = findViewById(R.id.readable_reader_loading)
         errorContainer = findViewById(R.id.readable_reader_error)

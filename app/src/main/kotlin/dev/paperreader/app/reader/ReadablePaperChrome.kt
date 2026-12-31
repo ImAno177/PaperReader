@@ -121,35 +121,22 @@ internal fun setReadableReaderChromeVisible(
     animate: Boolean = true,
 ) {
     val chrome = toolbar.parent as? View ?: toolbar
-    chrome.animate().withEndAction(null).cancel()
-    if (!visible) {
-        chrome.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-        val offset = chrome.height.coerceAtLeast(toolbar.height).toFloat()
-        if (!animate || !ValueAnimator.areAnimatorsEnabled()) {
-            chrome.alpha = 0f
-            chrome.translationY = -offset
-        } else {
-            chrome.animate()
-                .alpha(0f)
-                .translationY(-offset)
-                .setDuration(READER_CHROME_MOTION_MILLIS)
-                .setInterpolator(DecelerateInterpolator())
-                .start()
-        }
-        return
-    }
-
-    chrome.visibility = View.VISIBLE
-    chrome.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
-    if (!animate || !ValueAnimator.areAnimatorsEnabled()) {
-        chrome.alpha = 1f
-        chrome.translationY = 0f
+    val animator = chrome.animate()
+    animator.cancel()
+    if (visible) chrome.visibility = View.VISIBLE
+    chrome.importantForAccessibility = if (visible) {
+        View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
     } else {
-        chrome.alpha = 0f
-        chrome.translationY = -chrome.height.toFloat()
-        chrome.animate()
-            .alpha(1f)
-            .translationY(0f)
+        View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+    }
+    val alpha = if (visible) 1f else 0f
+    val offset = if (visible) 0f else -chrome.height.coerceAtLeast(toolbar.height).toFloat()
+    if (!animate || !ValueAnimator.areAnimatorsEnabled()) {
+        chrome.alpha = alpha
+        chrome.translationY = offset
+    } else {
+        animator.alpha(alpha)
+            .translationY(offset)
             .setDuration(READER_CHROME_MOTION_MILLIS)
             .setInterpolator(DecelerateInterpolator())
             .start()

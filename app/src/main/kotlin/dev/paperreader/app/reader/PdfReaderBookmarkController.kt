@@ -12,11 +12,12 @@ import dev.paperreader.app.PaperReaderApplication
 import dev.paperreader.app.R
 import dev.paperreader.app.ui.theme.PaperIconKey
 import dev.paperreader.app.ui.theme.PaperIconSet
-import dev.paperreader.logic.domain.ReadingBookmark
 import dev.paperreader.logic.domain.repository.ToggleReadingBookmarkResult
 import java.util.concurrent.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -39,7 +40,7 @@ internal class PdfReaderBookmarkController(
     private val onJumpToPage: (Int) -> Unit,
 ) {
     private var bookmarkDialog: AlertDialog? = null
-    private var bookmarks: List<ReadingBookmark> = emptyList()
+    private var bookmarkedPages = IntArray(0)
     private var actionRunning = false
     private var lastRenderedMenu: RenderedBookmarkMenu? = null
     private var addDrawable: Drawable? = null
@@ -54,8 +55,12 @@ internal class PdfReaderBookmarkController(
                         manifestationId = args.manifestationId,
                         documentSha256 = args.documentSha256,
                     )
-                    .collect { observed ->
-                        bookmarks = observed
+                    .map { bookmarks ->
+                        IntArray(bookmarks.size) { bookmarks[it].pageIndex }.apply { sort() }
+                    }
+                    .flowOn(Dispatchers.Default)
+                    .collect { pages ->
+                        bookmarkedPages = pages
                         updateActions()
                     }
             }
@@ -67,7 +72,7 @@ internal class PdfReaderBookmarkController(
         val currentPage = latestPosition()?.pageIndex
         val loaded = documentLoaded()
         val toggleEnabled = loaded && writesAllowed() && currentPage != null && !actionRunning
-        val isBookmarked = currentPage != null && isReaderPageBookmarked(bookmarks, currentPage)
+        val isBookmarked = currentPage != null && bookmarkedPages.binarySearch(currentPage) >= 0
         val desired = RenderedBookmarkMenu(
             loaded = loaded,
             toggleEnabled = toggleEnabled,
@@ -138,18 +143,19 @@ internal class PdfReaderBookmarkController(
     fun showList() {
         if (!documentLoaded() || activity.isFinishing) return
         bookmarkDialog?.dismiss()
-        val visibleBookmarks = boundedReaderBookmarks(bookmarks, pageCount())
+        val pages = bookmarkedPages
+        val totalPages = pageCount()
+        val visibleCount = pages.count { it < totalPages }
         val builder = AlertDialog.Builder(activity)
             .setTitle(R.string.reader_bookmarks_title)
             .setNegativeButton(R.string.reader_close, null)
-        if (visibleBookmarks.isEmpty()) {
+        if (visibleCount == 0) {
             builder.setMessage(R.string.reader_bookmarks_empty)
         } else {
             builder.setItems(
-                visibleBookmarks.map { activity.getString(R.string.reader_bookmark_page, it.pageIndex + 1) }
-                    .toTypedArray(),
+                Array(visibleCount) { activity.getString(R.string.reader_bookmark_page, pages[it] + 1) },
             ) { dialog, index ->
-                onJumpToPage(visibleBookmarks[index].pageIndex)
+                onJumpToPage(pages[index])
                 dialog.dismiss()
             }
         }

@@ -3,7 +3,6 @@ package dev.paperreader.app.reader
 import android.graphics.RectF
 import android.util.SparseArray
 import dev.paperreader.logic.domain.ManifestationId
-import dev.paperreader.logic.domain.ReadingBookmark
 import dev.paperreader.logic.domain.ReadingLocator
 import dev.paperreader.logic.domain.ReadingState
 import dev.paperreader.logic.domain.ReadingStatus
@@ -58,9 +57,11 @@ internal fun dominantReaderPage(
 ): Int {
     var bestPage = firstVisiblePage.coerceIn(0, pageCount - 1)
     if (viewportWidth <= 0 || viewportHeight <= 0) return bestPage
+    val locationCount = pageLocations.size()
+    if (locationCount == 1 && pageLocations.keyAt(0) == bestPage) return bestPage
     var bestArea = 0f
     var bestDistance = Float.POSITIVE_INFINITY
-    for (index in 0 until pageLocations.size()) {
+    for (index in 0 until locationCount) {
         val page = pageLocations.keyAt(index)
         if (page !in 0 until pageCount) continue
         val bounds = pageLocations.valueAt(index)
@@ -91,18 +92,6 @@ internal fun readerPageIndexFromInput(input: String, pageCount: Int): Int? {
     if (pageCount <= 0) return null
     val pageNumber = input.trim().toIntOrNull() ?: return null
     return pageNumber.takeIf { it in 1..pageCount }?.minus(1)
-}
-
-internal fun isReaderPageBookmarked(bookmarks: List<ReadingBookmark>, pageIndex: Int): Boolean =
-    pageIndex >= 0 && bookmarks.any { it.pageIndex == pageIndex }
-
-internal fun boundedReaderBookmarks(
-    bookmarks: List<ReadingBookmark>,
-    pageCount: Int,
-): List<ReadingBookmark> = if (pageCount <= 0) {
-    emptyList()
-} else {
-    bookmarks.filter { it.pageIndex in 0 until pageCount }.sortedBy(ReadingBookmark::pageIndex)
 }
 
 internal fun isTrustedLocalPdfLocation(

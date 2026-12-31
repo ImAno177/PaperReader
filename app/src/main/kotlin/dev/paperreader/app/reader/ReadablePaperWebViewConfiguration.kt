@@ -10,6 +10,7 @@ import dev.paperreader.app.PaperReaderApplication
 import dev.paperreader.logic.domain.Annotation
 import dev.paperreader.logic.reader.ReadablePaperDocument
 import java.io.ByteArrayInputStream
+import java.util.function.DoubleConsumer
 
 @Suppress("DEPRECATION", "SetJavaScriptEnabled")
 internal fun configureReadablePaperWebView(
@@ -22,7 +23,7 @@ internal fun configureReadablePaperWebView(
     onNavigation: (Uri) -> Boolean,
     onLocalAssetRequest: (Uri) -> WebResourceResponse?,
     onPageReady: () -> Unit,
-    onProgressionChanged: (Double) -> Unit,
+    onProgressionChanged: DoubleConsumer,
     onReaderScroll: (scrollingTowardTop: Boolean) -> Unit,
     onReaderInteraction: () -> Unit,
     onHighlightSelectionRequested: () -> Unit,

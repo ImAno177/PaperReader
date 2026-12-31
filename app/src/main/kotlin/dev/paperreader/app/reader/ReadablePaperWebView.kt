@@ -13,6 +13,7 @@ import android.view.ViewConfiguration
 import android.webkit.WebView
 import dev.paperreader.app.R
 import dev.paperreader.logic.domain.Annotation
+import java.util.function.DoubleConsumer
 import kotlin.math.roundToInt
 import kotlin.math.abs
 import org.json.JSONObject
@@ -21,7 +22,7 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
 ) : WebView(context, attrs) {
-    var onProgressionChanged: ((Double) -> Unit)? = null
+    var onProgressionChanged: DoubleConsumer? = null
     var onReaderScroll: ((scrollingTowardTop: Boolean) -> Unit)? = null
     var onReaderInteraction: (() -> Unit)? = null
     var onHighlightSelectionRequested: (() -> Unit)? = null
@@ -42,7 +43,7 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
 
     override fun onScrollChanged(left: Int, top: Int, oldLeft: Int, oldTop: Int) {
         super.onScrollChanged(left, top, oldLeft, oldTop)
-        onProgressionChanged?.invoke(currentProgression())
+        onProgressionChanged?.accept(currentProgression())
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {

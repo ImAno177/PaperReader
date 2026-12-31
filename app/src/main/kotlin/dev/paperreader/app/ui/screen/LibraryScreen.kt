@@ -45,14 +45,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.paperreader.app.R
@@ -69,6 +67,7 @@ import dev.paperreader.app.ui.model.PaperUi
 import dev.paperreader.app.ui.model.continueReadingCandidate
 import dev.paperreader.app.ui.model.filterLibrary
 import dev.paperreader.app.ui.model.sortedLibrary
+import dev.paperreader.app.ui.scrollFrameRate
 import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
@@ -461,7 +460,7 @@ private fun LibraryList(
 ) {
     LazyColumn(
         state = scroll,
-        modifier = Modifier.fillMaxSize().padding(padding).preferredFrameRate(FrameRateCategory.High),
+        modifier = Modifier.fillMaxSize().padding(padding).scrollFrameRate(scroll),
         contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -503,7 +502,7 @@ private fun LibraryGrid(
     LazyVerticalGrid(
         state = scroll,
         columns = GridCells.Adaptive(minSize = 152.dp),
-        modifier = Modifier.fillMaxSize().padding(padding).preferredFrameRate(FrameRateCategory.High),
+        modifier = Modifier.fillMaxSize().padding(padding).scrollFrameRate(scroll),
         contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 32.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),

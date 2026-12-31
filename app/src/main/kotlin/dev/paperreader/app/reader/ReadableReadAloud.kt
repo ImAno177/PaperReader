@@ -310,33 +310,38 @@ internal fun readableReadAloudBatchScript(afterId: String?, equationLabel: Strin
     val equation = JSONObject.quote(equationLabel)
     return """
         (() => {
-          $READABLE_TEXT_FUNCTION
           const afterId = $after;
           const root = document.querySelector('.paperreader-document') || document.body;
           const tags = ['P', 'LI', 'FIGCAPTION', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6'];
           const skip = 'nav, table, pre, code, [role="navigation"], .ltx_bibliography, .ltx_title_bibliography, .ltx_note, .ltx_role_footnote, .ltx_role_footnotetext, .ltx_TOC, .ltx_note_frontmatter';
-          const candidates = Array.from(root.querySelectorAll('[data-paperreader-block-id]')).filter(element =>
-            tags.includes(element.tagName) && !element.closest(skip) && !element.querySelector('[data-paperreader-block-id]'));
-          let start = -1;
-          if (afterId === null) {
-            start = candidates.findIndex(element => element.getBoundingClientRect().top >= 0);
-          } else {
-            const index = candidates.findIndex(element => element.getAttribute('data-paperreader-block-id') === afterId);
-            start = index < 0 ? -1 : index + 1;
-          }
+          const blockSelector = '[data-paperreader-block-id]';
           const blocks = [];
-          for (let index = start; index >= 0 && index < candidates.length && blocks.length < $READ_ALOUD_BATCH_BLOCKS; index += 1) {
-            const element = candidates[index];
-            const copy = element.cloneNode(true);
-            copy.querySelectorAll('math').forEach(math => {
-              math.querySelectorAll('annotation, annotation-xml').forEach(node => node.remove());
-              const symbols = (math.textContent || '').replace(/\s+/g, ' ').trim();
-              const inline = math.getAttribute('display') !== 'block';
-              const spoken = inline && symbols && symbols.length <= $READ_ALOUD_INLINE_MATH_CHARS ? symbols : $equation;
-              math.replaceWith(document.createTextNode(' ' + spoken + ' '));
-            });
-            const text = readableText(copy).slice(0, $READ_ALOUD_BLOCK_CHARS);
-            if (text) blocks.push({ id: element.getAttribute('data-paperreader-block-id'), text: text });
+          let seekingId = afterId !== null;
+          let seekingTop = !seekingId;
+          for (const element of root.querySelectorAll(blockSelector)) {
+            const id = element.getAttribute('data-paperreader-block-id');
+            if (seekingId && id !== afterId) continue;
+            if (!tags.includes(element.tagName) || element.closest(skip) || element.querySelector(blockSelector)) continue;
+            if (seekingId) {
+              seekingId = false;
+              continue;
+            }
+            if (seekingTop && element.getBoundingClientRect().top < 0) continue;
+            seekingTop = false;
+            let source = element;
+            if (element.querySelector('math, annotation, annotation-xml')) {
+              source = element.cloneNode(true);
+              source.querySelectorAll('annotation, annotation-xml').forEach(node => node.remove());
+              source.querySelectorAll('math').forEach(math => {
+                const symbols = (math.textContent || '').replace(/\s+/g, ' ').trim();
+                const inline = math.getAttribute('display') !== 'block';
+                const spoken = inline && symbols && symbols.length <= $READ_ALOUD_INLINE_MATH_CHARS ? symbols : $equation;
+                math.replaceWith(document.createTextNode(' ' + spoken + ' '));
+              });
+            }
+            const text = (source.textContent || '').replace(/\s+/g, ' ').trim().slice(0, $READ_ALOUD_BLOCK_CHARS);
+            if (text) blocks.push({ id, text });
+            if (blocks.length === $READ_ALOUD_BATCH_BLOCKS) break;
           }
           return JSON.stringify(blocks);
         })()
@@ -347,14 +352,17 @@ internal fun readableReadAloudScrollScript(blockId: String): String {
     require(blockId.matches(SAFE_READER_ELEMENT_ID))
     return """
         (() => {
-          document.querySelectorAll('[$READ_ALOUD_MARK]').forEach(node => node.removeAttribute('$READ_ALOUD_MARK'));
           const target = document.querySelector('[data-paperreader-block-id="$blockId"]');
+          if (target) {
+            const margin = 72;
+            const rect = target.getBoundingClientRect();
+            if (rect.top < margin || rect.bottom > window.innerHeight - margin) {
+              target.scrollIntoView({ block: 'center', behavior: 'auto' });
+            }
+          }
+          document.querySelectorAll('[$READ_ALOUD_MARK]').forEach(node => node.removeAttribute('$READ_ALOUD_MARK'));
           if (!target) return false;
           target.setAttribute('$READ_ALOUD_MARK', '');
-          const margin = 72;
-          const rect = target.getBoundingClientRect();
-          if (rect.top >= margin && rect.bottom <= window.innerHeight - margin) return true;
-          target.scrollIntoView({ block: 'center', behavior: 'auto' });
           return true;
         })()
     """.trimIndent()

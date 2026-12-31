@@ -152,7 +152,6 @@ internal fun RemotePaper.toEntities(
                 type = manifestation.type.name,
                 version = manifestation.version,
             )
-            // A provider may list several manifestations with one key; number them so none replaces another.
             val occurrence = occurrences.merge(key, 1, Int::plus)!! - 1
             val stableId = stableManifestationId(workId, key)
             ManifestationEntity(

@@ -139,7 +139,8 @@ internal fun RemotePaper.toEntities(
     existingManifestations: List<ManifestationEntity>,
 ): RemotePaperEntities {
     val identifiers = canonicalIdentifiers.distinctBy(IdentityResolver::exactKey)
-    val existingIds = existingManifestations.associate { manifestationKey(it) to it.id }
+    val existingIds = existingManifestations.sortedBy { it.id }.groupBy(::manifestationKey) { it.id }
+    val occurrences = HashMap<ManifestationKey, Int>()
     return RemotePaperEntities(
         work = WorkEntity(workId.value, title, abstractText, subjects.joinToString(SUBJECT_SEPARATOR), publishedDate?.toEpochDay(), now.toEpochMilli(), (updatedAt ?: now).toEpochMilli(), publicationYear),
         authors = authors.mapIndexed { index, author -> AuthorEntity(workId.value, index, author.displayName, author.givenName, author.familyName, author.orcid) },
@@ -151,8 +152,12 @@ internal fun RemotePaper.toEntities(
                 type = manifestation.type.name,
                 version = manifestation.version,
             )
+            // A provider may list several manifestations with one key; number them so none replaces another.
+            val occurrence = occurrences.merge(key, 1, Int::plus)!! - 1
+            val stableId = stableManifestationId(workId, key)
             ManifestationEntity(
-                id = existingIds[key] ?: stableManifestationId(workId, key),
+                id = existingIds[key]?.getOrNull(occurrence)
+                    ?: if (occurrence == 0) stableId else "m-" + sha256Hex("$stableId|$occurrence"),
                 workId = workId.value, type = manifestation.type.name, sourceProvider = providerId,
                 sourceRecordId = providerRecordId, version = manifestation.version,
                 landingPageUrl = manifestation.landingPageUrl, pdfUrl = manifestation.pdfUrl,

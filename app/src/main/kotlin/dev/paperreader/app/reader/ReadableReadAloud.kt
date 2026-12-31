@@ -15,6 +15,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import com.google.android.material.button.MaterialButton
 import dev.paperreader.app.R
+import java.lang.ref.WeakReference
 import java.math.BigDecimal
 import java.util.Locale
 import org.json.JSONArray
@@ -45,24 +46,7 @@ internal class ReadableReadAloud(
     private var awaitingRequest = 0
     private var speechRate = ReadablePaperLayoutPreferences(activity).speechRate()
 
-    private val utteranceListener = object : UtteranceProgressListener() {
-        override fun onStart(utteranceId: String?) {
-            handler.post { utteranceStarted(utteranceId) }
-        }
-
-        override fun onDone(utteranceId: String?) {
-            handler.post { utteranceFinished(utteranceId) }
-        }
-
-        @Deprecated("Replaced by onError(String, Int)")
-        override fun onError(utteranceId: String?) {
-            handler.post { utteranceFinished(utteranceId) }
-        }
-
-        override fun onError(utteranceId: String?, errorCode: Int) {
-            handler.post { utteranceFinished(utteranceId) }
-        }
-    }
+    private var engineCallbacks: WeakEngineCallbacks? = null
 
     private var generation = 0
 
@@ -93,10 +77,10 @@ internal class ReadableReadAloud(
         render()
         val engine = tts
         if (engine == null) {
-            val created = TextToSpeech(activity.applicationContext) { status ->
-                handler.post { engineInitialized(status) }
-            }
-            created.setOnUtteranceProgressListener(utteranceListener)
+            val callbacks = WeakEngineCallbacks(this)
+            val created = TextToSpeech(activity.applicationContext, callbacks)
+            created.setOnUtteranceProgressListener(callbacks)
+            engineCallbacks = callbacks
             tts = created
         } else if (ttsReady) {
             continueSpeaking()
@@ -261,6 +245,9 @@ internal class ReadableReadAloud(
     }
 
     private fun releaseEngine() {
+        engineCallbacks?.detach()
+        engineCallbacks = null
+        tts?.setOnUtteranceProgressListener(null)
         tts?.shutdown()
         tts = null
         ttsReady = false
@@ -284,6 +271,38 @@ internal class ReadableReadAloud(
     private companion object {
         const val BATCH_WATCHDOG_MILLIS = 2_000L
         const val MAX_BATCH_ATTEMPTS = 3
+    }
+
+    private class WeakEngineCallbacks(owner: ReadableReadAloud) : UtteranceProgressListener(), TextToSpeech.OnInitListener {
+        private val owner = WeakReference(owner)
+
+        fun detach() = owner.clear()
+
+        private fun post(event: ReadableReadAloud.() -> Unit) {
+            val target = owner.get() ?: return
+            target.handler.post { target.event() }
+        }
+
+        override fun onInit(status: Int) {
+            post { engineInitialized(status) }
+        }
+
+        override fun onStart(utteranceId: String?) {
+            post { utteranceStarted(utteranceId) }
+        }
+
+        override fun onDone(utteranceId: String?) {
+            post { utteranceFinished(utteranceId) }
+        }
+
+        @Deprecated("Replaced by onError(String, Int)")
+        override fun onError(utteranceId: String?) {
+            post { utteranceFinished(utteranceId) }
+        }
+
+        override fun onError(utteranceId: String?, errorCode: Int) {
+            post { utteranceFinished(utteranceId) }
+        }
     }
 }
 

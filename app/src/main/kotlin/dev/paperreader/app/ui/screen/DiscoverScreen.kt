@@ -51,6 +51,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.paperreader.app.R
 import dev.paperreader.app.ui.ProviderSearchFailure
+import dev.paperreader.app.ui.ProviderSearchStatus
 import dev.paperreader.app.ui.ProviderSearchUiState
 import dev.paperreader.app.ui.SavedSearchActionUiState
 import dev.paperreader.app.ui.SearchUiState
@@ -90,7 +91,7 @@ fun DiscoverScreen(
     }
     var previewKey by rememberSaveable(state.submittedQuery) { mutableStateOf<String?>(null) }
     var previewLinkFailed by rememberSaveable(state.submittedQuery, previewKey) { mutableStateOf(false) }
-    var selectedProviderId by rememberSaveable(state.submittedQuery) { mutableStateOf<String?>(null) }
+    var requestedProviderId by rememberSaveable(state.submittedQuery) { mutableStateOf<String?>(null) }
     var onlySourcesWithResults by rememberSaveable(state.submittedQuery) { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val density = LocalDensity.current
@@ -107,6 +108,9 @@ fun DiscoverScreen(
             .map(ProviderSearchUiState::providerId)
             .toSet()
     }
+    val selectedProvider = state.providerStates.firstOrNull { it.providerId == requestedProviderId }
+    val selectedProviderId = selectedProvider?.providerId
+    val pendingProvider = selectedProvider?.takeIf { it.status == ProviderSearchStatus.SEARCHING }
     val visibleResults = remember(state.results, selectedProviderId, onlySourcesWithResults, eligibleProviderIds) {
         state.results.filter { result ->
             val matchesProvider = selectedProviderId == null || selectedProviderId in result.sources
@@ -219,7 +223,7 @@ fun DiscoverScreen(
                 contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 32.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-            if (state.running && state.results.isNotEmpty()) {
+            if (state.running && state.results.isNotEmpty() && pendingProvider == null) {
                 item(contentType = "progress") {
                     LinearProgressIndicator(
                         modifier = Modifier
@@ -238,12 +242,12 @@ fun DiscoverScreen(
                         selectedProviderId = selectedProviderId,
                         onlySourcesWithResults = onlySourcesWithResults,
                         onProviderSelected = { providerId ->
-                            selectedProviderId = providerId
+                            requestedProviderId = providerId
                             onlySourcesWithResults = false
                         },
                         onAvailabilityFilterSelected = {
                             onlySourcesWithResults = it
-                            selectedProviderId = null
+                            requestedProviderId = null
                         },
                     )
                 }
@@ -310,14 +314,18 @@ fun DiscoverScreen(
                     }
                 }
 
-                state.running && state.results.isEmpty() -> item(contentType = "state-panel") {
+                state.running && (state.results.isEmpty() || pendingProvider != null) -> item(contentType = "state-panel") {
                     PaperStatePanel(
                         title = stringResource(R.string.searching_title),
-                        body = pluralStringResource(
-                            R.plurals.searching_provider_count,
-                            state.providerCount,
-                            state.providerCount,
-                        ),
+                        body = if (pendingProvider != null) {
+                            stringResource(R.string.search_provider_searching, pendingProvider.providerName)
+                        } else {
+                            pluralStringResource(
+                                R.plurals.searching_provider_count,
+                                state.providerCount,
+                                state.providerCount,
+                            )
+                        },
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         loading = true,
                         compact = true,
@@ -388,7 +396,7 @@ fun DiscoverScreen(
                         icon = PaperIconKey.SEARCH,
                         actionLabel = stringResource(R.string.search_filter_all),
                         onAction = {
-                            selectedProviderId = null
+                            requestedProviderId = null
                             onlySourcesWithResults = false
                         },
                         compact = true,

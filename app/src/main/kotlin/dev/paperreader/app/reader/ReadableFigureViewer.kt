@@ -41,8 +41,9 @@ internal fun readableFigureAtPointScript(viewX: Float, viewY: Float): String = "
         $viewX / scale + (viewport ? viewport.offsetLeft : 0),
         $viewY / scale + (viewport ? viewport.offsetTop : 0)
       );
-      if (element && element.tagName === 'IMG') return element.currentSrc || element.src;
-      return element && element.closest('a, button, input, select, textarea, summary, label') ? 'interactive' : null;
+      if (!element) return false;
+      if (element.tagName === 'IMG') return element.currentSrc || element.src;
+      return !element.closest('figure, [role="img"], a, button, input, select, textarea, summary, label');
     })();
 """.trimIndent()
 

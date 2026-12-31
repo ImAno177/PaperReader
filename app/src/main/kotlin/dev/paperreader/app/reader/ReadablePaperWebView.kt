@@ -242,7 +242,9 @@ internal class ReadablePaperWebView @JvmOverloads constructor(
         if (appCommandTimeout != null) return false
         val direction = if (allowPageTurn) lastTapPageDirection else 0
         runAppOwnedCommand(readableFigureAtPointScript(lastTapX, lastTapY)) { result ->
-            if (result != NO_TAP_TARGET || !turnPageAtTap(direction)) onFigureOrChrome(readableFigureAssetFromScriptResult(result))
+            if (result != PAGE_TURN_ALLOWED || !turnPageAtTap(direction)) {
+                onFigureOrChrome(readableFigureAssetFromScriptResult(result))
+            }
         }
         return true
     }
@@ -360,4 +362,4 @@ private fun parseReadableSelection(raw: String?): ReadableSelectionResult {
 
 private const val PAGE_TURN_FRACTION = 0.9
 private const val TAP_EDGE_FRACTION = 0.25f
-private const val NO_TAP_TARGET = "null"
+private const val PAGE_TURN_ALLOWED = "true"

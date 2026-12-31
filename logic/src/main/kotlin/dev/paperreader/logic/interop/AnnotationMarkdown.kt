@@ -152,7 +152,12 @@ object AnnotationMarkdownRenderer {
 
         fun appendInlineCode(text: String): BoundedMarkdownBuilder {
             val fence = "`".repeat(maxOf(1, longestBacktickRun(text) + 1))
-            append(fence).append(text).append(fence)
+            val needsPadding = text.startsWith('`') || text.endsWith('`') || (text.startsWith(' ') && text.endsWith(' '))
+            append(fence)
+            if (needsPadding) append(' ')
+            append(text)
+            if (needsPadding) append(' ')
+            append(fence)
             return this
         }
 

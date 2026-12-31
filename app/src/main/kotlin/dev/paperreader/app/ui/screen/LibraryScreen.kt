@@ -66,6 +66,7 @@ import dev.paperreader.app.ui.model.LibraryResultsCache
 import dev.paperreader.app.ui.model.PaperUi
 import dev.paperreader.app.ui.model.continueReadingCandidate
 import dev.paperreader.app.ui.model.filterLibrary
+import dev.paperreader.app.ui.model.readingTarget
 import dev.paperreader.app.ui.model.sortedLibrary
 import dev.paperreader.app.ui.scrollFrameRate
 import dev.paperreader.app.ui.state.LoadState
@@ -103,7 +104,9 @@ fun LibraryScreen(
     ) {
         val browsing = state.query.isBlank() && state.statusFilter == LibraryStatusFilter.ALL &&
             state.selectedCollectionId == null && state.selectedTagIds.isEmpty()
-        papers.takeIf { browsing && it.size > 1 }?.continueReadingCandidate()?.takeIf { it.id != firstVisibleId }
+        papers.takeIf { browsing && it.size > 1 }?.continueReadingCandidate()?.takeIf { paper ->
+            paper.id != firstVisibleId || paper.readingTarget(resume = true) != paper.readingTarget(resume = false)
+        }
     }
     val (browsingList, browsingGrid) = key(state.sortOrder) {
         rememberLazyListState() to rememberLazyGridState()

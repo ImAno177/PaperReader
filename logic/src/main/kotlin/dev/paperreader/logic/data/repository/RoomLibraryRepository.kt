@@ -6,7 +6,6 @@ import dev.paperreader.logic.data.CollectionEntity
 import dev.paperreader.logic.data.LibraryDatabase
 import dev.paperreader.logic.data.WorkCollectionEntity
 import dev.paperreader.logic.data.mergeIdentifiers
-import dev.paperreader.logic.data.mergeManifestations
 import dev.paperreader.logic.data.mergeWork
 import dev.paperreader.logic.data.stableWorkId
 import dev.paperreader.logic.data.toDomain
@@ -83,17 +82,16 @@ internal class RoomLibraryRepository(
             }.toSet()
             if (existingIds.size > 1) throw dev.paperreader.logic.domain.repository.ExactIdentityConflictException()
             val id = existingIds.singleOrNull()?.let(::WorkId) ?: stableWorkId(canonicalIdentifiers)
-            val rows = remote.toEntities(id, now, canonicalIdentifiers)
             val existing = dao.getWork(id.value)
             val existingIdentifiers = dao.getIdentifiers(id.value)
-            val existingManifestations = dao.getManifestations(id.value)
+            val rows = remote.toEntities(id, now, canonicalIdentifiers, dao.getManifestations(id.value))
             dao.upsertWork(mergeWork(existing, rows.work))
             if (rows.authors.isNotEmpty()) {
                 dao.deleteAuthors(id.value)
                 dao.upsertAuthors(rows.authors)
             }
             dao.upsertIdentifiers(mergeIdentifiers(existingIdentifiers, rows.identifiers))
-            dao.upsertManifestations(mergeManifestations(existingManifestations, rows.manifestations))
+            dao.upsertManifestations(rows.manifestations)
             id
         }
         return workId

@@ -59,12 +59,30 @@ internal class PdfStreamObject(
 
 internal class PdfIndirectObject(val number: Int, val value: Any?)
 
-internal fun decodePdfText(bytes: ByteArray): String = when {
+internal fun decodePdfText(bytes: ByteArray): String =
+    decodePdfUnicode(bytes) ?: String(bytes, Charsets.ISO_8859_1)
+
+internal fun decodePdfTitle(bytes: ByteArray): String = decodePdfUnicode(bytes) ?: buildString(bytes.size) {
+    for (byte in bytes) {
+        val code = byte.toInt() and 0xff
+        append(
+            when (code) {
+                in 0x18..0x1f -> "˘ˇˆ˙˝˛˚˜"[code - 0x18]
+                in 0x80..0x9e -> "•†‡…—–ƒ⁄‹›−‰„“”‘’‚™ﬁﬂŁŒŠŸŽıłœšž"[code - 0x80]
+                0xa0 -> '€'
+                0x7f, 0x9f, 0xad -> '\uFFFD'
+                else -> code.toChar()
+            },
+        )
+    }
+}
+
+private fun decodePdfUnicode(bytes: ByteArray): String? = when {
     bytes.size >= 2 && bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte() ->
         String(bytes, 2, bytes.size - 2, Charsets.UTF_16BE)
     bytes.size >= 3 && bytes[0] == 0xEF.toByte() && bytes[1] == 0xBB.toByte() && bytes[2] == 0xBF.toByte() ->
         String(bytes, 3, bytes.size - 3, Charsets.UTF_8)
-    else -> String(bytes, Charsets.ISO_8859_1)
+    else -> null
 }
 
 internal class PdfLexer(private val source: PdfByteSource) {

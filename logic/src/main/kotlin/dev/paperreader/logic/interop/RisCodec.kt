@@ -5,6 +5,8 @@ import dev.paperreader.logic.domain.PaperIdentifier
 
 private const val ABSTRACT_INDENT = "      "
 
+private fun String.hasUnicodeLineBreak() = '\u0085' in this || '\u2028' in this || '\u2029' in this
+
 internal class RisParser(private val source: String) {
     private enum class Tag { TY, ER, TI, T1, DO, AB, N2, Y1, PY, DA, UR, L2, AU, A1, AN }
 
@@ -87,7 +89,7 @@ internal class RisParser(private val source: String) {
         return entries
     }
 
-    private val hasLineSeparators = '\u0085' in source || '\u2028' in source || '\u2029' in source
+    private val hasLineSeparators = source.hasUnicodeLineBreak()
 
     private fun fieldValueStart(start: Int, end: Int): Int {
         fun Char.isTagCharacter() = this in 'A'..'Z' || this in '0'..'9'
@@ -187,6 +189,7 @@ internal class RisParser(private val source: String) {
 }
 
 internal object RisWriter {
+    private val LINE_BREAK = Regex("\r\n|[\r\n\u0085\u2028\u2029]")
     private val WHITESPACE = Regex("\\s+")
 
     fun write(entries: List<BibliographyEntry>): String = BoundedBibliographyText(entries).apply {
@@ -205,8 +208,9 @@ internal object RisWriter {
                 append("\r\n")
             }
             if (entry.identifiers.isNotEmpty()) appendIdentifiers(entry.identifiers)
-            entry.keywords.forEach { appendTag("KW", safeLine(it)) }
-            entry.abstractText?.let { text ->
+            entry.keywords.forEach { appendTag("KW", singleLine(it)) }
+            entry.abstractText?.let { abstract ->
+                val text = normalizeLineBreaks(abstract)
                 if ('\r' !in text && '\n' !in text) {
                     appendTag("AB", withoutNul(text))
                 } else {
@@ -250,7 +254,11 @@ internal object RisWriter {
         append(tag).append("  - ").append(value).append("\r\n")
     }
 
-    private fun singleLine(value: String): String {
+    private fun normalizeLineBreaks(value: String): String =
+        if (value.hasUnicodeLineBreak()) value.replace(LINE_BREAK, "\n") else value
+
+    private fun singleLine(raw: String): String {
+        val value = normalizeLineBreaks(raw)
         if ('\n' !in value && '\r' !in value) return withoutNul(value)
         return safeLine(value.replace(WHITESPACE) { match ->
             val run = match.value

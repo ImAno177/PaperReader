@@ -115,7 +115,7 @@ private class PdfOutlineTraversal(
 
     private fun titleOf(item: PdfDictionary): String =
         (document.dereference(item["Title"]) as? PdfString)
-            ?.let { decodePdfText(it.bytes) }
+            ?.let { decodePdfTitle(it.bytes) }
             .orEmpty()
             .trim()
             .take(MAX_TITLE_LENGTH)

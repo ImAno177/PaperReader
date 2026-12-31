@@ -16,7 +16,8 @@
   position, and new papers join the end. Removing a paper from the library also removes it from the queue.
 - Library search matches titles, authors, subjects, identifiers, abstracts, publication years, tag names, paper notes, and the
   quotes and notes of highlights. A query with several words also matches a phrase across authors, subjects,
-  identifiers, or highlight text. Matching ignores case, and the query is trimmed.
+  identifiers, or highlight text. Matching ignores case and treats composed and decomposed Unicode text as equal.
+  The query is trimmed.
 - The Paper details header shows the source and year, with the DOI under the authors. Other identifiers appear once,
   under Identifiers.
 - Paper details can copy or share a plain-text citation with available authors, year, title, and primary identifier.

@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import java.text.Normalizer
 import java.time.Instant
 import java.util.Locale
 import kotlin.coroutines.CoroutineContext
@@ -185,10 +186,11 @@ private fun List<LibrarySearchEntry>.filterEntries(
 }
 
 private fun String.foldCase(): String {
-    val folded = StringBuilder(length)
+    val normalized = Normalizer.normalize(this, Normalizer.Form.NFC)
+    val folded = StringBuilder(normalized.length)
     var index = 0
-    while (index < length) {
-        val codePoint = codePointAt(index)
+    while (index < normalized.length) {
+        val codePoint = normalized.codePointAt(index)
         folded.appendCodePoint(Character.toLowerCase(Character.toUpperCase(codePoint)))
         index += Character.charCount(codePoint)
     }
@@ -274,7 +276,10 @@ internal class LibraryResults private constructor(
         context: CoroutineContext = EmptyCoroutineContext,
     ): LibraryResults {
         val needle = text.trim()
-        val candidates = if (filter == status && collection == collectionId && tags == tagIds && needle.startsWith(query)) {
+        // A combining mark can change the last character of the previous prefix.
+        val candidates = if (filter == status && collection == collectionId && tags == tagIds &&
+            needle.foldCase().startsWith(query.foldCase())
+        ) {
             visibleEntries
         } else {
             sorted

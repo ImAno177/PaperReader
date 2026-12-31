@@ -276,7 +276,6 @@ internal class LibraryResults private constructor(
         context: CoroutineContext = EmptyCoroutineContext,
     ): LibraryResults {
         val needle = text.trim()
-        // A combining mark can change the last character of the previous prefix.
         val candidates = if (filter == status && collection == collectionId && tags == tagIds &&
             needle.foldCase().startsWith(query.foldCase())
         ) {

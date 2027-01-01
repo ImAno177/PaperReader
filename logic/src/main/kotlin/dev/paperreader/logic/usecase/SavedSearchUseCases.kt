@@ -1,5 +1,6 @@
 package dev.paperreader.logic.usecase
 
+import dev.paperreader.logic.domain.SavedSearch
 import dev.paperreader.logic.domain.SavedSearchFailure
 import dev.paperreader.logic.domain.SavedSearchFailureKind
 import dev.paperreader.logic.domain.SavedSearchFeed
@@ -86,14 +87,14 @@ class RefreshSavedSearch(
                     )
                     if (clock.instant() < deadline) return@async ProviderRefreshOutcome.Deferred
                     refreshProvider(
-                        id = id,
-                        queryText = search.queryText,
+                        search = search,
                         providerId = source.providerId,
                         checkedAt = checkedAt,
                     )
                 }
             }.awaitAll()
         }
+        if (repository.getSearch(id)?.createdAt != search.createdAt) return RefreshSavedSearchResult.NotFound
         return RefreshSavedSearchResult.Completed(
             succeededProviders = outcomes.count { it is ProviderRefreshOutcome.Succeeded },
             failedProviders = outcomes.count { it is ProviderRefreshOutcome.Failed },
@@ -103,15 +104,14 @@ class RefreshSavedSearch(
     }
 
     private suspend fun refreshProvider(
-        id: SavedSearchId,
-        queryText: String,
+        search: SavedSearch,
         providerId: String,
         checkedAt: Instant,
     ): ProviderRefreshOutcome {
         val provider = providers.get(providerId)
         if (provider == null) {
             repository.recordFailure(
-                id,
+                search,
                 providerId,
                 SavedSearchFailure(SavedSearchFailureKind.UNAVAILABLE),
                 checkedAt,
@@ -119,20 +119,21 @@ class RefreshSavedSearch(
             return ProviderRefreshOutcome.Failed.PERMANENT
         }
         val page = try {
-            provider.search(PaperSearchQuery(queryText, limit = REFRESH_LIMIT, sort = refreshSort(provider.descriptor.supportedSorts)))
+            val sort = refreshSort(provider.descriptor.supportedSorts)
+            provider.search(PaperSearchQuery(search.queryText, limit = REFRESH_LIMIT, sort = sort))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: ProviderException) {
             val failure = error.toSavedSearchFailure(clock.instant())
             failure.retryAfter?.let { deadlines.merge(providerId, it, ::maxOf) }
-            repository.recordFailure(id, providerId, failure, checkedAt)
+            repository.recordFailure(search, providerId, failure, checkedAt)
             return when (error) {
                 is ProviderException.InvalidResponse -> ProviderRefreshOutcome.Failed.PERMANENT
                 is ProviderException.RateLimited, is ProviderException.Unavailable -> ProviderRefreshOutcome.Failed.TRANSIENT
             }
         } catch (error: Exception) {
             repository.recordFailure(
-                id,
+                search,
                 providerId,
                 SavedSearchFailure(SavedSearchFailureKind.UNAVAILABLE),
                 checkedAt,
@@ -140,12 +141,12 @@ class RefreshSavedSearch(
             return ProviderRefreshOutcome.Failed.PERMANENT
         }
         val newlyUnread = try {
-            repository.recordSuccess(id, providerId, page.items, checkedAt)
+            repository.recordSuccess(search, providerId, page.items, checkedAt)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: IllegalArgumentException) {
             repository.recordFailure(
-                id,
+                search,
                 providerId,
                 SavedSearchFailure(SavedSearchFailureKind.INVALID_RESPONSE),
                 checkedAt,

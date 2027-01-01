@@ -42,6 +42,8 @@ internal class RoomSavedSearchRepository(
     private val dao = database.savedSearchDao()
     private val libraryDao = database.libraryDao()
 
+    private var lastCreatedAt = Long.MIN_VALUE
+
     override val feeds: Flow<List<SavedSearchFeed>> = flow {
         val cacheBudget = minOf(MAX_CACHED_PAYLOAD_CHARS, Runtime.getRuntime().maxMemory() / 64)
         var previous = emptyMap<String, FeedSnapshot>()
@@ -108,10 +110,11 @@ internal class RoomSavedSearchRepository(
         if (normalizedProviders.isEmpty()) return CreateSavedSearchResult.NoProviders
         return database.withTransaction {
             val id = stableSavedSearchId(normalizedQuery, normalizedProviders)
-            val now = clock.instant().toEpochMilli()
+            val now = maxOf(clock.millis(), lastCreatedAt + 1)
             if (dao.insertSearch(SavedSearchEntity(id.value, normalizedQuery, now)) == -1L) {
                 return@withTransaction CreateSavedSearchResult.AlreadyExists(id)
             }
+            lastCreatedAt = now
             dao.upsertSources(
                 normalizedProviders.map { providerId ->
                     SavedSearchSourceEntity(
@@ -137,7 +140,7 @@ internal class RoomSavedSearchRepository(
     }
 
     override suspend fun recordSuccess(
-        id: SavedSearchId,
+        search: SavedSearch,
         providerId: String,
         records: List<RemotePaper>,
         checkedAt: Instant,
@@ -147,9 +150,9 @@ internal class RoomSavedSearchRepository(
             "Saved-search results must belong to the refreshed provider"
         }
         return database.withTransaction {
-            val source = checkNotNull(dao.getSource(id.value, normalizedProviderId)) {
-                "Saved-search source no longer exists"
-            }
+            val id = search.id
+            val source = dao.getSource(id.value, normalizedProviderId, search.createdAt.toEpochMilli())
+                ?: return@withTransaction 0
             if (source.lastCheckedAtEpochMillis?.let { it >= checkedAt.toEpochMilli() } == true) {
                 return@withTransaction 0
             }
@@ -219,13 +222,14 @@ internal class RoomSavedSearchRepository(
     }
 
     override suspend fun recordFailure(
-        id: SavedSearchId,
+        search: SavedSearch,
         providerId: String,
         failure: SavedSearchFailure,
         checkedAt: Instant,
     ) {
         database.withTransaction {
-            val source = dao.getSource(id.value, providerId.lowercase()) ?: return@withTransaction
+            val source = dao.getSource(search.id.value, providerId.lowercase(), search.createdAt.toEpochMilli())
+                ?: return@withTransaction
             if (source.lastCheckedAtEpochMillis?.let { it >= checkedAt.toEpochMilli() } == true) {
                 return@withTransaction
             }

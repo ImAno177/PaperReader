@@ -282,14 +282,14 @@ private object UnavailableSavedSearchRepository : SavedSearchRepository {
         dev.paperreader.logic.domain.repository.DeleteSavedSearchResult.NotFound
 
     override suspend fun recordSuccess(
-        id: dev.paperreader.logic.domain.SavedSearchId,
+        search: dev.paperreader.logic.domain.SavedSearch,
         providerId: String,
         records: List<RemotePaper>,
         checkedAt: Instant,
     ) = 0
 
     override suspend fun recordFailure(
-        id: dev.paperreader.logic.domain.SavedSearchId,
+        search: dev.paperreader.logic.domain.SavedSearch,
         providerId: String,
         failure: dev.paperreader.logic.domain.SavedSearchFailure,
         checkedAt: Instant,

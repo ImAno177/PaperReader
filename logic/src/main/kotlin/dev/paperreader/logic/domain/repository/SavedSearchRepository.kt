@@ -42,14 +42,14 @@ interface SavedSearchRepository {
     suspend fun delete(id: SavedSearchId): DeleteSavedSearchResult
 
     suspend fun recordSuccess(
-        id: SavedSearchId,
+        search: SavedSearch,
         providerId: String,
         records: List<RemotePaper>,
         checkedAt: Instant,
     ): Int
 
     suspend fun recordFailure(
-        id: SavedSearchId,
+        search: SavedSearch,
         providerId: String,
         failure: SavedSearchFailure,
         checkedAt: Instant,

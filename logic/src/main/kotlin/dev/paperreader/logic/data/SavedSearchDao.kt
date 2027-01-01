@@ -45,8 +45,15 @@ interface SavedSearchDao {
     @Query("SELECT * FROM saved_searches WHERE id = :id LIMIT 1")
     suspend fun getSearch(id: String): SavedSearchWithSources?
 
-    @Query("SELECT * FROM saved_search_sources WHERE searchId = :searchId AND providerId = :providerId LIMIT 1")
-    suspend fun getSource(searchId: String, providerId: String): SavedSearchSourceEntity?
+    @Query(
+        """
+        SELECT source.* FROM saved_search_sources AS source
+        JOIN saved_searches AS search ON search.id = source.searchId
+        WHERE source.searchId = :searchId AND source.providerId = :providerId
+          AND search.createdAtEpochMillis = :createdAt
+        """,
+    )
+    suspend fun getSource(searchId: String, providerId: String, createdAt: Long): SavedSearchSourceEntity?
 
     @Query("SELECT * FROM saved_search_hits WHERE id = :id LIMIT 1")
     suspend fun getHit(id: String): SavedSearchHitEntity?

@@ -1,5 +1,7 @@
 package dev.paperreader.app.reader
 
+import java.net.URI
+
 internal data class ReadablePaperPalette(
     val background: String,
     val surface: String,
@@ -49,11 +51,10 @@ internal enum class ReadableSideMargin(
 }
 
 private val READABLE_TEXT_ZOOM_LEVELS = intArrayOf(85, 100, 115, 130, 145, 160, 175, 190, 200)
-private val BIBLIOGRAPHY_HREF = Regex(
-    """href\s*=\s*(["'])#(bib\.[A-Za-z0-9._:-]{1,150})\1""",
+private val IN_PAGE_HREF = Regex(
+    """href\s*=\s*(["'])#((?:[A-Za-z0-9._:-]|%[0-9A-Fa-f]{2}){1,160})\1""",
     RegexOption.IGNORE_CASE,
 )
-private val IN_PAGE_HREF = Regex("""href\s*=\s*(["'])#([A-Za-z0-9._:-]{1,160})\1""")
 internal val READABLE_ASSET_SOURCE = Regex(
     """(src\s*=\s*["'])paperreader-asset://([0-9a-f]{64})(["'])""",
     RegexOption.IGNORE_CASE,
@@ -89,7 +90,7 @@ internal fun renderReadablePaperHtml(
         ?.let { collapseLongAuthorDetails(sanitizedBodyHtml, it) }
         ?: sanitizedBodyHtml
     val citationBodyHtml = if (rewriteCitationLinks) {
-        rewriteInPageLinks(rewriteBibliographyLinks(presentationBodyHtml))
+        rewriteInPageLinks(presentationBodyHtml)
     } else {
         presentationBodyHtml
     }
@@ -414,16 +415,13 @@ internal fun readablePaperHtmlOpening(
     """.trimIndent()
 }
 
-internal fun rewriteBibliographyLinks(sanitizedBodyHtml: String): String =
-    BIBLIOGRAPHY_HREF.replace(sanitizedBodyHtml) { match ->
-        val quote = match.groupValues[1]
-        "href=$quote$CITATION_SCHEME://anchor/${match.groupValues[2]}$quote"
-    }
-
-internal fun rewriteInPageLinks(sanitizedBodyHtml: String): String =
+private fun rewriteInPageLinks(sanitizedBodyHtml: String): String =
     IN_PAGE_HREF.replace(sanitizedBodyHtml) { match ->
-        val quote = match.groupValues[1]
-        "href=$quote$ANCHOR_SCHEME://anchor/${match.groupValues[2]}$quote"
+        val (quote, fragment) = match.destructured
+        val anchor = if ('%' in fragment) URI("#$fragment").fragment else fragment
+        if (!SAFE_READER_ELEMENT_ID.matches(anchor)) return@replace match.value
+        val scheme = if (isBibliographyAnchor(anchor)) CITATION_SCHEME else ANCHOR_SCHEME
+        "href=$quote$scheme://anchor/$anchor$quote"
     }
 
 internal fun rewriteReadableAssetSources(

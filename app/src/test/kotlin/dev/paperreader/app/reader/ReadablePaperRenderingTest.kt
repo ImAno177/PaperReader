@@ -47,15 +47,15 @@ class ReadablePaperRenderingTest {
 
     @Test
     fun `only safe in-page fragments are routed through app-owned schemes`() {
-        val source = "<a href='#bib.bib12'>[12]</a> <a href=\"#S3.F2\">F2</a> <a href=\"#bad/id\">x</a> " +
-            "<a href=\"https://example.org/#S3.F2\">web</a>"
-
-        val rewritten = rewriteInPageLinks(rewriteBibliographyLinks(source))
-
+        val links = "<a href='#bib.bib12'>12</a><a href='#bib%2Ebib3'>3</a><a href=\"#S3.F2\">F2</a><a href='#fn%3A1'>1</a>"
+        val unchanged = listOf("#bad/id", "#bad%2Fid", "#bad%ZZ", "#fn%253A1", "https://example.org/#S3.F2")
+        val source = links + unchanged.joinToString("") { "<a href='$it'>x</a>" }
+        val rewritten = renderReadablePaperHtml(source, palette(), dark = false)
         assertTrue(rewritten.contains("href='paperreader-citation://anchor/bib.bib12'"))
+        assertTrue(rewritten.contains("href='paperreader-citation://anchor/bib.bib3'"))
         assertTrue(rewritten.contains("href=\"paperreader-anchor://anchor/S3.F2\""))
-        assertTrue(rewritten.contains("href=\"#bad/id\""))
-        assertTrue(rewritten.contains("href=\"https://example.org/#S3.F2\""))
+        assertTrue(rewritten.contains("href='paperreader-anchor://anchor/fn:1'"))
+        unchanged.forEach { assertTrue(rewritten.contains("href='$it'")) }
     }
 
     private fun palette() = ReadablePaperPalette(

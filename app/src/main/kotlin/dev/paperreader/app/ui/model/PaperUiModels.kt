@@ -13,7 +13,6 @@ import dev.paperreader.logic.domain.history.ReadingHistoryEntry
 import dev.paperreader.logic.domain.identity.IdentityResolver
 import dev.paperreader.logic.provider.RemotePaper
 import dev.paperreader.logic.usecase.SearchResultCluster
-import java.net.URI
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -334,13 +333,6 @@ fun String.displayProviderName(): String = when (lowercase()) {
     "europepmc" -> "Europe PMC"
     "local-pdf" -> "Local PDF"
     else -> this
-}
-
-fun String.safeWebUrlOrNull(): String? = takeIf {
-    runCatching {
-        val uri = URI(it)
-        uri.scheme?.lowercase() in setOf("http", "https") && !uri.host.isNullOrBlank()
-    }.getOrDefault(false)
 }
 
 private val identifierPriority = mapOf(

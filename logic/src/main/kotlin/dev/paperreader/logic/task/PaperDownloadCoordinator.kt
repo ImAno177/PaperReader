@@ -6,12 +6,12 @@ import dev.paperreader.logic.domain.PaperManifestation
 import dev.paperreader.logic.domain.WorkId
 import dev.paperreader.logic.domain.repository.LibraryRepository
 import dev.paperreader.logic.domain.repository.LocalFileRepository
+import dev.paperreader.logic.domain.safeWebUrlOrNull
 import dev.paperreader.logic.network.PdfDownloadException
 import dev.paperreader.logic.network.PdfDownloader
 import dev.paperreader.logic.storage.VerifiedFileMemo
 import dev.paperreader.logic.storage.sha256Hex
 import java.io.IOException
-import java.net.URI
 import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 import java.nio.file.Path
@@ -374,7 +374,7 @@ class PaperDownloadCoordinator internal constructor(
         val paper = library.get(workId) ?: throw DownloadRequestException.PaperNotFound(workId)
         val manifestation = paper.manifestations.firstOrNull { it.id == manifestationId }
             ?: throw DownloadRequestException.ManifestationNotFound(manifestationId)
-        if (requirePdfUrl && manifestation.pdfUrl.safeHttpUrlOrNull() == null) {
+        if (requirePdfUrl && manifestation.pdfUrl?.safeWebUrlOrNull() == null) {
             throw DownloadRequestException.PdfUnavailable(manifestationId)
         }
         return manifestation
@@ -468,13 +468,6 @@ class PaperDownloadCoordinator internal constructor(
         private const val FAILURE_IO = "IO"
         private const val FAILURE_UNEXPECTED = "UNEXPECTED"
     }
-}
-
-private fun String?.safeHttpUrlOrNull(): String? = this?.takeIf { value ->
-    runCatching {
-        val uri = URI(value)
-        uri.scheme?.lowercase() in setOf("http", "https") && !uri.host.isNullOrBlank()
-    }.getOrDefault(false)
 }
 
 private fun stableHash(value: String): String = MessageDigest.getInstance("SHA-256")

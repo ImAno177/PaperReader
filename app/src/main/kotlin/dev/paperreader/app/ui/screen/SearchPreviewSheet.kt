@@ -36,10 +36,10 @@ import dev.paperreader.app.ui.model.appLocale
 import dev.paperreader.app.ui.model.SearchManifestationUi
 import dev.paperreader.app.ui.model.SearchPaperUi
 import dev.paperreader.app.ui.model.displayValue
-import dev.paperreader.app.ui.model.safeWebUrlOrNull
 import dev.paperreader.app.ui.model.toDisplayDateTime
 import dev.paperreader.app.ui.theme.PaperTheme
 import dev.paperreader.logic.domain.IdentifierType
+import dev.paperreader.logic.domain.safeWebUrlOrNull
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

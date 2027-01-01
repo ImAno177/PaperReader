@@ -46,7 +46,6 @@ import dev.paperreader.app.ui.model.appLocale
 import dev.paperreader.app.ui.model.ManifestationUi
 import dev.paperreader.app.ui.model.displayProviderName
 import dev.paperreader.app.ui.model.formatFileSize
-import dev.paperreader.app.ui.model.safeWebUrlOrNull
 import dev.paperreader.app.ui.model.toDisplayDate
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
@@ -55,6 +54,7 @@ import dev.paperreader.app.ui.theme.PaperThemeMode
 import dev.paperreader.app.ui.theme.PaperThemePreset
 import dev.paperreader.app.ui.theme.primaryForeground
 import dev.paperreader.logic.domain.LOCAL_PDF_SOURCE_ID
+import dev.paperreader.logic.domain.safeWebUrlOrNull
 import dev.paperreader.logic.reader.ReadablePaperCacheReadiness
 import dev.paperreader.logic.reader.ReadablePaperDocument
 import dev.paperreader.logic.reader.ReadablePaperResult

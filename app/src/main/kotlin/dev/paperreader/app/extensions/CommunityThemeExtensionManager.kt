@@ -13,6 +13,9 @@ import dev.paperreader.logic.plugin.VerifiedExtensionRelease
 import java.net.URI
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -84,6 +87,14 @@ class CommunityThemeExtensionManager(
 
     private suspend fun refreshLocked() = withContext(Dispatchers.IO) {
         mutableCatalog.value = mutableCatalog.value.copy(loading = true)
+        try {
+            mutableCatalog.value = loadCatalog()
+        } finally {
+            if (mutableCatalog.value.loading) mutableCatalog.value = mutableCatalog.value.copy(loading = false)
+        }
+    }
+
+    private suspend fun loadCatalog(): CommunityThemeCatalog {
         val themes = mutableListOf<CommunityPaperTheme>()
         val issues = mutableListOf<ThemeExtensionIssue>()
         val trustedExtensions = baselineExtensions + storeExtensions
@@ -93,6 +104,9 @@ class CommunityThemeExtensionManager(
             installedVersions[trusted.packageName] = installedVersion
             try {
                 themes += AndroidThemeExtensionTransport(applicationContext, trusted).loadThemes()
+            } catch (_: TimeoutCancellationException) {
+                currentCoroutineContext().ensureActive()
+                issues += ThemeExtensionIssue(trusted.packageName, applicationContext.getString(R.string.theme_load_timeout))
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: ThemeExtensionMinimumVersionException) {
@@ -114,7 +128,7 @@ class CommunityThemeExtensionManager(
                     message = applicationContext.getString(R.string.theme_not_in_trusted_store),
                 )
             }
-        mutableCatalog.value = CommunityThemeCatalog(
+        return CommunityThemeCatalog(
             loading = false,
             themes = themes.sortedBy(CommunityPaperTheme::displayName),
             installedVersions = installedVersions,

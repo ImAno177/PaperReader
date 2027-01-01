@@ -262,6 +262,7 @@
     <string name="community_themes_loading">Loading community themes</string>
     <string name="community_themes_attention">Blocked themes</string>
     <string name="theme_needs_attention">Theme unavailable</string>
+    <string name="theme_load_timeout">Theme extension timed out.</string>
     <string name="theme_validation_failed">Theme failed validation.</string>
     <string name="theme_not_in_trusted_store">Not listed by a trusted store.</string>
     <string name="color_mode_title">Color mode</string>

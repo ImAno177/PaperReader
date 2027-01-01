@@ -249,6 +249,7 @@
     <string name="community_themes_loading">Đang tải chủ đề cộng đồng</string>
     <string name="community_themes_attention">Chủ đề bị chặn</string>
     <string name="theme_needs_attention">Chủ đề không khả dụng</string>
+    <string name="theme_load_timeout">Đã hết thời gian chờ tiện ích chủ đề.</string>
     <string name="theme_validation_failed">Chủ đề không qua kiểm tra.</string>
     <string name="theme_not_in_trusted_store">Không được liệt kê bởi kho đáng tin cậy.</string>
     <string name="color_mode_title">Chế độ màu</string>

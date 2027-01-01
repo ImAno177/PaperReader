@@ -438,6 +438,7 @@ internal class PdfDocumentReader(
             if (depth > MAX_NAME_TREE_DEPTH || !spend(1)) return null
             if (reference is PdfRef && !visited.add(reference.number)) return null
             val node = dereference(reference) as? PdfDictionary ?: return null
+            if (depth > 0 && outsideLimits(node)) return null
             val pairs = dereference(node["Names"]) as? List<*>
             if (pairs != null) {
                 for (index in 0 until pairs.size - 1 step 2) {
@@ -452,6 +453,23 @@ internal class PdfDocumentReader(
                 find(kid, depth + 1)?.let { return it }
             }
             return null
+        }
+
+        private fun outsideLimits(node: PdfDictionary): Boolean {
+            val limits = dereference(node["Limits"]) as? List<*> ?: return false
+            if (limits.size != 2) return false
+            val first = dereference(limits[0]) as? PdfString ?: return false
+            val last = dereference(limits[1]) as? PdfString ?: return false
+            return compareNames(first.bytes, last.bytes) <= 0 &&
+                (compareNames(name, first.bytes) < 0 || compareNames(name, last.bytes) > 0)
+        }
+
+        private fun compareNames(left: ByteArray, right: ByteArray): Int {
+            for (index in 0 until minOf(left.size, right.size)) {
+                val difference = (left[index].toInt() and 255) - (right[index].toInt() and 255)
+                if (difference != 0) return difference
+            }
+            return left.size - right.size
         }
     }
 

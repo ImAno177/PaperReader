@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -323,7 +323,7 @@ class ExtensionStoreRegistry(
         return fetchEnvelopeFromNetwork(indexUrl)
     }
 
-    private suspend fun fetchEnvelopeFromNetwork(indexUrl: String): ByteArray = withTimeout(FETCH_TIMEOUT_MILLIS) {
+    private suspend fun fetchEnvelopeFromNetwork(indexUrl: String): ByteArray = withTimeoutOrNull(FETCH_TIMEOUT_MILLIS) {
         var currentUrl = indexUrl.toHttpUrl()
         for (hop in 0..MAX_REDIRECTS) {
             val request = Request.Builder()
@@ -361,11 +361,11 @@ class ExtensionStoreRegistry(
                 }
             }
             val bytes = nextUrl.second
-            if (bytes != null) return@withTimeout bytes
+            if (bytes != null) return@withTimeoutOrNull bytes
             currentUrl = checkNotNull(nextUrl.first)
         }
         throw IllegalArgumentException("Too many extension store redirects")
-    }
+    } ?: throw IOException("Extension store request timed out")
 
     private fun loadRegistry(): Pair<List<CachedStore>, List<ExtensionStoreIssue>> {
         if (!Files.exists(registryFile)) return emptyList<CachedStore>() to emptyList()

@@ -44,6 +44,8 @@ internal class AndroidLocalPdfSourceResolver(
                         ?.takeIf { it >= 0 },
                 )
             } ?: LocalPdfSourceMetadata(null, null)
+        } catch (_: UnsupportedOperationException) {
+            LocalPdfSourceMetadata(null, null)
         } catch (error: SecurityException) {
             throw LocalPdfSourceException.Unavailable(error)
         } catch (error: RuntimeException) {

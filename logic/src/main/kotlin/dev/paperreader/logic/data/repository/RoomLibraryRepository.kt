@@ -97,7 +97,8 @@ internal class RoomLibraryRepository(
         return workId
     }
 
-    override suspend fun get(workId: WorkId) = dao.getWork(workId.value)?.let { work ->
+    override suspend fun get(workId: WorkId) = database.withTransaction {
+        val work = dao.getWork(workId.value) ?: return@withTransaction null
         work.toDomain(
             dao.getAuthors(work.id), dao.getIdentifiers(work.id),
             dao.getManifestations(work.id), dao.getReadingState(work.id),

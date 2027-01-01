@@ -21,8 +21,10 @@ internal class PdfDocumentReader(
     private var trailer: PdfDictionary? = null
 
     private sealed interface PdfXrefEntry {
-        data object Free : PdfXrefEntry
-        data class Offset(val offset: Long) : PdfXrefEntry
+        val tableRevision: Int? get() = null
+
+        data class Free(override val tableRevision: Int?) : PdfXrefEntry
+        data class Offset(val offset: Long, override val tableRevision: Int? = null) : PdfXrefEntry
         data class Compressed(val streamNumber: Int) : PdfXrefEntry
     }
 
@@ -55,7 +57,7 @@ internal class PdfDocumentReader(
             val value = when (val entry = xref[number]) {
                 is PdfXrefEntry.Offset -> parseIndirectObject(entry.offset, number).value
                 is PdfXrefEntry.Compressed -> readCompressedObject(entry.streamNumber, number)
-                PdfXrefEntry.Free, null -> null
+                is PdfXrefEntry.Free, null -> null
             }
             objectCache[number] = value
             return value
@@ -96,9 +98,12 @@ internal class PdfDocumentReader(
             if (!visited.add(offset) || visited.size > MAX_XREF_SECTIONS) {
                 throw PdfFormatException("Cross-reference sections form a loop")
             }
-            val section = readXrefSection(offset)
+            val revision = visited.size
+            val section = readXrefSection(offset, revision)
             if (newest == null) newest = section
-            (section["XRefStm"] as? Number)?.let { readXrefSection(it.exactLong(0L..Long.MAX_VALUE)) }
+            (section["XRefStm"] as? Number)?.let {
+                readXrefStreamSection(it.exactLong(0L..Long.MAX_VALUE), revision)
+            }
             offset = (section["Prev"] as? Number)?.exactLong(0L..Long.MAX_VALUE)
         }
         return newest ?: throw PdfFormatException("No cross-reference section")
@@ -115,16 +120,17 @@ internal class PdfDocumentReader(
         return lexer.readLong()
     }
 
-    private fun readXrefSection(offset: Long): PdfDictionary {
+    private fun readXrefSection(offset: Long, revision: Int): PdfDictionary {
         lexer.position = offset
         return if (lexer.readWord() == "xref") {
-            readClassicXrefSection()
+            readClassicXrefSection(revision)
         } else {
             readXrefStreamSection(offset)
         }
     }
 
-    private fun readClassicXrefSection(): PdfDictionary {
+    private fun readClassicXrefSection(revision: Int): PdfDictionary {
+        val free = PdfXrefEntry.Free(revision)
         var entries = 0L
         while (true) {
             checkActive()
@@ -143,7 +149,7 @@ internal class PdfDocumentReader(
                 val type = lexer.readWord()
                 val number = (start + index).exactInt(0..Int.MAX_VALUE)
                 if (!xref.containsKey(number)) {
-                    xref[number] = if (type == "n") PdfXrefEntry.Offset(entryOffset) else PdfXrefEntry.Free
+                    xref[number] = if (type == "n") PdfXrefEntry.Offset(entryOffset, revision) else free
                 }
             }
         }
@@ -151,7 +157,8 @@ internal class PdfDocumentReader(
         return lexer.parseValue() as? PdfDictionary ?: throw PdfFormatException("Trailer is not a dictionary")
     }
 
-    private fun readXrefStreamSection(offset: Long): PdfDictionary {
+    private fun readXrefStreamSection(offset: Long, supplementFor: Int? = null): PdfDictionary {
+        val free = PdfXrefEntry.Free(null)
         val stream = parseIndirectObject(offset, null).value as? PdfStreamObject
             ?: throw PdfFormatException("Cross-reference stream is missing")
         if ((stream.dictionary["Type"] as? PdfName)?.value != "XRef") {
@@ -185,12 +192,13 @@ internal class PdfDocumentReader(
                 val second = readField(data, position + widths[0], widths[1])
                 position += rowLength
                 val number = first + entry
-                if (xref.containsKey(number)) continue
+                val existing = xref[number]
+                if (existing != null && (supplementFor == null || existing.tableRevision != supplementFor)) continue
                 xref[number] = when (type) {
-                    0L -> PdfXrefEntry.Free
+                    0L -> free
                     1L -> PdfXrefEntry.Offset(second)
                     2L -> PdfXrefEntry.Compressed(second.exactInt(0..Int.MAX_VALUE))
-                    else -> PdfXrefEntry.Free
+                    else -> free
                 }
             }
         }

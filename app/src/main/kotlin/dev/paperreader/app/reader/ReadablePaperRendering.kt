@@ -275,7 +275,7 @@ internal fun readablePaperHtmlOpening(
             .ltx_date, .ltx_role_affiliationtext { color: var(--muted); }
             .paperreader-author-notes {
               margin: 6px 0 24px;
-              border-left: 3px solid var(--border);
+              border-inline-start: 3px solid var(--border);
               color: var(--muted);
               font-size: 0.88em;
             }
@@ -291,8 +291,9 @@ internal fun readablePaperHtmlOpening(
             .ltx_abstract {
               margin: 24px 0 30px;
               padding: 18px 20px;
-              border-left: 4px solid var(--link);
-              border-radius: 0 12px 12px 0;
+              border-inline-start: 4px solid var(--link);
+              border-start-end-radius: 12px;
+              border-end-end-radius: 12px;
               background: var(--surface);
             }
             .ltx_title_abstract { margin-top: 0; }
@@ -308,7 +309,7 @@ internal fun readablePaperHtmlOpening(
               color: var(--muted);
               font-size: 0.9em;
               line-height: 1.5;
-              text-align: left;
+              text-align: start;
             }
             .paperreader-figure-unavailable {
               display: block;
@@ -349,7 +350,7 @@ internal fun readablePaperHtmlOpening(
             th, td {
               padding: 9px 11px;
               border: 1px solid var(--border);
-              text-align: left;
+              text-align: start;
               vertical-align: top;
             }
             td:has(> .ltx_rule:only-child) { border: 0; }
@@ -387,8 +388,8 @@ internal fun readablePaperHtmlOpening(
             }
             blockquote {
               margin: 1.2em 0;
-              padding-left: 16px;
-              border-left: 4px solid var(--border);
+              padding-inline-start: 16px;
+              border-inline-start: 4px solid var(--border);
               color: var(--muted);
             }
             .ltx_bibliography { font-size: 0.92em; }

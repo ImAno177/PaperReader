@@ -4,6 +4,7 @@ import dev.paperreader.logic.domain.LibraryPaper
 import dev.paperreader.logic.domain.CollectionId
 import dev.paperreader.logic.domain.PaperCollection
 import dev.paperreader.logic.domain.PaperIdentifier
+import dev.paperreader.logic.domain.PaperManifestation
 import dev.paperreader.logic.domain.ReadingState
 import dev.paperreader.logic.domain.WorkId
 import dev.paperreader.logic.provider.RemotePaper
@@ -16,6 +17,11 @@ sealed interface RemovePaperResult {
     data object HasLocalArtifacts : RemovePaperResult
     data object HasActiveTasks : RemovePaperResult
 }
+
+data class PaperRemoval(
+    val result: RemovePaperResult,
+    val manifestations: List<PaperManifestation> = emptyList(),
+)
 
 sealed interface CreateCollectionResult {
     data class Created(val collection: PaperCollection) : CreateCollectionResult
@@ -67,7 +73,9 @@ interface LibraryRepository {
 
     suspend fun updateReadingState(state: ReadingState)
 
-    suspend fun remove(workId: WorkId): RemovePaperResult
+    suspend fun remove(workId: WorkId): PaperRemoval
+
+    suspend fun cleanUpIfUnreferenced(manifestation: PaperManifestation, cleanup: suspend () -> Unit)
 
     suspend fun checkRemoval(workId: WorkId): RemovePaperResult
 

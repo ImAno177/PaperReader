@@ -15,6 +15,7 @@ import dev.paperreader.logic.domain.CollectionId
 import dev.paperreader.logic.domain.IdentifierType
 import dev.paperreader.logic.domain.PaperCollection
 import dev.paperreader.logic.domain.PaperIdentifier
+import dev.paperreader.logic.domain.PaperManifestation
 import dev.paperreader.logic.domain.ReadingState
 import dev.paperreader.logic.domain.WorkId
 import dev.paperreader.logic.domain.identity.IdentifierNormalizer
@@ -23,6 +24,7 @@ import dev.paperreader.logic.provider.RemotePaper
 import dev.paperreader.logic.domain.repository.LibraryRepository
 import dev.paperreader.logic.domain.repository.CreateCollectionResult
 import dev.paperreader.logic.domain.repository.DeleteCollectionResult
+import dev.paperreader.logic.domain.repository.PaperRemoval
 import dev.paperreader.logic.domain.repository.RemovePaperResult
 import dev.paperreader.logic.domain.repository.RenameCollectionResult
 import dev.paperreader.logic.domain.repository.SetPaperCollectionsResult
@@ -118,15 +120,11 @@ internal class RoomLibraryRepository(
         else -> RemovePaperResult.Removed
     }
 
-    override suspend fun remove(workId: WorkId): RemovePaperResult = database.withTransaction {
-        if (dao.getWork(workId.value) == null) return@withTransaction RemovePaperResult.NotFound
-        if (dao.countLocalArtifacts(workId.value) > 0) {
-            return@withTransaction RemovePaperResult.HasLocalArtifacts
-        }
-        if (dao.countActiveTasks(workId.value) > 0) {
-            return@withTransaction RemovePaperResult.HasActiveTasks
-        }
+    override suspend fun remove(workId: WorkId): PaperRemoval = database.withTransaction {
+        val result = checkRemoval(workId)
+        if (result != RemovePaperResult.Removed) return@withTransaction PaperRemoval(result)
 
+        val manifestations = dao.getManifestations(workId.value).map { it.toDomain() }
         dao.deleteFiles(workId.value)
         dao.deleteAnnotations(workId.value)
         dao.deleteReadingBookmarks(workId.value)
@@ -139,7 +137,19 @@ internal class RoomLibraryRepository(
         dao.deleteIdentifiers(workId.value)
         dao.deleteAuthors(workId.value)
         check(dao.deleteWork(workId.value) == 1) { "Work disappeared during removal transaction" }
-        RemovePaperResult.Removed
+        PaperRemoval(result, manifestations)
+    }
+
+    override suspend fun cleanUpIfUnreferenced(manifestation: PaperManifestation, cleanup: suspend () -> Unit) {
+        val version = manifestation.version?.trim() ?: return
+        val provider = manifestation.sourceProvider.trim()
+        val record = manifestation.sourceRecordId.trim()
+        database.withTransaction {
+            val owned = dao.getManifestationsContainingRecord(record).any {
+                it.sourceProvider.trim() == provider && it.sourceRecordId.trim() == record && it.version?.trim() == version
+            }
+            if (!owned) cleanup()
+        }
     }
 
     override suspend fun createCollection(name: String): CreateCollectionResult {

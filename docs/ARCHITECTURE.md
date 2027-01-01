@@ -107,8 +107,12 @@ through the host asset lane and never become WebView network requests.
 Export reads one verified asset at a time through a 64 KiB buffer, and it counts encoded bytes against the 64 MiB output
 limit. Reading always opens the app-private body and assets, never the exported copy. While the save picker is open, saved
 UI state holds only the expected document SHA-256. After recreation, export reloads that exact entry and fails rather than
-fetching a different revision. A successful Room removal starts non-cancellable, best-effort body and asset cleanup. A
-rejected removal leaves the artifacts in place. A reconciliation pass after launch removes orphan groups and invalid
+fetching a different revision.
+
+Room captures the manifestations in the transaction that removes the paper. A rejected removal leaves its artifacts in
+place. After commit, non-cancellable, best-effort cleanup checks each source, record, and version for a remaining owner.
+A separate transaction per version keeps saves and restores from claiming that entry while cleanup deletes its body
+and assets. A reconciliation pass after launch removes orphan groups and invalid
 entries, and reads validate artifacts without relying on it.
 
 Cache lookups derive candidate keys from the source identity, readable contract, and renderer. A complete cache scan

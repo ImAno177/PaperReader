@@ -12,6 +12,7 @@ import dev.paperreader.logic.domain.WorkId
 import dev.paperreader.logic.domain.repository.LibraryRepository
 import dev.paperreader.logic.domain.repository.CreateCollectionResult
 import dev.paperreader.logic.domain.repository.DeleteCollectionResult
+import dev.paperreader.logic.domain.repository.PaperRemoval
 import dev.paperreader.logic.domain.repository.RemovePaperResult
 import dev.paperreader.logic.domain.repository.RenameCollectionResult
 import dev.paperreader.logic.domain.repository.SetPaperCollectionsResult
@@ -73,22 +74,23 @@ class GetPaper(private val repository: LibraryRepository) {
 class RemovePaper(
     private val repository: LibraryRepository,
     private val removeReadableArtifacts: suspend (PaperManifestation) -> Unit = {},
-    private val exclusiveRemoval: suspend (WorkId, suspend () -> RemovePaperResult) -> RemovePaperResult =
+    private val exclusiveRemoval: suspend (WorkId, suspend () -> PaperRemoval) -> PaperRemoval =
         { _, remove -> remove() },
 ) {
     suspend fun preflight(workId: WorkId): RemovePaperResult = repository.checkRemoval(workId)
 
     suspend fun await(workId: WorkId): RemovePaperResult {
-        val manifestations = repository.get(workId)?.manifestations.orEmpty()
-        val result = exclusiveRemoval(workId) { repository.remove(workId) }
-        if (result == RemovePaperResult.Removed) {
+        val removal = exclusiveRemoval(workId) { repository.remove(workId) }
+        if (removal.result == RemovePaperResult.Removed) {
             withContext(NonCancellable) {
-                manifestations.forEach { manifestation ->
-                    runCatching { removeReadableArtifacts(manifestation) }
+                removal.manifestations.forEach { manifestation ->
+                    runCatching {
+                        repository.cleanUpIfUnreferenced(manifestation) { removeReadableArtifacts(manifestation) }
+                    }
                 }
             }
         }
-        return result
+        return removal.result
     }
 }
 

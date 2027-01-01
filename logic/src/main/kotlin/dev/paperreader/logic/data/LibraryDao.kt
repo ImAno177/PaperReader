@@ -181,6 +181,9 @@ interface LibraryDao {
     @Query("SELECT * FROM manifestations WHERE workId = :workId ORDER BY id")
     suspend fun getManifestations(workId: String): List<ManifestationEntity>
 
+    @Query("SELECT * FROM manifestations WHERE instr(sourceRecordId, :record) > 0")
+    suspend fun getManifestationsContainingRecord(record: String): List<ManifestationEntity>
+
     @Query(
         "SELECT * FROM manifestations WHERE sourceProvider = :sourceProvider " +
             "AND LOWER(sourceRecordId) = :sourceRecordId ORDER BY id",

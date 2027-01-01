@@ -207,7 +207,7 @@ private fun LibraryStatusFilter.toReadingStatus(): ReadingStatus? = when (this) 
 private fun PaperUi.isDownloaded(): Boolean = manifestations.any { it.localCopy != null }
 
 internal fun List<PaperUi>.continueReadingCandidate(): PaperUi? = asSequence()
-    .filter { it.status == ReadingStatus.READING && it.progress in 0.01f..0.99f }
+    .filter { it.status == ReadingStatus.READING && it.progress > 0f && it.progress < 1f }
     .mapNotNull { paper -> paper.lastReadAt?.let { paper to it } }
     .maxByOrNull { it.second }
     ?.first

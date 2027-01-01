@@ -7,17 +7,16 @@ import dev.paperreader.logic.domain.WorkId
 import dev.paperreader.logic.domain.history.ReadingDay
 import dev.paperreader.logic.domain.history.ReadingHistoryEntry
 import dev.paperreader.logic.domain.history.ReadingHistoryRepository
+import dev.paperreader.logic.domain.history.ReadingInterval
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 internal class RoomReadingHistoryRepository(
     private val database: LibraryDatabase,
-    private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) : ReadingHistoryRepository {
     private val dao = database.readingHistoryDao()
     private val dayDao = database.readingDayDao()
@@ -30,13 +29,24 @@ internal class RoomReadingHistoryRepository(
         .map { rows -> rows.map { ReadingDay(LocalDate.ofEpochDay(it.epochDay), Duration.ofMillis(it.durationMillis)) } }
         .distinctUntilChanged()
 
-    override suspend fun record(workId: WorkId, readAt: Instant, duration: Duration) {
-        require(!duration.isNegative) { "Reading duration cannot be negative" }
+    override suspend fun record(workId: WorkId, intervals: List<ReadingInterval>) {
+        val readAt = intervals.last().endedAt.toInstant().toEpochMilli()
         database.withTransaction {
-            dao.record(workId.value, readAt.toEpochMilli(), duration.toMillis())
-            if (!duration.isZero) {
-                dayDao.addDuration(readAt.atZone(zone()).toLocalDate().toEpochDay(), duration.toMillis())
-            }
+            dao.record(workId.value, readAt, intervals.sumOf { it.durationMillis })
+            intervals.forEach { addReadingDays(it) }
+        }
+    }
+
+    private suspend fun addReadingDays(interval: ReadingInterval) {
+        val zone = interval.endedAt.zone
+        val end = interval.endedAt.toInstant().toEpochMilli()
+        var start = end - interval.durationMillis
+        while (start < end) {
+            val day = Instant.ofEpochMilli(start).atZone(zone).toLocalDate()
+            val nextDay = day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            val until = minOf(nextDay, end)
+            dayDao.addDuration(day.toEpochDay(), until - start)
+            start = until
         }
     }
 

@@ -4,6 +4,7 @@ import dev.paperreader.logic.domain.WorkId
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZonedDateTime
 import kotlinx.coroutines.flow.Flow
 
 data class ReadingHistoryEntry(
@@ -20,12 +21,18 @@ data class ReadingDay(
     val duration: Duration,
 )
 
+data class ReadingInterval(val endedAt: ZonedDateTime, val durationMillis: Long) {
+    init {
+        require(durationMillis >= 0L)
+    }
+}
+
 interface ReadingHistoryRepository {
     val history: Flow<List<ReadingHistoryEntry>>
 
     fun readingDays(since: LocalDate): Flow<List<ReadingDay>>
 
-    suspend fun record(workId: WorkId, readAt: Instant, duration: Duration)
+    suspend fun record(workId: WorkId, intervals: List<ReadingInterval>)
 
     suspend fun remove(workId: WorkId)
 }

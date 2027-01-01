@@ -3,9 +3,9 @@ package dev.paperreader.app.reader
 import dev.paperreader.app.R
 import dev.paperreader.logic.domain.ManifestationId
 import dev.paperreader.logic.domain.WorkId
+import dev.paperreader.logic.domain.history.ReadingInterval
 import dev.paperreader.logic.reader.ReadablePaperDocument
 import dev.paperreader.logic.reader.ReadablePaperFailure
-import java.time.Duration
 import kotlinx.coroutines.CoroutineScope
 
 internal fun readableFailureMessageRes(reason: ReadablePaperFailure): Int = when (reason) {
@@ -65,7 +65,7 @@ internal class ReadablePaperProgressCoordinator(
     fun flush(
         document: ReadablePaperDocument?,
         progression: Double?,
-        sessionDuration: Duration?,
+        sessionIntervals: List<ReadingInterval>?,
     ) {
         progressSave.cancel()
         persistence.flush(
@@ -83,7 +83,7 @@ internal class ReadablePaperProgressCoordinator(
             } else {
                 null
             },
-            sessionDuration = sessionDuration,
+            sessionIntervals = sessionIntervals,
         )
     }
 

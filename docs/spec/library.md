@@ -86,8 +86,8 @@ ending today, with the minutes read that day in the device's local time zone, th
 The streak counts consecutive days with reading, ending today or, when today has none yet, yesterday. The streak line
 appears only when the streak is at least one day, and it counts every recorded day, not only the seven shown.
 
-- A reading session adds its duration to its local day in the same transaction as its history entry. A zero-duration
-  session adds no day.
+- Each session counts once in History. Stats splits each active interval at local midnight using the time zone at
+  pause. Paused time adds no minutes. History and daily totals are saved in one transaction.
 - Removing a history entry does not change the minutes already recorded for past days.
 - Daily minutes are not part of the metadata or full library backup. Restoring a backup neither creates nor changes them.
 

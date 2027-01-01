@@ -2,18 +2,19 @@ package dev.paperreader.app.reader
 
 import android.graphics.RectF
 import android.util.SparseArray
+import androidx.lifecycle.ViewModel
 import dev.paperreader.logic.domain.ManifestationId
 import dev.paperreader.logic.domain.ReadingLocator
 import dev.paperreader.logic.domain.ReadingState
 import dev.paperreader.logic.domain.ReadingStatus
 import dev.paperreader.logic.domain.WorkId
-import androidx.lifecycle.ViewModel
-import java.time.Duration
+import dev.paperreader.logic.domain.history.ReadingInterval
 import java.time.Instant
+import java.time.ZonedDateTime
 import kotlin.math.abs
 
 internal class ReaderSessionViewModel : ViewModel() {
-    private var accumulatedMillis = 0L
+    private var intervals = mutableListOf<ReadingInterval>()
     private var startedAtMillis: Long? = null
 
     fun resume(nowMillis: Long) {
@@ -22,15 +23,16 @@ internal class ReaderSessionViewModel : ViewModel() {
 
     fun pause(nowMillis: Long) {
         val started = startedAtMillis ?: return
-        accumulatedMillis += (nowMillis - started).coerceAtLeast(0L)
+        if (nowMillis > started) intervals.add(ReadingInterval(ZonedDateTime.now(), nowMillis - started))
         startedAtMillis = null
     }
 
-    fun drain(minimumMillis: Long): Duration? {
+    fun drain(minimumMillis: Long): List<ReadingInterval>? {
         require(minimumMillis >= 0L)
-        val elapsedMillis = accumulatedMillis
-        accumulatedMillis = 0L
-        return Duration.ofMillis(elapsedMillis).takeIf { elapsedMillis >= minimumMillis }
+        val session = intervals
+        intervals = mutableListOf()
+        val elapsedMillis = session.sumOf { it.durationMillis }
+        return session.takeIf { it.isNotEmpty() && elapsedMillis >= minimumMillis }
     }
 }
 

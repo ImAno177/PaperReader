@@ -3,7 +3,7 @@ package dev.paperreader.app.reader
 import dev.paperreader.app.PaperReaderApplication
 import dev.paperreader.logic.domain.ReadingState
 import dev.paperreader.logic.domain.WorkId
-import java.time.Duration
+import dev.paperreader.logic.domain.history.ReadingInterval
 import java.time.Instant
 import java.util.concurrent.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -43,19 +43,15 @@ internal class ReaderStatePersistence(
 
     fun flush(
         stateForUpdate: ((ReadingState?, Instant) -> ReadingState)?,
-        sessionDuration: Duration?,
+        sessionIntervals: List<ReadingInterval>?,
     ) {
-        if (stateForUpdate == null && sessionDuration == null) return
+        if (stateForUpdate == null && sessionIntervals == null) return
         application.applicationIoScope.launch {
             try {
                 application.readerWriteMutex.withLock {
                     stateForUpdate?.let { updateLocked(it) }
-                    sessionDuration?.let { duration ->
-                        application.logic.useCases.recordReadingSession.await(
-                            workId = workId,
-                            readAt = Instant.now(),
-                            duration = duration,
-                        )
+                    sessionIntervals?.let { intervals ->
+                        application.logic.useCases.recordReadingSession.await(workId, intervals)
                     }
                 }
             } catch (cancelled: CancellationException) {

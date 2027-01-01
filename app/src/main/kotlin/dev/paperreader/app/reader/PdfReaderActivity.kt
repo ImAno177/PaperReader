@@ -508,7 +508,7 @@ class PdfReaderActivity : AppCompatActivity() {
         progressSave.cancel()
         if (!::readerStatePersistence.isInitialized || !artifactVerified) return
         val position = latestPosition.takeIf { restorationReady }
-        val sessionDuration = if (includeSession) {
+        val sessionIntervals = if (includeSession) {
             sessionState.drain(MINIMUM_READING_SESSION_MILLIS)
         } else {
             null
@@ -526,7 +526,7 @@ class PdfReaderActivity : AppCompatActivity() {
                     )
                 }
             },
-            sessionDuration = sessionDuration,
+            sessionIntervals = sessionIntervals,
         )
     }
 

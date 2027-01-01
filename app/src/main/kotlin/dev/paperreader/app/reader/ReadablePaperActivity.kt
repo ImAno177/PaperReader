@@ -440,12 +440,12 @@ class ReadablePaperActivity : AppCompatActivity() {
         if (!::progressCoordinator.isInitialized) return
         val document = currentDocument.takeIf { restorationReady }
         val progression = document?.let { webView.currentProgression() }
-        val sessionDuration = if (includeSession) {
+        val sessionIntervals = if (includeSession) {
             sessionState.drain(MINIMUM_READING_SESSION_MILLIS)
         } else {
             null
         }
-        progressCoordinator.flush(document, progression, sessionDuration)
+        progressCoordinator.flush(document, progression, sessionIntervals)
     }
 
     private fun openFigureOrShowChrome() {

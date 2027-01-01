@@ -22,9 +22,9 @@ import dev.paperreader.logic.domain.repository.ToggleReadingBookmarkResult
 import dev.paperreader.logic.domain.history.ReadingDay
 import dev.paperreader.logic.domain.history.ReadingHistoryEntry
 import dev.paperreader.logic.domain.history.ReadingHistoryRepository
+import dev.paperreader.logic.domain.history.ReadingInterval
 import dev.paperreader.logic.provider.PaperSearchQuery
 import kotlinx.coroutines.flow.Flow
-import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 
@@ -116,9 +116,8 @@ class ObserveReadingDays(private val repository: ReadingHistoryRepository) {
 }
 
 class RecordReadingSession(private val repository: ReadingHistoryRepository) {
-    suspend fun await(workId: WorkId, readAt: Instant, duration: Duration) {
-        require(!duration.isNegative) { "Reading duration cannot be negative" }
-        repository.record(workId, readAt, duration)
+    suspend fun await(workId: WorkId, intervals: List<ReadingInterval>) {
+        repository.record(workId, intervals)
     }
 }
 

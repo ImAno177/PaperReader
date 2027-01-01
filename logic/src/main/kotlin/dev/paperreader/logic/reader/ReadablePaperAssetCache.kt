@@ -283,7 +283,9 @@ internal class ReadablePaperAssetCache(
                     key = key,
                     bytes = bytes,
                     lastUsedMillis = Files.newDirectoryStream(group).use { paths ->
-                        paths.map { Files.getLastModifiedTime(it).toMillis() }.maxOrNull() ?: 0L
+                        paths.fold(Files.getLastModifiedTime(group).toMillis()) { latest, path ->
+                            maxOf(latest, Files.getLastModifiedTime(path).toMillis())
+                        }
                     },
                     keptForOffline = hasValidOfflineMarker(key),
                 )

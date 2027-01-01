@@ -364,8 +364,8 @@ internal fun readablePaperHtmlOpening(
               overflow-y: hidden;
               padding: 0.16em 0;
             }
+            .ltx_equation:not(math), .ltx_equationgroup:not(math) { display: block; }
             math[display="block"], .ltx_equation, .ltx_equationgroup {
-              display: block;
               margin: 1.15em 0;
               overflow-x: auto;
               overflow-y: hidden;

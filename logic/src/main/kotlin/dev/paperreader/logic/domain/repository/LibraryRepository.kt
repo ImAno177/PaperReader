@@ -63,6 +63,8 @@ interface LibraryRepository {
 
     suspend fun save(remote: RemotePaper): WorkId
 
+    suspend fun saveAsSingleWork(records: List<RemotePaper>): WorkId
+
     suspend fun get(workId: WorkId): LibraryPaper?
 
     suspend fun updateReadingState(state: ReadingState)

@@ -46,24 +46,16 @@ class SavePaper(
     private val repository: LibraryRepository,
     private val enricher: SavedPaperEnricher = SavedPaperEnricher { listOf(it) },
 ) {
-    suspend fun await(paper: RemotePaper): WorkId {
-        val workIds = enricher.enrich(paper).map { repository.save(it) }
-        val workId = workIds.first()
-        check(workIds.all { it == workId }) { "Exact paper enrichment saved multiple works" }
-        return workId
-    }
+    suspend fun await(paper: RemotePaper): WorkId =
+        repository.saveAsSingleWork(enricher.enrich(paper))
 }
 
 class SaveSearchResult(
     private val repository: LibraryRepository,
     private val enricher: SavedPaperEnricher = SavedPaperEnricher { listOf(it) },
 ) {
-    suspend fun await(result: SearchResultCluster): WorkId {
-        val workIds = result.records.flatMap { enricher.enrich(it) }.map { repository.save(it) }
-        val workId = workIds.first()
-        check(workIds.all { it == workId }) { "Exact search cluster saved as multiple works" }
-        return workId
-    }
+    suspend fun await(result: SearchResultCluster): WorkId =
+        repository.saveAsSingleWork(result.records.flatMap { enricher.enrich(it) })
 }
 
 class GetPaper(private val repository: LibraryRepository) {

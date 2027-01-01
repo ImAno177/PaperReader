@@ -235,9 +235,7 @@ class SaveSavedSearchHit(
 ) {
     suspend fun await(id: SavedSearchHitId): SaveSavedSearchHitResult {
         val hit = savedSearchRepository.getHit(id) ?: return SaveSavedSearchHitResult.NotFound
-        val workIds = enricher.enrich(hit.paper).map { libraryRepository.save(it) }
-        val workId = workIds.first()
-        check(workIds.all { it == workId }) { "Exact saved-search hit enrichment saved multiple works" }
+        val workId = libraryRepository.saveAsSingleWork(enricher.enrich(hit.paper))
         try {
             savedSearchRepository.linkHit(id, workId)
         } catch (cancelled: CancellationException) {

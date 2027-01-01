@@ -72,6 +72,16 @@ internal class RoomLibraryRepository(
 
     override fun observeCollectionCount(): Flow<Int> = dao.observeCollectionCount().distinctUntilChanged()
 
+    override suspend fun saveAsSingleWork(records: List<RemotePaper>): WorkId {
+        if (records.size == 1) return save(records.single())
+        return database.withTransaction {
+            val workIds = records.map { save(it) }
+            val workId = workIds.first()
+            check(workIds.all { it == workId }) { "Paper records resolved to multiple works" }
+            workId
+        }
+    }
+
     override suspend fun save(remote: RemotePaper): WorkId {
         val now = clock.instant()
         val providerIdentifier = PaperIdentifier(IdentifierType.PROVIDER, remote.providerRecordId, remote.providerId)

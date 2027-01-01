@@ -36,6 +36,7 @@ internal class ReadablePaperFindController(
     private var currentQuery = ""
     private var dispatchedQuery: String? = null
     private var findRequestId = 0L
+    private var scrollYBeforeFind = 0
 
     val isVisible: Boolean
         get() = container.visibility == View.VISIBLE
@@ -108,19 +109,21 @@ internal class ReadablePaperFindController(
             pendingSearch = null
             if (query != currentQuery || !isVisible) return@Runnable
             dispatchedQuery = query
+            scrollYBeforeFind = webView.scrollY
             webView.findAllAsync(query)
         }.also { queryInput.postDelayed(it, FIND_DEBOUNCE_MILLIS) }
     }
 
     private fun findNext(forward: Boolean) {
         findRequestId += 1
+        scrollYBeforeFind = webView.scrollY
         webView.findNext(forward)
     }
 
     private fun keepActiveMatchBelowTopEdge(requestId: Long) {
         webView.postDelayed(
             {
-                if (isVisible && requestId == findRequestId) {
+                if (isVisible && requestId == findRequestId && webView.scrollY < scrollYBeforeFind) {
                     val inset = (FIND_TOP_INSET_DP * webView.resources.displayMetrics.density).toInt()
                     webView.scrollBy(0, -inset)
                 }

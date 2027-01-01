@@ -37,6 +37,16 @@ interface LibraryDao {
     @Query("SELECT id FROM works")
     fun observeWorkIdentifiers(): Flow<List<WorkIdentifiers>>
 
+    @Transaction
+    @Query(
+        """
+        SELECT identifiers.* FROM identifiers
+        JOIN works ON works.id = identifiers.workId
+        ORDER BY works.createdAtEpochMillis DESC, works.id
+        """,
+    )
+    suspend fun getIdentifiersInLibraryOrder(): List<IdentifierEntity>
+
     @Query("SELECT id, title FROM works WHERE id IN (SELECT workId FROM paper_tasks WHERE workId IS NOT NULL)")
     fun observeTaskTitles(): Flow<List<WorkTitleRow>>
 

@@ -68,6 +68,9 @@ internal class RoomLibraryRepository(
             .distinctUntilChanged()
             .flowOn(Dispatchers.Default)
 
+    override suspend fun getIdentifiersInLibraryOrder(): List<Pair<WorkId, PaperIdentifier>> =
+        dao.getIdentifiersInLibraryOrder().map { WorkId(it.workId) to it.toDomain() }
+
     override fun observePaperCount(): Flow<Int> = dao.observeWorkCount().distinctUntilChanged()
 
     override fun observeCollectionCount(): Flow<Int> = dao.observeCollectionCount().distinctUntilChanged()

@@ -61,14 +61,12 @@ class PreviewBibliographyImport(private val library: LibraryRepository) {
             return@withContext BibliographyImportPreview(format, emptyList(), parsed.error)
         }
         val entries = (parsed as BibliographyParseResult.Success).entries
-        val papers = library.library.first()
+        val identifiers = library.getIdentifiersInLibraryOrder()
         val owners = HashMap<String, MutableList<Int>>()
-        papers.forEachIndexed { index, paper ->
+        identifiers.forEachIndexed { index, (_, identifier) ->
             currentCoroutineContext().ensureActive()
-            for (identifier in paper.work.identifiers) {
-                val key = IdentityResolver.exactKey(identifier)
-                owners.getOrPut(key) { ArrayList(1) }.add(index)
-            }
+            val key = IdentityResolver.exactKey(identifier)
+            owners.getOrPut(key) { ArrayList(1) }.add(index)
         }
         val candidates = entries.mapIndexed { index, entry ->
             currentCoroutineContext().ensureActive()
@@ -80,7 +78,7 @@ class PreviewBibliographyImport(private val library: LibraryRepository) {
             val imported = PaperIdentifier(IdentifierType.PROVIDER, stableId, BIBLIOGRAPHY_IMPORT_PROVIDER)
             owners[IdentityResolver.exactKey(imported)]?.let(indices::addAll)
             indices.sort()
-            val matched = indices.mapTo(linkedSetOf()) { papers[it].work.id }
+            val matched = indices.mapTo(linkedSetOf()) { identifiers[it].first }
             BibliographyImportCandidate(
                 index = index,
                 entry = entry,

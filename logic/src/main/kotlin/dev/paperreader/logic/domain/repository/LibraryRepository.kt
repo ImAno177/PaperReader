@@ -8,6 +8,7 @@ import dev.paperreader.logic.domain.ReadingState
 import dev.paperreader.logic.domain.WorkId
 import dev.paperreader.logic.provider.RemotePaper
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 sealed interface RemovePaperResult {
@@ -56,6 +57,9 @@ interface LibraryRepository {
     fun observeWorkIdentifiers(): Flow<Map<WorkId, Set<PaperIdentifier>>> = library.map { papers ->
         papers.associate { it.work.id to it.work.identifiers }
     }
+
+    suspend fun getIdentifiersInLibraryOrder(): List<Pair<WorkId, PaperIdentifier>> =
+        library.first().flatMap { paper -> paper.work.identifiers.map { paper.work.id to it } }
 
     fun observePaperCount(): Flow<Int> = library.map { it.size }
 

@@ -371,8 +371,8 @@ internal class ReadablePaperAnnotationController(
                         toast(R.string.readable_reader_annotation_delete_failed, Toast.LENGTH_LONG)
                         return@launch
                     }
-                    if (result == RemoveAnnotationResult.Removed) {
-                        showDeletedAnnotationSnackbar(annotation)
+                    if (result is RemoveAnnotationResult.Removed) {
+                        showDeletedAnnotationSnackbar(result.annotation)
                     } else {
                         toast(R.string.readable_reader_annotation_missing, Toast.LENGTH_SHORT)
                     }

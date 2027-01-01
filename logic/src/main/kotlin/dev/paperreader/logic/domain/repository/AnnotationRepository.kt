@@ -22,7 +22,7 @@ sealed interface UpdateAnnotationNoteResult {
 }
 
 sealed interface RemoveAnnotationResult {
-    data object Removed : RemoveAnnotationResult
+    data class Removed(val annotation: Annotation) : RemoveAnnotationResult
     data object NotFound : RemoveAnnotationResult
 }
 

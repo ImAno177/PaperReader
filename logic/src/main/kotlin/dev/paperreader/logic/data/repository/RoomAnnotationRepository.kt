@@ -123,8 +123,11 @@ internal class RoomAnnotationRepository(
             UpdateAnnotationNoteResult.Updated(updated.toDomain())
         }
 
-    override suspend fun remove(id: String): RemoveAnnotationResult =
-        if (dao.deleteAnnotation(id) == 1) RemoveAnnotationResult.Removed else RemoveAnnotationResult.NotFound
+    override suspend fun remove(id: String): RemoveAnnotationResult = database.withTransaction {
+        val existing = dao.getAnnotation(id) ?: return@withTransaction RemoveAnnotationResult.NotFound
+        if (dao.deleteAnnotation(id) != 1) return@withTransaction RemoveAnnotationResult.NotFound
+        RemoveAnnotationResult.Removed(existing.toDomain())
+    }
 
     override suspend fun restore(annotation: Annotation): RestoreAnnotationResult = database.withTransaction {
         if (dao.getWork(annotation.workId.value) == null) return@withTransaction RestoreAnnotationResult.PaperNotFound

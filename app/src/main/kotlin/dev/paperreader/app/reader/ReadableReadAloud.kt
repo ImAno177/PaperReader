@@ -22,7 +22,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
 
-internal data class ReadAloudBlock(val id: String, val text: String)
+internal data class ReadAloudBlock(val id: String, val text: String, val nextOffset: Int)
 
 internal class ReadableReadAloud(
     private val activity: AppCompatActivity,
@@ -39,7 +39,7 @@ internal class ReadableReadAloud(
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var state = State.IDLE
-    private var lastBlockId: String? = null
+    private var lastBlock: ReadAloudBlock? = null
     private var currentBlockId: String? = null
     private var sequence = 0L
     private var requestSerial = 0
@@ -93,7 +93,7 @@ internal class ReadableReadAloud(
         state = State.IDLE
         awaitingRequest = 0
         pending.clear()
-        lastBlockId = null
+        lastBlock = null
         if (currentBlockId != null) webView.clearReadAloudMark()
         currentBlockId = null
         tts?.stop()
@@ -159,25 +159,25 @@ internal class ReadableReadAloud(
     }
 
     private fun continueSpeaking() {
-        if (pending.isEmpty()) requestBatch(lastBlockId, 0) else speakPending()
+        if (pending.isEmpty()) requestBatch(0) else speakPending()
     }
 
-    private fun requestBatch(afterId: String?, attempt: Int) {
+    private fun requestBatch(attempt: Int) {
         requestSerial += 1
         val request = requestSerial
         awaitingRequest = request
-        webView.readAloudBlocks(afterId, activity.getString(R.string.readable_read_aloud_equation)) { raw ->
+        webView.readAloudBlocks(lastBlock, activity.getString(R.string.readable_read_aloud_equation)) { raw ->
             if (awaitingRequest != request) return@readAloudBlocks
             val blocks = readAloudBlocksFromScriptResult(raw) ?: return@readAloudBlocks
             awaitingRequest = 0
             if (blocks.isEmpty()) stop() else enqueue(blocks)
         }
-        handler.postDelayed({ retryBatch(request, afterId, attempt) }, BATCH_WATCHDOG_MILLIS)
+        handler.postDelayed({ retryBatch(request, attempt) }, BATCH_WATCHDOG_MILLIS)
     }
 
-    private fun retryBatch(request: Int, afterId: String?, attempt: Int) {
+    private fun retryBatch(request: Int, attempt: Int) {
         if (awaitingRequest != request) return
-        if (attempt < MAX_BATCH_ATTEMPTS) requestBatch(afterId, attempt + 1) else fail()
+        if (attempt < MAX_BATCH_ATTEMPTS) requestBatch(attempt + 1) else fail()
     }
 
     private fun enqueue(blocks: List<ReadAloudBlock>) {
@@ -188,7 +188,7 @@ internal class ReadableReadAloud(
                 sequence += 1
                 added += Utterance("rab-$sequence", block.id, chunk)
             }
-            lastBlockId = block.id
+            lastBlock = block
         }
         pending.addAll(added)
         val engine = tts ?: return
@@ -219,7 +219,7 @@ internal class ReadableReadAloud(
     private fun utteranceFinished(id: String?) {
         val utterance = pending.firstOrNull { it.id == id } ?: return
         pending.remove(utterance)
-        if (state == State.SPEAKING && pending.isEmpty()) requestBatch(lastBlockId, 0)
+        if (state == State.SPEAKING && pending.isEmpty()) requestBatch(0)
     }
 
     private fun changeSpeechRate(rate: Float) {
@@ -323,7 +323,8 @@ internal fun speechRateLabel(rate: Float): String =
 
 internal const val READ_ALOUD_MARK = "data-paperreader-speaking"
 
-internal fun readableReadAloudBatchScript(afterId: String?, equationLabel: String): String {
+internal fun readableReadAloudBatchScript(previous: ReadAloudBlock?, equationLabel: String): String {
+    val afterId = previous?.id
     require(afterId == null || afterId.matches(SAFE_READER_ELEMENT_ID))
     val after = afterId?.let { "'$it'" } ?: "null"
     val equation = JSONObject.quote(equationLabel)
@@ -341,9 +342,11 @@ internal fun readableReadAloudBatchScript(afterId: String?, equationLabel: Strin
             const id = element.getAttribute('data-paperreader-block-id');
             if (seekingId && id !== afterId) continue;
             if (!tags.includes(element.tagName) || element.closest(skip) || element.querySelector(blockSelector)) continue;
+            let offset = 0;
             if (seekingId) {
               seekingId = false;
-              continue;
+              offset = ${previous?.nextOffset ?: 0};
+              if (!offset) continue;
             }
             if (seekingTop && element.getBoundingClientRect().top < 0) continue;
             seekingTop = false;
@@ -358,8 +361,18 @@ internal fun readableReadAloudBatchScript(afterId: String?, equationLabel: Strin
                 math.replaceWith(document.createTextNode(' ' + spoken + ' '));
               });
             }
-            const text = (source.textContent || '').replace(/\s+/g, ' ').trim().slice(0, $READ_ALOUD_BLOCK_CHARS);
-            if (text) blocks.push({ id, text });
+            const text = (source.textContent || '').replace(/\s+/g, ' ').trim();
+            while (offset < text.length && blocks.length < $READ_ALOUD_BATCH_BLOCKS) {
+              let end = offset + $READ_ALOUD_BLOCK_CHARS;
+              if (end < text.length) {
+                const space = text.slice(offset, end + 1).lastIndexOf(' ');
+                if (space > 0) end = offset + space;
+                else if (/[\uD800-\uDBFF]/.test(text[end - 1])) end--;
+              }
+              const piece = text.slice(offset, end);
+              offset = text[end] === ' ' ? end + 1 : end;
+              blocks.push({ id, text: piece, nextOffset: offset < text.length ? offset : 0 });
+            }
             if (blocks.length === $READ_ALOUD_BATCH_BLOCKS) break;
           }
           return JSON.stringify(blocks);
@@ -402,7 +415,8 @@ internal fun readAloudBlocksFromScriptResult(result: String?): List<ReadAloudBlo
         val item = array.optJSONObject(index) ?: return@mapNotNull null
         val id = item.optString("id")
         val text = item.optString("text").trim().take(READ_ALOUD_BLOCK_CHARS)
-        if (id.matches(SAFE_READER_ELEMENT_ID) && text.isNotEmpty()) ReadAloudBlock(id, text) else null
+        if (!id.matches(SAFE_READER_ELEMENT_ID) || text.isEmpty()) return@mapNotNull null
+        ReadAloudBlock(id, text, item.optInt("nextOffset"))
     }
 }
 

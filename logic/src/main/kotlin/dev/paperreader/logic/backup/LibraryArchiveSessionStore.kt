@@ -28,7 +28,7 @@ internal class LibraryArchiveSessionStore(
     suspend fun create(kind: String, write: suspend (OutputStream) -> Unit): String {
         require(kind == "export" || kind == "restore")
         Files.createDirectories(root)
-        cleanupExpired()
+        cleanupSessions()
         val storedBytes = Files.list(root).use { paths ->
             paths.filter { Files.isRegularFile(it, NOFOLLOW_LINKS) && it.fileName.toString().matches(OWNED_NAME) }
                 .mapToLong(Files::size).sum()
@@ -85,7 +85,7 @@ internal class LibraryArchiveSessionStore(
 
     fun pendingRestore(): String? {
         if (!Files.isDirectory(root, NOFOLLOW_LINKS)) return null
-        cleanupExpired()
+        cleanupSessions()
         return Files.list(root).use { paths ->
             paths.filter { Files.isRegularFile(it, NOFOLLOW_LINKS) && it.fileName.toString().matches(RESTORE_NAME) }
                 .max(compareBy { Files.getLastModifiedTime(it).toMillis() })
@@ -116,7 +116,7 @@ internal class LibraryArchiveSessionStore(
             paths.filter { Files.isDirectory(it, NOFOLLOW_LINKS) && it.fileName.toString().matches(UNPACK_NAME) }
                 .forEach(::removeTemporaryDirectory)
         }
-        cleanupExpired()
+        cleanupSessions(removeInterrupted = true)
     }
 
     private fun path(token: String, kind: String): Path {
@@ -125,10 +125,13 @@ internal class LibraryArchiveSessionStore(
         return root.resolve("$token.$kind.zip")
     }
 
-    private fun cleanupExpired() {
+    private fun cleanupSessions(removeInterrupted: Boolean = false) {
         Files.list(root).use { paths ->
             paths.filter { Files.isRegularFile(it, NOFOLLOW_LINKS) && it.fileName.toString().matches(OWNED_NAME) }
-                .filter { clock.millis() - Files.getLastModifiedTime(it).toMillis() > MAX_AGE_MILLIS }
+                .filter {
+                    (removeInterrupted && it.fileName.toString().endsWith(".part")) ||
+                        clock.millis() - Files.getLastModifiedTime(it).toMillis() > MAX_AGE_MILLIS
+                }
                 .forEach(Files::deleteIfExists)
         }
     }

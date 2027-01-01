@@ -66,8 +66,9 @@ the codec validates central-directory entries, sizes, CRCs, SHA-256 values, and 
 fixed-size buffers.
 
 Restore publishes unique private PDF paths, then commits metadata and file references in one Room transaction. Cleanup
-removes a file only when no committed reference points to it. Startup sweeps only owned unpack directories and orphan
-`restored-UUID.pdf` files.
+removes a file only when no committed reference points to it. Before each archive operation, recovery holds the archive mutex
+and removes owned unpack directories, interrupted export and restore `.part` files, and orphan `restored-UUID.pdf` files.
+Completed staging ZIPs retain their normal expiry.
 
 ## Provider calls
 

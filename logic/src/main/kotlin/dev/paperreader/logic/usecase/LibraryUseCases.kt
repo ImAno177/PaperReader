@@ -105,6 +105,11 @@ class DeleteCollection(private val repository: LibraryRepository) {
     suspend fun await(id: CollectionId): DeleteCollectionResult = repository.deleteCollection(id)
 }
 
+class AddPaperToCollection(private val repository: LibraryRepository) {
+    suspend fun await(workId: WorkId, collectionId: CollectionId): SetPaperCollectionsResult =
+        repository.addPaperToCollection(workId, collectionId)
+}
+
 class SetPaperCollections(private val repository: LibraryRepository) {
     suspend fun await(
         workId: WorkId,

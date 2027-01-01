@@ -211,7 +211,8 @@ fun LibraryScreen(
         AddToCollectionDialog(
             collections = (state.collections as? LoadState.Ready)?.value.orEmpty(),
             onPick = { collectionId ->
-                onAction(LibraryAction.AddToCollection(papers.filter { it.id in selectedIds }, collectionId))
+                val ids = papers.mapNotNull { it.id.takeIf(selectedIds::contains) }
+                onAction(LibraryAction.AddToCollection(ids, collectionId))
                 addingToCollection = false
                 selection = arrayListOf()
             },

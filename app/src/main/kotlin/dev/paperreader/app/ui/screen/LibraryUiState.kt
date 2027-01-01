@@ -37,7 +37,7 @@ sealed interface LibraryAction {
     data class SetCollection(val id: Long?) : LibraryAction
     data class SetTagFilter(val ids: Set<Long>) : LibraryAction
     data class SetSortOrder(val sortOrder: LibrarySortOrder) : LibraryAction
-    data class AddToCollection(val papers: List<PaperUi>, val collectionId: Long) : LibraryAction
+    data class AddToCollection(val ids: List<String>, val collectionId: Long) : LibraryAction
     data object DismissCollectionAddFailure : LibraryAction
     data class RemoveSelected(val ids: List<String>) : LibraryAction
     data class AddTagToSelected(val ids: List<String>, val name: String) : LibraryAction

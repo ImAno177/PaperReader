@@ -77,6 +77,8 @@ interface LibraryRepository {
 
     suspend fun deleteCollection(id: CollectionId): DeleteCollectionResult
 
+    suspend fun addPaperToCollection(workId: WorkId, collectionId: CollectionId): SetPaperCollectionsResult
+
     suspend fun setPaperCollections(
         workId: WorkId,
         collectionIds: Set<CollectionId>,

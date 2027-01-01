@@ -202,6 +202,18 @@ internal class RoomLibraryRepository(
             }
         }
 
+    override suspend fun addPaperToCollection(
+        workId: WorkId,
+        collectionId: CollectionId,
+    ): SetPaperCollectionsResult = database.withTransaction {
+        if (dao.getWork(workId.value) == null) return@withTransaction SetPaperCollectionsResult.PaperNotFound
+        if (dao.getCollection(collectionId.value) == null) {
+            return@withTransaction SetPaperCollectionsResult.CollectionNotFound(collectionId)
+        }
+        dao.insertWorkCollections(listOf(WorkCollectionEntity(workId.value, collectionId.value)))
+        SetPaperCollectionsResult.Updated
+    }
+
     override suspend fun setPaperCollections(
         workId: WorkId,
         collectionIds: Set<CollectionId>,

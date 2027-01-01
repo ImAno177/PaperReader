@@ -151,11 +151,11 @@ class LibraryViewModel(
             is LibraryAction.SetTagFilter -> mutableFilters.update { it.copy(selectedTagIds = action.ids) }
             is LibraryAction.SetSortOrder -> mutableFilters.update { it.copy(sortOrder = action.sortOrder) }
             is LibraryAction.AddToCollection -> viewModelScope.launch {
-                val failed = action.papers.filter { action.collectionId !in it.collectionIds }.count { paper ->
+                val failed = action.ids.count { id ->
                     try {
-                        logic.useCases.setPaperCollections.await(
-                            WorkId(paper.id),
-                            (paper.collectionIds + action.collectionId).map(::CollectionId).toSet(),
+                        logic.useCases.addPaperToCollection.await(
+                            WorkId(id),
+                            CollectionId(action.collectionId),
                         ) != SetPaperCollectionsResult.Updated
                     } catch (cancelled: CancellationException) {
                         throw cancelled

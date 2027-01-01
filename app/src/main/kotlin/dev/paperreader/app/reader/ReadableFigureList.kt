@@ -15,12 +15,13 @@ internal fun readableFigureListScript(): String = """
     (() => {
       $READABLE_TEXT_FUNCTION
       const entries = [];
-      for (const figure of document.querySelectorAll('figure[id]')) {
+      const selector = 'figure[id], table[id]';
+      for (const item of document.querySelectorAll(selector)) {
         if (entries.length >= $MAX_FIGURE_ENTRIES) break;
-        if (figure.parentElement && figure.parentElement.closest('figure[id]')) continue;
-        const caption = figure.querySelector(':scope > figcaption');
+        if (item.parentElement && item.parentElement.closest(selector)) continue;
+        const caption = item.querySelector(':scope > figcaption, :scope > caption');
         const text = readableText(caption);
-        if (text) entries.push({ id: figure.id, caption: text.slice(0, ${MAX_FIGURE_CAPTION_CHARS + 1}) });
+        if (text) entries.push({ id: item.id, caption: text.slice(0, ${MAX_FIGURE_CAPTION_CHARS + 1}) });
       }
       return entries;
     })()

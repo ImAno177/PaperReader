@@ -113,5 +113,6 @@ class SetPaperCollections(private val repository: LibraryRepository) {
 }
 
 class UpdateReadingState(private val repository: LibraryRepository) {
-    suspend fun await(state: ReadingState) = repository.updateReadingState(state)
+    suspend fun await(workId: WorkId, transform: (ReadingState?) -> ReadingState): Boolean =
+        repository.updateReadingState(workId, transform)
 }

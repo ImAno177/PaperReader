@@ -65,7 +65,7 @@ interface LibraryRepository {
 
     suspend fun get(workId: WorkId): LibraryPaper?
 
-    suspend fun updateReadingState(state: ReadingState)
+    suspend fun updateReadingState(workId: WorkId, transform: (ReadingState?) -> ReadingState): Boolean
 
     suspend fun remove(workId: WorkId): RemovePaperResult
 

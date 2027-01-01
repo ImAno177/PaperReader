@@ -108,7 +108,7 @@ internal fun ManifestationEntity.toDomain() = PaperManifestation(
     updatedAt = Instant.ofEpochMilli(updatedAtEpochMillis),
 )
 
-private fun ReadingStateEntity.toDomain() = ReadingState(
+internal fun ReadingStateEntity.toDomain() = ReadingState(
     workId = WorkId(workId), manifestationId = manifestationId?.let(::ManifestationId),
     locator = ReadingLocator(documentSha256, blockId, characterOffset, pageIndex, progression),
     status = ReadingStatus.valueOf(status), updatedAt = Instant.ofEpochMilli(updatedAtEpochMillis),

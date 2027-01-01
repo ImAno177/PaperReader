@@ -107,8 +107,15 @@ internal class RoomLibraryRepository(
         )
     }
 
-    override suspend fun updateReadingState(state: ReadingState) {
-        database.withTransaction { dao.upsertReadingState(state.toEntity()) }
+    override suspend fun updateReadingState(
+        workId: WorkId,
+        transform: (ReadingState?) -> ReadingState,
+    ): Boolean = database.withTransaction {
+        if (dao.getWork(workId.value) == null) return@withTransaction false
+        val state = transform(dao.getReadingState(workId.value)?.toDomain())
+        require(state.workId == workId) { "Reading state must belong to the updated paper" }
+        dao.upsertReadingState(state.toEntity())
+        true
     }
 
     override suspend fun checkRemoval(workId: WorkId): RemovePaperResult = when {

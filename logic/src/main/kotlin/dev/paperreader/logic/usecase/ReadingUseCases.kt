@@ -91,16 +91,12 @@ class SetReadingStatus(
     private val repository: LibraryRepository,
     private val now: () -> Instant = Instant::now,
 ) {
-    suspend fun await(workId: WorkId, status: ReadingStatus): Boolean {
-        val paper = repository.get(workId) ?: return false
-        val changedAt = now()
-        val state = (paper.readingState ?: ReadingState(workId = workId, updatedAt = changedAt)).copy(
-            status = status,
-            updatedAt = changedAt,
-        )
-        repository.updateReadingState(state)
-        return true
-    }
+    suspend fun await(workId: WorkId, status: ReadingStatus): Boolean =
+        repository.updateReadingState(workId) { existing ->
+            val changedAt = now()
+            existing?.copy(status = status, updatedAt = changedAt)
+                ?: ReadingState(workId = workId, status = status, updatedAt = changedAt)
+        }
 }
 
 class SearchPapers(private val search: FederatedPaperSearch) {

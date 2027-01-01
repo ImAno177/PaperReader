@@ -25,10 +25,11 @@ internal class ReaderStatePersistence(
         stateForOpen: (ReadingState?, Instant) -> ReadingState,
     ): T? = withContext(Dispatchers.IO) {
         application.readerWriteMutex.withLock {
-            val paper = application.logic.useCases.getPaper.await(workId) ?: return@withLock null
-            val existing = paper.readingState
-            val restored = restore(existing)
-            application.logic.useCases.updateReadingState.await(stateForOpen(existing, Instant.now()))
+            var restored: T? = null
+            updateLocked { existing, now ->
+                restored = restore(existing)
+                stateForOpen(existing, now)
+            }
             restored
         }
     }
@@ -66,8 +67,8 @@ internal class ReaderStatePersistence(
     }
 
     private suspend fun updateLocked(stateForUpdate: (ReadingState?, Instant) -> ReadingState) {
-        val paper = application.logic.useCases.getPaper.await(workId) ?: return
-        val existing = paper.readingState
-        application.logic.useCases.updateReadingState.await(stateForUpdate(existing, Instant.now()))
+        application.logic.useCases.updateReadingState.await(workId) { existing ->
+            stateForUpdate(existing, Instant.now())
+        }
     }
 }

@@ -73,14 +73,15 @@ internal class RoomAnnotationRepository(
         }
         val id = annotationId(workId, selection)
         val existing = dao.getAnnotation(id)
-        val overlaps = dao.getOverlappingAnnotations(
+        val overlaps = dao.hasOverlappingAnnotation(
             workId = workId.value,
             documentSha256 = selection.documentSha256,
             blockId = selection.blockId,
             startOffset = selection.startOffset,
             endOffset = selection.endOffset,
+            excludedId = id,
         )
-        if (overlaps.any { it.id != id }) return@withTransaction SaveAnnotationResult.OverlapsExisting
+        if (overlaps) return@withTransaction SaveAnnotationResult.OverlapsExisting
         if (existing != null && note == null) {
             return@withTransaction SaveAnnotationResult.Saved(existing.toDomain(), created = false)
         }
@@ -129,14 +130,15 @@ internal class RoomAnnotationRepository(
     override suspend fun restore(annotation: Annotation): RestoreAnnotationResult = database.withTransaction {
         if (dao.getWork(annotation.workId.value) == null) return@withTransaction RestoreAnnotationResult.PaperNotFound
         if (dao.getAnnotation(annotation.id) != null) return@withTransaction RestoreAnnotationResult.AlreadyExists
-        val overlaps = dao.getOverlappingAnnotations(
+        val overlaps = dao.hasOverlappingAnnotation(
             workId = annotation.workId.value,
             documentSha256 = annotation.documentSha256,
             blockId = annotation.blockId,
             startOffset = annotation.startOffset,
             endOffset = annotation.endOffset,
+            excludedId = annotation.id,
         )
-        if (overlaps.isNotEmpty()) return@withTransaction RestoreAnnotationResult.OverlapsExisting
+        if (overlaps) return@withTransaction RestoreAnnotationResult.OverlapsExisting
         dao.upsertAnnotation(annotation.toEntity())
         RestoreAnnotationResult.Restored
     }

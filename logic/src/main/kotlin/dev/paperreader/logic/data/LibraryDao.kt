@@ -150,18 +150,18 @@ interface LibraryDao {
     fun observeLibraryHighlightTexts(): Flow<List<LibraryHighlightTextRow>>
 
     @Query(
-        "SELECT * FROM annotations WHERE workId = :workId " +
-            "AND LOWER(documentSha256) = :documentSha256 AND blockId = :blockId " +
+        "SELECT EXISTS(SELECT 1 FROM annotations WHERE workId = :workId AND blockId = :blockId " +
             "AND startOffset < :endOffset AND endOffset > :startOffset " +
-            "ORDER BY startOffset, endOffset, id",
+            "AND id != :excludedId AND LOWER(documentSha256) = :documentSha256)",
     )
-    suspend fun getOverlappingAnnotations(
+    suspend fun hasOverlappingAnnotation(
         workId: String,
         documentSha256: String,
         blockId: String,
         startOffset: Int,
         endOffset: Int,
-    ): List<AnnotationEntity>
+        excludedId: String,
+    ): Boolean
 
     @Query("SELECT * FROM reading_history ORDER BY workId")
     suspend fun getAllReadingHistory(): List<ReadingHistoryEntity>

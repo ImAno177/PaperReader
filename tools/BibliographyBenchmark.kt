@@ -1,3 +1,4 @@
+import dev.paperreader.logic.domain.PaperAuthor
 import dev.paperreader.logic.interop.BibliographyCodec
 import dev.paperreader.logic.interop.BibliographyEntry
 import dev.paperreader.logic.interop.BibliographyFormat
@@ -9,7 +10,7 @@ fun main() {
         val entries = List(size) { index ->
             BibliographyEntry(
                 title = "Research paper $index",
-                authors = if (authors == 0) emptyList() else listOf("Author${index % authors}, Jane"),
+                authors = if (authors == 0) emptyList() else listOf(PaperAuthor("Author${index % authors}, Jane")),
             )
         }
         measure("BibTeX $size entries, $authors authors") {

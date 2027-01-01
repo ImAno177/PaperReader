@@ -1,6 +1,7 @@
 package dev.paperreader.logic.interop
 
 import dev.paperreader.logic.domain.IdentifierType
+import dev.paperreader.logic.domain.PaperAuthor
 import dev.paperreader.logic.domain.PaperIdentifier
 
 private const val ABSTRACT_INDENT = "      "
@@ -164,7 +165,7 @@ internal class RisParser(private val source: String) {
             ?.takeIf(String::isNotEmpty) ?: malformed("RIS record has an invalid type")
         return BibliographyEntry(
             title = title,
-            authors = authors,
+            authors = authors.map(::PaperAuthor),
             identifiers = identifiers,
             abstractText = oneOf(Tag.AB, Tag.N2)?.takeIf(String::isNotBlank),
             publishedAt = date,
@@ -197,7 +198,7 @@ internal object RisWriter {
             if (index == 1) reserveRemaining()
             if (index > 0) append('\n')
             appendTag("TY", toRisType(entry.entryType))
-            entry.authors.forEach { appendTag("AU", singleLine(it)) }
+            entry.authors.forEach { appendTag("AU", singleLine(it.displayName)) }
             appendTag("TI", singleLine(entry.title))
             entry.publishedAt?.let { date ->
                 append(if (date.month == null) "PY  - " else "Y1  - ")

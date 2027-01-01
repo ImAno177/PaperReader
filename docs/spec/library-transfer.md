@@ -34,6 +34,10 @@ BibTeX and RIS exchange titles, authors, canonical DOI, arXiv, PMID, and PMCID i
 HTTP(S) source links. Exports write paper tags as the BibTeX `keywords` field and as repeated RIS `KW` lines. Imports do not read
 keywords. Imports and exports are bounded to 8 MiB and 20,000 records. They transfer no PDFs, annotations, or tags on import.
 
+BibTeX exports use `Family, Given` when both name parts are available and contain no commas, braces, or standalone `and`.
+Imports keep both parts for this form. Braced names stay literal, including organizations with `and` in their names.
+Exports keep display-only names in braces without guessing a family name.
+
 The BibTeX subset uses literal field values. It does not execute TeX or expand macros, string concatenation, or external resources.
 Malformed, conflicting, oversized, or unsupported input fails before import. RIS supports repeated authors, multiline abstracts, and
 consistent alternate title and date fields. RIS fields that the import does not read may repeat and are ignored. RIS dates may use

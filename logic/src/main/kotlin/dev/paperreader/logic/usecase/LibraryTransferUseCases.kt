@@ -3,7 +3,6 @@ package dev.paperreader.logic.usecase
 import dev.paperreader.logic.domain.IdentifierType
 import dev.paperreader.logic.domain.LibraryPaper
 import dev.paperreader.logic.domain.ManifestationType
-import dev.paperreader.logic.domain.PaperAuthor
 import dev.paperreader.logic.domain.PaperIdentifier
 import dev.paperreader.logic.domain.PaperTag
 import dev.paperreader.logic.domain.PaperWork
@@ -211,7 +210,9 @@ private fun BibliographyEntry.toRemotePaper(stableId: String): RemotePaper {
         providerRecordId = stableId,
         title = title,
         abstractText = abstractText,
-        authors = authors.map(::PaperAuthor),
+        authors = authors.map {
+            if (it.givenName != null && it.familyName != null) it.copy(displayName = "${it.givenName} ${it.familyName}") else it
+        },
         identifiers = identifiers.map(IdentifierNormalizer::canonical).toCollection(linkedSetOf()),
         publishedDate = fullDate,
         publicationYear = date?.year,
@@ -238,7 +239,7 @@ private fun LibraryPaper.toBibliographyEntry(): BibliographyEntry {
         .firstOrNull(::isSafeBibliographyUrl)
     return BibliographyEntry(
         title = work.title.trim(),
-        authors = work.authors.map(PaperAuthor::displayName).map(String::trim).filter(String::isNotEmpty),
+        authors = work.authors.map { it.copy(displayName = it.displayName.trim()) },
         identifiers = identifiers,
         abstractText = work.abstractText?.takeIf(String::isNotBlank),
         publishedAt = date,

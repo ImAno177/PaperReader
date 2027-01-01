@@ -1,6 +1,7 @@
 package dev.paperreader.logic.interop
 
 import dev.paperreader.logic.domain.IdentifierType
+import dev.paperreader.logic.domain.PaperAuthor
 import dev.paperreader.logic.domain.PaperIdentifier
 import dev.paperreader.logic.domain.identity.IdentifierNormalizer
 import java.nio.charset.CharacterCodingException
@@ -49,7 +50,7 @@ data class BibliographyDate(
 
 data class BibliographyEntry(
     val title: String,
-    val authors: List<String> = emptyList(),
+    val authors: List<PaperAuthor> = emptyList(),
     val identifiers: Set<PaperIdentifier> = emptySet(),
     val abstractText: String? = null,
     val publishedAt: BibliographyDate? = null,
@@ -63,7 +64,7 @@ data class BibliographyEntry(
         require(keywords.size <= MAX_KEYWORDS_PER_ENTRY)
         require(keywords.all { it.isNotBlank() && it == it.trim() && it.length <= MAX_FIELD_CHARACTERS })
         require(authors.size <= MAX_AUTHORS_PER_ENTRY)
-        require(authors.all { it.isNotBlank() && it == it.trim() && it.length <= MAX_FIELD_CHARACTERS })
+        require(authors.all { it.displayName == it.displayName.trim() && it.displayName.length <= MAX_FIELD_CHARACTERS })
         require(abstractText == null || (abstractText.isNotBlank() && abstractText.length <= MAX_FIELD_CHARACTERS))
         require(entryType.length in 1..32 && entryType.first() in 'a'..'z')
         require(entryType.all { it in 'a'..'z' || it in '0'..'9' || it == '_' || it == '-' })
@@ -198,7 +199,7 @@ fun stableBibliographyRecordId(entry: BibliographyEntry): String {
 
     updateField(entry.entryType.lowercase())
     updateField(entry.title.trim())
-    for (author in entry.authors) updateField(author.trim())
+    for (author in entry.authors) updateField(author.displayName)
     val identifiers = if (entry.identifiers.size > 1) entry.identifiers.sortedWith(recordIdentifierOrder) else entry.identifiers
     for (identifier in identifiers) updateField("${identifier.type.name}:${identifier.value}")
     entry.publishedAt?.let { updateField(it.toString()) }
@@ -298,7 +299,7 @@ private fun estimatedCharacters(entries: List<BibliographyEntry>): Int {
     var size = 0L
     for (entry in entries) {
         size += 64L + entry.title.length + (entry.abstractText?.length ?: 0)
-        size += entry.authors.sumOf { it.length + 8L }
+        size += entry.authors.sumOf { it.displayName.length + 8L }
         if (entry.publishedAt != null) size += 64
         if (size >= MAX_INPUT_BYTES) return MAX_INPUT_BYTES
     }

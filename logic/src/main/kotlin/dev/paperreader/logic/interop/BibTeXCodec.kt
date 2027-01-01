@@ -1,6 +1,7 @@
 package dev.paperreader.logic.interop
 
 import dev.paperreader.logic.domain.IdentifierType
+import dev.paperreader.logic.domain.PaperAuthor
 import dev.paperreader.logic.domain.PaperIdentifier
 import java.util.Locale
 
@@ -260,7 +261,13 @@ internal object BibTeXWriter {
                 append("  author = {")
                 entry.authors.forEachIndexed { authorIndex, author ->
                     if (authorIndex > 0) append(" and ")
-                    append('{').appendBibText(author).append('}')
+                    val family = author.familyName?.trim()
+                    val given = author.givenName?.trim()
+                    if (family != null && given != null && family.isNamePart() && given.isNamePart()) {
+                        appendBibText(family).append(", ").appendBibText(given)
+                    } else {
+                        append('{').appendBibText(author.displayName).append('}')
+                    }
                 }
                 append("},\n")
             }
@@ -307,7 +314,7 @@ internal object BibTeXWriter {
     }
 
     private fun stableCitationKey(entry: BibliographyEntry): String {
-        val raw = entry.authors.firstOrNull().orEmpty()
+        val raw = entry.authors.firstOrNull()?.displayName.orEmpty()
         if (raw.isEmpty() && entry.publishedAt == null) return "paper"
         return buildString {
             for (c in raw) {
@@ -368,7 +375,14 @@ private fun decodeBibEscapes(value: String): String {
     return result.append(value, start, value.length).toString()
 }
 
-private fun decodeBibAuthor(raw: String, from: Int, until: Int): String? {
+private fun String.hasAuthorSeparatorAt(index: Int): Boolean =
+    index + 3 <= length && (index == 0 || this[index - 1].isWhitespace()) &&
+        regionMatches(index, "and", 0, 3, ignoreCase = true) &&
+        (index + 3 == length || this[index + 3].isWhitespace())
+
+private fun String.isNamePart() = isNotEmpty() && indices.none { this[it] in ",{}" || hasAuthorSeparatorAt(it) }
+
+private fun decodeBibAuthor(raw: String, from: Int, until: Int): PaperAuthor? {
     var start = from
     var end = until
     while (start < end && raw[start].isWhitespace()) start++
@@ -388,11 +402,18 @@ private fun decodeBibAuthor(raw: String, from: Int, until: Int): String? {
         }
         index++
     }
-    return decodeBibEscapes(if (outerGroup) raw.substring(start + 1, end - 1) else raw.substring(start, end))
+    val name = decodeBibEscapes(if (outerGroup) raw.substring(start + 1, end - 1) else raw.substring(start, end))
+    val comma = name.indexOf(',')
+    if (!outerGroup && comma > 0 && comma == name.lastIndexOf(',')) {
+        val family = name.substring(0, comma).trim()
+        val given = name.substring(comma + 1).trim()
+        if (family.isNamePart() && given.isNamePart()) return PaperAuthor(name, given, family)
+    }
+    return PaperAuthor(name)
 }
 
-private fun splitBibAuthors(value: String): List<String> {
-    val names = mutableListOf<String>()
+private fun splitBibAuthors(value: String): List<PaperAuthor> {
+    val names = mutableListOf<PaperAuthor>()
     var start = 0
     var depth = 0
     var index = 0
@@ -402,10 +423,7 @@ private fun splitBibAuthors(value: String): List<String> {
             '{' -> { depth++; index++ }
             '}' -> { depth--; if (depth < 0) throw ParseProblem(BibliographyErrorCode.MALFORMED, "Unbalanced author braces"); index++ }
             else -> {
-                if (depth == 0 && index + 3 <= value.length && (index == 0 || value[index - 1].isWhitespace()) &&
-                    value.regionMatches(index, "and", 0, 3, ignoreCase = true) &&
-                    (index + 3 == value.length || value[index + 3].isWhitespace())
-                ) {
+                if (depth == 0 && value.hasAuthorSeparatorAt(index)) {
                     names += decodeBibAuthor(value, start, index)
                         ?: throw ParseProblem(BibliographyErrorCode.MALFORMED, "Empty BibTeX author")
                     if (names.size >= MAX_AUTHORS_PER_ENTRY) {

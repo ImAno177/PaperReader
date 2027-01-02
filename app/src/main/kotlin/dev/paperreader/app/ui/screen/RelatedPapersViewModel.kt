@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -54,6 +55,7 @@ class RelatedPapersViewModel(
 ) : ViewModel() {
     private val mutable = MutableStateFlow(RelatedPapersUiState(relation))
     private val newlySaved = MutableStateFlow<Map<String, String>>(emptyMap())
+    private var previousWorkIds: Set<String> = emptySet()
     private var next: RelatedPapersPageKey? = null
     private var job: Job? = null
 
@@ -61,6 +63,12 @@ class RelatedPapersViewModel(
         .subscribeIdentifiers()
         .map(::SavedPaperIndex)
         .flowOn(Dispatchers.Default)
+        .onEach { index ->
+            newlySaved.value = newlySaved.value.filterValues { id ->
+                id !in previousWorkIds || id in index.workIds
+            }
+            previousWorkIds = index.workIds
+        }
 
     val uiState: StateFlow<RelatedPapersUiState> = combine(mutable, library, newlySaved) { state, index, saved ->
         state.copy(savedWorkIds = index.savedWorkIdsFor(state.results, saved))

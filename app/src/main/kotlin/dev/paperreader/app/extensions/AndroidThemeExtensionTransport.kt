@@ -28,6 +28,7 @@ import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -106,36 +107,49 @@ internal class AndroidThemeExtensionTransport(
         semanticIcon: ThemeSemanticIcon,
     ): String {
         val requestId = UUID.randomUUID().toString()
-        val response = CompletableDeferred<ParcelFileDescriptor>()
+        val response = Channel<ParcelFileDescriptor>(
+            capacity = 1,
+            onUndeliveredElement = { runCatching { it.close() } },
+        )
         val callback = object : IPaperThemeCallback.Stub() {
             override fun onTheme(theme: Bundle) {
-                response.completeExceptionally(ThemeExtensionProtocolException("Unexpected theme response"))
+                response.close(ThemeExtensionProtocolException("Unexpected theme response"))
             }
 
             override fun onIcon(responseRequestId: String, icon: ParcelFileDescriptor) {
                 if (responseRequestId != requestId) {
                     icon.close()
-                    response.completeExceptionally(ThemeExtensionProtocolException("Icon response request ID does not match"))
-                } else if (!response.complete(icon)) {
+                    response.close(ThemeExtensionProtocolException("Icon response request ID does not match"))
+                } else if (response.trySend(icon).isFailure) {
                     icon.close()
                 }
             }
 
             override fun onFailure(failure: Bundle) {
-                response.completeExceptionally(ThemeExtensionRequestException(ExtensionFailure.fromBundle(failure)))
+                response.close(ThemeExtensionRequestException(ExtensionFailure.fromBundle(failure)))
             }
         }
+        var pending: ParcelFileDescriptor? = null
         return try {
-            service.openIcon(requestId, themeId, semanticIcon.wireValue, callback)
-            val descriptor = withTimeout(REQUEST_TIMEOUT_MILLIS) { response.await() }
-            val bytes = descriptor.use(::readBoundedIcon)
-            requireValidIconPathData(bytes)
+            val descriptor = try {
+                service.openIcon(requestId, themeId, semanticIcon.wireValue, callback)
+                withTimeout(REQUEST_TIMEOUT_MILLIS) {
+                    response.receive().also { pending = it }
+                }
+            } finally {
+                response.cancel()
+            }
+            val input = ParcelFileDescriptor.AutoCloseInputStream(descriptor)
+            pending = null
+            requireValidIconPathData(input.use(::readBoundedIcon))
         } catch (cancelled: CancellationException) {
             runCatching { service.cancel(requestId) }
             throw cancelled
         } catch (error: Exception) {
             runCatching { service.cancel(requestId) }
             throw error
+        } finally {
+            runCatching { pending?.close() }
         }
     }
 
@@ -249,16 +263,14 @@ internal class AndroidThemeExtensionTransport(
         return packageInfo.longVersionCode
     }
 
-    private fun readBoundedIcon(descriptor: ParcelFileDescriptor): ByteArray {
+    private fun readBoundedIcon(input: ParcelFileDescriptor.AutoCloseInputStream): ByteArray {
         val output = ByteArrayOutputStream()
-        ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
-            val buffer = ByteArray(4 * 1024)
-            while (true) {
-                val count = input.read(buffer)
-                if (count < 0) break
-                require(output.size() + count <= PaperExtensionContract.MAX_ICON_BYTES) { "Theme icon is too large" }
-                output.write(buffer, 0, count)
-            }
+        val buffer = ByteArray(4 * 1024)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            require(output.size() + count <= PaperExtensionContract.MAX_ICON_BYTES) { "Theme icon is too large" }
+            output.write(buffer, 0, count)
         }
         return output.toByteArray()
     }

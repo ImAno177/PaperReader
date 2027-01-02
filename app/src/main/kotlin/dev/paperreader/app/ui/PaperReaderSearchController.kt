@@ -118,14 +118,16 @@ internal class PaperReaderSearchController(
         if (submitted.isEmpty()) return
         val generation = ++searchGeneration
         searchJob?.cancel()
-        val recentQueries = listOf(submitted) + mutableSearch.value.recentQueries.filterNot {
+        val current = mutableSearch.value
+        val recentQueries = listOf(submitted) + current.recentQueries.filterNot {
             it.equals(submitted, ignoreCase = true)
         }
         mutableSearch.value = SearchUiState(
             submittedQuery = submitted,
             running = true,
             recentQueries = recentQueries.take(8),
-            hasEnabledSources = mutableSearch.value.hasEnabledSources,
+            hasEnabledSources = current.hasEnabledSources,
+            savingKeys = current.savingKeys,
         )
         scope.launch { preferences.setRecentSearchQueries(recentQueries) }
         val providerNames = providers.value.installed.associate {
@@ -218,6 +220,7 @@ internal class PaperReaderSearchController(
         mutableSearch.value = SearchUiState(
             recentQueries = current.recentQueries,
             hasEnabledSources = current.hasEnabledSources,
+            savingKeys = current.savingKeys,
         )
     }
 
@@ -238,11 +241,15 @@ internal class PaperReaderSearchController(
                     savedWorkIds = savedWorkIdsFor(latest.results),
                 )
             } catch (cancelled: CancellationException) {
+                val latest = mutableSearch.value
+                mutableSearch.value = latest.copy(savingKeys = latest.savingKeys - result.key)
                 throw cancelled
             } catch (_: Exception) {
-                mutableSearch.value = mutableSearch.value.copy(
-                    savingKeys = mutableSearch.value.savingKeys - result.key,
-                    saveFailedKeys = mutableSearch.value.saveFailedKeys + result.key,
+                val latest = mutableSearch.value
+                val showFailure = result.key !in latest.savedWorkIds && latest.results.any { it.key == result.key }
+                mutableSearch.value = latest.copy(
+                    savingKeys = latest.savingKeys - result.key,
+                    saveFailedKeys = if (showFailure) latest.saveFailedKeys + result.key else latest.saveFailedKeys,
                 )
             }
         }

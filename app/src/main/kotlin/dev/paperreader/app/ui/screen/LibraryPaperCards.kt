@@ -179,6 +179,10 @@ internal fun ContinueReadingCard(paper: PaperUi, onRead: () -> Unit) {
 
 @Composable
 private fun LibraryGridStateBadge(paper: PaperUi, modifier: Modifier) {
+    if (!paper.showsStatusBadge()) {
+        LibraryAnnotationBadge(paper.annotationCount, modifier)
+        return
+    }
     val status = libraryReadingStatusLabel(paper.status)
     val description = if (paper.annotationCount > 0) {
         stringResource(
@@ -218,10 +222,11 @@ private fun LibraryStatusBadge(paper: PaperUi) {
 }
 
 @Composable
-private fun LibraryAnnotationBadge(count: Int) {
+private fun LibraryAnnotationBadge(count: Int, modifier: Modifier = Modifier) {
     StatusBadge(
         text = pluralStringResource(R.plurals.paper_highlight_count, count, count),
         color = PaperTheme.tokens.secondary,
+        modifier = modifier,
     )
 }
 

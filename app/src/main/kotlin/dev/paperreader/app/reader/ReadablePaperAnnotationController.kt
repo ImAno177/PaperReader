@@ -1,11 +1,11 @@
 package dev.paperreader.app.reader
 
-import android.text.InputFilter
 import android.view.View
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
@@ -19,7 +19,6 @@ import dev.paperreader.app.R
 import dev.paperreader.logic.PaperReaderLogic
 import dev.paperreader.logic.domain.Annotation
 import dev.paperreader.logic.domain.AnnotationSelection
-import dev.paperreader.logic.domain.MAX_ANNOTATION_NOTE_LENGTH
 import dev.paperreader.logic.domain.WorkId
 import dev.paperreader.logic.domain.repository.RemoveAnnotationResult
 import dev.paperreader.logic.domain.repository.RestoreAnnotationResult
@@ -297,12 +296,14 @@ internal class ReadablePaperAnnotationController(
             note = annotation.note,
             saveLabel = activity.getString(R.string.readable_reader_annotation_save_note),
         )
+        editor.note.doAfterTextChanged { editor.noteContainer.error = null }
         editor.save.setOnClickListener {
+            val note = editor.note.text?.toString()
             setEditorBusy(editor, true)
             activity.lifecycleScope.launch {
                 val result = try {
                     withContext(Dispatchers.IO) {
-                        logic().useCases.updateAnnotationNote.await(annotation.id, editor.note.text?.toString())
+                        logic().useCases.updateAnnotationNote.await(annotation.id, note)
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -338,7 +339,6 @@ internal class ReadablePaperAnnotationController(
         content.findViewById<TextView>(R.id.readable_annotation_title).text = title
         content.findViewById<TextView>(R.id.readable_annotation_quote).text = quote
         val noteInput = content.findViewById<TextInputEditText>(R.id.readable_annotation_note).apply {
-            filters = arrayOf(InputFilter.LengthFilter(MAX_ANNOTATION_NOTE_LENGTH))
             setText(note.orEmpty())
             setSelection(text?.length ?: 0)
         }

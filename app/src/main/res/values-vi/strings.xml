@@ -488,7 +488,7 @@
     <string name="readable_reader_annotation_add_note">Thêm ghi chú</string>
     <string name="readable_reader_annotation_note_saved">Đã cập nhật đánh dấu.</string>
     <string name="readable_reader_annotation_overlap">Đoạn này trùng với một đánh dấu khác. Hãy sửa đánh dấu đó trước.</string>
-    <string name="readable_reader_annotation_note_too_long">Giữ ghi chú dưới 4.000 ký tự.</string>
+    <string name="readable_reader_annotation_note_too_long">Ghi chú dài tối đa 4.000 ký tự.</string>
     <string name="readable_reader_annotation_stale_document">Bài báo đã thay đổi. Mở lại phiên bản di động và thử lại.</string>
     <string name="readable_reader_annotations_empty_title">Chưa có đánh dấu nào</string>
     <string name="readable_reader_annotations_empty_body">Chọn một đoạn, rồi chọn Đánh dấu trong menu văn bản.</string>

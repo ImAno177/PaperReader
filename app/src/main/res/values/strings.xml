@@ -507,7 +507,7 @@
     <string name="readable_reader_annotation_add_note">Add note</string>
     <string name="readable_reader_annotation_note_saved">Highlight updated.</string>
     <string name="readable_reader_annotation_overlap">This passage overlaps another highlight. Edit that highlight first.</string>
-    <string name="readable_reader_annotation_note_too_long">Keep the note under 4,000 characters.</string>
+    <string name="readable_reader_annotation_note_too_long">Use at most 4,000 characters.</string>
     <string name="readable_reader_annotation_stale_document">The paper changed. Reopen the mobile version and try again.</string>
     <string name="readable_reader_annotations_empty_title">No highlights yet</string>
     <string name="readable_reader_annotations_empty_body">Select a passage, then choose Highlight from the text menu.</string>

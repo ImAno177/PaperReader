@@ -44,9 +44,13 @@ class LoadRelatedPapers(
 ) {
     suspend fun await(workId: WorkId, relation: PaperRelation): RelatedPapersResult {
         val work = repository.get(workId)?.work ?: return RelatedPapersResult.PaperNotFound
-        val provider = citationProvider() ?: return RelatedPapersResult.NoProvider
-        val paper = lookupIdentifier(provider, work.identifiers) ?: return RelatedPapersResult.NoIdentifier
-        return load(provider, RelatedPapersQuery(relation, paper, PAGE_SIZE))
+        val providers = citationProviders()
+        if (providers.isEmpty()) return RelatedPapersResult.NoProvider
+        for (provider in providers) {
+            val paper = lookupIdentifier(provider, work.identifiers) ?: continue
+            return load(provider, RelatedPapersQuery(relation, paper, PAGE_SIZE))
+        }
+        return RelatedPapersResult.NoIdentifier
     }
 
     suspend fun await(next: RelatedPapersPageKey): RelatedPapersResult {
@@ -81,13 +85,12 @@ class LoadRelatedPapers(
         }
     }
 
-    private fun citationProvider(): PaperProvider? = providerManager.getAll()
+    private fun citationProviders(): List<PaperProvider> = providerManager.getAll()
         .filter { ProviderCapability.CITATION_GRAPH in it.descriptor.capabilities }
         .sortedWith(
             compareBy<PaperProvider> { ProviderRole.SEARCH_ENGINE !in it.descriptor.roles }
                 .thenBy { it.descriptor.id },
         )
-        .firstOrNull()
 
     private fun lookupIdentifier(provider: PaperProvider, identifiers: Set<PaperIdentifier>): PaperIdentifier? =
         identifiers.firstOrNull {

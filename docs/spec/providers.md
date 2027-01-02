@@ -43,7 +43,7 @@ result page only with an API key, which is not supported, so it returns one page
 
 A source that declares `citation_graph` lists a paper's references and the papers that cite it. Paper details
 show a Citations section, with References and Cited by, only while such a source is installed and enabled.
-If several are, the search engine is used.
+Among sources that can identify the paper, the host prefers search engines and breaks ties by source ID.
 
 - The host names the paper by the source's record ID when the saved paper has one. Otherwise it uses its DOI,
   arXiv ID, PMID, or PMCID, in that order. A paper with none of them says so and makes no request.

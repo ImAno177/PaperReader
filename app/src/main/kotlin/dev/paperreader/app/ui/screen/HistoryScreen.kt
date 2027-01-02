@@ -58,6 +58,7 @@ import dev.paperreader.app.ui.state.LoadState
 import dev.paperreader.app.ui.theme.PaperIcon
 import dev.paperreader.app.ui.theme.PaperIconKey
 import dev.paperreader.app.ui.theme.PaperTheme
+import java.text.Normalizer
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -202,9 +203,9 @@ fun HistoryScreen(
 }
 
 internal fun filterHistoryEntries(entries: List<ReadingHistoryUi>, query: String): List<ReadingHistoryUi> {
-    val needle = query.trim()
+    val needle = Normalizer.normalize(query.trim(), Normalizer.Form.NFC)
     if (needle.isEmpty()) return entries
-    return entries.filter { it.title.contains(needle, ignoreCase = true) }
+    return entries.filter { Normalizer.normalize(it.title, Normalizer.Form.NFC).contains(needle, ignoreCase = true) }
 }
 
 @Composable

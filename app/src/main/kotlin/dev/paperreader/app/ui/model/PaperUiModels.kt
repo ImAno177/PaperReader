@@ -278,11 +278,10 @@ fun SearchResultCluster.toSearchPaperUi(providerNames: Map<String, String> = emp
 internal class SavedPaperIndex(library: Map<WorkId, Set<PaperIdentifier>>) {
     val workIds = library.keys.mapTo(hashSetOf()) { it.value }
 
-    private val owners = buildMap<String, String> {
+    private val uniqueOwners = buildMap<String, String?> {
         for ((workId, identifiers) in library) {
-            for (key in identifiers.nonProviderExactKeys()) {
-                val previous = get(key)
-                if (previous == null || workId.value < previous) put(key, workId.value)
+            for (key in IdentityResolver.exactKeys(identifiers)) {
+                put(key, if (containsKey(key)) null else workId.value)
             }
         }
     }
@@ -292,14 +291,24 @@ internal class SavedPaperIndex(library: Map<WorkId, Set<PaperIdentifier>>) {
         newlySaved: Map<String, String> = emptyMap(),
     ): Map<String, String> = buildMap {
         for (result in results) {
-            val owner = newlySaved[result.key] ?: result.identifiers.nonProviderExactKeys()
-                .sorted().firstNotNullOfOrNull(owners::get)
+            val owner = uniqueOwner(result, newlySaved[result.key])
             if (owner != null) put(result.key, owner)
         }
     }
 
-    private fun Iterable<PaperIdentifier>.nonProviderExactKeys() =
-        IdentityResolver.exactKeys(filterNot { it.type == IdentifierType.PROVIDER })
+    private fun uniqueOwner(result: SearchPaperUi, newlySaved: String?): String? {
+        var owner = newlySaved
+        for (record in result.records) {
+            val providerId = PaperIdentifier(IdentifierType.PROVIDER, record.providerRecordId, record.providerId)
+            for (key in IdentityResolver.exactKeys(record.identifiers + providerId)) {
+                if (key !in uniqueOwners) continue
+                val match = uniqueOwners[key] ?: return null
+                if (owner != null && owner != match) return null
+                owner = match
+            }
+        }
+        return owner
+    }
 }
 
 fun ReadingHistoryEntry.toReadingHistoryUi() = ReadingHistoryUi(
@@ -316,7 +325,7 @@ internal fun PaperUi.citationText(): String = buildString {
     if (names.isNotEmpty()) append(names).append(' ')
     (publishedDate?.year ?: publicationYear)?.let { append("($it). ") }
     append(title.trim())
-    primaryIdentifier?.let { append(' ').append(it.displayValue()) }
+    primaryIdentifier?.takeUnless { it.type == IdentifierType.PROVIDER }?.let { append(' ').append(it.displayValue()) }
 }
 
 fun PaperIdentifier.displayValue(): String = when (type) {

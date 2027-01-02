@@ -67,10 +67,11 @@ fun ReaderSettingsScreen(onBack: () -> Unit) {
                     stringResource(R.string.reader_layout_settings_summary),
                     color = PaperTheme.tokens.inkMuted,
                 )
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     PaperSecondaryButton(
                         contentDescription = decreaseTextDescription,
@@ -187,7 +188,7 @@ private fun ReaderChoice(selected: Boolean, label: String, onClick: () -> Unit) 
                 unselectedColor = PaperTheme.tokens.inkMuted,
             ),
         )
-        Text(label, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.bodyMedium)
     }
 }
 

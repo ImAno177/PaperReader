@@ -131,6 +131,7 @@ internal fun RelatedPapersScreen(
                 contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 32.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                item(key = "related-source") { RelatedPapersSource(providerName) }
                 items(state.results, key = { it.key }) { result ->
                     SearchResultCard(
                         result = result,
@@ -171,13 +172,18 @@ private fun RelatedPapersFooter(
             state.canLoadMore -> PaperSecondaryButton(onClick = { onAction(RelatedPapersAction.LoadMore) }) {
                 Text(stringResource(R.string.related_load_more))
             }
-            else -> Text(
-                stringResource(R.string.related_source, providerName),
-                style = MaterialTheme.typography.bodySmall,
-                color = PaperTheme.tokens.inkMuted,
-            )
+            else -> RelatedPapersSource(providerName)
         }
     }
+}
+
+@Composable
+private fun RelatedPapersSource(providerName: String) {
+    Text(
+        stringResource(R.string.related_source, providerName),
+        style = MaterialTheme.typography.bodySmall,
+        color = PaperTheme.tokens.inkMuted,
+    )
 }
 
 @Composable
